@@ -200,14 +200,15 @@ def _make_fakes(record_path: str, listing: dict, processed: dict[str, dict]) -> 
             )
         )
         if with_pages_text:
-            report["has_text"] = True
-            report["text"] = "Beispieltext Seite"
-            report["pages_text"] = ["Beispieltext Seite"]
+            report.setdefault("has_text", True)
+            report.setdefault("text", "Beispieltext Seite")
+            report.setdefault("pages_text", ["Beispieltext Seite"])
         return report
 
     @workflows.activity(name="assess-ocr-quality")
     async def fake_assess(pages: list[str]) -> dict[str, Any]:
-        return {"confidence": 0.9, "low_confidence": False, "metrics": {}}
+        low = "GARBAGE" in " ".join(pages)
+        return {"confidence": 0.3 if low else 0.9, "low_confidence": low, "metrics": {}}
 
     return [fake_list, fake_process, fake_assess]
 
@@ -481,6 +482,75 @@ async def test_workflow_reports_truncation_and_empty(
         result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
     assert "limit" in result["note"]
     assert len(result["actions"]) == 1
+
+
+async def _run_single(temporal_env, record_path, processed, **input_kwargs):
+    listing = {
+        "kind": "file",
+        "files": [{"name": "X.pdf", "path": "/D/X.pdf", "size": 10}],
+        "total": 1,
+        "truncated": False,
+    }
+    fakes = _make_fakes(record_path, listing, processed)
+    async with create_test_worker(temporal_env, [PdfOcrWorkflow], activities=fakes):
+        raw = await temporal_env.client.execute_workflow(
+            PdfOcrWorkflow.run,
+            PdfOcrInput(target_path="/D/X.pdf", **input_kwargs),
+            id="test-pdf-ocr-quality",
+            task_queue="test-task-queue",
+            execution_timeout=timedelta(seconds=60),
+        )
+        return raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+
+
+async def test_skipped_file_gets_ocr_quality_in_pipeline_mode(
+    temporal_env, tmp_path, monkeypatch
+):
+    # #44: a skipped file (existing text layer) is quality-assessed in pipeline
+    # mode, so a garbage text layer is flagged low_confidence and the vision
+    # fallback can handle the file.
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
+    processed = {
+        "/D/X.pdf": {
+            "path": "/D/X.pdf",
+            "action": "skipped",
+            "reason": "text layer present",
+            "has_text": True,
+            "text": "GARBAGE | | Abschreiben",
+            "pages_text": ["GARBAGE | | Abschreiben"],
+            "pages": 2,
+        }
+    }
+    result = await _run_single(
+        temporal_env, record_path, processed, apply_changes=True, with_pages_text=True
+    )
+    action = result["actions"][0]
+    assert action["action"] == "skipped"
+    assert action["ocr_quality"]["low_confidence"] is True
+
+
+async def test_skipped_file_without_pipeline_mode_gets_no_quality(
+    temporal_env, tmp_path, monkeypatch
+):
+    # Standalone runs (with_pages_text=false) keep folder results small: skipped
+    # files are NOT quality-assessed, no ocr_quality key.
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
+    processed = {
+        "/D/X.pdf": {
+            "path": "/D/X.pdf",
+            "action": "skipped",
+            "reason": "text layer present",
+            "has_text": True,
+            "text": "GARBAGE | | Abschreiben",
+            "pages": 2,
+        }
+    }
+    result = await _run_single(temporal_env, record_path, processed, apply_changes=True)
+    action = result["actions"][0]
+    assert action["action"] == "skipped"
+    assert "ocr_quality" not in action
 
 
 def test_workflow_is_discovered():

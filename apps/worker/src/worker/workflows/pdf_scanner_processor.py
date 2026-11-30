@@ -19,9 +19,11 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
    every child call passes keep_original explicitly (Backup strategy, see
    ARCHITECTURE.md). The step returns per file page count, has_text, text
    snippets and an OCR quality flag, so step 3 needs no second download.
-2.5. Vision fallback (roadmap G): OCR results flagged low_confidence go through
+2.5. Vision fallback (roadmap G): results flagged low_confidence go through
    the pdf-vision step (pages rendered and read by a vision model, capped by
-   MAX_VISION_PAGES). The vision text then feeds detection, split planning and
+   MAX_VISION_PAGES). In pipeline mode pdf-ocr also assesses the existing text
+   layer of skipped files (#44), so garbage text layers from earlier OCR runs
+   are caught as well. The vision text then feeds detection, split planning and
    naming - it never replaces the PDF text layer.
 3. Detect front/back pairs from the OCR metadata (analyze-scan-file only as
    fallback for uncovered files): structural prefilter (consecutive scan
