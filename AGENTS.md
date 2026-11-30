@@ -62,9 +62,20 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - Any new or changed workflow behavior: update `WORKFLOWS.md` **and** `WORKFLOWS.de.md` in the same PR.
 - New activities, start inputs, states or vocabulary: follow the `ARCHITECTURE.md` vocabulary from the consistency run (PR #15) and update both language versions.
-- Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry to `CHANGELOG.md` and `CHANGELOG.de.md` under `Unreleased`, in the same PR. The Unreleased section always carries the six Keep a Changelog categories (`Added`/`Changed`/`Deprecated`/`Removed`/`Fixed`/`Security`), empty ones included. Purely technical PRs (CI, dependency bumps, non-behavioral refactoring) add no entry. Entries are **one-liners**; the pull request is linked manually in parentheses at the end, e.g. `([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))`. Context and details belong in the PR description, not in the changelog.
+- Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry to `CHANGELOG.md` and `CHANGELOG.de.md` under `Unreleased`, in the same PR. The Unreleased section always carries the six Keep a Changelog categories (`Added`/`Changed`/`Deprecated`/`Removed`/`Fixed`/`Security`), empty ones included. Purely technical PRs (CI, dependency bumps, non-behavioral refactoring) add no entry. Entries are **one-liners**; the **ticket** is linked manually in parentheses at the end, e.g. `([#24](https://github.com/johkoenig/mistralai-workflows/issues/24))` — only when there is no ticket, the pull request is linked instead (`.../pull/NN`). Context and details belong in the PR description, not in the changelog.
 - Operational procedures change: update `OPERATIONS.md` and `OPERATIONS.de.md`.
 - English files are the source of truth; the `.de` mirror is updated in the same commit, not later.
+
+## General documentation rules (owner decisions, recorded 2026-11-30)
+
+Owner instructions apply **repo-wide and generally** — when a rule is stated, record it here (or in the fitting resource) in the same change, so it holds for every future PR, not just the current one.
+
+- **Changelog links tickets, not PRs.** Entries link the ticket number (`.../issues/NN`); only when no ticket exists, the PR (`.../pull/NN`) is linked. This applies to the whole changelog history (reworked down to 0.2.0), not just new entries.
+- **Every Markdown file is reviewed on every docs change.** Doc drift is a defect: when touching any `*.md`, sweep all Markdown files for stale references to removed/renamed behavior (e.g. the removed control-file variant of `pdf-alternating-merge`), wrong step numbers, or outdated defaults.
+- **`README.md` is the human-friendly start page** — headline, badges, a few emojis, a short list of what the workflows do, and points to license, privacy and developer info. Technical depth (options tables, backup strategy, step internals) lives in the subpages (`WORKFLOWS.md`, `ARCHITECTURE.md`, `OPERATIONS.md`), never as wall-of-text on the start page.
+- **`WORKFLOWS.md` works with structured representations**: headings, tables, lists — and Mermaid diagrams where a flow helps (e.g. the orchestrator pipeline). Not every step needs its own diagram, but processes should be visualized at least once, not only described as full text.
+- **Docstrings document parameters.** Function and class docstrings describe not only what the function does but also its parameters and returns (Google convention, `Args:`/`Returns:`), as far as that aids readability.
+- **Magic numbers carry a one-line explanation.** Every module-level constant (thresholds, limits, sizes, timeouts) gets a short comment saying what it is and why the value.
 
 ## Branching and PRs
 
@@ -77,7 +88,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - Trunk-based releases: `main` is always releasable. A release is an annotated tag on `main` (`vX.Y.Z`), never a release branch.
 - Changelog discipline: the Unreleased section in both changelogs always carries the six Keep a Changelog categories (**Added, Changed, Deprecated, Removed, Fixed, Security**); empty categories are expected and stay. Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry under Unreleased **in the same PR**. Purely technical PRs (CI, dependency bumps, non-behavioral refactoring) add no entry. Content PRs never touch version numbers.
-- Changelog entries are **one-liners** (what changed, one sentence at most); the pull request is linked manually in parentheses at the end, e.g. `([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))`. Longer rationale and context belong in the PR description.
+- Changelog entries are **one-liners** (what changed, one sentence at most); the **ticket** is linked manually in parentheses at the end, e.g. `([#24](https://github.com/johkoenig/mistralai-workflows/issues/24))`, and only without a ticket the pull request (`.../pull/NN`). Longer rationale and context belong in the PR description.
 - The `Unreleased` headline carries **no link definition** (a compare link would need updating on every push); it is a plain `## Unreleased`. Link definitions exist only for released versions.
 - Release PR: when a milestone is complete, a dedicated PR does nothing but release — bump the version in all four member `pyproject.toml` files (`apps/worker`, `packages/py/utils`, `packages/py/cli`, `packages/py/env`), turn `## Unreleased` into `## [X.Y.Z] - YYYY-MM-DD` in both changelogs, **strip the empty categories** from the released section, and add the version's link definition pointing at the tag ref (`vX.Y.Z`). Feature content in a release PR is a rule violation.
 - After the release merge: push the annotated tag `vX.Y.Z` on the merge commit, then a single commit on `main` named "Bump to Next Version" re-creates an empty Unreleased section with all six categories.
