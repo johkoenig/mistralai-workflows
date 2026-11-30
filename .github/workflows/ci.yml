@@ -31,6 +31,8 @@ jobs:
       # comment) so a moved tag cannot change what CI runs; Dependabot's
       # github-actions ecosystem keeps the pins current.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # tokens are passed via env (GITHUB_TOKEN/GH_TOKEN), never persisted in .git
 
       - name: Install uv
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
@@ -57,14 +59,14 @@ jobs:
 
       - name: Sync the workspace from the committed lock (gate)
         id: sync
-        run: bash tools/uv.sh sync --all-packages --frozen 2>&1 | tee .ci-reports/sync.log; test ${PIPESTATUS[0]} -eq 0
+        run: bash tools/uv.sh sync --all-packages --frozen 2>&1 | tee .ci-reports/sync.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: Python dependency audit from the committed lock (gate)
         # uv is pinned via the setup-uv `version` input above; audits uv.lock
         # against the OSV/PyPI advisory databases and exits non-zero on any
         # known vulnerability.
         id: uv_audit
-        run: bash tools/uv.sh audit --preview-features audit 2>&1 | tee .ci-reports/uv-audit.log; test ${PIPESTATUS[0]} -eq 0
+        run: bash tools/uv.sh audit --preview-features audit 2>&1 | tee .ci-reports/uv-audit.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: Install bun (pinned)
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -75,17 +77,66 @@ jobs:
         # OSV-based scan of the committed bun.lock; exits non-zero when known
         # vulnerabilities are present.
         id: bun_audit
-        run: bun audit 2>&1 | tee .ci-reports/bun-audit.log; test ${PIPESTATUS[0]} -eq 0
+        run: bun audit 2>&1 | tee .ci-reports/bun-audit.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: actionlint the workflows (gate)
+        # Pinned release binary (v1.7.12): syntax/schema checks on .github/workflows/*.
+        id: actionlint
+        run: |
+          curl -sSfLo /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint .github/workflows/*.yml .github/workflows/*.yaml 2>&1 | tee .ci-reports/actionlint.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: zizmor the workflows (gate)
+        # Pinned via PyPI (zizmor 1.33.1): security anti-patterns (untrusted checkout,
+        # excessive permissions, template injection, pull_request_target misuse);
+        # exits non-zero on findings. Offline audits only, for deterministic CI.
+        id: zizmor
+        run: bash tools/uv.sh tool run zizmor==1.33.1 --no-online-audits .github/workflows 2>&1 | tee .ci-reports/zizmor.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: Docker base image compatible with requires-python (gate)
         id: docker_base
-        run: bash tools/uv.sh run --frozen python .github/scripts/check_docker_base.py 2>&1 | tee .ci-reports/docker-base.log; test ${PIPESTATUS[0]} -eq 0
+        run: bash tools/uv.sh run --frozen python .github/scripts/check_docker_base.py 2>&1 | tee .ci-reports/docker-base.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: hadolint the worker Dockerfile (gate)
+        # Pinned release binary (v2.15.1); fails on warnings and above. Accepted rules
+        # live in .hadolint.yaml with reasons (passed explicitly via --config).
+        id: hadolint
+        run: |
+          curl -sSfLo /tmp/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-Linux-x86_64
+          chmod +x /tmp/hadolint
+          /tmp/hadolint --config .hadolint.yaml --failure-threshold warning deploy/docker/Dockerfile.worker 2>&1 | tee .ci-reports/hadolint.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Build the worker image (workflows stage)
+        # Same Dockerfile and stage the managed deployment builds, so the scan below
+        # tests what is actually shipped. The registry_token secret mount gets an empty
+        # source here: tools/uv.sh pins the public index, no private registry is needed.
+        id: docker_build
+        run: docker build --target workflows --secret id=registry_token,src=/dev/null -f deploy/docker/Dockerfile.worker -t workflows:ci . 2>&1 | tee .ci-reports/docker-build.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Trivy image scan, fail on HIGH/CRITICAL (gate)
+        # Pinned release binary (v0.76.1). --pkg-types library scopes the scan to the
+        # language packages we control (python/rust in the venv); OS-layer (debian base)
+        # findings are excluded on purpose - they are fixed by base-image bumps, which
+        # check_docker_base.py gates together with requires-python. Accepted library
+        # findings are documented in .trivyignore. The aquasecurity/trivy-action package
+        # is deliberately NOT used
+        # (supply-chain compromise 2026-03, TeamPCP) - the CLI binary from the pinned
+        # GitHub release is used instead.
+        id: trivy
+        run: |
+          curl -sSfLo /tmp/trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-64bit.tar.gz
+          tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
+          /tmp/trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore --cache-dir /tmp/trivy-cache workflows:ci 2>&1 | tee .ci-reports/trivy.log
+          test "${PIPESTATUS[0]}" -eq 0
 
       - name: Ruff lint (gate)
         id: ruff
         run: |
           bash tools/uv.sh tool run ruff@0.17.6 check --output-format=concise . 2>&1 | tee .ci-reports/ruff.log
-          exit ${PIPESTATUS[0]}
+          exit "${PIPESTATUS[0]}"
 
       - name: Ruff autofix diff (onboarding helper, report-only)
         id: ruff_fixdiff
@@ -93,7 +144,7 @@ jobs:
 
       - name: Ruff formatting (gate)
         id: ruff_format
-        run: bash tools/uv.sh tool run ruff@0.17.6 format --check . 2>&1 | tee .ci-reports/ruff-format.log; test ${PIPESTATUS[0]} -eq 0
+        run: bash tools/uv.sh tool run ruff@0.17.6 format --check . 2>&1 | tee .ci-reports/ruff-format.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: Semgrep with the capability's workflow rules (gate)
         id: semgrep
@@ -106,7 +157,7 @@ jobs:
           bash tools/uv.sh tool run semgrep@1.176.0
           --config .agents/skills/capability-workflows/scripts/linting/rules
           --metrics=off apps/worker/src/worker/workflows 2>&1 | tee .ci-reports/semgrep.log;
-          test ${PIPESTATUS[0]} -eq 0
+          test "${PIPESTATUS[0]}" -eq 0
 
       - name: mypy strict (gate)
         id: mypy
@@ -115,22 +166,22 @@ jobs:
           apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src
           --strict --namespace-packages --show-error-codes
           2>&1 | tee .ci-reports/mypy.log;
-          test ${PIPESTATUS[0]} -eq 0
+          test "${PIPESTATUS[0]}" -eq 0
 
       - name: Worker tests with coverage, floor 55% (gate)
         id: worker_tests
         run: >
           bash tools/uv.sh run --directory apps/worker --frozen --with pytest-cov
           python -m pytest --cov=worker --cov-fail-under=55 -q 2>&1 | tee .ci-reports/worker-tests.log;
-          test ${PIPESTATUS[0]} -eq 0
+          test "${PIPESTATUS[0]}" -eq 0
 
       - name: CLI package tests (gate)
         id: cli_tests
-        run: bash tools/uv.sh run --directory packages/py/cli --frozen pytest -q 2>&1 | tee .ci-reports/cli-tests.log; test ${PIPESTATUS[0]} -eq 0
+        run: bash tools/uv.sh run --directory packages/py/cli --frozen pytest -q 2>&1 | tee .ci-reports/cli-tests.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: Utils package tests (gate)
         id: utils_tests
-        run: bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q 2>&1 | tee .ci-reports/utils-tests.log; test ${PIPESTATUS[0]} -eq 0
+        run: bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q 2>&1 | tee .ci-reports/utils-tests.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: CodeQL alerts on the PR head (gate)
         # codeql.yml uploads the analysis to the Security tab; this step fails the
@@ -141,7 +192,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}" 2>&1 | tee .ci-reports/codeql-alerts.log; test ${PIPESTATUS[0]} -eq 0
+        run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}" 2>&1 | tee .ci-reports/codeql-alerts.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: Tool versions for the report
         run: |
@@ -161,7 +212,12 @@ jobs:
           SYNC: ${{ steps.sync.outcome }}
           UV_AUDIT: ${{ steps.uv_audit.outcome }}
           BUN_AUDIT: ${{ steps.bun_audit.outcome }}
+          ACTIONLINT: ${{ steps.actionlint.outcome }}
+          ZIZMOR: ${{ steps.zizmor.outcome }}
           DOCKER_BASE: ${{ steps.docker_base.outcome }}
+          HADOLINT: ${{ steps.hadolint.outcome }}
+          DOCKER_BUILD: ${{ steps.docker_build.outcome }}
+          TRIVY: ${{ steps.trivy.outcome }}
           RUFF: ${{ steps.ruff.outcome }}
           RUFF_FIXDIFF: ${{ steps.ruff_fixdiff.outcome }}
           RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
@@ -181,7 +237,12 @@ jobs:
           SYNC: ${{ steps.sync.outcome }}
           UV_AUDIT: ${{ steps.uv_audit.outcome }}
           BUN_AUDIT: ${{ steps.bun_audit.outcome }}
+          ACTIONLINT: ${{ steps.actionlint.outcome }}
+          ZIZMOR: ${{ steps.zizmor.outcome }}
           DOCKER_BASE: ${{ steps.docker_base.outcome }}
+          HADOLINT: ${{ steps.hadolint.outcome }}
+          DOCKER_BUILD: ${{ steps.docker_build.outcome }}
+          TRIVY: ${{ steps.trivy.outcome }}
           RUFF: ${{ steps.ruff.outcome }}
           RUFF_FIXDIFF: ${{ steps.ruff_fixdiff.outcome }}
           RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
