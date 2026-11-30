@@ -21,6 +21,8 @@ Every change must pass (CI runs exactly these):
 | Gate | Command (run via `bash tools/uv.sh ...`) |
 | --- | --- |
 | Lock integrity | `sync --all-packages --frozen` |
+| Dependency audit (Python) | `audit --preview-features audit` against the committed `uv.lock` — fails on any known vulnerability (uv binary pinned via the `setup-uv` `version` input) *(blocking)* |
+| Dependency audit (JS/TS) | `bun audit` against the committed `bun.lock` — fails on any known vulnerability (bun pinned via `setup-bun` `bun-version`) *(blocking)* |
 | Docker base image | `run --frozen python .github/scripts/check_docker_base.py` (Dockerfile `FROM python:X.Y` must satisfy `requires-python` and match `.python-version`) |
 | Lint | `tool run ruff check .` |
 | Formatting | `tool run ruff@0.17.6 format --check .` *(blocking)* |

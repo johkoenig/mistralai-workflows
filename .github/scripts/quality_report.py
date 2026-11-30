@@ -24,6 +24,8 @@ MAX_LOG_LINES = 2000
 SECTIONS = [
     ("APT", "system tools for OCRmyPDF", "apt.log"),
     ("SYNC", "uv sync from the committed lock", "sync.log"),
+    ("UV_AUDIT", "uv audit vs uv.lock, known vulnerabilities (gate)", "uv-audit.log"),
+    ("BUN_AUDIT", "bun audit vs bun.lock, known vulnerabilities (gate)", "bun-audit.log"),
     ("DOCKER_BASE", "docker base image vs requires-python (gate)", "docker-base.log"),
     ("RUFF", "ruff lint (gate)", "ruff.log"),
     ("RUFF_FIXDIFF", "ruff autofix diff (onboarding helper)", "ruff-fixdiff.log"),

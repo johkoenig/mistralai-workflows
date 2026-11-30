@@ -2,9 +2,11 @@ name: CI
 
 # The single quality gate for this repository (AGENTS.md): runs on every pull request and on every
 # push to main. A PR may be self-approved (private solo repo), but it is never merged before this
-# run is green. All quality checks are blocking gates (enforcement phase): lock sync, docker-base
-# compatibility, ruff lint, ruff format, semgrep, strict mypy, all test suites with a coverage
-# floor. The outcomes are published as one upserted PR comment.
+# run is green. All quality checks are blocking gates (enforcement phase): lock sync, dependency
+# audits (uv.lock via `uv audit`, bun.lock via `bun audit`), docker-base compatibility, ruff lint,
+# ruff format, semgrep, strict mypy, all test suites with a coverage floor. The outcomes are
+# published as one upserted PR comment. CodeQL runs as a separate workflow (codeql.yml) and its
+# analyze check is required in the main ruleset.
 on:
   pull_request:
   push:
@@ -32,6 +34,11 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
+          # Pin the uv binary itself: the dependency-audit gate below runs
+          # `uv audit` and must not drift with "latest". 0.13.10 is required:
+          # older uv (0.11.x) resolves the managed CPython to 3.15.0b1, whose
+          # C API segfaults source builds (pyyaml via libcst) in the sync gate.
+          version: "0.13.10"
           enable-cache: true
           cache-dependency-glob: uv.lock
 
@@ -50,6 +57,24 @@ jobs:
       - name: Sync the workspace from the committed lock (gate)
         id: sync
         run: bash tools/uv.sh sync --all-packages --frozen 2>&1 | tee .ci-reports/sync.log; test ${PIPESTATUS[0]} -eq 0
+
+      - name: Python dependency audit from the committed lock (gate)
+        # uv is pinned via the setup-uv `version` input above; audits uv.lock
+        # against the OSV/PyPI advisory databases and exits non-zero on any
+        # known vulnerability.
+        id: uv_audit
+        run: bash tools/uv.sh audit --preview-features audit 2>&1 | tee .ci-reports/uv-audit.log; test ${PIPESTATUS[0]} -eq 0
+
+      - name: Install bun (pinned)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.0"
+
+      - name: JS/TS dependency audit against bun.lock (gate)
+        # OSV-based scan of the committed bun.lock; exits non-zero when known
+        # vulnerabilities are present.
+        id: bun_audit
+        run: bun audit 2>&1 | tee .ci-reports/bun-audit.log; test ${PIPESTATUS[0]} -eq 0
 
       - name: Docker base image compatible with requires-python (gate)
         id: docker_base
@@ -122,6 +147,8 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           APT: ${{ steps.apt.outcome }}
           SYNC: ${{ steps.sync.outcome }}
+          UV_AUDIT: ${{ steps.uv_audit.outcome }}
+          BUN_AUDIT: ${{ steps.bun_audit.outcome }}
           DOCKER_BASE: ${{ steps.docker_base.outcome }}
           RUFF: ${{ steps.ruff.outcome }}
           RUFF_FIXDIFF: ${{ steps.ruff_fixdiff.outcome }}
@@ -139,6 +166,8 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           APT: ${{ steps.apt.outcome }}
           SYNC: ${{ steps.sync.outcome }}
+          UV_AUDIT: ${{ steps.uv_audit.outcome }}
+          BUN_AUDIT: ${{ steps.bun_audit.outcome }}
           DOCKER_BASE: ${{ steps.docker_base.outcome }}
           RUFF: ${{ steps.ruff.outcome }}
           RUFF_FIXDIFF: ${{ steps.ruff_fixdiff.outcome }}
