@@ -14,9 +14,13 @@ Einträge sind Einzeiler; der Pull-Request ist am Ende in Klammern manuell verli
 
 ### Changed
 
+- Einheitliche Backup-Strategie: `pdf-ocr` hat jetzt standardmäßig `keep_original: false` (Ersetzen an Ort und Stelle; die Nextcloud-Dateiversionierung sichert den Zustand vor dem OCR), und `pdf-alternating-merge`/`pdf-split` erhalten `keep_original` (Standard `false`, Opt-in-Archivierung unter `.originals/<Workflow>/`); der Orchestrator übergibt `keep_original=false` explizit bei jedem Child-Aufruf, sodass das Roh-Scan-Backup unter `.originals/pdf-scanner-processor/` das einzige automatische Backup bleibt. ([#64](https://github.com/johkoenig/mistralai-workflows/pull/64))
+
 ### Deprecated
 
 ### Removed
+
+- `pdf-alternating-merge` unterstützt die JSON-Steuerdatei-Variante nicht mehr (`control_file`, Status-Rückschreiben je Eintrag, Resume-by-Status); `pairs` im Start-Input ist die einzige Input-Form. ([#64](https://github.com/johkoenig/mistralai-workflows/pull/64))
 
 ### Fixed
 
