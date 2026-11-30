@@ -12,6 +12,9 @@ Einträge sind Einzeiler; der Pull-Request ist am Ende in Klammern manuell verli
 
 ### Added
 
+- Neuer Step-Workflow `pdf-merge`: konkateniert eine geordnete Liste von PDFs zu einer neuen PDF (Eingaben bleiben read-only, Kollisions-Suffix bei der Ausgabe, seitenweise Bereiche je Eingabe im Ergebnis, Dry-Run via `apply_changes: false`). ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
+- Neuer Step-Workflow `pdf-compress`: Ghostscript-Komprimierung gescannter PDFs (einzelne Datei oder Ordner) mit harter 300-dpi-Downsampling-Grenze, Profilen `archive`/`web`, optional PDF/A-3, `min_savings`-Schwelle und `keep_original` (Standard `false`); der Orchestrator fuehrt ihn als Schritt 2.5 direkt nach dem OCR aus (`compress: false` ueberspringt ihn). ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
+
 ### Changed
 
 - Einheitliche Backup-Strategie: `pdf-ocr` hat jetzt standardmäßig `keep_original: false` (Ersetzen an Ort und Stelle; die Nextcloud-Dateiversionierung sichert den Zustand vor dem OCR), und `pdf-alternating-merge`/`pdf-split` erhalten `keep_original` (Standard `false`, Opt-in-Archivierung unter `.originals/<Workflow>/`); der Orchestrator übergibt `keep_original=false` explizit bei jedem Child-Aufruf, sodass das Roh-Scan-Backup unter `.originals/pdf-scanner-processor/` das einzige automatische Backup bleibt. ([#64](https://github.com/johkoenig/mistralai-workflows/pull/64))
@@ -24,6 +27,7 @@ Einträge sind Einzeiler; der Pull-Request ist am Ende in Klammern manuell verli
 
 ### Fixed
 
+- `pdf-ocr` bewertet im Pipeline-Modus (`with_pages_text=true`) jetzt auch uebersprungene Dateien mit vorhandener Textebene, sodass eine Muell-Textebene als `low_confidence` markiert und an den `pdf-vision`-Fallback geroutet wird. ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
 - `pdf-ocr` verarbeitet PDFs mit vorhandener Textebene erneut, wenn `force: true` gesetzt ist. ([#45](https://github.com/johkoenig/mistralai-workflows/pull/45))
 - `pdf-vision` läuft jetzt mit `on_behalf_of=True` wie alle anderen Workflows; ohne OBO schlug die Connector-Auflösung auf dem Managed Deployment mit 404 fehl. ([#42](https://github.com/johkoenig/mistralai-workflows/pull/42))
 
