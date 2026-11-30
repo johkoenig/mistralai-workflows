@@ -6,29 +6,29 @@ Alle wesentlichen Änderungen an diesem Projekt sind in dieser Datei dokumentier
 
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und das Projekt hält sich an [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Lizenz: AGPL-3.0-only, siehe [LICENSE](LICENSE).
 
-Einträge sind Einzeiler; der Pull-Request ist am Ende in Klammern manuell verlinkt. `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende auf Tag oder PR.
+Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`.../issues/NN`) — der Pull-Request (`.../pull/NN`) nur, wenn es kein Ticket gibt. `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende auf Tag oder PR.
 
 ## Unreleased
 
 ### Added
 
-- Neuer Step-Workflow `pdf-merge`: konkateniert eine geordnete Liste von PDFs zu einer neuen PDF (Eingaben bleiben read-only, Kollisions-Suffix bei der Ausgabe, seitenweise Bereiche je Eingabe im Ergebnis, Dry-Run via `apply_changes: false`). ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
-- Neuer Step-Workflow `pdf-compress`: Ghostscript-Komprimierung gescannter PDFs (einzelne Datei oder Ordner) mit harter 300-dpi-Downsampling-Grenze, Profilen `archive`/`web`, optional PDF/A-3, `min_savings`-Schwelle und `keep_original` (Standard `false`); der Orchestrator fuehrt ihn als Schritt 2.5 direkt nach dem OCR aus (`compress: false` ueberspringt ihn). ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
+- Neuer Step-Workflow `pdf-merge`: konkateniert eine geordnete Liste von PDFs zu einer neuen PDF (Eingaben bleiben read-only, Kollisions-Suffix bei der Ausgabe, seitenweise Bereiche je Eingabe im Ergebnis, Dry-Run via `apply_changes: false`). ([#63](https://github.com/johkoenig/mistralai-workflows/issues/63))
+- Neuer Step-Workflow `pdf-compress`: Ghostscript-Komprimierung gescannter PDFs (einzelne Datei oder Ordner) mit harter 300-dpi-Downsampling-Grenze, Profilen `archive`/`web`, optional PDF/A-3, `min_savings`-Schwelle und `keep_original` (Standard `false`); der Orchestrator fuehrt ihn als Schritt 2.5 direkt nach dem OCR aus (`compress: false` ueberspringt ihn). ([#59](https://github.com/johkoenig/mistralai-workflows/issues/59))
 
 ### Changed
 
-- Einheitliche Backup-Strategie: `pdf-ocr` hat jetzt standardmäßig `keep_original: false` (Ersetzen an Ort und Stelle; die Nextcloud-Dateiversionierung sichert den Zustand vor dem OCR), und `pdf-alternating-merge`/`pdf-split` erhalten `keep_original` (Standard `false`, Opt-in-Archivierung unter `.originals/<Workflow>/`); der Orchestrator übergibt `keep_original=false` explizit bei jedem Child-Aufruf, sodass das Roh-Scan-Backup unter `.originals/pdf-scanner-processor/` das einzige automatische Backup bleibt. ([#64](https://github.com/johkoenig/mistralai-workflows/pull/64))
+- Einheitliche Backup-Strategie: `pdf-ocr` hat jetzt standardmäßig `keep_original: false` (Ersetzen an Ort und Stelle; die Nextcloud-Dateiversionierung sichert den Zustand vor dem OCR), und `pdf-alternating-merge`/`pdf-split` erhalten `keep_original` (Standard `false`, Opt-in-Archivierung unter `.originals/<Workflow>/`); der Orchestrator übergibt `keep_original=false` explizit bei jedem Child-Aufruf, sodass das Roh-Scan-Backup unter `.originals/pdf-scanner-processor/` das einzige automatische Backup bleibt. ([#60](https://github.com/johkoenig/mistralai-workflows/issues/60))
 
 ### Deprecated
 
 ### Removed
 
-- `pdf-alternating-merge` unterstützt die JSON-Steuerdatei-Variante nicht mehr (`control_file`, Status-Rückschreiben je Eintrag, Resume-by-Status); `pairs` im Start-Input ist die einzige Input-Form. ([#64](https://github.com/johkoenig/mistralai-workflows/pull/64))
+- `pdf-alternating-merge` unterstützt die JSON-Steuerdatei-Variante nicht mehr (`control_file`, Status-Rückschreiben je Eintrag, Resume-by-Status); `pairs` im Start-Input ist die einzige Input-Form. ([#62](https://github.com/johkoenig/mistralai-workflows/issues/62))
 
 ### Fixed
 
-- `pdf-ocr` bewertet im Pipeline-Modus (`with_pages_text=true`) jetzt auch uebersprungene Dateien mit vorhandener Textebene, sodass eine Muell-Textebene als `low_confidence` markiert und an den `pdf-vision`-Fallback geroutet wird. ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
-- `pdf-ocr` verarbeitet PDFs mit vorhandener Textebene erneut, wenn `force: true` gesetzt ist. ([#45](https://github.com/johkoenig/mistralai-workflows/pull/45))
+- `pdf-ocr` bewertet im Pipeline-Modus (`with_pages_text=true`) jetzt auch uebersprungene Dateien mit vorhandener Textebene, sodass eine Muell-Textebene als `low_confidence` markiert und an den `pdf-vision`-Fallback geroutet wird. ([#44](https://github.com/johkoenig/mistralai-workflows/issues/44))
+- `pdf-ocr` verarbeitet PDFs mit vorhandener Textebene erneut, wenn `force: true` gesetzt ist. ([#43](https://github.com/johkoenig/mistralai-workflows/issues/43))
 - `pdf-vision` läuft jetzt mit `on_behalf_of=True` wie alle anderen Workflows; ohne OBO schlug die Connector-Auflösung auf dem Managed Deployment mit 404 fehl. ([#42](https://github.com/johkoenig/mistralai-workflows/pull/42))
 
 ### Security
@@ -37,11 +37,11 @@ Einträge sind Einzeiler; der Pull-Request ist am Ende in Klammern manuell verli
 
 ### Added
 
-- Neuer Step-Workflow `pdf-vision`: Vision-OCR-Fallback (Seiten via pypdfium2 gerendert, von einem Vision-Modell gelesen), Sidecar `<Name>.txt` + PDF-Metadaten-Flag `/VisionOcrPass`, Textebene unangetastet; Orchestrator-Schritt 2.5 schickt `low_confidence`-OCR-Ergebnisse hindurch (`vision_fallback` / `vision_model`-Inputs). ([#40](https://github.com/johkoenig/mistralai-workflows/pull/40))
+- Neuer Step-Workflow `pdf-vision`: Vision-OCR-Fallback (Seiten via pypdfium2 gerendert, von einem Vision-Modell gelesen), Sidecar `<Name>.txt` + PDF-Metadaten-Flag `/VisionOcrPass`, Textebene unangetastet; Orchestrator-Schritt 2.5 schickt `low_confidence`-OCR-Ergebnisse hindurch (`vision_fallback` / `vision_model`-Inputs). ([#35](https://github.com/johkoenig/mistralai-workflows/issues/35))
 
 ### Changed
 
-- `pdf-ocr`-Ergebnisse tragen jetzt `ocr_quality` (`confidence` / `low_confidence` / `metrics`) aus der neuen Heuristik `assess-ocr-quality`; der Orchestrator markiert schwache OCR-Ergebnisse im Run-Report als `low_confidence` (Umgebungsvariable `OCR_QUALITY_MIN_CONFIDENCE`, Default `0.6`). ([#40](https://github.com/johkoenig/mistralai-workflows/pull/40))
+- `pdf-ocr`-Ergebnisse tragen jetzt `ocr_quality` (`confidence` / `low_confidence` / `metrics`) aus der neuen Heuristik `assess-ocr-quality`; der Orchestrator markiert schwache OCR-Ergebnisse im Run-Report als `low_confidence` (Umgebungsvariable `OCR_QUALITY_MIN_CONFIDENCE`, Default `0.6`). ([#34](https://github.com/johkoenig/mistralai-workflows/issues/34))
 
 ## [0.3.0] - 2026-11-27
 
@@ -49,8 +49,8 @@ Einträge sind Einzeiler; der Pull-Request ist am Ende in Klammern manuell verli
 
 - Release- und Changelog-Prozess ist in `AGENTS.md` kodifiziert: Inhaltliche PRs, sechs Standardkategorien, dedizierter Release-PR, „Bump to Next Version“-Commit, annotierte Tags auf `main`, kein Dev-Suffix. ([#37](https://github.com/johkoenig/mistralai-workflows/pull/37))
 - Changelog-Einträge sind Einzeiler mit in Klammern gesetztem PR-Link; bestehende Einträge entsprechend überarbeitet. ([#37](https://github.com/johkoenig/mistralai-workflows/pull/37))
-- Pipeline-Speed-up (Roadmap-Punkt A): Text-Metadaten fließen aus dem `pdf-ocr`-Ergebnis durch den Orchestrator (kein erneuter Download pro Scan), die Split-Planung läuft inline und der `pdf-split`-Child wird nur bei bestätigtem Split gestartet. ([#36](https://github.com/johkoenig/mistralai-workflows/pull/36))
-- Backup-Loop und `name-document`-LLM-Calls im Orchestrator laufen jetzt parallel über den gemeinsamen Semaphor (Roadmap-Punkt B). ([#36](https://github.com/johkoenig/mistralai-workflows/pull/36))
+- Pipeline-Speed-up (Roadmap-Punkt A): Text-Metadaten fließen aus dem `pdf-ocr`-Ergebnis durch den Orchestrator (kein erneuter Download pro Scan), die Split-Planung läuft inline und der `pdf-split`-Child wird nur bei bestätigtem Split gestartet. ([#29](https://github.com/johkoenig/mistralai-workflows/issues/29))
+- Backup-Loop und `name-document`-LLM-Calls im Orchestrator laufen jetzt parallel über den gemeinsamen Semaphor (Roadmap-Punkt B). ([#30](https://github.com/johkoenig/mistralai-workflows/issues/30))
 
 ## [0.2.1] - 2026-11-24
 
@@ -110,6 +110,6 @@ Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffen
 [0.2.1]: https://github.com/johkoenig/mistralai-workflows/pull/27
 [0.2.0]: https://github.com/johkoenig/mistralai-workflows/compare/a2db23a...d2e3984
 [0.1.0]: https://github.com/johkoenig/mistralai-workflows/tree/a2db23a
-- Child-Workflows (`pdf-split`, `pdf-alternating-merge`) akzeptieren caller-übergebene `naming_rules`; der Orchestrator reicht seine geladenen Regeln weiter, statt die AGENTS.md pro Child neu zu laden. ([#38](https://github.com/johkoenig/mistralai-workflows/pull/38))
-- Neues Orchestrator-Input `ocr_languages` (Default `deu+eng`) wird an den `pdf-ocr`-Child durchgereicht; Scanner-Eingangs-Läufe können `deu` nutzen. ([#38](https://github.com/johkoenig/mistralai-workflows/pull/38))
-- `MAX_CONCURRENT_OCR` ist jetzt eine Umgebungsvariable (Default `2`, OOM-Schutz). ([#38](https://github.com/johkoenig/mistralai-workflows/pull/38))
+- Child-Workflows (`pdf-split`, `pdf-alternating-merge`) akzeptieren caller-übergebene `naming_rules`; der Orchestrator reicht seine geladenen Regeln weiter, statt die AGENTS.md pro Child neu zu laden. ([#31](https://github.com/johkoenig/mistralai-workflows/issues/31))
+- Neues Orchestrator-Input `ocr_languages` (Default `deu+eng`) wird an den `pdf-ocr`-Child durchgereicht; Scanner-Eingangs-Läufe können `deu` nutzen. ([#32](https://github.com/johkoenig/mistralai-workflows/issues/32))
+- `MAX_CONCURRENT_OCR` ist jetzt eine Umgebungsvariable (Default `2`, OOM-Schutz). ([#33](https://github.com/johkoenig/mistralai-workflows/issues/33))
