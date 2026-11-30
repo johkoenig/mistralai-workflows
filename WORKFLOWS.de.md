@@ -7,7 +7,7 @@ Vollständige Referenz der fünf Workflows des Deployments `mistralai-workflows`
 Alle Workflows:
 
 - werden manuell gestartet (Studio oder Chat bzw. MCP `execute_workflow`); die Steps werden zusätzlich von `pdf-scanner-processor` als Child-Workflows aufgerufen;
-- nutzen `apply_changes` (Standard `true`); `false` ist der Dry-Run: alles wird gelesen, geplant und geprüft, aber nichts geschrieben (auch keine Status-Rückmeldungen in Steuerdateien);
+- nutzen `apply_changes` (Standard `true`); `false` ist der Dry-Run: alles wird gelesen, geplant und geprüft, aber nichts geschrieben;
 - lassen Dateinamen von der KI wählen — das Projekt selbst definiert kein Namensschema, es bereinigt nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen);
 - lesen die nächstliegende Benennungsregeln aus `AGENTS.md` (der Ordner selbst oder ein darüberliegender; max. 4000 Zeichen; existiert keine: wählt die KI selbst einen passenden Namen), wann immer die KI benennt; diese Regeln gehen vor dem Basis-Prompt und sind nicht Teil des Projekts;
 - überschreiben niemals Dateien (Kollisionen erhalten `_2`, `_3`, ...);
@@ -53,23 +53,17 @@ Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vo
 
 ## pdf-alternating-merge
 
-Alternierendes Mischen von Duplex-Paaren, entweder direkt per `pairs` im Start-Input oder per JSON-Steuerdatei (Format: siehe ARCHITECTURE.md). Pro Eintrag: Seitenzahl prüfen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), benennen und neben den Quellen hochladen; `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter `.originals/pdf-alternating-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Bei Steuerdatei schreibt der Workflow den Status je Eintrag zurück (`done`/`error`), wiederholte Läufe bearbeiten nur Einträge ohne Status. Der Orchestrator ruft diesen Step pro erkanntem Paar mit explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
+Alternierendes Mischen von Duplex-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: Seitenzahl prüfen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), benennen und neben den Quellen hochladen; `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter `.originals/pdf-alternating-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
 
-**Input (Variante A, direkt)**
+**Input**
 
 ```json
 {"pairs": [{"front": "/Ordner/Dok Vorderseite.pdf", "back": "/Ordner/Dok Rueckseite.pdf", "title": "2026-01-15 Rechnung A"}], "apply_changes": true, "keep_original": false, "model": "mistral-small-latest", "connector": "", "naming_rules": ""}
 ```
 
-**Input (Variante B, Steuerdatei)**
+Expliziter `title` gewinnt; sonst benennt die KI (`name-document` mit den nächstliegenden AGENTS.md-Regeln — Ordner der Vorderseite oder ein Elternordner). Unsichere Benennung meldet den Eintrag mit Fehler.
 
-```json
-{"control_file": "/Ordner/steuerdatei.json", "apply_changes": true, "model": "mistral-small-latest"}
-```
-
-Expliziter `title` gewinnt; sonst benennt die KI (`name-document` mit den nächstliegenden AGENTS.md-Regeln — Ordner der Vorderseite oder ein Elternordner). Unsichere Benennung markiert den Eintrag mit Fehler.
-
-**Ergebnis**: `{source, control_file, applied, processed, actions[]}` mit `action` pro Eintrag aus `planned` / `merged` / `error`.
+**Ergebnis**: `{applied, actions[]}` mit `action` pro Eintrag aus `planned` / `merged` / `error`.
 
 ## pdf-ocr
 

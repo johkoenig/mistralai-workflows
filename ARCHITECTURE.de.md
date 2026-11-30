@@ -17,7 +17,7 @@ Orchestrator in `workflows/`, der sie als Child-Workflows aufruft.
 |---|---|---|
 | pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split, Benennung ueber den Scanner-Eingang | manuell |
 | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
-| pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Input oder Steuerdatei) | manuell oder Child von pdf-scanner-processor |
+| pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
 | pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage); `keep_original: true` parkt das Original unter .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
 | pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.5) |
 
@@ -59,15 +59,10 @@ deterministischen Ausfuehrungs-IDs.
 - pdf-ocr verarbeitet nur PDFs (Schreibweise egal), keine Bilder, und pro
   Lauf maximal 200 Dateien (der Rest wird gemeldet).
 
-## Steuerung von pdf-alternating-merge
+## pdf-alternating-merge-Input
 
-Es gibt zwei gleichwertige Wege:
-
-- Variante A (direkt): die Paare werden als "pairs"-Liste im Start-Input
-  uebergeben (front/back/title je Eintrag). Ergebnisse und Fehler erscheinen im
-  Lauf-Ergebnis; es wird keine Datei gegengelesen oder zurueckgeschrieben.
-- Variante B (Steuerdatei): JSON-Datei in Nextcloud, z. B.
-  /<Scanner-Eingang>/steuerdatei.json, gestartet mit dem Pfad zur Datei:
+Die Paare werden als "pairs"-Liste im Start-Input uebergeben
+(front/back/title je Eintrag):
 
     {
       "pairs": [
@@ -83,13 +78,11 @@ Regeln:
 
 - front/back: absolute Nextcloud-Pfade, beide PDFs, gleiche Seitenzahl.
 - title: optional. Ohne Titel benennt das LLM aus dem kombinierten OCR-Text;
-  ist das Ergebnis unsicher, wird der Eintrag mit Fehler markiert und der
+  ist das Ergebnis unsicher, wird der Eintrag mit Fehler gemeldet und der
   Titel muss nachgetragen werden.
-- Nach der Bearbeitung schreibt der Workflow je Eintrag zurueck:
-  "status": "done" mit "result" (to/archive/pages) oder "status": "error"
-  mit "error"-Meldung. Erneute Laeufe verarbeiten nur Eintraege ohne Status.
-- apply_changes=false (Dry-Run): plant Ziele, schreibt nichts, auch keinen
-  Status.
+- Ergebnisse und Fehler erscheinen im Lauf-Ergebnis; in keine Datei wird
+  etwas zurueckgeschrieben.
+- apply_changes=false (Dry-Run): plant Ziele, schreibt nichts.
 
 ## Planung von pdf-split
 

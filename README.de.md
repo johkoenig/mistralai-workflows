@@ -19,7 +19,7 @@ Ein Repository, ein Managed Deployment in deinem Mistral-Workspace, fünf Workfl
 | Workflow | Was er tut |
 |---|---|
 | `pdf-ocr` | OCR für eine einzelne PDF oder einen ganzen Ordner (optional rekursiv) |
-| `pdf-alternating-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten alternierend) per JSON-Steuerdatei oder direktem `pairs`-Start-Input |
+| `pdf-alternating-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten alternierend) per `pairs`-Start-Input |
 | `pdf-split` | Teilt eine PDF an angegebenen Seitenzahlen oder per LLM geplanten Trennstellen (Rückfrage bei Unsicherheit) |
 | `pdf-vision` | Vision-OCR-Fallback für schwache OCR-Ergebnisse (Sidecar `.txt` + PDF-Metadaten-Flag; Textebene unangetastet) |
 
@@ -35,7 +35,7 @@ Alle fünf werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `
 |---|---|---|
 | `folder_path` | Scanner-Eingangsordner (`pdf-scanner-processor`) | Wert des Secrets `SCAN_INBOX_FOLDER` |
 | `target_path` | PDF-Datei oder Ordner (`pdf-ocr`, `pdf-split`) | erforderlich |
-| `pairs` / `control_file` | Duplex-Paare für `pdf-alternating-merge`: Inline-Liste oder Pfad einer JSON-Steuerdatei | eines von beiden erforderlich |
+| `pairs` | Duplex-Paare für `pdf-alternating-merge`: Inline-Liste (front/back/title je Eintrag) | erforderlich |
 | `split_at` | Explizite Trennstellen für `pdf-split`: Seitenzahlen (1-basiert), nach denen geschnitten wird | LLM-geplante Trennstellen |
 | `merge_front_back` | Orchestrator: Vorder-/Rückseiten-Paare erkennen und mischen | `true` |
 | `split_parts` | Orchestrator: Split-Step vor der Benennung auf jede Einheit anwenden | `true` |
@@ -45,7 +45,7 @@ Alle fünf werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `
 | `model` | LLM für Benennung, Planung und den Vorder-/Rückseiten-Check | `mistral-small-latest` |
 | `connector` | Datei-Connector aus `FILE_CONNECTOR_NAMES`, den dieser Aufruf ansprechen soll | Default-Connector |
 
-- `apply_changes: false` ist immer ein **Dry-Run**: alles wird gelesen, OCRed und geplant, das Ergebnis zeigt, was passieren würde — geschrieben wird nichts, auch keine Status-Rückmeldungen in Steuerdateien.
+- `apply_changes: false` ist immer ein **Dry-Run**: alles wird gelesen, OCRed und geplant, das Ergebnis zeigt, was passieren würde — geschrieben wird nichts.
 
 ## Konventionen
 

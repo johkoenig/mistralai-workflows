@@ -1,4 +1,4 @@
-"""Tests for the pdf-alternating-merge workflow: control-file logic and a full run with faked activities."""
+"""Tests for the pdf-alternating-merge workflow: pairs input and full runs with faked activities."""
 
 import json
 from datetime import timedelta
@@ -11,18 +11,7 @@ from worker.workflows.steps.pdf_alternating_merge import (
     PdfAlternatingMergeInput,
     PdfAlternatingMergeWorkflow,
     entry_error,
-    pending_indices,
 )
-
-
-def test_pending_indices_skips_processed():
-    pairs = [
-        {"front": "a.pdf", "back": "b.pdf"},
-        {"front": "c.pdf", "back": "d.pdf", "status": "done"},
-        {"front": "e.pdf", "back": "f.pdf", "status": "error", "error": "x"},
-    ]
-    assert pending_indices(pairs) == [0]
-    assert pending_indices([]) == []
 
 
 def test_entry_error_validates_paths():
@@ -39,21 +28,7 @@ def _write_calls(record_path, entry):
         handle.write(json.dumps(entry) + "\n")
 
 
-def _make_fakes(record_path, naming, folder_names, loaded):
-    @workflows.activity(name="merge-load-control-file")
-    async def fake_load(control_file: str, connector: str = "") -> dict[str, Any]:
-        _write_calls(record_path, {"activity": "load"})
-        return loaded
-
-    @workflows.activity(name="merge-save-control-file")
-    async def fake_save(
-        control_file: str, data: dict[str, Any], connector: str = ""
-    ) -> dict[str, Any]:
-        _write_calls(record_path, {"activity": "save"})
-        loaded.clear()
-        loaded.update(data)
-        return {}
-
+def _make_fakes(record_path, naming, folder_names):
     @workflows.activity(name="merge-list-folder-names")
     async def fake_list(folder_path: str, connector: str = "") -> list[str]:
         return list(folder_names)
@@ -104,150 +79,12 @@ def _make_fakes(record_path, naming, folder_names, loaded):
         }
 
     return [
-        fake_load,
-        fake_save,
         fake_list,
         fake_read,
         fake_name,
         fake_rules,
         fake_apply,
     ]
-
-
-async def test_workflow_merges_pair_and_writes_status(
-    temporal_env, tmp_path, monkeypatch
-):
-    record_path = str(tmp_path / "calls.jsonl")
-    monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
-    loaded = {
-        "pairs": [
-            {
-                "front": "SCANNER_INBOX/2026-11-28 A Vorderseite.pdf",
-                "back": "SCANNER_INBOX/2026-11-28 A Rueckseite.pdf",
-            }
-        ]
-    }
-    naming = {
-        "date": "2026-11-28",
-        "title": "Rechnung Beispielwerke",
-        "confidence": 0.9,
-    }
-    fakes = _make_fakes(record_path, naming, ["AGENTS.md"], loaded)
-    async with create_test_worker(
-        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
-    ):
-        raw = await temporal_env.client.execute_workflow(
-            PdfAlternatingMergeWorkflow.run,
-            PdfAlternatingMergeInput(
-                control_file="SCANNER_INBOX/steuerdatei.json",
-                apply_changes=True,
-                keep_original=True,
-            ),
-            id="test-merge-apply",
-            task_queue="test-task-queue",
-            execution_timeout=timedelta(seconds=60),
-        )
-        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
-
-    assert result["processed"] == 1
-    assert result["actions"][0]["action"] == "merged"
-    assert (
-        result["actions"][0]["to"]
-        == "SCANNER_INBOX/2026-11-28 Rechnung Beispielwerke.pdf"
-    )
-    assert loaded["pairs"][0]["status"] == "done"
-    assert loaded["pairs"][0]["result"]["archive"].startswith(
-        "SCANNER_INBOX/.originals/pdf-alternating-merge/"
-    )
-    calls = [
-        json.loads(line)
-        for line in Path(record_path).read_text(encoding="utf-8").splitlines()
-    ]
-    assert any(c["activity"] == "apply" for c in calls)
-    assert any(c["activity"] == "save" for c in calls)
-
-
-async def test_workflow_skips_processed_and_marks_errors(
-    temporal_env, tmp_path, monkeypatch
-):
-    record_path = str(tmp_path / "calls.jsonl")
-    monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
-    loaded = {
-        "pairs": [
-            {"front": "SCANNER_INBOX/x.pdf", "back": "", "status": None},
-            {
-                "front": "SCANNER_INBOX/2026-11-28 A Vorderseite.pdf",
-                "back": "SCANNER_INBOX/2026-11-28 A Rueckseite.pdf",
-                "title": "2026-11-28 Rechnung A",
-                "status": "done",
-            },
-            {
-                "front": "SCANNER_INBOX/2026-11-29 B Vorderseite.pdf",
-                "back": "SCANNER_INBOX/2026-11-29 B Rueckseite.pdf",
-            },
-        ]
-    }
-    naming = {"date": "2026-11-29", "title": "Rechnung B", "confidence": 0.9}
-    fakes = _make_fakes(record_path, naming, [], loaded)
-    async with create_test_worker(
-        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
-    ):
-        raw = await temporal_env.client.execute_workflow(
-            PdfAlternatingMergeWorkflow.run,
-            PdfAlternatingMergeInput(
-                control_file="SCANNER_INBOX/steuerdatei.json",
-                apply_changes=True,
-                keep_original=True,
-            ),
-            id="test-merge-mixed",
-            task_queue="test-task-queue",
-            execution_timeout=timedelta(seconds=60),
-        )
-        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
-
-    assert result["processed"] == 2
-    by_index = {a["index"]: a for a in result["actions"]}
-    assert by_index[0]["action"] == "error"
-    assert loaded["pairs"][0]["status"] == "error"
-    assert loaded["pairs"][1]["status"] == "done"
-    assert by_index[2]["to"] == "SCANNER_INBOX/2026-11-29 Rechnung B.pdf"
-
-
-async def test_workflow_dry_run_does_not_write(temporal_env, tmp_path, monkeypatch):
-    record_path = str(tmp_path / "calls.jsonl")
-    monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
-    loaded = {
-        "pairs": [
-            {
-                "front": "SCANNER_INBOX/2026-11-28 A Vorderseite.pdf",
-                "back": "SCANNER_INBOX/2026-11-28 A Rueckseite.pdf",
-            }
-        ]
-    }
-    naming = {"date": "2026-11-28", "title": "Rechnung A", "confidence": 0.9}
-    fakes = _make_fakes(record_path, naming, [], loaded)
-    async with create_test_worker(
-        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
-    ):
-        raw = await temporal_env.client.execute_workflow(
-            PdfAlternatingMergeWorkflow.run,
-            PdfAlternatingMergeInput(
-                control_file="SCANNER_INBOX/steuerdatei.json", apply_changes=False
-            ),
-            id="test-merge-dry",
-            task_queue="test-task-queue",
-            execution_timeout=timedelta(seconds=60),
-        )
-        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
-
-    assert result["applied"] is False
-    assert result["actions"][0]["action"] == "planned"
-    assert "status" not in loaded["pairs"][0]
-    calls = [
-        json.loads(line)
-        for line in Path(record_path).read_text(encoding="utf-8").splitlines()
-    ]
-    assert not any(c["activity"] in ("apply", "save") for c in calls)
 
 
 async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypatch):
@@ -259,7 +96,7 @@ async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypat
         "title": "Rechnung Beispielwerke",
         "confidence": 0.9,
     }
-    fakes = _make_fakes(record_path, naming, ["AGENTS.md"], {})
+    fakes = _make_fakes(record_path, naming, ["AGENTS.md"])
     async with create_test_worker(
         temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
     ):
@@ -282,6 +119,8 @@ async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypat
 
     assert result["actions"][0]["action"] == "merged"
     assert "archive" not in result["actions"][0]
+    # result stays in the unified vocabulary: no control-file fields
+    assert set(result) == {"applied", "actions"}
     calls = [
         json.loads(line)
         for line in Path(record_path).read_text(encoding="utf-8").splitlines()
@@ -302,7 +141,7 @@ async def test_pairs_keep_original_archives_sources(
         "title": "Rechnung Beispielwerke",
         "confidence": 0.9,
     }
-    fakes = _make_fakes(record_path, naming, ["AGENTS.md"], {})
+    fakes = _make_fakes(record_path, naming, ["AGENTS.md"])
     async with create_test_worker(
         temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
     ):
@@ -337,6 +176,37 @@ async def test_pairs_keep_original_archives_sources(
     assert apply_call["archive_dir"].startswith(
         "SCANNER_INBOX/.originals/pdf-alternating-merge/"
     )
+
+
+async def test_invalid_entry_reports_error_without_writing(
+    temporal_env, tmp_path, monkeypatch
+):
+    # A pair with a missing back path is reported as error per entry; nothing
+    # is uploaded and no file is written back.
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
+    naming = {"date": "2026-11-28", "title": "Rechnung A", "confidence": 0.9}
+    fakes = _make_fakes(record_path, naming, [])
+    async with create_test_worker(
+        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
+    ):
+        raw = await temporal_env.client.execute_workflow(
+            PdfAlternatingMergeWorkflow.run,
+            PdfAlternatingMergeInput(
+                pairs=[{"front": "SCANNER_INBOX/x.pdf", "back": ""}],
+                apply_changes=True,
+            ),
+            id="test-merge-invalid-entry",
+            task_queue="test-task-queue",
+            execution_timeout=timedelta(seconds=60),
+        )
+        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+
+    assert result["applied"] is True
+    assert result["actions"][0]["action"] == "error"
+    assert "back" in result["actions"][0]["error"]
+    # the invalid entry fails before any activity: nothing was recorded
+    assert not Path(record_path).exists()
 
 
 def test_workflow_is_discovered():

@@ -7,7 +7,7 @@ Complete reference of the five workflows of the `mistralai-workflows` deployment
 All workflows:
 
 - are started manually (Studio or chat, or MCP `execute_workflow`); the steps are additionally called by `pdf-scanner-processor` as child workflows;
-- use `apply_changes` (default `true`); `false` is the dry run: everything is read, planned and checked, but nothing is written (not even status feedback into control files);
+- use `apply_changes` (default `true`); `false` is the dry run: everything is read, planned and checked, but nothing is written;
 - let the LLM choose file names — the project itself defines no name schema, it only sanitizes technically (ASCII, umlauts transliterated, max. 80 characters);
 - read the nearest naming rules from `AGENTS.md` (the folder itself or a parent folder; max. 4000 characters; if none exists: the LLM picks a suitable name itself), whenever the AI names something; those rules take precedence over the base prompt and are not part of the project;
 - never overwrite files (collisions get `_2`, `_3`, ...);
@@ -50,24 +50,17 @@ Orchestrator over a scanner inbox folder (top folder level only): OCR, front/bac
 
 ## pdf-alternating-merge
 
-Alternating merge of duplex pairs, either directly via `pairs` in the start input or via a JSON control file (format: see ARCHITECTURE.md). Per entry: check the page count, interleave front/back pages alternately (back pages in reverse order), name, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). With a control file, the workflow writes the status back per entry (`done`/`error`); repeated runs process only entries without status. The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
+Alternating merge of duplex pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check the page count, interleave front/back pages alternately (back pages in reverse order), name, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
 
-**Input (variant A, direct)**
+**Input**
 
 ```json
 {"pairs": [{"front": "/folder/Doc Front.pdf", "back": "/folder/Doc Back.pdf", "title": "2026-01-15 Invoice A"}], "apply_changes": true, "keep_original": false, "model": "mistral-small-latest", "connector": "", "naming_rules": ""}
 ```
 
-**Input (variant B, control file)**
+An explicit `title` wins; otherwise the AI names (`name-document` with the nearest AGENTS.md rules — the front page's folder or a parent folder). Uncertain naming reports the entry with an error.
 
-```json
-{"control_file": "/folder/steuerdatei.json", "apply_changes": true, "model": "mistral-small-latest"}
-```
-(`steuerdatei.json` is a German word for "control file"; the name is a convention, any filename works.)
-
-An explicit `title` wins; otherwise the AI names (`name-document` with the nearest AGENTS.md rules — the front page's folder or a parent folder). Uncertain naming marks the entry with an error.
-
-**Result**: `{source, control_file, applied, processed, actions[]}` with `action` per entry from `planned` / `merged` / `error`.
+**Result**: `{applied, actions[]}` with `action` per entry from `planned` / `merged` / `error`.
 
 ## pdf-ocr
 

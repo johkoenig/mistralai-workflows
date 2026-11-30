@@ -18,7 +18,7 @@ orchestrator in `workflows/` that calls them as child workflows.
 |---|---|---|
 | pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split, naming over the scanner inbox | manual |
 | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
-| pdf-alternating-merge | interleave duplex pairs alternately (pairs input or control file) | manual or child of pdf-scanner-processor |
+| pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
 | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
 | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.5) |
 
@@ -61,15 +61,10 @@ workflows with deterministic execution IDs.
 - pdf-ocr processes PDFs only (any case), no images, and at most 200
   files per run (the rest is reported).
 
-## Controlling pdf-alternating-merge
+## pdf-alternating-merge input
 
-There are two equivalent ways:
-
-- Variant A (direct): the pairs are passed as a "pairs" list in the start
-  input (front/back/title per entry). Results and errors appear in the run
-  result; no file is read back or written.
-- Variant B (control file): JSON file in Nextcloud, e.g.
-  /<scanner inbox>/steuerdatei.json, started with the path to the file:
+The pairs are passed as a "pairs" list in the start input (front/back/title
+per entry):
 
     {
       "pairs": [
@@ -85,13 +80,11 @@ Rules:
 
 - front/back: absolute Nextcloud paths, both PDFs, same page count.
 - title: optional. Without a title the LLM names from the combined OCR
-  text; if the result is uncertain, the entry is marked with an error and
+  text; if the result is uncertain, the entry is reported with an error and
   the title must be supplied.
-- After processing, the workflow writes back per entry:
-  "status": "done" with "result" (to/archive/pages) or "status": "error"
-  with an "error" message. Repeated runs process only entries without status.
-- apply_changes=false (dry run): plans targets, writes nothing, not even
-  a status.
+- Results and errors appear in the run result; nothing is written back to
+  any file.
+- apply_changes=false (dry run): plans targets, writes nothing.
 
 ## Planning of pdf-split
 
