@@ -26,8 +26,10 @@ class TestPureHelpers:
         assert not pdf_ocr.is_pdf_name("Brief.jpg")
         assert not pdf_ocr.is_pdf_name("Ordner")
 
-    def test_keep_original_defaults_to_true(self):
-        assert PdfOcrInput(target_path="/D/x.pdf").keep_original is True
+    def test_keep_original_defaults_to_false(self):
+        # Backup strategy (#60): steps back up only on explicit opt-in; the
+        # orchestrator is the single automatic backup in the scanner-inbox flow.
+        assert PdfOcrInput(target_path="/D/x.pdf").keep_original is False
 
     def test_split_entries_filters_and_builds_paths(self):
         entries = [
@@ -229,7 +231,6 @@ async def test_workflow_processes_folder_and_reports_originals_dir(
             "path": "/D/OhneText.pdf",
             "action": "replaced",
             "pages": 3,
-            "original": "/D/.originals/pdf-ocr/OhneText.pdf",
         },
         "/D/Fehler.pdf": {"path": "/D/Fehler.pdf", "action": "error", "error": "boom"},
     }
@@ -259,14 +260,158 @@ async def test_workflow_processes_folder_and_reports_originals_dir(
         for line in Path(record_path).read_text(encoding="utf-8").splitlines()
     ]
     processed_paths = [c["path"] for c in calls if c["activity"] == "process"]
-    assert processed_paths == ["/D/OhneText.pdf", "/D/Fehler.pdf"]
+    # folder files are processed concurrently (gather + semaphore), so the
+    # record order is scheduling-dependent - compare sorted
+    assert sorted(processed_paths) == ["/D/Fehler.pdf", "/D/OhneText.pdf"]
     ohnetext = next(
         c
         for c in calls
         if c["activity"] == "process" and c["path"] == "/D/OhneText.pdf"
     )
-    # backups are on by default
-    assert ohnetext["keep_original"] is True
+    # backups are off by default; the orchestrator passes the switch explicitly
+    assert ohnetext["keep_original"] is False
+    assert "original" not in actions["/D/OhneText.pdf"]
+
+
+async def test_workflow_keep_original_opt_in_is_forwarded(
+    temporal_env, tmp_path, monkeypatch
+):
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
+    listing = {
+        "kind": "file",
+        "files": [{"name": "X.pdf", "path": "/D/X.pdf", "size": 10}],
+        "total": 1,
+        "truncated": False,
+    }
+    fakes = _make_fakes(record_path, listing, {})
+    async with create_test_worker(temporal_env, [PdfOcrWorkflow], activities=fakes):
+        raw = await temporal_env.client.execute_workflow(
+            PdfOcrWorkflow.run,
+            PdfOcrInput(
+                target_path="/D/X.pdf",
+                force=True,
+                apply_changes=True,
+                keep_original=True,
+            ),
+            id="test-pdf-ocr-keep-original",
+            task_queue="test-task-queue",
+            execution_timeout=timedelta(seconds=60),
+        )
+        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+
+    assert result["actions"][0]["action"] == "replaced"
+    calls = [
+        json.loads(line)
+        for line in Path(record_path).read_text(encoding="utf-8").splitlines()
+    ]
+    process_call = next(c for c in calls if c["activity"] == "process")
+    assert process_call["keep_original"] is True
+
+
+async def test_resume_interrupted_keep_original_run(tmp_path, monkeypatch):
+    # keep_original=true, backup exists, target missing: an interrupted run is
+    # resumed - the upload happens without a new files_move (backup strategy #60).
+    input_pdf = tmp_path / "scan.pdf"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.cell(text="Existing text layer")
+    pdf.output(input_pdf)
+
+    async def fake_nc_call(_nc, tool, arguments):
+        if tool == "files_checkout":
+            # checkout yields a download URL (initial load) and an upload URL
+            # (replace-in-place of the target)
+            return {
+                "download_url": "https://example.invalid/scan.pdf",
+                "upload_url": "https://example.invalid/upload",
+            }
+        if tool == "files_upload":
+            return {"upload_url": "https://example.invalid/upload"}
+        return {}
+
+    monkeypatch.setattr(pdf_ocr, "nc_call", fake_nc_call)
+
+    async def fake_download(_http_get, _url, local, **_kwargs):
+        copyfile(input_pdf, local)
+
+    async def fake_ocr(input_path, output_path, **_kwargs):
+        copyfile(input_path, output_path)
+        return {"ok": True}
+
+    monkeypatch.setattr(pdf_ocr, "run_with_heartbeat", fake_download)
+    monkeypatch.setattr(pdf_ocr, "run_ocrmypdf", fake_ocr)
+    nc = _FakeNC(
+        {
+            "/D/.originals/pdf-ocr": [{"name": "scan.pdf"}],
+            "/D": [],  # target file missing -> resume
+        }
+    )
+    entry = {"name": input_pdf.name, "path": "/D/scan.pdf"}
+    result = await pdf_ocr._process_file_inner(
+        entry,
+        force=True,
+        keep_original=True,
+        apply_changes=True,
+        languages="eng",
+        nc=nc,
+    )
+    assert result["action"] == "replaced"
+    assert result["original"] == "/D/.originals/pdf-ocr/scan.pdf"
+    assert not [c for c in nc.calls if c[0] == "files_move"], (
+        "resume must not move again"
+    )
+
+
+async def test_no_resume_check_without_keep_original(tmp_path, monkeypatch):
+    # Default (keep_original=false): an existing stale backup is ignored, the
+    # file is replaced in place and no .originals entry is created.
+    input_pdf = tmp_path / "scan.pdf"
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.cell(text="Existing text layer")
+    pdf.output(input_pdf)
+
+    async def fake_nc_call(_nc, tool, arguments):
+        if tool == "files_checkout":
+            # checkout yields a download URL (initial load) and an upload URL
+            # (replace-in-place of the target)
+            return {
+                "download_url": "https://example.invalid/scan.pdf",
+                "upload_url": "https://example.invalid/upload",
+            }
+        if tool == "files_upload":
+            return {"upload_url": "https://example.invalid/upload"}
+        return {}
+
+    monkeypatch.setattr(pdf_ocr, "nc_call", fake_nc_call)
+
+    async def fake_download(_http_get, _url, local, **_kwargs):
+        copyfile(input_pdf, local)
+
+    async def fake_ocr(input_path, output_path, **_kwargs):
+        copyfile(input_path, output_path)
+        return {"ok": True}
+
+    monkeypatch.setattr(pdf_ocr, "run_with_heartbeat", fake_download)
+    monkeypatch.setattr(pdf_ocr, "run_ocrmypdf", fake_ocr)
+    nc = _FakeNC({"/D/.originals/pdf-ocr": [{"name": "scan.pdf"}]})
+    entry = {"name": input_pdf.name, "path": "/D/scan.pdf"}
+    result = await pdf_ocr._process_file_inner(
+        entry,
+        force=True,
+        keep_original=False,
+        apply_changes=True,
+        languages="eng",
+        nc=nc,
+    )
+    assert result["action"] == "replaced"
+    assert "original" not in result
+    assert not [c for c in nc.calls if c[0] in ("files_move", "files_mkdir")], (
+        "default run must not touch .originals"
+    )
 
 
 async def test_workflow_single_file_mode(temporal_env, tmp_path, monkeypatch):

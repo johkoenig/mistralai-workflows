@@ -1,7 +1,6 @@
-"""Alternating merge of duplex pairs: directly via pairs input or via a JSON control file.
+"""Alternating merge of duplex pairs via the pairs start input.
 
-Variant A (direct, no file): the pairs are given in the start input, e.g.:
-
+Example:
     {
       "pairs": [
         {"front": "/<scanner inbox>/2026-01-15 Example A Front.pdf",
@@ -14,26 +13,13 @@ Variant A (direct, no file): the pairs are given in the start input, e.g.:
 Results and errors appear in the run result; no file is read or written
 back. "title" is optional, otherwise LLM naming (in the document's language).
 
-Variant B (control file): the input is the path of a control file in
-Nextcloud, e.g. /<scanner inbox>/control-file.json:
-
-    {
-      "pairs": [
-        {
-          "front": "/<scanner inbox>/2026-01-15 Example A Front.pdf",
-          "back":  "/<scanner inbox>/2026-01-15 Example A Back.pdf",
-          "title": "2026-01-15 Invoice A"          <- optional, otherwise LLM naming
-        }
-      ]
-    }
-
-For each not-yet-processed entry (without "status"): load both PDFs,
-check the page count, interleave front pages in scan order with back pages in
-reverse order, name the target file (explicit title or LLM from the combined
-OCR text) and upload it next to the sources, back the source files up under
-.originals/pdf-alternating-merge/<target name>/, then write the status back into the control file ("done" with
-result or "error" with message; variant B only). Repeated runs (variant B)
-process only entries without status. The workflow is started directly
+For each entry: load both PDFs, check the page count, interleave front pages
+in scan order with back pages in reverse order, name the target file
+(explicit title or LLM from the combined OCR text) and upload it next to the
+sources. With keep_original=true (opt-in) the source files are additionally
+archived under .originals/pdf-alternating-merge/<target name>/; with the
+default false they simply remain in place (Nextcloud file versioning covers
+intermediate states) and are never deleted. The workflow is started directly
 (Studio or chat) or called by pdf-scanner-processor as a child workflow.
 
 Long activities (reading, merging, uploading) send activity heartbeats
@@ -45,8 +31,6 @@ with several active Nextcloud connectors the caller selects the target connector
 
 from __future__ import annotations
 
-import asyncio
-import json
 import logging
 import os
 import shutil
@@ -84,31 +68,20 @@ from worker.pdf_ops import (
 logger = logging.getLogger("worker.pdf_alternating_merge")
 
 
-def read_control_file(path: str) -> Any:
-    """Reads a control file synchronously; in activity context via to_thread."""
-    with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
-
-
-def write_control_file(path: str, data: dict[str, Any]) -> None:
-    """Writes a control file synchronously; in activity context via to_thread."""
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=2)
-
-
 MIN_TITLE_CONFIDENCE = 0.5
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
 
 class PdfAlternatingMergeInput(pydantic.BaseModel):
-    """Start input: either pairs inline (A) or the path of a control file (B)."""
+    """Start input: the pairs list directly (front/back/title per entry)."""
 
-    # Exactly one of the two variants: pairs (inline) or control_file.
-    control_file: str = ""  # variant B: path of a control file in Nextcloud
-    pairs: list[dict[str, Any]] | None = (
-        None  # variant A: pairs directly in the start input
-    )
+    pairs: list[dict[str, Any]]
     apply_changes: bool = True
+    keep_original: bool = False
+    """Opt-in backup (default false): with false the merged file is uploaded
+    next to the sources, which stay in place (never deleted, no .originals
+    copy); with true the sources are archived under
+    .originals/pdf-alternating-merge/<target name>/."""
     model: str = "mistral-small-latest"
     connector: str = ""
     naming_rules: str = ""
@@ -130,72 +103,6 @@ def entry_error(entry: Any) -> str | None:
     if not front.lower().endswith(".pdf") or not back.lower().endswith(".pdf"):
         return "front and back must be PDFs"
     return None
-
-
-def pending_indices(pairs: list[Any]) -> list[int]:
-    """Indices of entries without status (done/error count as processed)."""
-    return [
-        i
-        for i, entry in enumerate(pairs)
-        if not (isinstance(entry, dict) and entry.get("status"))
-    ]
-
-
-@workflows.activity(
-    name="merge-load-control-file",
-    start_to_close_timeout=timedelta(minutes=5),
-    retry_policy_max_attempts=2,
-)
-async def load_control_file(control_file: str, connector: str = "") -> dict[str, Any]:
-    """Loads the control file from Nextcloud and returns it as JSON."""
-    nc = file_client(connector)
-    workdir = tempfile.mkdtemp(prefix="steuer-")
-    try:
-        checkout = await nc_call(
-            nc,
-            "files_checkout",
-            {"path": control_file, "confirm": True, "confirm_shared": True},
-        )
-        local = os.path.join(workdir, "steuerdatei.json")
-        await run_with_heartbeat(
-            http_get,
-            pick_url(checkout, "download_url", "downloadUrl"),
-            local,
-            detail={"phase": "download", "datei": os.path.basename(control_file)},
-        )
-        return await asyncio.to_thread(read_control_file, local)
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
-
-
-@workflows.activity(
-    name="merge-save-control-file",
-    start_to_close_timeout=timedelta(minutes=5),
-    retry_policy_max_attempts=1,
-)
-async def save_control_file(
-    control_file: str, data: dict[str, Any], connector: str = ""
-) -> dict[str, Any]:
-    """Writes the updated control file back to Nextcloud."""
-    nc = file_client(connector)
-    workdir = tempfile.mkdtemp(prefix="steuer-out-")
-    try:
-        local = os.path.join(workdir, "steuerdatei.json")
-        await asyncio.to_thread(write_control_file, local, data)
-        replacement = await nc_call(
-            nc,
-            "files_checkout",
-            {"path": control_file, "confirm": True, "confirm_shared": True},
-        )
-        await run_with_heartbeat(
-            http_put,
-            pick_url(replacement, "upload_url", "uploadUrl"),
-            local,
-            detail={"phase": "upload", "datei": os.path.basename(control_file)},
-        )
-        return {"control_file": control_file}
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
 
 
 @workflows.activity(
@@ -278,9 +185,10 @@ async def apply_pair(
     back_path: str,
     target_path: str,
     archive_dir: str,
+    keep_original: bool = False,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Merges a pair, uploads the target and archives the sources."""
+    """Merges a pair and uploads the target; archives the sources only with keep_original."""
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="mergepair-")
     try:
@@ -321,32 +229,33 @@ async def apply_pair(
             detail={"phase": "upload", "file": os.path.basename(target_path)},
         )
 
-        # Create the backup folder (including .originals/pdf-alternating-merge)
-        # idempotently; an already existing folder is fine.
-        await ensure_folder(nc, archive_dir)
-        await nc_call(
-            nc,
-            "files_move",
-            {
-                "from": front_path,
-                "to": archive_dir + "/" + FRONT_FILE_NAME,
-                "confirm": True,
-                "confirm_shared": True,
-            },
-        )
-        await nc_call(
-            nc,
-            "files_move",
-            {
-                "from": back_path,
-                "to": archive_dir + "/" + BACK_FILE_NAME,
-                "confirm": True,
-                "confirm_shared": True,
-            },
-        )
+        if keep_original:
+            # Create the backup folder (including .originals/pdf-alternating-merge)
+            # idempotently; an already existing folder is fine.
+            await ensure_folder(nc, archive_dir)
+            await nc_call(
+                nc,
+                "files_move",
+                {
+                    "from": front_path,
+                    "to": archive_dir + "/" + FRONT_FILE_NAME,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
+            await nc_call(
+                nc,
+                "files_move",
+                {
+                    "from": back_path,
+                    "to": archive_dir + "/" + BACK_FILE_NAME,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
         return {
             "target": target_path,
-            "archive_dir": archive_dir,
+            "archive_dir": archive_dir if keep_original else None,
             "pages": merged_pages,
         }
     finally:
@@ -357,24 +266,20 @@ async def apply_pair(
     name="pdf-alternating-merge",
     workflow_display_name="Alternating merge PDF duplex",
     workflow_description=(
-        "Interleaves front/back pairs alternately into one PDF - directly via "
-        "pairs start input or via a JSON control file in Nextcloud."
+        "Interleaves front/back pairs alternately into one PDF via the pairs "
+        "start input. keep_original (default false) leaves the sources in "
+        "place; true archives them under .originals/pdf-alternating-merge/."
     ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
 )
 @uses_connectors(*file_connectors.values())
 class PdfAlternatingMergeWorkflow:
-    """Merge duplex pairs: pairs inline or via control file (module docstring)."""
+    """Merge duplex pairs from the pairs start input (module docstring)."""
 
     @workflows.workflow.entrypoint
     async def run(self, input: PdfAlternatingMergeInput) -> dict[str, Any]:
-        """Processes all pairs without status and writes the control file back (variant B)."""
-        if input.pairs is None and not input.control_file:
-            return {
-                "applied": input.apply_changes,
-                "error": "provide either 'pairs' in the start input or 'control_file'",
-            }
+        """Merges all pairs of the start input; results and errors in the run result."""
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
             return {
@@ -384,21 +289,9 @@ class PdfAlternatingMergeWorkflow:
                     f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
                 ),
             }
-        if input.pairs is not None:
-            data = {"pairs": input.pairs}
-        else:
-            data = await load_control_file(input.control_file, connector)
-        pairs = data.get("pairs")
-        if not isinstance(pairs, list):
-            return {
-                "control_file": input.control_file,
-                "applied": input.apply_changes,
-                "error": 'control file without a "pairs" list',
-            }
 
         results: list[dict[str, Any]] = []
-        for index in pending_indices(pairs):
-            entry = pairs[index]
+        for index, entry in enumerate(input.pairs):
             front = entry.get("front") if isinstance(entry, dict) else None
             back = entry.get("back") if isinstance(entry, dict) else None
             try:
@@ -407,7 +300,9 @@ class PdfAlternatingMergeWorkflow:
                     raise ValueError(error)
                 front_str = cast("str", front)
                 back_str = cast("str", back)
-                folder = os.path.dirname(front_str)
+                # str ops only: the workflow sandbox restricts os.path
+                # (Nextcloud paths always use "/")
+                folder = front_str.rsplit("/", 1)[0] if "/" in front_str else ""
                 existing = set(await list_folder_names(folder, connector))
                 infos = await read_pair_texts(front_str, back_str, connector)
 
@@ -428,12 +323,12 @@ class PdfAlternatingMergeWorkflow:
                         or not naming["title"]
                     ):
                         raise ValueError(
-                            "naming insecure; please provide 'title' (pairs entry or control file)"
+                            "naming insecure; please provide 'title' in the pairs entry"
                         )
                 else:
                     raise ValueError(
                         "no text layer; please run pdf-ocr first "
-                        "or provide 'title' (pairs entry or control file)"
+                        "or provide 'title' in the pairs entry"
                     )
 
                 target_name = unique_filename(
@@ -457,32 +352,30 @@ class PdfAlternatingMergeWorkflow:
                     originals_dir(folder, "pdf-alternating-merge")
                     + "/"
                     + target_name[: -len(".pdf")]
+                    if input.keep_original
+                    else ""
                 )
                 merged = await apply_pair(
-                    front_str, back_str, target_path, archive_dir, connector
+                    front_str,
+                    back_str,
+                    target_path,
+                    archive_dir,
+                    input.keep_original,
+                    connector,
                 )
-                entry["status"] = "done"
-                entry["result"] = {
+                merged_entry: dict[str, Any] = {
+                    "index": index,
+                    "front": front,
+                    "back": back,
+                    "action": "merged",
                     "to": merged["target"],
-                    "archive": merged["archive_dir"],
                     "pages": merged["pages"],
                 }
-                results.append(
-                    {
-                        "index": index,
-                        "front": front,
-                        "back": back,
-                        "action": "merged",
-                        "to": merged["target"],
-                        "archive": merged["archive_dir"],
-                        "pages": merged["pages"],
-                    }
-                )
+                if merged["archive_dir"]:
+                    merged_entry["archive"] = merged["archive_dir"]
+                results.append(merged_entry)
             except Exception as exc:
                 message = str(exc) or exc.__class__.__name__
-                if isinstance(entry, dict):
-                    entry["status"] = "error"
-                    entry["error"] = message
                 results.append(
                     {
                         "index": index,
@@ -493,13 +386,7 @@ class PdfAlternatingMergeWorkflow:
                     }
                 )
 
-        if input.apply_changes and results and input.control_file:
-            await save_control_file(input.control_file, data, connector)
-
         return {
-            "source": input.control_file or "pairs",
-            "control_file": input.control_file,
             "applied": input.apply_changes,
-            "processed": len(results),
             "actions": results,
         }

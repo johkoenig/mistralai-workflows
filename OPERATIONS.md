@@ -47,7 +47,7 @@ Release tagging itself is defined in AGENTS.md (annotated tag `vX.Y.Z` on the me
 
 - **Dry run first**: always check new or changed workflows with `apply_changes: false` against a real document first.
 - **Manual starts only**: no schedule, no webhook; rationale in ARCHITECTURE.md. Heavy processing only after a completed scan job.
-- **Originals are kept**: every workflow secures originals by default under `<folder>/.originals/<workflow>/` (alternating merge: `<target name>/` subfolder; split, OCR and pdf-scanner-processor: the file itself). Clean up by hand once the results are verified; the workflows never delete.
+- **Backup strategy** (rules: see ARCHITECTURE.md "Backup strategy"): the orchestrator parks every raw scan under `.originals/pdf-scanner-processor/` - the only automatic backup in the scanner-inbox flow. Step workflows back up only on explicit opt-in (`keep_original: true`, default `false`; alternating merge then uses a `<target name>/` subfolder, the other steps park the file directly); intermediate states are covered by Nextcloud file versioning. Clean up `.originals` by hand once the results are verified; the workflows never delete.
 
 ## Naming rules (AGENTS.md)
 

@@ -9,7 +9,9 @@ run the fakes. The fakes derive everything from their (serialized) input, since
 module-level monkeypatching is not visible inside the workflow sandbox.
 """
 
+import inspect
 import json
+import re
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -60,6 +62,7 @@ class FakeOcrStep:
             "kind": "folder",
             "applied": input.apply_changes,
             "languages": input.languages,
+            "keep_original": input.keep_original,
             "actions": actions,
         }
 
@@ -86,6 +89,7 @@ class FakeMergeStep:
         return {
             "source": "pairs",
             "applied": input.apply_changes,
+            "keep_original": input.keep_original,
             "processed": len(actions),
             "actions": actions,
         }
@@ -108,6 +112,7 @@ class FakeSplitStep:
             "target": input.target_path,
             "applied": input.apply_changes and bool(split_at),
             "action": "split" if input.apply_changes else "planned",
+            "keep_original": input.keep_original,
             "parts": parts,
             "naming_rules_seen": input.naming_rules,
         }
@@ -680,3 +685,53 @@ async def test_vision_fallback_disabled_skips_step(temporal_env, tmp_path):
     assert "vision" not in by_step
     # without vision override the SINGLE marker names the file as usual
     assert by_step["name"][0]["action"] == "renamed"
+
+
+async def test_orchestrator_passes_keep_original_false_to_all_children(
+    temporal_env, tmp_path
+):
+    # Backup strategy (#60): the orchestrator itself parks the raw scans under
+    # .originals/pdf-scanner-processor/ (step 1), so every child call carries
+    # keep_original=false explicitly - no child backs up again.
+    scans = [
+        _file("Scan.pdf", -1, size=1000, page_count=2, text=PAIR_FRONT),
+        _file("Scan0007.pdf", 7, size=1100, page_count=2, text=PAIR_BACK),
+        _file("Scan0009.pdf", 9, size=900, page_count=2, text=SPLITTABLE),
+    ]
+    result, calls = await _run_processor(
+        temporal_env, tmp_path, scans, NAMING, FRONT_BACK_YES
+    )
+    by_step = _by_step(result)
+    # raw-scan backup is the orchestrator's own and stays automatic
+    backups = [c for c in calls if c["activity"] == "backup"]
+    assert len(backups) == 3
+    assert all(
+        c["backup"].startswith("SCANNER_INBOX/.originals/pdf-scanner-processor/")
+        for c in backups
+    )
+    # every child call received keep_original=false
+    assert by_step["ocr"][0]["result"]["keep_original"] is False
+    assert by_step["merge"][0]["keep_original"] is False
+    split_child = next(s for s in by_step["split"] if s["action"] == "split")
+    assert split_child["result"]["keep_original"] is False
+
+
+def test_orchestrator_child_inputs_pass_keep_original_explicitly():
+    # Source-level guard: no child call may rely on the step defaults - each
+    # PdfOcrInput/PdfAlternatingMergeInput/PdfSplitInput construction in the
+    # orchestrator passes keep_original= explicitly.
+    src = inspect.getsource(pdf_scanner_processor.PdfScannerProcessorWorkflow.run)
+    for ctor in ("PdfOcrInput(", "PdfAlternatingMergeInput(", "PdfSplitInput("):
+        assert src.count(ctor) >= 1, ctor
+        for match in re.finditer(re.escape(ctor), src):
+            start = match.end()
+            depth = 1
+            i = start
+            while depth > 0:
+                if src[i] == "(":
+                    depth += 1
+                elif src[i] == ")":
+                    depth -= 1
+                i += 1
+            call = src[match.start() : i]
+            assert "keep_original=" in call, f"{ctor} without explicit keep_original"

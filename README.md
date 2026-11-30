@@ -19,7 +19,7 @@ One repository, one managed deployment in your Mistral workspace, five workflows
 | Workflow | What it does |
 |---|---|
 | `pdf-ocr` | OCR for a single PDF or a whole folder (optionally recursive) |
-| `pdf-alternating-merge` | Merges duplex pairs (front/back pages interleaved) via a JSON control file or a direct `pairs` start input |
+| `pdf-alternating-merge` | Merges duplex pairs (front/back pages interleaved) via the `pairs` start input |
 | `pdf-split` | Splits a PDF at given page numbers or LLM-planned split points (asks back when unsure) |
 | `pdf-vision` | Vision OCR fallback for weak OCR results (sidecar `.txt` + PDF metadata flag; text layer untouched) |
 
@@ -35,7 +35,7 @@ All five are started **manually** (Studio, chat, or MCP `execute_workflow`) — 
 |---|---|---|
 | `folder_path` | Scanner inbox folder (`pdf-scanner-processor`) | value of the `SCAN_INBOX_FOLDER` secret |
 | `target_path` | PDF file or folder (`pdf-ocr`, `pdf-split`) | required |
-| `pairs` / `control_file` | Duplex pairs for `pdf-alternating-merge`: inline list or path of a JSON control file | one of the two is required |
+| `pairs` | Duplex pairs for `pdf-alternating-merge`: inline list (front/back/title per entry) | required |
 | `split_at` | Explicit split points for `pdf-split`: page numbers (1-based) after which the PDF is cut | LLM-planned split points |
 | `merge_front_back` | Orchestrator: detect and merge front/back pairs | `true` |
 | `split_parts` | Orchestrator: run the split step on every unit before naming | `true` |
@@ -45,7 +45,7 @@ All five are started **manually** (Studio, chat, or MCP `execute_workflow`) — 
 | `model` | LLM for naming, planning and the front/back check | `mistral-small-latest` |
 | `connector` | File connector from `FILE_CONNECTOR_NAMES` that this call should target | default connector |
 
-- `apply_changes: false` is always a **dry run**: everything is read, OCRed and planned, the result shows what would happen — nothing is written, not even status feedback into control files.
+- `apply_changes: false` is always a **dry run**: everything is read, OCRed and planned, the result shows what would happen — nothing is written.
 
 ## Conventions
 
@@ -53,7 +53,7 @@ Built into the project (code and base prompt):
 
 - The project itself defines **no file name schema** — names are chosen by the LLM. The project only sanitizes names technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites files (collisions get `_2`, `_3`, ...). Merged front/back pairs first get the intermediate name `ScanMerged<N>.pdf` (N = larger scan number of the pair) and are renamed to the final name afterwards.
 - The LLM names and asks in the language of the document.
-- **Originals are always backed up** under `<folder>/.originals/<workflow>/` — on by default in all five workflows (merge uses a subfolder per target; the others park the file directly). The workflows never delete anything; clean up `.originals/` by hand once you have verified the results.
+- **Backup strategy**: the orchestrator parks every raw scan under `.originals/pdf-scanner-processor/` — the only automatic backup. Step workflows back up only on explicit opt-in (`keep_original: true`, default `false`; merge then uses a subfolder per target, the others park the file directly), because Nextcloud file versioning already covers intermediate states. The workflows never delete anything; clean up `.originals/` by hand once you have verified the results.
 - OCR, download and upload activities send heartbeats: a crashed worker is detected within ~2 minutes and the activity is retried automatically.
 
 Naming conventions come from your `AGENTS.md` — **not part of this repository**:
