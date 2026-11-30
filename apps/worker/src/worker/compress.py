@@ -51,7 +51,9 @@ COMPRESS_PROFILES: dict[str, dict[str, Any]] = {
     },
     "web": {
         "jpegq": "60",
-        "mono_filter": "/DCTEncode",
+        # DCTEncode is only valid for color/gray images; mono (text) stays
+        # CCITT in every profile - lossless and small for scans anyway
+        "mono_filter": "/CCITTFaxEncode",
         "color_conversion": "RGB",
     },
 }
@@ -120,7 +122,7 @@ async def run_gs(
     try:
         proc = await asyncio.create_subprocess_exec(
             *command,
-            stdout=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
     except FileNotFoundError:
@@ -130,6 +132,7 @@ async def run_gs(
             "error": "ghostscript is not installed in the worker image",
         }
     stderr_task = asyncio.create_task(cast("asyncio.StreamReader", proc.stderr).read())
+    stdout_task = asyncio.create_task(cast("asyncio.StreamReader", proc.stdout).read())
     while True:
         try:
             await asyncio.wait_for(proc.wait(), HEARTBEAT_INTERVAL_S)
@@ -147,7 +150,9 @@ async def run_gs(
             activity_heartbeat(
                 {"phase": "compress", "file": name, "elapsed_s": int(elapsed)}
             )
-    detail = " ".join((await stderr_task or b"").decode("utf-8", "replace").split())
+    stderr_text = (await stderr_task or b"").decode("utf-8", "replace")
+    stdout_text = (await stdout_task or b"").decode("utf-8", "replace")
+    detail = " ".join((stderr_text + " " + stdout_text).split())
     duration = time.monotonic() - started
     ok = proc.returncode == 0 and os.path.exists(out_path)
     if ok:
