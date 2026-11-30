@@ -1,0 +1,55 @@
+name: CodeQL
+
+# Semantic, taint-tracking static analysis for Python - complements (not
+# replaces) semgrep and ruff/mypy in ci.yml. Runs on every PR and every push to
+# main; results land in the repository's Security tab (code scanning) and the
+# "Analyze (python)" check is required in the main ruleset, so unresolved PR
+# alerts block the merge.
+#
+# Actions are pinned to full commit SHAs with the release version in a comment
+# (same hardening as ci.yml); Dependabot's github-actions ecosystem keeps the
+# pins current.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+# Minimal permissions: read the code, and only this job writes security events.
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          paths: |
+            apps/worker/src
+            packages/py/cli/src
+            packages/py/env/src
+            packages/py/utils/src
+
+      # Python is interpreted: no build step, analyze the sources directly.
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"

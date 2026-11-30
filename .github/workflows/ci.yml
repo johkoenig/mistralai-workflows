@@ -19,6 +19,7 @@ concurrency:
 permissions:
   contents: read
   pull-requests: write
+  security-events: read # for the CodeQL alert gate below
 
 jobs:
   quality:
@@ -131,6 +132,17 @@ jobs:
         id: utils_tests
         run: bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q 2>&1 | tee .ci-reports/utils-tests.log; test ${PIPESTATUS[0]} -eq 0
 
+      - name: CodeQL alerts on the PR head (gate)
+        # codeql.yml uploads the analysis to the Security tab; this step fails the
+        # required CI check on open high/critical alerts of the newest analysis.
+        # Without an analysis for the head yet (fork PR, run pending) it passes -
+        # then the codeql.yml check itself is the gate once required in the ruleset.
+        id: codeql_alerts
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}" 2>&1 | tee .ci-reports/codeql-alerts.log; test ${PIPESTATUS[0]} -eq 0
+
       - name: Tool versions for the report
         run: |
           {
@@ -158,6 +170,7 @@ jobs:
           WORKER_TESTS: ${{ steps.worker_tests.outcome }}
           CLI_TESTS: ${{ steps.cli_tests.outcome }}
           UTILS_TESTS: ${{ steps.utils_tests.outcome }}
+          CODEQL_ALERTS: ${{ steps.codeql_alerts.outcome }}
         run: python3 .github/scripts/quality_report.py
 
       - name: Publish the quality report as the job summary on main
@@ -177,4 +190,5 @@ jobs:
           WORKER_TESTS: ${{ steps.worker_tests.outcome }}
           CLI_TESTS: ${{ steps.cli_tests.outcome }}
           UTILS_TESTS: ${{ steps.utils_tests.outcome }}
+          CODEQL_ALERTS: ${{ steps.codeql_alerts.outcome }}
         run: python3 .github/scripts/quality_report.py
