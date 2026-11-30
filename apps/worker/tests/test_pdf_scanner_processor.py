@@ -28,6 +28,7 @@ from worker.workflows.pdf_scanner_processor import (
     list_scan_files,
 )
 from worker.workflows.steps.pdf_alternating_merge import PdfAlternatingMergeInput
+from worker.workflows.steps.pdf_compress import PdfCompressInput
 from worker.workflows.steps.pdf_ocr import PdfOcrInput
 from worker.workflows.steps.pdf_split import PdfSplitInput
 from worker.workflows.steps.pdf_vision import PdfVisionInput
@@ -115,6 +116,21 @@ class FakeSplitStep:
             "keep_original": input.keep_original,
             "parts": parts,
             "naming_rules_seen": input.naming_rules,
+        }
+
+
+@workflows.workflow.define(name="pdf-compress")
+class FakeCompressStep:
+    @workflows.workflow.entrypoint
+    async def run(self, input: PdfCompressInput) -> dict[str, Any]:
+        return {
+            "target": input.target_path,
+            "kind": "folder",
+            "applied": input.apply_changes,
+            "keep_original": input.keep_original,
+            "profile": input.profile,
+            "pdfa": input.pdfa,
+            "actions": [],
         }
 
 
@@ -380,6 +396,7 @@ async def _run_processor(
             FakeMergeStep,
             FakeSplitStep,
             FakeVisionStep,
+            FakeCompressStep,
         ],
         activities=fakes,
     ):
@@ -604,7 +621,7 @@ async def test_no_scans_reports_note(temporal_env, tmp_path):
     assert result["actions"] == []
 
 
-def test_all_six_workflows_are_discovered():
+def test_all_seven_workflows_are_discovered():
     classes = workflows.discover_all_workflows_in_package("worker.workflows")
     names = {workflows.get_workflow_definition(c).name for c in classes}
     assert names == {
@@ -613,6 +630,7 @@ def test_all_six_workflows_are_discovered():
         "pdf-alternating-merge",
         "pdf-vision",
         "pdf-merge",
+        "pdf-compress",
         "pdf-scanner-processor",
     }
 
@@ -624,11 +642,18 @@ def test_step_registry_points_at_the_step_workflows():
     )
     assert pdf_scanner_processor.STEPS["split"].__name__ == "PdfSplitWorkflow"
     assert pdf_scanner_processor.STEPS["vision"].__name__ == "PdfVisionWorkflow"
+    assert pdf_scanner_processor.STEPS["compress"].__name__ == "PdfCompressWorkflow"
     names = {
         workflows.get_workflow_definition(cls).name
         for cls in pdf_scanner_processor.STEPS.values()
     }
-    assert names == {"pdf-ocr", "pdf-alternating-merge", "pdf-split", "pdf-vision"}
+    assert names == {
+        "pdf-ocr",
+        "pdf-alternating-merge",
+        "pdf-split",
+        "pdf-vision",
+        "pdf-compress",
+    }
 
 
 async def test_orchestrator_passes_ocr_languages_and_naming_rules_to_children(
@@ -712,6 +737,7 @@ async def test_orchestrator_passes_keep_original_false_to_all_children(
     )
     # every child call received keep_original=false
     assert by_step["ocr"][0]["result"]["keep_original"] is False
+    assert by_step["compress"][0]["result"]["keep_original"] is False
     assert by_step["merge"][0]["keep_original"] is False
     split_child = next(s for s in by_step["split"] if s["action"] == "split")
     assert split_child["result"]["keep_original"] is False
@@ -722,7 +748,12 @@ def test_orchestrator_child_inputs_pass_keep_original_explicitly():
     # PdfOcrInput/PdfAlternatingMergeInput/PdfSplitInput construction in the
     # orchestrator passes keep_original= explicitly.
     src = inspect.getsource(pdf_scanner_processor.PdfScannerProcessorWorkflow.run)
-    for ctor in ("PdfOcrInput(", "PdfAlternatingMergeInput(", "PdfSplitInput("):
+    for ctor in (
+        "PdfOcrInput(",
+        "PdfAlternatingMergeInput(",
+        "PdfSplitInput(",
+        "PdfCompressInput(",
+    ):
         assert src.count(ctor) >= 1, ctor
         for match in re.finditer(re.escape(ctor), src):
             start = match.end()
@@ -736,3 +767,31 @@ def test_orchestrator_child_inputs_pass_keep_original_explicitly():
                 i += 1
             call = src[match.start() : i]
             assert "keep_original=" in call, f"{ctor} without explicit keep_original"
+
+
+async def test_compress_step_runs_after_ocr_before_vision(temporal_env, tmp_path):
+    # #59: step 2.5 compresses the folder right after OCR (step 2) and before
+    # the vision fallback (step 2.6), with keep_original=false passed
+    # explicitly; compress=false skips the step entirely.
+    scans = [
+        _file(
+            "Scan0001.pdf", 1, size=1000, page_count=2, text=SINGLE, low_confidence=True
+        )
+    ]
+    result, _ = await _run_processor(
+        temporal_env, tmp_path, scans, NAMING, FRONT_BACK_NO
+    )
+    by_step = _by_step(result)
+    assert "compress" in by_step
+    assert by_step["compress"][0]["result"]["target"] == "SCANNER_INBOX"
+    assert by_step["compress"][0]["result"]["keep_original"] is False
+    steps_in_order = [a["step"] for a in result["actions"]]
+    assert steps_in_order.index("ocr") < steps_in_order.index("compress")
+    assert steps_in_order.index("compress") < steps_in_order.index("vision")
+
+    result2, _ = await _run_processor(
+        temporal_env, tmp_path, scans, NAMING, FRONT_BACK_NO, compress=False
+    )
+    assert "compress" not in _by_step(result2)
+    # vision fallback still runs when compress is off
+    assert "vision" in _by_step(result2)

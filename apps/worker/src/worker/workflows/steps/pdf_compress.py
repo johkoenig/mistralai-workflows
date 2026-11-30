@@ -1,0 +1,367 @@
+"""Compression of scanned PDFs with Ghostscript (pdf-compress).
+
+target_path is either a single PDF file (extension .pdf, case insensitive)
+or a folder; with recursive=true also all subfolders. In folder mode the
+.originals folder is never descended into, so backups are never reprocessed.
+At most MAX_FILES_PER_RUN files are processed per run (the rest is reported).
+
+Per file the embedded images are recompressed with Ghostscript pdfwrite:
+downsampling, JPEG quality and PNG quantization. Hard floor: no image is
+ever downsampled below 300 dpi by any profile (owner decision 2026-11-30) -
+Tesseract works at ~300 dpi, so every compressed PDF stays fully OCR- and
+vision-capable. Profiles (archive default, web) differ only in quality above
+that floor. The OCR text layer and the /VisionOcrPass metadata flag survive
+(the flag is re-applied after gs, which may drop the /Info dict).
+
+pdfa=true additionally converts to PDF/A-3 (separate flag, not a profile).
+A failed conversion leaves the original untouched and is reported as error.
+
+min_savings (default 0.2): the file is only replaced when the result is at
+least 20% smaller; otherwise action "skipped" with both sizes.
+
+keep_original (default false): the compressed file replaces the original in
+place and the pre-compression state is covered by Nextcloud file versioning.
+With keep_original=true the original is first moved to
+<folder>/.originals/pdf-compress/<name> (opt-in, per the backup strategy in
+ARCHITECTURE.md).
+
+apply_changes=false (dry run) compresses fully and reports the plan
+(action "planned" with sizes), but writes nothing back.
+
+The workflow is started directly (Studio or chat) or called by
+pdf-scanner-processor as a child workflow.
+
+connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
+with several active Nextcloud connectors the caller selects the target connector.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import shutil
+import tempfile
+from datetime import timedelta
+from typing import Any
+
+import pydantic
+from mistralai import workflows
+from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
+
+from worker.compress import (
+    DEFAULT_PROFILE,
+    build_gs_command,
+    read_vision_flag,
+    reapply_vision_flag,
+    run_gs,
+    should_replace,
+)
+from worker.ocr import read_text_info, run_with_heartbeat
+from worker.pdf_ops import (
+    DEFAULT_FILE_CONNECTOR,
+    FILE_CONNECTOR_NAMES,
+    MAX_CONCURRENT_COMPRESS,
+    ensure_folder,
+    file_client,
+    file_connectors,
+    http_get,
+    http_put,
+    list_names,
+    nc_call,
+    originals_dir,
+    pick_url,
+    unique_filename,
+)
+from worker.workflows.steps.pdf_ocr import MAX_FILES_PER_RUN, list_targets
+
+logger = logging.getLogger("worker.pdf_compress")
+
+HEARTBEAT_TIMEOUT = timedelta(seconds=120)
+
+
+class PdfCompressInput(pydantic.BaseModel):
+    """Start input: target, profile, pdfa, savings threshold, keep_original."""
+
+    target_path: str
+    recursive: bool = False
+    profile: str = pydantic.Field(
+        default=DEFAULT_PROFILE,
+        description=(
+            'Compression profile: "archive" (default, high quality) or "web" '
+            "(smaller). Both enforce the 300 dpi downsampling floor - profiles "
+            "differ only above it."
+        ),
+    )
+    pdfa: bool = pydantic.Field(
+        default=False,
+        description=(
+            "Additionally convert to PDF/A-3 (separate flag, not a profile); a "
+            "failed conversion leaves the original untouched and is reported "
+            "as error."
+        ),
+    )
+    min_savings: float = pydantic.Field(
+        default=0.2,
+        description=(
+            "Replace only when the result is at least this fraction smaller "
+            "(default 0.2 = 20%); otherwise the file is reported as skipped "
+            "with both sizes."
+        ),
+    )
+    keep_original: bool = pydantic.Field(
+        default=False,
+        description=(
+            "Opt-in backup (default false): with true the original is moved to "
+            "<folder>/.originals/pdf-compress/<name> before replacement; with "
+            "false the compressed file replaces the original in place "
+            "(Nextcloud file versioning keeps the pre-compression state)."
+        ),
+    )
+    apply_changes: bool = True
+    connector: str = ""
+
+
+async def _compress_file_inner(
+    entry: dict[str, Any],
+    profile: str,
+    pdfa: bool,
+    min_savings: float,
+    keep_original: bool,
+    apply_changes: bool,
+    nc: Any,
+) -> dict[str, Any]:
+    """Downloads a PDF, compresses it with gs and writes it back (or plans)."""
+    workdir = tempfile.mkdtemp(prefix="pdfcompress-")
+    try:
+        checkout = await nc_call(
+            nc,
+            "files_checkout",
+            {"path": entry["path"], "confirm": True, "confirm_shared": True},
+        )
+        local = os.path.join(workdir, entry["name"])
+        await run_with_heartbeat(
+            http_get,
+            pick_url(checkout, "download_url", "downloadUrl"),
+            local,
+            detail={"phase": "download", "file": entry["name"]},
+        )
+
+        info = read_text_info(local)
+        vision_flag = read_vision_flag(local)
+        size_before = os.path.getsize(local)
+        report: dict[str, Any] = {
+            "path": entry["path"],
+            "pages": info["page_count"],
+            "has_text": info["has_text"],
+            "size_before": size_before,
+            "profile": profile,
+            "pdfa": pdfa,
+        }
+
+        out_path = os.path.join(workdir, "compressed.pdf")
+        run = await run_gs(
+            build_gs_command(profile, local, out_path, pdfa),
+            out_path,
+            base=entry["name"],
+        )
+        if not run["ok"]:
+            # failed run (incl. PDF/A): the original is untouched, nothing uploaded
+            report["action"] = "error"
+            report["error"] = run["error"]
+            return report
+        if vision_flag is not None:
+            # gs may drop the /Info dict - re-apply the vision flag
+            flagged = os.path.join(workdir, "flagged.pdf")
+            if reapply_vision_flag(local, out_path, flagged):
+                out_path = flagged
+        size_after = os.path.getsize(out_path)
+        report["size_after"] = size_after
+        report["saved_pct"] = (
+            round(100.0 * (size_before - size_after) / size_before, 1)
+            if size_before
+            else 0.0
+        )
+
+        if not should_replace(size_before, size_after, min_savings):
+            report["action"] = "skipped"
+            report["reason"] = (
+                f"savings {report['saved_pct']}% below min_savings {min_savings}"
+            )
+            return report
+        if not apply_changes:
+            report["action"] = "planned"
+            report["keep_original"] = keep_original
+            return report
+
+        if keep_original:
+            parent = entry["path"].rsplit("/", 1)[0] if "/" in entry["path"] else ""
+            originals_root = originals_dir(parent, "pdf-compress")
+            orig_path = f"{originals_root}/{unique_filename(entry['name'], await list_names(nc, originals_root))}"
+            await ensure_folder(nc, originals_root)
+            await nc_call(
+                nc,
+                "files_move",
+                {
+                    "from": entry["path"],
+                    "to": orig_path,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
+            upload = await nc_call(
+                nc,
+                "files_upload",
+                {
+                    "path": entry["path"],
+                    "size": size_after,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
+            await run_with_heartbeat(
+                http_put,
+                pick_url(upload, "upload_url", "uploadUrl"),
+                out_path,
+                detail={"phase": "upload", "file": entry["name"]},
+            )
+            report["action"] = "replaced"
+            report["original"] = orig_path
+            return report
+
+        replacement = await nc_call(
+            nc,
+            "files_checkout",
+            {"path": entry["path"], "confirm": True, "confirm_shared": True},
+        )
+        await run_with_heartbeat(
+            http_put,
+            pick_url(replacement, "upload_url", "uploadUrl"),
+            out_path,
+            detail={"phase": "upload", "file": entry["name"]},
+        )
+        report["action"] = "replaced"
+        return report
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+@workflows.activity(
+    name="compress-process-file",
+    start_to_close_timeout=timedelta(minutes=45),
+    heartbeat_timeout=HEARTBEAT_TIMEOUT,
+    retry_policy_max_attempts=2,
+)
+async def process_file(
+    entry: dict[str, Any],
+    profile: str,
+    pdfa: bool,
+    min_savings: float,
+    keep_original: bool,
+    apply_changes: bool,
+    connector: str = "",
+) -> dict[str, Any]:
+    """Processes one PDF file completely; log wrapper around _compress_file_inner."""
+    nc = file_client(connector)
+    logger.info(
+        "compressing %s (profile=%s pdfa=%s keep_original=%s apply=%s)",
+        entry["path"],
+        profile,
+        pdfa,
+        keep_original,
+        apply_changes,
+    )
+    report = await _compress_file_inner(
+        entry, profile, pdfa, min_savings, keep_original, apply_changes, nc
+    )
+    logger.info(
+        "%s -> %s (%s)",
+        entry["path"],
+        report.get("action"),
+        report.get("reason") or report.get("error") or "ok",
+    )
+    return report
+
+
+@workflows.workflow.define(
+    name="pdf-compress",
+    workflow_display_name="Compress PDF scans",
+    workflow_description=(
+        "Compresses scanned PDFs (single file or folder) with Ghostscript: "
+        "downsampling never below 300 dpi (OCR-safe floor), JPEG quality per "
+        "profile (archive/web), optional PDF/A-3, replace only above "
+        "min_savings. keep_original (default false) replaces in place; true "
+        "secures the original under .originals/pdf-compress/. Dry run via "
+        "apply_changes=false."
+    ),
+    on_behalf_of=True,
+    execution_timeout=timedelta(hours=3),
+)
+@uses_connectors(*file_connectors.values())
+class PdfCompressWorkflow:
+    """Compression of one file or a folder (flow: module docstring)."""
+
+    @workflows.workflow.entrypoint
+    async def run(self, input: PdfCompressInput) -> dict[str, Any]:
+        """Collects the targets and compresses them with bounded parallelism."""
+        connector = input.connector or DEFAULT_FILE_CONNECTOR
+        if connector not in file_connectors:
+            return {
+                "target": input.target_path,
+                "kind": "error",
+                "applied": False,
+                "actions": [],
+                "error": (
+                    f"unknown connector {input.connector!r}; available "
+                    f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                ),
+            }
+        if input.profile not in ("archive", "web"):
+            return {
+                "target": input.target_path,
+                "kind": "error",
+                "applied": False,
+                "actions": [],
+                "error": f"unknown profile {input.profile!r}; available: archive, web",
+            }
+        listing = await list_targets(input.target_path, input.recursive, connector)
+        result: dict[str, Any] = {
+            "target": input.target_path,
+            "kind": listing["kind"],
+            "applied": input.apply_changes,
+            "actions": [],
+        }
+        if listing.get("truncated"):
+            result["note"] = (
+                f"{listing['total']} PDFs found, limit is {MAX_FILES_PER_RUN} "
+                "per run; the rest was not processed (please start more "
+                "targeted or process locally)"
+            )
+        files = listing["files"]
+        if not files:
+            result["note"] = "no PDFs found"
+            return result
+
+        semaphore = asyncio.Semaphore(MAX_CONCURRENT_COMPRESS)
+
+        async def handle(file: dict[str, Any]) -> dict[str, Any]:
+            async with semaphore:
+                try:
+                    return await process_file(
+                        file,
+                        input.profile,
+                        input.pdfa,
+                        input.min_savings,
+                        input.keep_original,
+                        input.apply_changes,
+                        connector,
+                    )
+                except Exception as exc:
+                    return {
+                        "path": file["path"],
+                        "action": "error",
+                        "error": str(exc) or exc.__class__.__name__,
+                    }
+
+        result["actions"] = list(await asyncio.gather(*(handle(f) for f in files)))
+        return result

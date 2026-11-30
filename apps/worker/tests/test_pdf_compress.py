@@ -1,0 +1,271 @@
+"""Tests for the pdf-compress workflow: full runs with faked activities."""
+
+import json
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from mistralai import workflows
+from mistralai.workflows.testing import create_test_worker
+from worker.workflows.steps.pdf_compress import PdfCompressInput, PdfCompressWorkflow
+
+
+def _write_calls(record_path, entry):
+    with open(record_path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry) + "\n")
+
+
+def _read_calls(record_path):
+    record = Path(record_path)
+    if not record.exists():
+        return []
+    return [
+        json.loads(line) for line in record.read_text(encoding="utf-8").splitlines()
+    ]
+
+
+def _make_fakes(record_path, listing, processed):
+    @workflows.activity(name="ocr-list-targets")
+    async def fake_list(
+        target_path: str, recursive: bool, connector: str = ""
+    ) -> dict[str, Any]:
+        _write_calls(
+            record_path,
+            {"activity": "list", "target": target_path, "recursive": recursive},
+        )
+        return listing
+
+    @workflows.activity(name="compress-process-file")
+    async def fake_process(
+        entry: dict[str, Any],
+        profile: str,
+        pdfa: bool,
+        min_savings: float,
+        keep_original: bool,
+        apply_changes: bool,
+        connector: str = "",
+    ) -> dict[str, Any]:
+        _write_calls(
+            record_path,
+            {
+                "activity": "process",
+                "path": entry["path"],
+                "profile": profile,
+                "pdfa": pdfa,
+                "min_savings": min_savings,
+                "keep_original": keep_original,
+                "apply": apply_changes,
+            },
+        )
+        return dict(
+            processed.get(
+                entry["path"],
+                {
+                    "path": entry["path"],
+                    "action": "replaced",
+                    "pages": 3,
+                    "has_text": True,
+                    "size_before": 1000,
+                    "size_after": 400,
+                    "saved_pct": 60.0,
+                    "profile": profile,
+                    "pdfa": pdfa,
+                },
+            )
+        )
+
+    return [fake_list, fake_process]
+
+
+LISTING = {
+    "kind": "folder",
+    "files": [
+        {"name": "Scan.pdf", "path": "/D/Scan.pdf", "size": 1000},
+        {"name": "Scan0001.pdf", "path": "/D/Scan0001.pdf", "size": 1000},
+    ],
+    "total": 2,
+    "truncated": False,
+}
+
+
+async def _run(temporal_env, record_path, wf_input, processed=None):
+    fakes = _make_fakes(record_path, LISTING, processed or {})
+    async with create_test_worker(
+        temporal_env, [PdfCompressWorkflow], activities=fakes
+    ):
+        raw = await temporal_env.client.execute_workflow(
+            PdfCompressWorkflow.run,
+            wf_input,
+            id=f"test-compress-{Path(record_path).stem}",
+            task_queue="test-task-queue",
+            execution_timeout=timedelta(seconds=60),
+        )
+        return raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+
+
+async def test_default_replaces_in_place_without_backup(
+    temporal_env, tmp_path, monkeypatch
+):
+    # Backup strategy (#60): default run replaces in place, keep_original=false
+    # is forwarded to the activity, no .originals entry in the result.
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
+    result = await _run(
+        temporal_env,
+        record_path,
+        PdfCompressInput(target_path="/D", apply_changes=True),
+    )
+    assert result["kind"] == "folder"
+    assert result["applied"] is True
+    actions = {a["path"]: a for a in result["actions"]}
+    assert actions["/D/Scan.pdf"]["action"] == "replaced"
+    assert actions["/D/Scan.pdf"]["size_before"] == 1000
+    assert actions["/D/Scan.pdf"]["size_after"] == 400
+    assert "original" not in actions["/D/Scan.pdf"]
+    calls = _read_calls(record_path)
+    process_calls = [c for c in calls if c["activity"] == "process"]
+    assert len(process_calls) == 2
+    assert all(c["keep_original"] is False for c in process_calls)
+    assert all(c["profile"] == "archive" for c in process_calls)
+    assert all(c["pdfa"] is False for c in process_calls)
+    assert all(c["min_savings"] == 0.2 for c in process_calls)
+
+
+async def test_keep_original_opt_in_is_forwarded(temporal_env, tmp_path, monkeypatch):
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
+    processed = {
+        "/D/Scan.pdf": {
+            "path": "/D/Scan.pdf",
+            "action": "replaced",
+            "original": "/D/.originals/pdf-compress/Scan.pdf",
+            "size_before": 1000,
+            "size_after": 400,
+            "saved_pct": 60.0,
+        }
+    }
+    result = await _run(
+        temporal_env,
+        record_path,
+        PdfCompressInput(
+            target_path="/D", apply_changes=True, keep_original=True, profile="web"
+        ),
+        processed=processed,
+    )
+    action = next(a for a in result["actions"] if a["path"] == "/D/Scan.pdf")
+    assert action["original"] == "/D/.originals/pdf-compress/Scan.pdf"
+    calls = _read_calls(record_path)
+    call = next(
+        c for c in calls if c["activity"] == "process" and c["path"] == "/D/Scan.pdf"
+    )
+    assert call["keep_original"] is True
+    assert call["profile"] == "web"
+
+
+async def test_dry_run_plans_with_sizes(temporal_env, tmp_path, monkeypatch):
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
+    processed = {
+        "/D/Scan.pdf": {
+            "path": "/D/Scan.pdf",
+            "action": "planned",
+            "keep_original": False,
+            "size_before": 1000,
+            "size_after": 500,
+            "saved_pct": 50.0,
+        }
+    }
+    result = await _run(
+        temporal_env,
+        record_path,
+        PdfCompressInput(target_path="/D", apply_changes=False),
+        processed=processed,
+    )
+    assert result["applied"] is False
+    action = next(a for a in result["actions"] if a["path"] == "/D/Scan.pdf")
+    assert action["action"] == "planned"
+    assert action["size_after"] == 500
+
+
+async def test_savings_below_threshold_is_skipped(temporal_env, tmp_path, monkeypatch):
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
+    processed = {
+        "/D/Scan.pdf": {
+            "path": "/D/Scan.pdf",
+            "action": "skipped",
+            "reason": "savings 5.0% below min_savings 0.2",
+            "size_before": 1000,
+            "size_after": 950,
+            "saved_pct": 5.0,
+        }
+    }
+    result = await _run(
+        temporal_env,
+        record_path,
+        PdfCompressInput(target_path="/D", apply_changes=True, min_savings=0.2),
+        processed=processed,
+    )
+    action = next(a for a in result["actions"] if a["path"] == "/D/Scan.pdf")
+    assert action["action"] == "skipped"
+    assert "min_savings" in action["reason"]
+
+
+async def test_pdfa_failure_is_error_and_writes_nothing(
+    temporal_env, tmp_path, monkeypatch
+):
+    # a failed PDF/A conversion leaves the original untouched: action error,
+    # no upload (the fake records only process calls; the real activity would
+    # not upload on error - covered by test_compress.py with real gs)
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
+    processed = {
+        "/D/Scan.pdf": {
+            "path": "/D/Scan.pdf",
+            "action": "error",
+            "error": "gs exit code 1",
+            "size_before": 1000,
+        }
+    }
+    result = await _run(
+        temporal_env,
+        record_path,
+        PdfCompressInput(target_path="/D", apply_changes=True, pdfa=True),
+        processed=processed,
+    )
+    action = next(a for a in result["actions"] if a["path"] == "/D/Scan.pdf")
+    assert action["action"] == "error"
+    assert "gs" in action["error"]
+    calls = _read_calls(record_path)
+    assert all(c["pdfa"] is True for c in calls if c["activity"] == "process")
+
+
+async def test_unknown_profile_is_an_error_without_activities(
+    temporal_env, tmp_path, monkeypatch
+):
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
+    result = await _run(
+        temporal_env,
+        record_path,
+        PdfCompressInput(target_path="/D", profile="nope", apply_changes=True),
+    )
+    assert result["kind"] == "error"
+    assert "unknown profile" in result["error"]
+    assert _read_calls(record_path) == []
+
+
+def test_workflow_is_discovered():
+    classes = workflows.discover_all_workflows_in_package("worker.workflows")
+    names = [workflows.get_workflow_definition(c).name for c in classes]
+    assert "pdf-compress" in names
+
+
+def test_input_schema_documents_defaults():
+    schema = PdfCompressInput.model_json_schema()["properties"]
+    assert schema["keep_original"]["default"] is False
+    assert schema["pdfa"]["default"] is False
+    assert schema["min_savings"]["default"] == 0.2
+    assert schema["profile"]["default"] == "archive"
+    assert "300 dpi" in (schema["profile"].get("description") or "")
+    assert "versioning" in (schema["keep_original"].get("description") or "")

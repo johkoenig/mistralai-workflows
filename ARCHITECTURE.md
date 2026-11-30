@@ -21,7 +21,8 @@ orchestrator in `workflows/` that calls them as child workflows.
 | pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
 | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
 | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
-| pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.5) |
+| pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
+| pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
 
 ## Trigger philosophy
 
@@ -160,6 +161,6 @@ pdf-split has two AI steps, both individually switchable:
 2. **Step workflows back up only on explicit opt-in.** All step workflows default to `keep_original: false`: they replace or merge in place, and intermediate states are covered by Nextcloud file versioning. `keep_original: true` parks the original under `.originals/<workflow>/` as before.
 3. **Explicitly started steps are expert calls.** Outside the orchestrator, steps run only when deliberately started (Studio, chat, MCP), so the caller decides whether they want a backup; the default is no.
 4. **`.originals` is never scanned, reprocessed or compressed.**
-5. **pdf-vision keeps no backup routine by design:** it never replaces the PDF (sidecar txt + metadata flag only), so there is nothing to secure.
+5. **pdf-vision and pdf-merge keep no backup routine by design:** pdf-vision never replaces the PDF (sidecar txt + metadata flag only), and pdf-merge treats its inputs as read-only (it creates a new file) — so there is nothing to secure in either.
 
 When backups are made, secured originals are stored uniformly under `<folder>/.originals/<workflow>/`. pdf-split parks the original directly under `.originals/pdf-split/<name>` (no per-file subfolder — a split has exactly one source file; repeated runs create counter suffixes instead of overwriting); pdf-alternating-merge backs the pair sources up under `.originals/pdf-alternating-merge/<target name>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr moves the original to `.originals/pdf-ocr/<name>`; pdf-scanner-processor parks a copy of each raw scan under `.originals/pdf-scanner-processor/` before anything modifies it. Benefit: one place to inspect and clean up ("what may go away at some point?"). No workflow ever deletes a file.

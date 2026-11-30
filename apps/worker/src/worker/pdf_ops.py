@@ -77,6 +77,7 @@ MIN_NAMING_CONFIDENCE = 0.7
 # Configurable via environment (same pattern as SCAN_INBOX_FOLDER), e.g. 3-4 on
 # stronger hardware; the default 2 protects small instances from OOM.
 MAX_CONCURRENT_OCR = int(os.environ.get("MAX_CONCURRENT_OCR", "2"))
+MAX_CONCURRENT_COMPRESS = int(os.environ.get("MAX_CONCURRENT_COMPRESS", "2"))
 # OCR quality heuristic (roadmap F): a page counts as empty below this many
 # non-space characters; files below OCR_QUALITY_MIN_CONFIDENCE are flagged
 # low_confidence in the run report (env-configurable like MAX_CONCURRENT_OCR).

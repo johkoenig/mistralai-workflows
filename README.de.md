@@ -23,6 +23,7 @@ Ein Repository, ein Managed Deployment in deinem Mistral-Workspace, fünf Workfl
 | `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF (Quellen bleiben unangetastet) |
 | `pdf-split` | Teilt eine PDF an angegebenen Seitenzahlen oder per LLM geplanten Trennstellen (Rückfrage bei Unsicherheit) |
 | `pdf-vision` | Vision-OCR-Fallback für schwache OCR-Ergebnisse (Sidecar `.txt` + PDF-Metadaten-Flag; Textebene unangetastet) |
+| `pdf-compress` | Komprimiert gescannte PDFs (300-dpi-Grenze, Profile `archive`/`web`, optional PDF/A) |
 
 Alle fünf werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen unvollständigen Scan-Job auseinanderreißt.
 
@@ -46,6 +47,7 @@ Alle fünf werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `
 | `apply_changes` | `false` = Dry-Run: alles wird gelesen, OCRed und geplant, geschrieben wird nichts | `true` |
 | `model` | LLM für Benennung, Planung und den Vorder-/Rückseiten-Check | `mistral-small-latest` |
 | `connector` | Datei-Connector aus `FILE_CONNECTOR_NAMES`, den dieser Aufruf ansprechen soll | Default-Connector |
+| `compress` / `compress_profile` / `compress_pdfa` | Orchestrator: pdf-compress-Step ausführen (Default `true`), Profil- und PDF/A-Durchgriff | `true` / `archive` / `false` |
 
 - `apply_changes: false` ist immer ein **Dry-Run**: alles wird gelesen, OCRed und geplant, das Ergebnis zeigt, was passieren würde — geschrieben wird nichts.
 
