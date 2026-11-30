@@ -18,7 +18,7 @@ Orchestrator in `workflows/`, der sie als Child-Workflows aufruft.
 | pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split, Benennung ueber den Scanner-Eingang | manuell |
 | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
 | pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Input oder Steuerdatei) | manuell oder Child von pdf-scanner-processor |
-| pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage), Original nach .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
+| pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage); `keep_original: true` parkt das Original unter .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
 | pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.5) |
 
 ## Trigger-Philosophie
@@ -45,16 +45,17 @@ deterministischen Ausfuehrungs-IDs.
   benennt ihn im Benennungsschritt in den endgueltigen Titel um. ScanMerged*.pdf
   passt nicht auf das Scan-Namensmuster, spaetere Laeufe nehmen es also nicht
   als neuen Scan auf.
-- Quelldateien gescannter Duplex-Paare werden vom Merge-Step unter
-  .originals/pdf-alternating-merge/<Zielname>/ gesichert und heissen dort
-  FrontPages.pdf und BackPages_reversed.pdf.
+- Mit keep_original=true sichert der Merge-Step die Quelldateien eines Paares
+  unter .originals/pdf-alternating-merge/<Zielname>/ (als FrontPages.pdf /
+  BackPages_reversed.pdf); standardmaessig (keep_original=false) bleiben die
+  Quellen liegen - siehe Backup-Strategie weiter unten.
 - Unsichere Benennungen (confidence < 0.7 im Orchestrator) bleiben unveraendert
   liegen; der Merge-Step verlangt dann einen expliziten Titel.
 - Gescannt wird der Scanner-Eingang (Start-Parameter folder_path; Default aus der Umgebungsvariable SCAN_INBOX_FOLDER, im Deployment als Workspace-Secret gebunden), nie Unterordner.
-- pdf-ocr verschiebt das Original mit keep_original (Standard true) vor dem
+- pdf-ocr verschiebt das Original mit keep_original=true (Opt-in, Standard false) vor dem
   Ersetzen nach .originals/pdf-ocr/<Name>. Im Ordner-Modus wird .originals nie
   betreten, Backups werden also nie erneut verarbeitet; existiert ein Backup bereits, bleibt die Datei mit
-  Fehlermeldung liegen.
+  Fehlermeldung liegen, und ein Backup ohne Zieldatei setzt einen unterbrochenen Lauf fort.
 - pdf-ocr verarbeitet nur PDFs (Schreibweise egal), keine Bilder, und pro
   Lauf maximal 200 Dateien (der Rest wird gemeldet).
 
@@ -110,7 +111,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
   Eingangsordner, pdf-alternating-merge ohne expliziten title aus dem Ordner
   der Vorderseite (name_document nimmt naming_rules auf).
 - AI-benannte Teile heissen <Titel>.pdf ohne Praefix des Original-Stamms
-  (part_filename); Kontext bleibt ueber das Original in .originals/pdf-split/.
+  (part_filename); mit keep_original=true bleibt Kontext ueber das Original in .originals/pdf-split/.
 - Ungueltige Vorschlaege werden als Rueckfrage gemeldet (parse_split_plan
   validiert gegen part_ranges), nie blind angewendet. Unsicher
   (confidence < 0.7 oder needs_input) => action "clarification" mit Frage und
@@ -151,8 +152,14 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 
 - Lange Aktivitaeten (OCR, Download, Upload) senden alle 30 s einen Aktivitaets-Heartbeat (heartbeat_timeout 120 s) und haben retry_policy_max_attempts=2. Ein Worker-Neustart waehrend eines Laufs (Rollout, Crash) wird dadurch in unter zwei Minuten erkannt und die Aktivitaet neu versucht; ohne Heartbeat wuerde Temporal den Aufgabenverlust erst nach start_to_close_timeout (bis zu 45 min) bemerken und der Lauf stuende stumm still.
 - worker/ocr.py loggt Start, Ende, Dauer und Fehler jedes OCR-Laufs in die Runtime-Logs; Fortschritt ist damit sichtbar, auch in Dry-Runs.
-- keep_original-Versuche sind fortsetzbar: Existiert das Backup in .originals/pdf-ocr schon, aber die Zieldatei fehlt, wird ein frueher unterbrochener Lauf beim naechsten Start fortgesetzt, statt doppelt anzulegen.
+- keep_original=true-Versuche sind fortsetzbar: Existiert das Backup in .originals/pdf-ocr schon, aber die Zieldatei fehlt, wird ein frueher unterbrochener Lauf beim naechsten Start fortgesetzt, statt doppelt anzulegen (Resume greift nur, wenn keep_original explizit true war).
 
-## Originale-Verwahrung (.originals)
+## Backup-Strategie
 
-Gesicherte Originale landen einheitlich unter `<Ordner>/.originals/<Workflow>/`, in jedem Workflow standardmäßig an. pdf-split parkt das Original direkt unter `.originals/pdf-split/<Name>` (kein Ordner pro Datei — ein Split hat genau eine Quelldatei; wiederholte Läufe erzeugen Zähler-Suffixe statt zu überschreiben); pdf-alternating-merge sichert die Paar-Quellen unter `.originals/pdf-alternating-merge/<Zielname>/`; pdf-ocr verschiebt das Original nach `.originals/pdf-ocr/<Name>`; pdf-scanner-processor parkt vor jeder Änderung eine Kopie jedes Roh-Scans unter `.originals/pdf-scanner-processor/`. Vorteil: ein Ort zum Prüfen und Aufräumen („was darf irgendwann weg?“).
+1. **Backup-Verantwortung liegt einmal beim Orchestrator.** pdf-scanner-processor parkt jeden Roh-Scan vor allem anderen unter `.originals/pdf-scanner-processor/` (unveraendert). Das ist das einzige automatische Backup im Scanner-Eingangs-Flow; es bewahrt den unbearbeiteten Ausgangszustand jeder Eingabe.
+2. **Step-Workflows sichern nur auf explizites Opt-in.** Alle Step-Workflows haben standardmaessig `keep_original: false`: Sie ersetzen oder mischen an Ort und Stelle, und Zwischenstaende sind ueber die Nextcloud-Dateiversionierung abgedeckt. `keep_original: true` parkt das Original wie bisher unter `.originals/<Workflow>/`.
+3. **Explizit gestartete Steps sind Experten-Aufrufe.** Ausserhalb des Orchestrators laufen Steps nur bei bewusstem Start (Studio, Chat, MCP); der Aufrufer entscheidet also selbst, ob er ein Backup moechte; der Default ist nein.
+4. **`.originals` wird nie durchsucht, erneut verarbeitet oder komprimiert.**
+5. **pdf-vision hat konstruktionsbedingt kein Backup:** die PDF wird nie ersetzt (nur Sidecar-Txt + Metadaten-Flag), es gibt also nichts zu sichern.
+
+Wenn Backups angelegt werden, landen gesicherte Originale einheitlich unter `<Ordner>/.originals/<Workflow>/`. pdf-split parkt das Original direkt unter `.originals/pdf-split/<Name>` (kein Ordner pro Datei — ein Split hat genau eine Quelldatei; wiederholte Läufe erzeugen Zähler-Suffixe statt zu überschreiben); pdf-alternating-merge sichert die Paar-Quellen unter `.originals/pdf-alternating-merge/<Zielname>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr verschiebt das Original nach `.originals/pdf-ocr/<Name>`; pdf-scanner-processor parkt vor jeder Änderung eine Kopie jedes Roh-Scans unter `.originals/pdf-scanner-processor/`. Vorteil: ein Ort zum Prüfen und Aufräumen („was darf irgendwann weg?“). Kein Workflow loescht jemals eine Datei.

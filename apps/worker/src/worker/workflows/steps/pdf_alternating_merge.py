@@ -30,9 +30,12 @@ Nextcloud, e.g. /<scanner inbox>/control-file.json:
 For each not-yet-processed entry (without "status"): load both PDFs,
 check the page count, interleave front pages in scan order with back pages in
 reverse order, name the target file (explicit title or LLM from the combined
-OCR text) and upload it next to the sources, back the source files up under
-.originals/pdf-alternating-merge/<target name>/, then write the status back into the control file ("done" with
-result or "error" with message; variant B only). Repeated runs (variant B)
+OCR text) and upload it next to the sources. With keep_original=true (opt-in)
+the source files are additionally archived under
+.originals/pdf-alternating-merge/<target name>/; with the default false they
+simply remain in place (Nextcloud file versioning covers intermediate states)
+and are never deleted. Then write the status back into the control file
+("done" with result or "error" with message; variant B only). Repeated runs (variant B)
 process only entries without status. The workflow is started directly
 (Studio or chat) or called by pdf-scanner-processor as a child workflow.
 
@@ -109,6 +112,11 @@ class PdfAlternatingMergeInput(pydantic.BaseModel):
         None  # variant A: pairs directly in the start input
     )
     apply_changes: bool = True
+    keep_original: bool = False
+    """Opt-in backup (default false): with false the merged file is uploaded
+    next to the sources, which stay in place (never deleted, no .originals
+    copy); with true the sources are archived under
+    .originals/pdf-alternating-merge/<target name>/."""
     model: str = "mistral-small-latest"
     connector: str = ""
     naming_rules: str = ""
@@ -278,9 +286,10 @@ async def apply_pair(
     back_path: str,
     target_path: str,
     archive_dir: str,
+    keep_original: bool = False,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Merges a pair, uploads the target and archives the sources."""
+    """Merges a pair and uploads the target; archives the sources only with keep_original."""
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="mergepair-")
     try:
@@ -321,32 +330,33 @@ async def apply_pair(
             detail={"phase": "upload", "file": os.path.basename(target_path)},
         )
 
-        # Create the backup folder (including .originals/pdf-alternating-merge)
-        # idempotently; an already existing folder is fine.
-        await ensure_folder(nc, archive_dir)
-        await nc_call(
-            nc,
-            "files_move",
-            {
-                "from": front_path,
-                "to": archive_dir + "/" + FRONT_FILE_NAME,
-                "confirm": True,
-                "confirm_shared": True,
-            },
-        )
-        await nc_call(
-            nc,
-            "files_move",
-            {
-                "from": back_path,
-                "to": archive_dir + "/" + BACK_FILE_NAME,
-                "confirm": True,
-                "confirm_shared": True,
-            },
-        )
+        if keep_original:
+            # Create the backup folder (including .originals/pdf-alternating-merge)
+            # idempotently; an already existing folder is fine.
+            await ensure_folder(nc, archive_dir)
+            await nc_call(
+                nc,
+                "files_move",
+                {
+                    "from": front_path,
+                    "to": archive_dir + "/" + FRONT_FILE_NAME,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
+            await nc_call(
+                nc,
+                "files_move",
+                {
+                    "from": back_path,
+                    "to": archive_dir + "/" + BACK_FILE_NAME,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
         return {
             "target": target_path,
-            "archive_dir": archive_dir,
+            "archive_dir": archive_dir if keep_original else None,
             "pages": merged_pages,
         }
     finally:
@@ -358,7 +368,9 @@ async def apply_pair(
     workflow_display_name="Alternating merge PDF duplex",
     workflow_description=(
         "Interleaves front/back pairs alternately into one PDF - directly via "
-        "pairs start input or via a JSON control file in Nextcloud."
+        "pairs start input or via a JSON control file in Nextcloud. "
+        "keep_original (default false) replaces in place; true archives the "
+        "sources under .originals/pdf-alternating-merge/."
     ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
@@ -407,7 +419,9 @@ class PdfAlternatingMergeWorkflow:
                     raise ValueError(error)
                 front_str = cast("str", front)
                 back_str = cast("str", back)
-                folder = os.path.dirname(front_str)
+                # str ops only: the workflow sandbox restricts os.path
+                # (Nextcloud paths always use "/")
+                folder = front_str.rsplit("/", 1)[0] if "/" in front_str else ""
                 existing = set(await list_folder_names(folder, connector))
                 infos = await read_pair_texts(front_str, back_str, connector)
 
@@ -457,9 +471,16 @@ class PdfAlternatingMergeWorkflow:
                     originals_dir(folder, "pdf-alternating-merge")
                     + "/"
                     + target_name[: -len(".pdf")]
+                    if input.keep_original
+                    else ""
                 )
                 merged = await apply_pair(
-                    front_str, back_str, target_path, archive_dir, connector
+                    front_str,
+                    back_str,
+                    target_path,
+                    archive_dir,
+                    input.keep_original,
+                    connector,
                 )
                 entry["status"] = "done"
                 entry["result"] = {
@@ -467,17 +488,17 @@ class PdfAlternatingMergeWorkflow:
                     "archive": merged["archive_dir"],
                     "pages": merged["pages"],
                 }
-                results.append(
-                    {
-                        "index": index,
-                        "front": front,
-                        "back": back,
-                        "action": "merged",
-                        "to": merged["target"],
-                        "archive": merged["archive_dir"],
-                        "pages": merged["pages"],
-                    }
-                )
+                merged_entry: dict[str, Any] = {
+                    "index": index,
+                    "front": front,
+                    "back": back,
+                    "action": "merged",
+                    "to": merged["target"],
+                    "pages": merged["pages"],
+                }
+                if merged["archive_dir"]:
+                    merged_entry["archive"] = merged["archive_dir"]
+                results.append(merged_entry)
             except Exception as exc:
                 message = str(exc) or exc.__class__.__name__
                 if isinstance(entry, dict):

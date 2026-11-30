@@ -84,13 +84,24 @@ def _make_fakes(record_path, naming, folder_names, loaded):
         back_path: str,
         target_path: str,
         archive_dir: str,
+        keep_original: bool = False,
         connector: str = "",
     ) -> dict[str, Any]:
         _write_calls(
             record_path,
-            {"activity": "apply", "from": [front_path, back_path], "to": target_path},
+            {
+                "activity": "apply",
+                "from": [front_path, back_path],
+                "to": target_path,
+                "keep_original": keep_original,
+                "archive_dir": archive_dir,
+            },
         )
-        return {"target": target_path, "archive_dir": archive_dir, "pages": 4}
+        return {
+            "target": target_path,
+            "archive_dir": archive_dir if keep_original else None,
+            "pages": 4,
+        }
 
     return [
         fake_load,
@@ -128,7 +139,9 @@ async def test_workflow_merges_pair_and_writes_status(
         raw = await temporal_env.client.execute_workflow(
             PdfAlternatingMergeWorkflow.run,
             PdfAlternatingMergeInput(
-                control_file="SCANNER_INBOX/steuerdatei.json", apply_changes=True
+                control_file="SCANNER_INBOX/steuerdatei.json",
+                apply_changes=True,
+                keep_original=True,
             ),
             id="test-merge-apply",
             task_queue="test-task-queue",
@@ -182,7 +195,9 @@ async def test_workflow_skips_processed_and_marks_errors(
         raw = await temporal_env.client.execute_workflow(
             PdfAlternatingMergeWorkflow.run,
             PdfAlternatingMergeInput(
-                control_file="SCANNER_INBOX/steuerdatei.json", apply_changes=True
+                control_file="SCANNER_INBOX/steuerdatei.json",
+                apply_changes=True,
+                keep_original=True,
             ),
             id="test-merge-mixed",
             task_queue="test-task-queue",
@@ -233,6 +248,95 @@ async def test_workflow_dry_run_does_not_write(temporal_env, tmp_path, monkeypat
         for line in Path(record_path).read_text(encoding="utf-8").splitlines()
     ]
     assert not any(c["activity"] in ("apply", "save") for c in calls)
+
+
+async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypatch):
+    # Backup strategy (#60): default run replaces in place, no .originals entry.
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
+    naming = {
+        "date": "2026-11-28",
+        "title": "Rechnung Beispielwerke",
+        "confidence": 0.9,
+    }
+    fakes = _make_fakes(record_path, naming, ["AGENTS.md"], {})
+    async with create_test_worker(
+        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
+    ):
+        raw = await temporal_env.client.execute_workflow(
+            PdfAlternatingMergeWorkflow.run,
+            PdfAlternatingMergeInput(
+                pairs=[
+                    {
+                        "front": "SCANNER_INBOX/2026-11-28 A Vorderseite.pdf",
+                        "back": "SCANNER_INBOX/2026-11-28 A Rueckseite.pdf",
+                    }
+                ],
+                apply_changes=True,
+            ),
+            id="test-merge-pairs-default",
+            task_queue="test-task-queue",
+            execution_timeout=timedelta(seconds=60),
+        )
+        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+
+    assert result["actions"][0]["action"] == "merged"
+    assert "archive" not in result["actions"][0]
+    calls = [
+        json.loads(line)
+        for line in Path(record_path).read_text(encoding="utf-8").splitlines()
+    ]
+    apply_call = next(c for c in calls if c["activity"] == "apply")
+    assert apply_call["keep_original"] is False
+    assert apply_call["archive_dir"] == ""
+
+
+async def test_pairs_keep_original_archives_sources(
+    temporal_env, tmp_path, monkeypatch
+):
+    # Opt-in backup: keep_original=true archives the sources under .originals.
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
+    naming = {
+        "date": "2026-11-28",
+        "title": "Rechnung Beispielwerke",
+        "confidence": 0.9,
+    }
+    fakes = _make_fakes(record_path, naming, ["AGENTS.md"], {})
+    async with create_test_worker(
+        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
+    ):
+        raw = await temporal_env.client.execute_workflow(
+            PdfAlternatingMergeWorkflow.run,
+            PdfAlternatingMergeInput(
+                pairs=[
+                    {
+                        "front": "SCANNER_INBOX/2026-11-28 A Vorderseite.pdf",
+                        "back": "SCANNER_INBOX/2026-11-28 A Rueckseite.pdf",
+                    }
+                ],
+                apply_changes=True,
+                keep_original=True,
+            ),
+            id="test-merge-pairs-keep-original",
+            task_queue="test-task-queue",
+            execution_timeout=timedelta(seconds=60),
+        )
+        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+
+    assert result["actions"][0]["action"] == "merged"
+    assert result["actions"][0]["archive"].startswith(
+        "SCANNER_INBOX/.originals/pdf-alternating-merge/"
+    )
+    calls = [
+        json.loads(line)
+        for line in Path(record_path).read_text(encoding="utf-8").splitlines()
+    ]
+    apply_call = next(c for c in calls if c["activity"] == "apply")
+    assert apply_call["keep_original"] is True
+    assert apply_call["archive_dir"].startswith(
+        "SCANNER_INBOX/.originals/pdf-alternating-merge/"
+    )
 
 
 def test_workflow_is_discovered():

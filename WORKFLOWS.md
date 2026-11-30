@@ -11,7 +11,7 @@ All workflows:
 - let the LLM choose file names — the project itself defines no name schema, it only sanitizes technically (ASCII, umlauts transliterated, max. 80 characters);
 - read the nearest naming rules from `AGENTS.md` (the folder itself or a parent folder; max. 4000 characters; if none exists: the LLM picks a suitable name itself), whenever the AI names something; those rules take precedence over the base prompt and are not part of the project;
 - never overwrite files (collisions get `_2`, `_3`, ...);
-- secure originals under `<folder>/.originals/<workflow>/` before anything is modified (`pdf-alternating-merge` creates one subfolder per merge target; all other workflows park the file directly); backups are on by default in every workflow, and `.originals` is never scanned or reprocessed.
+- back up originals only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-alternating-merge` creates one subfolder per merge target; all other workflows park the file directly); the default is no backup, because intermediate states are covered by Nextcloud file versioning and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic backup (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed.
 
 ## Result and action glossary
 
@@ -44,18 +44,18 @@ Orchestrator over a scanner inbox folder (top folder level only): OCR, front/bac
 ```
 (The workspace secret `SCAN_INBOX_FOLDER` (environment variable in the deployment) applies when `folder_path` is omitted; `model` selects the LLM for the checks and naming; `merge_front_back: false` skips the pair detection/merge, `split_parts: false` skips the split step `vision_fallback: false` skips the vision fallback (step 2.5), `vision_model` overrides the `PDF_VISION_MODEL` env knob. `ocr_languages` sets the OCR languages for the pdf-ocr child (default `deu+eng`; scanner-inbox runs can use `deu` to roughly halve OCR time) — naming then runs on every unit directly.)
 
-**Flow**: find `Scan.pdf` / `ScanNNNN.pdf` → park a copy of each raw scan under `.originals/pdf-scanner-processor/` → child `pdf-ocr` on the folder (`with_pages_text=true`; its own backups under `.originals/pdf-ocr/`; the result carries per-file page count, `has_text`, text snippet, per-page texts and the `ocr_quality` flag (`low_confidence` on weak OCR), so nothing is downloaded again) → vision fallback for `low_confidence` OCR results via child `pdf-vision` (step 2.5; vision text feeds detection/split/naming only, never the PDF text layer) → detect front/back candidates (consecutive scan order, same page count, size factor 0.5-2.0, both with text) and confirm each candidate with the LLM activity `front-back-check` (accept at confidence >= 0.7; the check is name-independent, so front and back may look completely different) → child `pdf-alternating-merge` per confirmed pair with the intermediate title `ScanMerged<N>.pdf` (N = larger scan number of the pair; sources archived under `.originals/pdf-alternating-merge/<target>/`) → split planning INLINE per unit via the `plan-split` activity (BEFORE naming; content-based, parts are named from the plan) — the `pdf-split` child is spawned only when a split is actually confirmed, then with fixed `split_at` + `titles` → name every unit that was NOT split (`name-document` with the nearest AGENTS.md rules — inbox folder or a parent folder; merged pairs via the combined text; split parts are reported as `named_by_split`) → rename only when confident (>= 0.7), otherwise `left_unchanged`.
+**Flow**: find `Scan.pdf` / `ScanNNNN.pdf` → park a copy of each raw scan under `.originals/pdf-scanner-processor/` → child `pdf-ocr` on the folder with `keep_original=false` (`with_pages_text=true`; the result carries per-file page count, `has_text`, text snippet, per-page texts and the `ocr_quality` flag (`low_confidence` on weak OCR), so nothing is downloaded again) → vision fallback for `low_confidence` OCR results via child `pdf-vision` (step 2.5; vision text feeds detection/split/naming only, never the PDF text layer) → detect front/back candidates (consecutive scan order, same page count, size factor 0.5-2.0, both with text) and confirm each candidate with the LLM activity `front-back-check` (accept at confidence >= 0.7; the check is name-independent, so front and back may look completely different) → child `pdf-alternating-merge` per confirmed pair with the intermediate title `ScanMerged<N>.pdf` (N = larger scan number of the pair; child called with `keep_original=false`, so the sources stay in place) → split planning INLINE per unit via the `plan-split` activity (BEFORE naming; content-based, parts are named from the plan) — the `pdf-split` child is spawned only when a split is actually confirmed, then with fixed `split_at` + `titles` → name every unit that was NOT split (`name-document` with the nearest AGENTS.md rules — inbox folder or a parent folder; merged pairs via the combined text; split parts are reported as `named_by_split`) → rename only when confident (>= 0.7), otherwise `left_unchanged`.
 
 **Result**: `{folder, applied, actions[]}`; each action carries `step` (`backup` / `ocr` / `front-back` / `merge` / `name` / `split`) plus the step-specific fields (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
 ## pdf-alternating-merge
 
-Alternating merge of duplex pairs, either directly via `pairs` in the start input or via a JSON control file (format: see ARCHITECTURE.md). Per entry: check the page count, interleave front/back pages alternately (back pages in reverse order), name, and upload next to the sources; the source files are backed up under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). With a control file, the workflow writes the status back per entry (`done`/`error`); repeated runs process only entries without status. The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
+Alternating merge of duplex pairs, either directly via `pairs` in the start input or via a JSON control file (format: see ARCHITECTURE.md). Per entry: check the page count, interleave front/back pages alternately (back pages in reverse order), name, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). With a control file, the workflow writes the status back per entry (`done`/`error`); repeated runs process only entries without status. The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
 
 **Input (variant A, direct)**
 
 ```json
-{"pairs": [{"front": "/folder/Doc Front.pdf", "back": "/folder/Doc Back.pdf", "title": "2026-01-15 Invoice A"}], "apply_changes": true, "model": "mistral-small-latest", "connector": "", "naming_rules": ""}
+{"pairs": [{"front": "/folder/Doc Front.pdf", "back": "/folder/Doc Back.pdf", "title": "2026-01-15 Invoice A"}], "apply_changes": true, "keep_original": false, "model": "mistral-small-latest", "connector": "", "naming_rules": ""}
 ```
 
 **Input (variant B, control file)**
@@ -71,25 +71,25 @@ An explicit `title` wins; otherwise the AI names (`name-document` with the neare
 
 ## pdf-ocr
 
-Generic OCR processor for a single PDF or a folder (`recursive: true` also subfolders, but never `.originals`). PDFs without a text layer are processed with OCRmyPDF (Tesseract `deu+eng`, deskew, automatic page rotation) and replaced; PDFs with a text layer are skipped (`force: true` uses OCRmyPDF force mode to replace the existing text layer). `keep_original` (default `true`) moves the original to `.originals/pdf-ocr/<name>` before replacing it; if a backup already exists, the file is left with an error message, and a backup without a target file resumes an interrupted run. At most 200 files per run.
+Generic OCR processor for a single PDF or a folder (`recursive: true` also subfolders, but never `.originals`). PDFs without a text layer are processed with OCRmyPDF (Tesseract `deu+eng`, deskew, automatic page rotation) and replaced; PDFs with a text layer are skipped (`force: true` uses OCRmyPDF force mode to replace the existing text layer). `keep_original` (default `false`; with `true` the original is moved to `.originals/pdf-ocr/<name>` before replacing it - opt-in, because the Nextcloud file versioning already keeps the pre-OCR state). With `keep_original=true`, a backup that already exists leaves the file with an error message, and a backup without a target file resumes an interrupted run. At most 200 files per run.
 - `with_pages_text` (default `false`): every result action also carries `has_text`, a `text` snippet (max 6000 chars) and `pages_text` (per page, capped) - pipeline callers (pdf-scanner-processor) then need no second download. Off by default to keep folder-run results small. Files that were OCRed (`replaced` / `planned` with text) additionally carry `ocr_quality` (`confidence`, `low_confidence`, `metrics`) from the `assess-ocr-quality` heuristic - `low_confidence` flags weak OCR results (threshold `OCR_QUALITY_MIN_CONFIDENCE`, default `0.6`).
 
 **Input**
 
 ```json
-{"target_path": "/folder", "recursive": false, "force": false, "keep_original": true, "apply_changes": true, "languages": "deu+eng", "connector": "", "with_pages_text": false}
+{"target_path": "/folder", "recursive": false, "force": false, "keep_original": false, "apply_changes": true, "languages": "deu+eng", "connector": "", "with_pages_text": false}
 ```
 
 **Result**: `{target, kind, applied, actions[]}` with `action` per file from `planned` / `replaced` / `skipped` / `error`; `note` reports limits and empty results.
 
 ## pdf-split
 
-Splits a PDF into parts and names them; the parts stay in the folder of the original, the original is secured under `.originals/pdf-split/<name>`.
+Splits a PDF into parts and names them; the parts stay in the folder of the original. `keep_original` (default `false`): with `false` the original stays in place (never deleted, no `.originals` copy); with `true` it is secured under `.originals/pdf-split/<name>` (opt-in, because the Nextcloud file versioning already keeps the pre-split state).
 
 **Input**
 
 ```json
-{"target_path": "/folder/document.pdf", "split_at": [2, 4], "plan_splits": true, "titles": null, "name_parts": true, "model": "mistral-small-latest", "apply_changes": true, "connector": "", "naming_rules": ""}
+{"target_path": "/folder/document.pdf", "split_at": [2, 4], "plan_splits": true, "titles": null, "name_parts": true, "model": "mistral-small-latest", "apply_changes": true, "keep_original": false, "connector": "", "naming_rules": ""}
 ```
 
 - `split_at`: page numbers (1-based) AFTER which the PDF is cut — the given page stays in the previous part; always wins over planning. Example: `[2, 4]` on 8 pages yields parts 1-2, 3-4, 5-8. The same semantics are stated in the input schema (field description of `split_at`) and in the workflow description. A dry run (`apply_changes: false`) returns `action: "planned"` with the exact `pages` range of every part before anything is written.

@@ -24,8 +24,10 @@ Naming rules: before AI naming the workflow reads the nearest AGENTS.md
 additional rules that take precedence over the base prompt (max. 4000
 characters). If no AGENTS.md exists, the model picks suitable names itself.
 AI-named parts
-are called "<title>.pdf" (without the original stem prefix); the original
-is stored with its full name under .originals/pdf-split/.
+are called "<title>.pdf" (without the original stem prefix). With
+keep_original=true (opt-in) the original is stored with its full name under
+.originals/pdf-split/; with the default false it stays in place (Nextcloud
+file versioning covers the pre-split state) and is never deleted.
 
 In AI mode (no split_at) the workflow answers with
 action="clarification" (question plus proposal, nothing is written)
@@ -33,13 +35,14 @@ when the model is unsure or asks questions. action="no_split"
 reports that everything is one coherent document. Otherwise the
 proposed split points and titles are applied.
 
-The parts are created in the same folder as the original file. The original
-is moved as a backup to "<folder>/.originals/pdf-split/<name>" (directly,
-no per-file subfolder: a split has exactly one source file, so the workflow
-folder alone already groups it). ".originals" is the uniform storage
-location for originals of all workflows (one subfolder per workflow;
-pdf-alternating-merge adds one per merge target). The
-workflow never overwrites anything: existing names get counter suffixes.
+The parts are created in the same folder as the original file. With
+keep_original=true the original is moved as a backup to
+"<folder>/.originals/pdf-split/<name>" (directly, no per-file subfolder: a
+split has exactly one source file, so the workflow folder alone already
+groups it). ".originals" is the uniform storage location for originals of all
+workflows (one subfolder per workflow; pdf-alternating-merge adds one per
+merge target). The workflow never overwrites anything: existing names get
+counter suffixes, and no workflow ever deletes a file.
 
 The workflow is started directly (Studio or chat) or called by
 pdf-scanner-processor as a child workflow. Long activities send
@@ -106,6 +109,10 @@ class PdfSplitInput(pydantic.BaseModel):
     name_parts: bool = True
     model: str = "mistral-small-latest"
     apply_changes: bool = True
+    keep_original: bool = False
+    """Opt-in backup (default false): with false the parts are written next to
+    the original, which stays in place (never deleted, no .originals copy);
+    with true the original is moved to .originals/pdf-split/<name>."""
     connector: str = ""
     naming_rules: str = ""
     """Naming rules passed by a caller (e.g. the pdf-scanner-processor
@@ -214,9 +221,10 @@ async def split_file(
     split_at: list[int],
     titles: list[str] | None,
     apply_changes: bool,
+    keep_original: bool = False,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Splits the PDF at the given split points and secures the original."""
+    """Splits the PDF at the given split points; secures the original only with keep_original."""
     nc = file_client(connector)
     base_name = os.path.basename(target_path)
     stem = (
@@ -328,28 +336,35 @@ async def split_file(
                 detail={"phase": "upload", "file": os.path.basename(part["to"])},
             )
 
-        originals_root = originals_dir(parent, "pdf-split")
-        await ensure_folder(nc, originals_root)
-        arch_names = await list_names(nc, originals_root)
-        moved_to = f"{originals_root}/{unique_filename(base_name, arch_names)}"
-        await nc_call(
-            nc,
-            "files_move",
-            {
-                "from": target_path,
-                "to": moved_to,
-                "confirm": True,
-                "confirm_shared": True,
-            },
-        )
+        moved_to: str | None = None
+        if keep_original:
+            originals_root = originals_dir(parent, "pdf-split")
+            await ensure_folder(nc, originals_root)
+            arch_names = await list_names(nc, originals_root)
+            moved_to = f"{originals_root}/{unique_filename(base_name, arch_names)}"
+            await nc_call(
+                nc,
+                "files_move",
+                {
+                    "from": target_path,
+                    "to": moved_to,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
 
         logger.info(
             "split done: %s -> %d parts, original to %s",
             base_name,
             len(parts),
-            moved_to,
+            moved_to or "(kept in place)",
         )
-        return report("split", pages=page_count, parts=parts, original=moved_to)
+        return report(
+            "split",
+            pages=page_count,
+            parts=parts,
+            original=moved_to,
+        )
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
@@ -367,8 +382,8 @@ async def split_file(
         "anything is written. Naming rules come from the nearest AGENTS.md (the "
         "folder or a parent folder); without one the LLM picks suitable names. "
         "When unsure, the workflow asks back without writing. Parts stay in the "
-        "original file's folder, the original is secured under "
-        ".originals/pdf-split/."
+        "original file's folder; keep_original (default false) keeps the original "
+        "in place, true secures it under .originals/pdf-split/."
     ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
@@ -478,5 +493,10 @@ class PdfSplitWorkflow:
                 titles = naming["titles"]
 
         return await split_file(
-            input.target_path, split_at, titles, input.apply_changes, connector
+            input.target_path,
+            split_at,
+            titles,
+            input.apply_changes,
+            input.keep_original,
+            connector,
         )

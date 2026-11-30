@@ -295,6 +295,7 @@ def _make_split(record_path: str, result: dict[str, Any]):
         split_at: list[int],
         titles: list[str] | None,
         apply_changes: bool,
+        keep_original: bool = False,
         connector: str = "",
     ) -> dict[str, Any]:
         _write_calls(
@@ -305,6 +306,7 @@ def _make_split(record_path: str, result: dict[str, Any]):
                 "split_at": split_at,
                 "titles": titles,
                 "apply": apply_changes,
+                "keep_original": keep_original,
                 "connector": connector,
             },
         )
@@ -374,7 +376,9 @@ async def test_auto_mode_plans_and_splits(temporal_env, tmp_path, monkeypatch):
     raw = await _run(
         temporal_env,
         record_path,
-        PdfSplitInput(target_path="/D/Scan.pdf", apply_changes=True),
+        PdfSplitInput(
+            target_path="/D/Scan.pdf", apply_changes=True, keep_original=True
+        ),
         CONFIDENT_PLAN,
         split_result,
         rules="maximal 40 Zeichen",
@@ -388,6 +392,7 @@ async def test_auto_mode_plans_and_splits(temporal_env, tmp_path, monkeypatch):
     assert calls[2]["rules"] == "maximal 40 Zeichen"
     assert calls[3]["split_at"] == [2, 4]
     assert calls[3]["titles"] == ["Erster", "Zweiter", "Dritter"]
+    assert calls[3]["keep_original"] is True
 
 
 async def test_naming_rules_input_skips_load_and_wins(
@@ -411,6 +416,7 @@ async def test_naming_rules_input_skips_load_and_wins(
         PdfSplitInput(
             target_path="/D/Scan.pdf",
             apply_changes=True,
+            keep_original=True,
             naming_rules="VOM_ORCHESTRATOR",
         ),
         CONFIDENT_PLAN,
@@ -421,6 +427,7 @@ async def test_naming_rules_input_skips_load_and_wins(
     calls = _read_calls(record_path)
     assert [c["activity"] for c in calls] == ["load", "plan", "split"]
     assert calls[1]["rules"] == "VOM_ORCHESTRATOR"
+    assert calls[2]["keep_original"] is True
 
 
 async def test_auto_mode_clarification_blocks(temporal_env, tmp_path, monkeypatch):
@@ -592,6 +599,7 @@ async def test_manual_mode_explicit_titles_skip_rules_and_plan(
                 split_at=[3],
                 titles=["A", "B"],
                 apply_changes=True,
+                keep_original=True,
             ),
             id="test-split-manual-explicit",
             task_queue="test-task-queue",
@@ -602,6 +610,7 @@ async def test_manual_mode_explicit_titles_skip_rules_and_plan(
     calls = _read_calls(record_path)
     assert [c["activity"] for c in calls] == ["load", "split"]
     assert calls[1]["titles"] == ["A", "B"]
+    assert calls[1]["keep_original"] is True
 
 
 async def test_manual_mode_unsure_naming_falls_back(
@@ -646,6 +655,33 @@ async def test_rejects_non_pdf_target(temporal_env, tmp_path, monkeypatch):
     assert raw["action"] == "error"
     assert "PDF" in raw["error"]
     assert not Path(record_path).exists()
+
+
+async def test_default_keeps_original_in_place(temporal_env, tmp_path, monkeypatch):
+    # Backup strategy (#60): default run splits in place, no .originals entry,
+    # the split activity is called with keep_original=false.
+    record_path = str(tmp_path / "calls.jsonl")
+    monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
+    split_result = {
+        "target": "/D/Scan.pdf",
+        "applied": True,
+        "action": "split",
+        "pages": 6,
+        "parts": [],
+        "original": None,
+    }
+    raw = await _run(
+        temporal_env,
+        record_path,
+        PdfSplitInput(target_path="/D/Scan.pdf", split_at=[2], apply_changes=True),
+        {"needs_input": True},
+        split_result,
+    )
+    assert raw == split_result
+    assert raw["original"] is None
+    calls = _read_calls(record_path)
+    assert calls[-1]["activity"] == "split"
+    assert calls[-1]["keep_original"] is False
 
 
 def test_workflow_is_discovered():

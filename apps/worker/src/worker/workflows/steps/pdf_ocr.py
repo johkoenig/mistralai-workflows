@@ -9,11 +9,12 @@ Per file:
 - PDF without a text layer -> OCR (Tesseract deu+eng, deskew, page rotation,
   see worker/ocr.py); the result replaces the file in Nextcloud.
 - PDF with a text layer -> skipped; force=true forces reprocessing.
-- keep_original (default true): before the file is replaced, the original is
-  moved to <folder>/.originals/pdf-ocr/<name> and kept; with keep_original=false
-  the original is overwritten. If a backup already exists without a target
-  file, a previously interrupted run is continued; if both exist, the file
-  stays with an error message.
+- keep_original (default false): the OCR result replaces the file in place;
+  Nextcloud file versioning keeps the pre-OCR state. With keep_original=true
+  the original is instead moved to <folder>/.originals/pdf-ocr/<name> before
+  the replacement. If a backup already exists without a target file, a
+  previously interrupted keep_original=true run is continued; if both exist,
+  the file stays with an error message.
 - In folder mode the .originals folder is never descended into, so backups
   are never reprocessed.
 
@@ -78,7 +79,11 @@ class PdfOcrInput(pydantic.BaseModel):
     target_path: str
     recursive: bool = False
     force: bool = False
-    keep_original: bool = True
+    keep_original: bool = False
+    """Opt-in backup (default false): with true the original is moved to
+    <folder>/.originals/pdf-ocr/<name> before replacement; with false the OCR
+    result replaces the file in place (Nextcloud file versioning keeps the
+    pre-OCR state). Resume of interrupted runs applies only with true."""
     apply_changes: bool = True
     languages: str = OCR_LANGUAGES
     connector: str = ""
@@ -340,8 +345,9 @@ async def process_file(
     workflow_description=(
         "Generic PDF OCR processor: a single PDF or a folder "
         "(optionally with subfolders). PDFs without a text layer are processed "
-        "with Tesseract (deskew, page rotation). keep_original (default true) "
-        "secures the original under .originals/pdf-ocr/."
+        "with Tesseract (deskew, page rotation). keep_original (default false) "
+        "replaces in place (Nextcloud versioning keeps the pre-OCR state); "
+        "keep_original=true secures the original under .originals/pdf-ocr/."
     ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=3),

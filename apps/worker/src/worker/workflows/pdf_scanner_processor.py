@@ -12,10 +12,12 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
 
 1. Find new scans "Scan.pdf" / "ScanNNNN.pdf" and park a copy of each raw scan
    under <folder>/.originals/pdf-scanner-processor/ (before anything modifies it).
-2. Step pdf-ocr on the whole folder (with_pages_text=true): PDFs without a
-   text layer get OCR (Tesseract, deskew, page rotation); the result replaces
-   the file in Nextcloud (the step secures its own backup under
-   .originals/pdf-ocr/). The step returns per file page count, has_text, text
+2. Step pdf-ocr on the whole folder with keep_original=false
+   (with_pages_text=true): PDFs without a text layer get OCR (Tesseract,
+   deskew, page rotation); the result replaces the file in Nextcloud. The raw
+   scans are already backed up in step 1, so the child needs no own backup -
+   every child call passes keep_original explicitly (Backup strategy, see
+   ARCHITECTURE.md). The step returns per file page count, has_text, text
    snippets and an OCR quality flag, so step 3 needs no second download.
 2.5. Vision fallback (roadmap G): OCR results flagged low_confidence go through
    the pdf-vision step (pages rendered and read by a vision model, capped by
@@ -28,8 +30,8 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
    detection is name-independent: front and back of one duplex document can
    get completely different names (date only on page 1, invoice spillover).
 4. Step pdf-alternating-merge per confirmed pair with the intermediate title
-   "ScanMerged<N>.pdf" (N = larger scan number of the pair). The sources are
-   archived under .originals/pdf-alternating-merge/<target>/.
+   "ScanMerged<N>.pdf" (N = larger scan number of the pair), keep_original=false:
+   the sources stay in place (the raw scans are already backed up in step 1).
 5. Split planning inline via the plan_split activity per unit - BEFORE naming:
    splitting is content-based, not name-based, and the parts are named from
    the plan, so a pre-split name would be discarded anyway. The pdf-split
@@ -332,7 +334,11 @@ class PdfScannerProcessorWorkflow:
             PdfOcrInput(
                 target_path=folder,
                 recursive=False,
-                keep_original=True,
+                # The orchestrator parks every raw scan under
+                # .originals/pdf-scanner-processor/ (step 1); children must not
+                # back up again - the switch is passed explicitly on every child
+                # call, no child relies on step defaults.
+                keep_original=False,
                 apply_changes=input.apply_changes,
                 with_pages_text=True,
                 languages=input.ocr_languages,
@@ -498,22 +504,24 @@ class PdfScannerProcessorWorkflow:
                 index: int, first: dict[str, Any], second: dict[str, Any]
             ) -> dict[str, Any]:
                 title = merged_scan_name([first["order"], second["order"]])
+                merge_input = PdfAlternatingMergeInput(
+                    pairs=[
+                        {
+                            "front": first["path"],
+                            "back": second["path"],
+                            "title": title,
+                        }
+                    ],
+                    apply_changes=input.apply_changes,
+                    keep_original=False,
+                    model=input.model,
+                    connector=connector,
+                    naming_rules=rules,
+                )
                 async with semaphore:
                     handle = await workflows.workflow.execute_workflow(
                         STEPS["merge"],
-                        PdfAlternatingMergeInput(
-                            pairs=[
-                                {
-                                    "front": first["path"],
-                                    "back": second["path"],
-                                    "title": title,
-                                }
-                            ],
-                            apply_changes=input.apply_changes,
-                            model=input.model,
-                            connector=connector,
-                            naming_rules=rules,
-                        ),
+                        merge_input,
                         execution_id=f"{run_id}-merge-{index}",
                         wait=False,
                     )
@@ -527,6 +535,7 @@ class PdfScannerProcessorWorkflow:
                     "archive": entry.get("archive"),
                     "pages": entry.get("pages"),
                     "error": entry.get("error"),
+                    "keep_original": merge_input.keep_original,
                 }
 
             merge_actions = list(
@@ -613,6 +622,7 @@ class PdfScannerProcessorWorkflow:
                                 split_at=details["split_at"],
                                 titles=details.get("titles"),
                                 apply_changes=input.apply_changes,
+                                keep_original=False,
                                 model=input.model,
                                 connector=connector,
                                 naming_rules=rules,

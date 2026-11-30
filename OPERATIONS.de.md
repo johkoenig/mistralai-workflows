@@ -43,7 +43,7 @@ Erkennung nach jedem Start: der Worker registriert automatisch alle Workflow-Mod
 
 - **Dry-Run zuerst**: neue oder geänderte Workflows immer zuerst mit `apply_changes: false` gegen ein echtes Dokument prüfen.
 - **Manuelle Starts nur**: kein Zeitplan, kein Webhook; Begründung in ARCHITECTURE.md. Sperrige Verarbeitung erst nach vollständigem Scanvorgang.
-- **Originale bleiben**: jedes Workflow sichert Originale standardmäßig unter `<Ordner>/.originals/<Workflow>/` (alternierendes Mischen: Unterordner `<Zielname>/`; Split, OCR und pdf-scanner-processor: die Datei selbst). Aufzuräumen ist von Hand, wenn die Ergebnisse geprüft sind; die Workflows löschen nie.
+- **Backup-Strategie** (Regeln: siehe ARCHITECTURE.md "Backup-Strategie"): der Orchestrator parkt jeden Roh-Scan unter `.originals/pdf-scanner-processor/` - das einzige automatische Backup im Scanner-Eingangs-Flow. Step-Workflows sichern nur auf explizites Opt-in (`keep_original: true`, Standard `false`; alternierendes Mischen legt dann einen Unterordner `<Zielname>/` an, die uebrigen Steps parken die Datei direkt); Zwischenstaende sind ueber die Nextcloud-Dateiversionierung abgedeckt. `.originals` wird von Hand aufgeraeumt, sobald die Ergebnisse geprueft sind; die Workflows loeschen nie.
 
 ## Benennungsregeln (AGENTS.md)
 
