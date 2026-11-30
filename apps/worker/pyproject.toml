@@ -5,18 +5,18 @@ requires-python = ">=3.12,<3.16"
 dependencies = [
     "utils",
     "env",
-    "mistralai>=3.6.0",
+    "mistralai>=3.9.0",
     "mistralai-workflows[mistralai]>=3.20.0",
     "pydantic>=2.14.4",
     "structlog>=25.5.0",
     "ocrmypdf>=17.14.2",
     "pikepdf>=10.0",
-    "pypdf>=7.1.1",
+    "pypdf>=7.2.0",
     "pypdfium2>=4.30",
 ]
 
 [build-system]
-requires = ["uv_build>=0.13.9,<0.14.0"]
+requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]

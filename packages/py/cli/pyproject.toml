@@ -10,15 +10,15 @@ requires-python = ">=3.12,<3.16"
 # would fail the lock: uv rejects a `{ workspace = true }` source whose member is absent, so one
 # deselected capability would fail the lock outright.
 dependencies = [
-    "typer>=0.27",
+    "typer>=0.29.3",
     "utils",
     "env",
-    "mistralai>=3.6.0",
+    "mistralai>=3.9.0",
     "structlog>=25.5.0",
 ]
 
 [build-system]
-requires = ["uv_build>=0.13.9,<0.14.0"]
+requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
