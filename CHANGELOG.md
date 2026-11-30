@@ -12,6 +12,9 @@ Entries are one-liners; the pull request is linked manually in parentheses at th
 
 ### Added
 
+- New step workflow `pdf-merge`: concatenates an ordered list of PDFs into one new PDF (inputs stay read-only, collision suffix on the output, per-input page ranges in the result, dry run via `apply_changes: false`). ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
+- New step workflow `pdf-compress`: Ghostscript compression of scanned PDFs (single file or folder) with a hard 300 dpi downsampling floor, profiles `archive`/`web`, optional PDF/A-3, `min_savings` threshold, and `keep_original` (default `false`); the orchestrator runs it as step 2.5 right after OCR (`compress: false` skips it). ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
+
 ### Changed
 
 - Consistent backup strategy: `pdf-ocr` now defaults to `keep_original: false` (replace in place; Nextcloud file versioning keeps the pre-OCR state), and `pdf-alternating-merge`/`pdf-split` gain `keep_original` (default `false`, opt-in archiving under `.originals/<workflow>/`); the orchestrator passes `keep_original=false` explicitly on every child call, so the raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic backup. ([#64](https://github.com/johkoenig/mistralai-workflows/pull/64))
@@ -24,6 +27,7 @@ Entries are one-liners; the pull request is linked manually in parentheses at th
 
 ### Fixed
 
+- `pdf-ocr` in pipeline mode (`with_pages_text=true`) now also quality-assesses skipped files with an existing text layer, so a garbage text layer is flagged `low_confidence` and routed to the `pdf-vision` fallback. ([#65](https://github.com/johkoenig/mistralai-workflows/pull/65))
 - `pdf-ocr` now reprocesses PDFs with an existing text layer when `force: true` is set. ([#45](https://github.com/johkoenig/mistralai-workflows/pull/45))
 - `pdf-vision` now runs `on_behalf_of=True` like all other workflows; without it the connector resolve failed with 404 on the managed deployment. ([#42](https://github.com/johkoenig/mistralai-workflows/pull/42))
 

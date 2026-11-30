@@ -17,6 +17,10 @@ Per file:
   the file stays with an error message.
 - In folder mode the .originals folder is never descended into, so backups
   are never reprocessed.
+- In pipeline mode (with_pages_text=true) the existing text layer of skipped
+  files is also quality-assessed (ocr_quality): a garbage text layer from an
+  earlier bad OCR run is flagged low_confidence, so the vision fallback
+  (pdf-vision) can handle the file (#44).
 
 Only PDFs (case insensitive), no images. At most MAX_FILES_PER_RUN files are
 processed per run; the rest is reported and skipped (please process large
@@ -403,10 +407,15 @@ class PdfOcrWorkflow:
                         connector,
                         input.with_pages_text,
                     )
-                    if report.get("action") in ("replaced", "planned") and report.get(
-                        "has_text"
+                    if report.get("has_text") and (
+                        report.get("action") in ("replaced", "planned")
+                        or (report.get("action") == "skipped" and input.with_pages_text)
                     ):
-                        # Roadmap F: flag weak OCR results as low_confidence.
+                        # Roadmap F (#34): flag weak OCR results as
+                        # low_confidence. In pipeline mode (with_pages_text=true)
+                        # skipped files (existing text layer) are assessed as
+                        # well (#44), so the vision fallback also catches garbage
+                        # text layers from earlier OCR runs.
                         report["ocr_quality"] = await assess_ocr_quality(
                             report.get("pages_text") or [report.get("text", "")]
                         )

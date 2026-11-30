@@ -19,9 +19,18 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
    every child call passes keep_original explicitly (Backup strategy, see
    ARCHITECTURE.md). The step returns per file page count, has_text, text
    snippets and an OCR quality flag, so step 3 needs no second download.
-2.5. Vision fallback (roadmap G): OCR results flagged low_confidence go through
+2.5. Step pdf-compress on the whole folder with keep_original=false
+   (step switch compress, default true for the scanner-inbox flow): scans are
+   recompressed with Ghostscript, never downsampled below 300 dpi, replaced
+   only above min_savings. Runs BEFORE the vision fallback, so the
+   /VisionOcrPass flag written by pdf-vision is applied after compression and
+   survives; merged/split artifacts inherit the compression from their
+   sources. keep_original=false because step 1 already parked the raw scans.
+2.6. Vision fallback (roadmap G): results flagged low_confidence go through
    the pdf-vision step (pages rendered and read by a vision model, capped by
-   MAX_VISION_PAGES). The vision text then feeds detection, split planning and
+   MAX_VISION_PAGES). In pipeline mode pdf-ocr also assesses the existing text
+   layer of skipped files (#44), so garbage text layers from earlier OCR runs
+   are caught as well. The vision text then feeds detection, split planning and
    naming - it never replaces the PDF text layer.
 3. Detect front/back pairs from the OCR metadata (analyze-scan-file only as
    fallback for uncovered files): structural prefilter (consecutive scan
@@ -45,7 +54,7 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
    left unchanged. Rename only.
 
 apply_changes=false (dry run) plans everything and writes nothing.
-Step switches: merge_front_back=false skips step 4, split_parts=false skips step 5, vision_fallback=false skips step 2.5. vision_model overrides the PDF_VISION_MODEL env knob.
+Step switches: compress=false skips step 2.5, vision_fallback=false skips step 2.6, merge_front_back=false skips step 4, split_parts=false skips step 5. vision_model overrides the PDF_VISION_MODEL env knob; compress_profile/compress_pdfa are passed to the pdf-compress child.
 
 Child workflows get deterministic execution IDs ({run}-{step}-{item}), so a
 replayed run reuses the existing child executions instead of duplicating them.
@@ -65,6 +74,7 @@ import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
+from worker.compress import DEFAULT_PROFILE
 from worker.ocr import OCR_LANGUAGES, read_text_info, run_with_heartbeat
 from worker.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
@@ -96,6 +106,7 @@ from worker.workflows.steps.pdf_alternating_merge import (
     PdfAlternatingMergeInput,
     PdfAlternatingMergeWorkflow,
 )
+from worker.workflows.steps.pdf_compress import PdfCompressInput, PdfCompressWorkflow
 from worker.workflows.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
 from worker.workflows.steps.pdf_split import (
     PdfSplitInput,
@@ -125,6 +136,12 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
     split_parts: bool = True
     vision_fallback: bool = True
     vision_model: str = ""  # empty -> PDF_VISION_MODEL env knob in the pdf-vision step
+    compress: bool = True
+    """Scanner-inbox flow compresses the scans right after OCR (step 2.5):
+    raw scans are the common case there, and the 300 dpi floor keeps every
+    file OCR/vision-capable."""
+    compress_profile: str = ""  # empty -> profile default of pdf-compress (archive)
+    compress_pdfa: bool = False
     ocr_languages: str = OCR_LANGUAGES
     """OCR languages for the pdf-ocr child (Tesseract codes, default deu+eng;
     scanner-inbox runs can set deu to roughly halve OCR time)."""
@@ -137,6 +154,7 @@ STEPS: dict[str, type[Any]] = {
     "merge": PdfAlternatingMergeWorkflow,
     "split": PdfSplitWorkflow,
     "vision": PdfVisionWorkflow,
+    "compress": PdfCompressWorkflow,
 }
 
 
@@ -348,7 +366,28 @@ class PdfScannerProcessorWorkflow:
         )
         actions.append({"step": "ocr", "result": ocr_result})
 
-        # 2.5) Vision fallback (roadmap G): OCR results flagged low_confidence
+        # 2.5) Compression (default on for the scanner-inbox flow): shrink the
+        #      scans right after OCR, before the vision fallback (so the
+        #      /VisionOcrPass flag written by pdf-vision survives). The 300 dpi
+        #      floor keeps every file OCR/vision-capable. keep_original=false is
+        #      passed explicitly: step 1 already parked the raw scans.
+        if input.compress:
+            compress_result = await workflows.workflow.execute_workflow(
+                STEPS["compress"],
+                PdfCompressInput(
+                    target_path=folder,
+                    recursive=False,
+                    profile=input.compress_profile or DEFAULT_PROFILE,
+                    pdfa=input.compress_pdfa,
+                    keep_original=False,
+                    apply_changes=input.apply_changes,
+                    connector=connector,
+                ),
+                execution_id=f"{run_id}-compress",
+            )
+            actions.append({"step": "compress", "result": compress_result})
+
+        # 2.6) Vision fallback (roadmap G): OCR results flagged low_confidence
         #      go through the pdf-vision step (page-capped via MAX_VISION_PAGES);
         #      the vision text then feeds detection, split planning and naming -
         #      it never replaces the PDF text layer.

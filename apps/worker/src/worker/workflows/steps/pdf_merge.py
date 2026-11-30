@@ -1,0 +1,356 @@
+"""Ordered concatenation of several PDFs into one new PDF (pdf-merge).
+
+Example start input:
+
+    {
+      "target_paths": [
+        "/<scanner inbox>/2026-01-15 Doc Teil 1.pdf",
+        "/<scanner inbox>/2026-01-15 Doc Teil 2.pdf"
+      ],
+      "output_path": "/<scanner inbox>/2026-01-15 Doc.pdf",
+      "apply_changes": true
+    }
+
+The order of target_paths IS the page order of the result (plain
+concatenation - no interleaving, that is pdf-alternating-merge; no OCR,
+no compression). At least 2 inputs are required; merge order is semantic,
+so there is deliberately no folder scan.
+
+output_path is optional: when omitted, the result goes to the folder of the
+first input with the name "<stem of first input>-merged.pdf". An existing
+output file is never overwritten (collision suffix _2, _3, ...); a missing
+parent folder is an error, folders are never created implicitly.
+
+The inputs are read-only: pdf-merge creates a new file and never modifies,
+moves or deletes the sources (deletion is never a workflow job), so there is
+no backup question for the sources.
+
+Validation: fewer than 2 inputs, a non-PDF path, a missing/unreadable path or
+a corrupt PDF produce error entries per input and NOTHING is written - partial
+merges are never uploaded.
+
+The result carries the output path/size, the total page count and per-input
+page ranges for verification. apply_changes=false (dry run) reports the plan
+(action "planned") without writing anything.
+
+The workflow is started directly (Studio or chat). It is not called by
+pdf-scanner-processor (the duplex case is covered by pdf-alternating-merge).
+
+Long activities (reading, uploading) send activity heartbeats and are
+retried automatically on worker restart.
+
+connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
+with several active Nextcloud connectors the caller selects the target connector.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import tempfile
+from datetime import timedelta
+from typing import Any
+
+import pydantic
+from mistralai import workflows
+from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
+
+from worker.ocr import run_with_heartbeat
+from worker.pdf_ops import (
+    DEFAULT_FILE_CONNECTOR,
+    FILE_CONNECTOR_NAMES,
+    concat_pdf_files,
+    extract_texts,
+    file_client,
+    file_connectors,
+    http_get,
+    http_put,
+    listing_entries,
+    nc_call,
+    pick_url,
+    unique_filename,
+)
+from worker.workflows.steps.pdf_ocr import is_pdf_name
+
+logger = logging.getLogger("worker.pdf_merge")
+
+HEARTBEAT_TIMEOUT = timedelta(seconds=120)
+
+DEFAULT_OUTPUT_SUFFIX = "-merged"
+
+
+class PdfMergeInput(pydantic.BaseModel):
+    """Start input: ordered target_paths plus optional output_path."""
+
+    target_paths: list[str]
+    """Ordered Nextcloud PDF paths (minimum 2); the list order is the page
+    order of the result."""
+    output_path: str = ""
+    """Full path of the merged PDF. When empty, the folder of the first input
+    with the name "<stem>-merged.pdf" is used. An existing file is never
+    overwritten (collision suffix); a missing parent folder is an error."""
+    apply_changes: bool = True
+    connector: str = ""
+
+
+def validate_target_paths(target_paths: list[str]) -> list[dict[str, Any]]:
+    """Per-input validation (pure): non-empty PDF paths; None error = ok."""
+    entries: list[dict[str, Any]] = []
+    for path in target_paths:
+        error: str | None = None
+        if not isinstance(path, str) or not path.strip():
+            error = "path missing"
+        elif not is_pdf_name(path):
+            error = f"not a PDF: {path}"
+        entries.append({"path": path if isinstance(path, str) else "", "error": error})
+    return entries
+
+
+def default_output_path(target_paths: list[str]) -> str:
+    """Derived output: folder of the first input + '<stem>-merged.pdf'."""
+    first = target_paths[0]
+    folder = first.rsplit("/", 1)[0] if "/" in first else ""
+    stem = first.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    prefix = f"{folder}/" if folder else ""
+    return f"{prefix}{stem}{DEFAULT_OUTPUT_SUFFIX}.pdf"
+
+
+@workflows.activity(
+    name="merge-pdf-info",
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=HEARTBEAT_TIMEOUT,
+    retry_policy_max_attempts=2,
+)
+async def merge_pdf_info(
+    target_paths: list[str], connector: str = ""
+) -> dict[str, Any]:
+    """Downloads every input and reads its page count; per-input errors."""
+    nc = file_client(connector)
+    workdir = tempfile.mkdtemp(prefix="mergeinfo-")
+    try:
+        inputs: list[dict[str, Any]] = []
+        for path in target_paths:
+            entry: dict[str, Any] = {"path": path}
+            try:
+                checkout = await nc_call(
+                    nc,
+                    "files_checkout",
+                    {"path": path, "confirm": True, "confirm_shared": True},
+                )
+                local = os.path.join(workdir, f"{len(inputs)}-{os.path.basename(path)}")
+                await run_with_heartbeat(
+                    http_get,
+                    pick_url(checkout, "download_url", "downloadUrl"),
+                    local,
+                    detail={"phase": "download", "file": os.path.basename(path)},
+                )
+                _pages, page_count = extract_texts(local)
+                entry["pages"] = page_count
+            except Exception as exc:
+                entry["error"] = str(exc) or exc.__class__.__name__
+            inputs.append(entry)
+        return {"inputs": inputs}
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+@workflows.activity(
+    name="merge-pdf-check-folder",
+    start_to_close_timeout=timedelta(minutes=5),
+    retry_policy_max_attempts=2,
+)
+async def check_folder(folder: str, connector: str = "") -> dict[str, Any]:
+    """Whether folder exists and its first-level names (for the collision suffix)."""
+    nc = file_client(connector)
+    try:
+        listing = await nc_call(nc, "files_list", {"path": folder})
+    except Exception as exc:
+        return {
+            "exists": False,
+            "names": [],
+            "error": str(exc) or exc.__class__.__name__,
+        }
+    names = {
+        str(entry.get("name"))
+        for entry in listing_entries(listing)
+        if isinstance(entry, dict) and entry.get("name")
+    }
+    return {"exists": True, "names": sorted(names)}
+
+
+@workflows.activity(
+    name="merge-pdf-concat",
+    start_to_close_timeout=timedelta(minutes=45),
+    heartbeat_timeout=HEARTBEAT_TIMEOUT,
+    retry_policy_max_attempts=2,
+)
+async def merge_pdf_concat(
+    target_paths: list[str], output_path: str, connector: str = ""
+) -> dict[str, Any]:
+    """Downloads all inputs, concatenates them in order and uploads the result."""
+    nc = file_client(connector)
+    workdir = tempfile.mkdtemp(prefix="mergeconcat-")
+    try:
+        locals_: list[str] = []
+        for index, path in enumerate(target_paths):
+            checkout = await nc_call(
+                nc,
+                "files_checkout",
+                {"path": path, "confirm": True, "confirm_shared": True},
+            )
+            local = os.path.join(workdir, f"{index}-{os.path.basename(path)}")
+            await run_with_heartbeat(
+                http_get,
+                pick_url(checkout, "download_url", "downloadUrl"),
+                local,
+                detail={"phase": "download", "file": os.path.basename(path)},
+            )
+            locals_.append(local)
+
+        merged = os.path.join(workdir, "merged.pdf")
+        page_count, ranges = concat_pdf_files(locals_, merged)
+        size = os.path.getsize(merged)
+
+        upload = await nc_call(
+            nc,
+            "files_upload",
+            {
+                "path": output_path,
+                "size": size,
+                "confirm": True,
+                "confirm_shared": True,
+            },
+        )
+        await run_with_heartbeat(
+            http_put,
+            pick_url(upload, "upload_url", "uploadUrl"),
+            merged,
+            detail={"phase": "upload", "file": os.path.basename(output_path)},
+        )
+        return {
+            "output": output_path,
+            "size": size,
+            "pages": page_count,
+            "inputs": [
+                {"path": path, "range": list(ranges[i])}
+                for i, path in enumerate(target_paths)
+            ],
+        }
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+@workflows.workflow.define(
+    name="pdf-merge",
+    workflow_display_name="Merge PDFs (ordered)",
+    workflow_description=(
+        "Concatenates an ordered list of PDFs into one new PDF (page order = "
+        "list order). Inputs are read-only; an existing output file is never "
+        "overwritten (collision suffix). Dry run via apply_changes=false."
+    ),
+    on_behalf_of=True,
+    execution_timeout=timedelta(hours=1),
+)
+@uses_connectors(*file_connectors.values())
+class PdfMergeWorkflow:
+    """Ordered concatenation of PDFs (flow: module docstring)."""
+
+    @workflows.workflow.entrypoint
+    async def run(self, input: PdfMergeInput) -> dict[str, Any]:
+        """Validates the inputs, plans the output path and merges (all or nothing)."""
+        connector = input.connector or DEFAULT_FILE_CONNECTOR
+        if connector not in file_connectors:
+            return {
+                "applied": input.apply_changes,
+                "action": "error",
+                "error": (
+                    f"unknown connector {input.connector!r}; available "
+                    f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                ),
+                "inputs": [],
+            }
+
+        checked = validate_target_paths(input.target_paths)
+        if len(input.target_paths) < 2:
+            return {
+                "applied": input.apply_changes,
+                "action": "error",
+                "error": "at least 2 target_paths are required",
+                "inputs": checked,
+            }
+        if any(entry["error"] for entry in checked):
+            return {
+                "applied": input.apply_changes,
+                "action": "error",
+                "error": "invalid target_paths (see per-input errors); nothing written",
+                "inputs": checked,
+            }
+
+        info = await merge_pdf_info(input.target_paths, connector)
+        inputs: list[dict[str, Any]] = []
+        for entry in info["inputs"]:
+            inputs.append(
+                {
+                    "path": entry["path"],
+                    "pages": entry.get("pages"),
+                    "error": entry.get("error"),
+                }
+            )
+        if any(entry.get("error") for entry in inputs):
+            return {
+                "applied": input.apply_changes,
+                "action": "error",
+                "error": "unreadable input(s) (see per-input errors); nothing written",
+                "inputs": inputs,
+            }
+
+        # output path: explicit or derived; parent folder must exist
+        output_path = input.output_path.strip() or default_output_path(
+            input.target_paths
+        )
+        folder = output_path.rsplit("/", 1)[0] if "/" in output_path else ""
+        folder_info = await check_folder(folder, connector)
+        if not folder_info["exists"]:
+            return {
+                "applied": input.apply_changes,
+                "action": "error",
+                "error": f"parent folder does not exist: {folder or '(root)'}; "
+                "folders are never created implicitly",
+                "output": output_path,
+                "inputs": inputs,
+            }
+        name = output_path.rsplit("/", 1)[-1]
+        output_path = (
+            f"{folder}/{unique_filename(name, set(folder_info['names']))}"
+            if folder
+            else unique_filename(name, set(folder_info["names"]))
+        )
+
+        total_pages = sum(int(entry["pages"]) for entry in inputs)
+        ranges: list[tuple[int, int]] = []
+        start = 1
+        for entry in inputs:
+            count = int(entry["pages"])
+            ranges.append((start, start + count - 1))
+            entry["range"] = [start, start + count - 1]
+            start += count
+
+        if not input.apply_changes:
+            return {
+                "applied": False,
+                "action": "planned",
+                "output": output_path,
+                "pages": total_pages,
+                "inputs": inputs,
+            }
+
+        result = await merge_pdf_concat(input.target_paths, output_path, connector)
+        return {
+            "applied": True,
+            "action": "merged",
+            "output": result["output"],
+            "size": result["size"],
+            "pages": result["pages"],
+            "inputs": result["inputs"],
+        }

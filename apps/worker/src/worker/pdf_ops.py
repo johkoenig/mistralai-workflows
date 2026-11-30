@@ -77,6 +77,7 @@ MIN_NAMING_CONFIDENCE = 0.7
 # Configurable via environment (same pattern as SCAN_INBOX_FOLDER), e.g. 3-4 on
 # stronger hardware; the default 2 protects small instances from OOM.
 MAX_CONCURRENT_OCR = int(os.environ.get("MAX_CONCURRENT_OCR", "2"))
+MAX_CONCURRENT_COMPRESS = int(os.environ.get("MAX_CONCURRENT_COMPRESS", "2"))
 # OCR quality heuristic (roadmap F): a page counts as empty below this many
 # non-space characters; files below OCR_QUALITY_MIN_CONFIDENCE are flagged
 # low_confidence in the run report (env-configurable like MAX_CONCURRENT_OCR).
@@ -334,6 +335,33 @@ def merge_pdf_files(front_path: str, back_path: str, out_path: str) -> int:
     with open(out_path, "wb") as handle:
         writer.write(handle)
     return 2 * page_count
+
+
+def concat_pdf_files(
+    paths: list[str], out_path: str
+) -> tuple[int, list[tuple[int, int]]]:
+    """Concatenates PDFs in the given order (no interleaving).
+
+    Returns (total page count, per-input 1-based page ranges of the result).
+    Encrypted or unreadable inputs raise ValueError.
+    """
+    from pypdf import PdfReader, PdfWriter
+
+    writer = PdfWriter()
+    ranges: list[tuple[int, int]] = []
+    start = 1
+    for path in paths:
+        reader = PdfReader(path)
+        if reader.is_encrypted:
+            raise ValueError(f"PDF is encrypted: {path}")
+        count = len(reader.pages)
+        for page in reader.pages:
+            writer.add_page(page)
+        ranges.append((start, start + count - 1))
+        start += count
+    with open(out_path, "wb") as handle:
+        writer.write(handle)
+    return start - 1, ranges
 
 
 def originals_dir(folder: str, workflow: str) -> str:
