@@ -20,6 +20,7 @@ One repository, one managed deployment in your Mistral workspace, five workflows
 |---|---|
 | `pdf-ocr` | OCR for a single PDF or a whole folder (optionally recursive) |
 | `pdf-alternating-merge` | Merges duplex pairs (front/back pages interleaved) via the `pairs` start input |
+| `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF (sources stay untouched) |
 | `pdf-split` | Splits a PDF at given page numbers or LLM-planned split points (asks back when unsure) |
 | `pdf-vision` | Vision OCR fallback for weak OCR results (sidecar `.txt` + PDF metadata flag; text layer untouched) |
 
@@ -36,6 +37,7 @@ All five are started **manually** (Studio, chat, or MCP `execute_workflow`) — 
 | `folder_path` | Scanner inbox folder (`pdf-scanner-processor`) | value of the `SCAN_INBOX_FOLDER` secret |
 | `target_path` | PDF file or folder (`pdf-ocr`, `pdf-split`) | required |
 | `pairs` | Duplex pairs for `pdf-alternating-merge`: inline list (front/back/title per entry) | required |
+| `target_paths` / `output_path` | `pdf-merge`: ordered input PDFs (min. 2) and the merged output (optional, derived by default) | `target_paths` required |
 | `split_at` | Explicit split points for `pdf-split`: page numbers (1-based) after which the PDF is cut | LLM-planned split points |
 | `merge_front_back` | Orchestrator: detect and merge front/back pairs | `true` |
 | `split_parts` | Orchestrator: run the split step on every unit before naming | `true` |

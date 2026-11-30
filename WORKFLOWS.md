@@ -62,6 +62,18 @@ An explicit `title` wins; otherwise the AI names (`name-document` with the neare
 
 **Result**: `{applied, actions[]}` with `action` per entry from `planned` / `merged` / `error`.
 
+## pdf-merge
+
+Ordered concatenation of several PDFs into one new PDF (plain concatenation - no interleaving, that is `pdf-alternating-merge`; no OCR, no compression). The order of `target_paths` is the page order of the result; merge order is semantic, so there is deliberately no folder scan. The inputs are read-only: `pdf-merge` creates a new file and never modifies, moves or deletes the sources. `output_path` is optional (default: folder of the first input, name `<stem>-merged.pdf`); an existing output file is never overwritten (collision suffix `_2`, `_3`, ...), and a missing parent folder is an error - folders are never created implicitly. Fewer than 2 inputs, a non-PDF path, a missing/unreadable path or a corrupt PDF produce per-input `error` entries and nothing is written (no partial merges). Not called by the orchestrator; started manually (Studio, chat, MCP).
+
+**Input**
+
+```json
+{"target_paths": ["/folder/Doc Teil 1.pdf", "/folder/Doc Teil 2.pdf"], "output_path": "/folder/Doc.pdf", "apply_changes": true, "connector": ""}
+```
+
+**Result**: `{applied, action, output, size, pages, inputs[]}` with `action` = `planned` (dry run, nothing written) / `merged` / `error`; `inputs[]` carries per-input `path`, `pages` and 1-based `range` in the result for verification.
+
 ## pdf-ocr
 
 Generic OCR processor for a single PDF or a folder (`recursive: true` also subfolders, but never `.originals`). PDFs without a text layer are processed with OCRmyPDF (Tesseract `deu+eng`, deskew, automatic page rotation) and replaced; PDFs with a text layer are skipped (`force: true` uses OCRmyPDF force mode to replace the existing text layer). `keep_original` (default `false`; with `true` the original is moved to `.originals/pdf-ocr/<name>` before replacing it - opt-in, because the Nextcloud file versioning already keeps the pre-OCR state). With `keep_original=true`, a backup that already exists leaves the file with an error message, and a backup without a target file resumes an interrupted run. At most 200 files per run.

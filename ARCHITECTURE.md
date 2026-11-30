@@ -19,6 +19,7 @@ orchestrator in `workflows/` that calls them as child workflows.
 | pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split, naming over the scanner inbox | manual |
 | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
 | pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
+| pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
 | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
 | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.5) |
 

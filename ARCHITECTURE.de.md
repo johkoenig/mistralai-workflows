@@ -18,6 +18,7 @@ Orchestrator in `workflows/`, der sie als Child-Workflows aufruft.
 | pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split, Benennung ueber den Scanner-Eingang | manuell |
 | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
 | pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
+| pdf-merge | geordnete Liste von PDFs zu einer neuen PDF konkatenieren (Eingaben read-only) | manuell |
 | pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage); `keep_original: true` parkt das Original unter .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
 | pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.5) |
 

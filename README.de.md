@@ -20,6 +20,7 @@ Ein Repository, ein Managed Deployment in deinem Mistral-Workspace, fünf Workfl
 |---|---|
 | `pdf-ocr` | OCR für eine einzelne PDF oder einen ganzen Ordner (optional rekursiv) |
 | `pdf-alternating-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten alternierend) per `pairs`-Start-Input |
+| `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF (Quellen bleiben unangetastet) |
 | `pdf-split` | Teilt eine PDF an angegebenen Seitenzahlen oder per LLM geplanten Trennstellen (Rückfrage bei Unsicherheit) |
 | `pdf-vision` | Vision-OCR-Fallback für schwache OCR-Ergebnisse (Sidecar `.txt` + PDF-Metadaten-Flag; Textebene unangetastet) |
 
@@ -36,6 +37,7 @@ Alle fünf werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `
 | `folder_path` | Scanner-Eingangsordner (`pdf-scanner-processor`) | Wert des Secrets `SCAN_INBOX_FOLDER` |
 | `target_path` | PDF-Datei oder Ordner (`pdf-ocr`, `pdf-split`) | erforderlich |
 | `pairs` | Duplex-Paare für `pdf-alternating-merge`: Inline-Liste (front/back/title je Eintrag) | erforderlich |
+| `target_paths` / `output_path` | `pdf-merge`: geordnete Eingabe-PDFs (min. 2) und die Ausgabe (optional, wird sonst abgeleitet) | `target_paths` erforderlich |
 | `split_at` | Explizite Trennstellen für `pdf-split`: Seitenzahlen (1-basiert), nach denen geschnitten wird | LLM-geplante Trennstellen |
 | `merge_front_back` | Orchestrator: Vorder-/Rückseiten-Paare erkennen und mischen | `true` |
 | `split_parts` | Orchestrator: Split-Step vor der Benennung auf jede Einheit anwenden | `true` |
