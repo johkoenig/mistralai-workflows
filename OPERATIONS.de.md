@@ -33,6 +33,10 @@ Erkennung nach jedem Start: der Worker registriert automatisch alle Workflow-Mod
 4. Auf Bereitschaft warten, dann Worker-Logs prüfen: alle Activities registriert, keine Fehler.
 5. Verifikationslauf: empfohlen ein Dry-Run (`apply_changes: false`) auf einem echten Dokument; danach erst ein echter Lauf.
 
+## Releases und SBOM
+
+Das Taggen selbst ist in AGENTS.md definiert (annotierter Tag `vX.Y.Z` auf dem Merge-Commit). Zusätzlich läuft [`.github/workflows/sbom.yml`](.github/workflows/sbom.yml) bei jedem Tag-Push passend zu `v*.*.*`: Es erzeugt ein SPDX-JSON-SBOM des Quellbaums mit gepinntem syft-Release-Binary (die Python-Lock `uv.lock` wird von syfts Python-Kataloger erfasst; JS-Abhängigkeiten aus `bun.lock`, soweit unterstützt) und hängt es als `sbom.spdx.json` an das GitHub-Release an - das Release wird mit generierten Notes angelegt, falls es noch nicht existiert. Das Worker-Image selbst wird in der CI gescannt (Trivy-Gate); ein Image-SBOM an Releases anzuhängen ist ein möglicher Folgepunkt. Signieren/Provenance-Attestierung des SBOM ist vorerst außer Scope.
+
 ## Logs
 
 - Runtime-Logs im Studio (Deployment → Logs) bzw. per MCP `get_workflow_deployment_logs`.
