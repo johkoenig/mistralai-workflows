@@ -8,7 +8,7 @@ dependencies = [
     "opentelemetry-sdk>=1.45.1",
     "opentelemetry-exporter-otlp-proto-http>=1.45.1",
     "env",
-    "mistralai>=3.6.0",
+    "mistralai>=3.9.0",
 ]
 
 [build-system]
