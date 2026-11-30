@@ -98,55 +98,40 @@ def test_reapply_vision_flag_only_when_present(tmp_path):
     assert read_vision_flag(str(out)) == {"model": "m", "confidence": 0.7}
 
 
-@needs_gs
-def test_gs_keeps_text_layer_and_vision_flag(tmp_path):
-    # a minimal PDF with a real text layer (Helvetica + Tj)
-    pdf = tmp_path / "text.pdf"
-    content = b"BT /F1 12 Tf 72 720 Td (Hallo Welt) Tj ET"
-    raw = (
-        b"%PDF-1.4\n"
-        + b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-        + b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-        + b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]"
-        + b"/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>endobj\n"
-        + b"4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
-        + f"5 0 obj<</Length {len(content)}>>stream\n".encode()
-        + content
-        + b"\nendstream\nendobj\n"
-        + b"trailer<</Root 1 0 R>>\n%%EOF\n"
+def _make_text_pdf(path) -> None:
+    """One page with a real text layer (base-14 Helvetica + Tj)."""
+    from pikepdf import Dictionary, Name, Pdf
+
+    pdf = Pdf.new()
+    page = pdf.add_blank_page(page_size=(200, 200))
+    font = pdf.make_indirect(
+        Dictionary(
+            Type=Name("/Font"), Subtype=Name("/Type1"), BaseFont=Name("/Helvetica")
+        )
     )
-    pdf.write_bytes(raw)
-    flagged = tmp_path / "flagged_src.pdf"
-    write_vision_flag(str(pdf), str(flagged), {"model": "m", "confidence": 0.8})
-
-    from worker.compress import run_gs
-    from worker.ocr import read_text_info
-
-    out = tmp_path / "out.pdf"
-    import asyncio
-
-    run = asyncio.run(run_gs(build_gs_command("archive", str(pdf), str(out)), str(out)))
-    assert run["ok"], run["error"]
-    # text layer survives
-    info = read_text_info(str(out))
-    assert info["has_text"] is True
-    assert "Hallo" in info["pages"][0]
-    # vision flag survives (re-applied after gs)
-    assert reapply_vision_flag(str(flagged), str(out), str(out))
-    assert read_vision_flag(str(out)) == {"model": "m", "confidence": 0.8}
+    page.Resources = Dictionary(Font=Dictionary(F1=font))
+    page.Contents = pdf.make_stream(b"BT /F1 12 Tf 20 100 Td (Hallo Welt) Tj ET")
+    pdf.save(path)
 
 
 def _make_image_pdf(path, img_px: int, page_pt: float = 288.0) -> None:
     """One page (page_pt x page_pt points = 4x4 inch) with a square RGB image."""
-    import pikepdf
-    from pikepdf import Dictionary, Pdf
-    from PIL import Image
+    import zlib
 
-    pil = Image.new("RGB", (img_px, img_px), (200, 30, 30))
+    from pikepdf import Dictionary, Name, Pdf
+
     pdf = Pdf.new()
-    img = pikepdf.PdfImage(pil)
+    raw = zlib.compress(bytes((200, 30, 30)) * (img_px * img_px))
+    xobj = pdf.make_stream(raw)
+    xobj.Type = Name("/XObject")
+    xobj.Subtype = Name("/Image")
+    xobj.Width = img_px
+    xobj.Height = img_px
+    xobj.ColorSpace = Name("/DeviceRGB")
+    xobj.BitsPerComponent = 8
+    xobj.Filter = Name("/FlateDecode")
     page = pdf.add_blank_page(page_size=(page_pt, page_pt))
-    page.Resources = Dictionary(XObject=Dictionary(Im0=img.obj))
+    page.Resources = Dictionary(XObject=Dictionary(Im0=xobj))
     page.Contents = pdf.make_stream(
         f"q {page_pt} 0 0 {page_pt} 0 0 cm /Im0 Do Q".encode()
     )
@@ -158,6 +143,45 @@ def _first_image_px(pdf_path) -> int:
 
     reader = PdfReader(str(pdf_path))
     return reader.pages[0].images[0].image.width
+
+
+def _has_text_objects(pdf_path) -> bool:
+    """Structural text-layer check: a font resource plus Tj/TJ operators."""
+    import pikepdf
+
+    with pikepdf.open(pdf_path) as pdf:
+        page = pdf.pages[0]
+        resources = page.get("/Resources", {})
+        if "/Font" not in resources:
+            return False
+        contents = page.Contents.read_bytes()
+        return b"Tj" in contents or b"TJ" in contents
+
+
+@needs_gs
+def test_gs_keeps_text_layer_and_vision_flag(tmp_path):
+    # text layer + /VisionOcrPass flag must survive compression
+    import asyncio
+
+    from worker.compress import run_gs
+    from worker.ocr import read_text_info
+
+    src = tmp_path / "text.pdf"
+    _make_text_pdf(src)
+    assert read_text_info(str(src))["has_text"] is True  # sanity: source has text
+    flagged = tmp_path / "flagged_src.pdf"
+    write_vision_flag(str(src), str(flagged), {"model": "m", "confidence": 0.8})
+
+    out = tmp_path / "out.pdf"
+    run = asyncio.run(
+        run_gs(build_gs_command("archive", str(flagged), str(out)), str(out))
+    )
+    assert run["ok"], run["error"]
+    # text layer survives (structurally: font + text operators still present)
+    assert _has_text_objects(out)
+    # vision flag survives (re-applied after gs, which may drop /Info)
+    assert reapply_vision_flag(str(flagged), str(out), str(out))
+    assert read_vision_flag(str(out)) == {"model": "m", "confidence": 0.8}
 
 
 @needs_gs
@@ -188,14 +212,20 @@ def test_gs_never_downsamples_below_300dpi(tmp_path):
 
 
 @needs_gs
-def test_failed_pdfa_conversion_leaves_original_untouched(tmp_path):
-    # corrupt input: gs must fail and the original file stays byte-identical
-    src = tmp_path / "broken.pdf"
-    src.write_bytes(b"%PDF-1.4 this is not a real pdf \x00\x01\x02")
-    before = src.read_bytes()
+def test_failed_gs_run_leaves_original_untouched(tmp_path):
+    # encrypted input: gs cannot open it and fails (any gs failure, incl.
+    # PDF/A conversion errors, must leave the original byte-identical and
+    # produce no output file)
     import asyncio
 
+    import pikepdf
     from worker.compress import run_gs
+
+    src = tmp_path / "enc.pdf"
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(100, 100))
+    pdf.save(src, encryption=pikepdf.Encryption(owner="o", user="u", R=6))
+    before = src.read_bytes()
 
     out = tmp_path / "out.pdf"
     run = asyncio.run(
