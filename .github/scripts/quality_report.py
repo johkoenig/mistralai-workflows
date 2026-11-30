@@ -30,6 +30,8 @@ SECTIONS = [
         "bun audit vs bun.lock, known vulnerabilities (gate)",
         "bun-audit.log",
     ),
+    ("ACTIONLINT", "actionlint on .github/workflows (gate)", "actionlint.log"),
+    ("ZIZMOR", "zizmor security audit on .github/workflows (gate)", "zizmor.log"),
     ("DOCKER_BASE", "docker base image vs requires-python (gate)", "docker-base.log"),
     ("RUFF", "ruff lint (gate)", "ruff.log"),
     ("RUFF_FIXDIFF", "ruff autofix diff (onboarding helper)", "ruff-fixdiff.log"),
