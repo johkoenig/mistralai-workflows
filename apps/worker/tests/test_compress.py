@@ -46,8 +46,10 @@ def test_profiles_differ_above_the_floor():
     archive = build_gs_command("archive", "in.pdf", "out.pdf")
     web = build_gs_command("web", "in.pdf", "out.pdf")
     assert archive != web
-    assert "-dQFactor=0.4" in archive
-    assert "-dQFactor=1.0" in web
+    assert "-dJPEGQ=85" in archive
+    assert "-dJPEGQ=60" in web
+    assert "-sColorConversionStrategy=LeaveColorUnchanged" in archive
+    assert "-sColorConversionStrategy=RGB" in web
 
 
 def test_pdfa_is_a_separate_flag_not_a_profile():

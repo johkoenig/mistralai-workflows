@@ -45,14 +45,14 @@ HEARTBEAT_INTERVAL_S = 30
 # size. Both downsample only above 300 dpi.
 COMPRESS_PROFILES: dict[str, dict[str, Any]] = {
     "archive": {
-        "qfactor": "0.4",
+        "jpegq": "85",
         "mono_filter": "/CCITTFaxEncode",
-        "color_conversion": "/LeaveColorUnchanged",
+        "color_conversion": "LeaveColorUnchanged",
     },
     "web": {
-        "qfactor": "1.0",
+        "jpegq": "60",
         "mono_filter": "/DCTEncode",
-        "color_conversion": "/RGB",
+        "color_conversion": "RGB",
     },
 }
 
@@ -89,8 +89,10 @@ def build_gs_command(
         "-dColorImageFilter=/DCTEncode",
         "-dGrayImageFilter=/DCTEncode",
         f"-dMonoImageFilter={cfg['mono_filter']}",
-        f"-dQFactor={cfg['qfactor']}",
-        f"-dColorConversionStrategy={cfg['color_conversion']}",
+        f"-dJPEGQ={cfg['jpegq']}",
+        # string form (-s...) for ColorConversionStrategy: the name form needs
+        # /DeviceRGB-style values and /RGB is rejected with exit 255 on gs 10
+        f"-sColorConversionStrategy={cfg['color_conversion']}",
     ]
     if pdfa:
         # PDF/A is a separate flag, not a profile: different failure modes.
