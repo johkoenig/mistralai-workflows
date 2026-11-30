@@ -1,0 +1,25 @@
+# Accepted Trivy findings for the worker image scan. The CI gate runs
+# `trivy image --pkg-types library --severity HIGH,CRITICAL --exit-code 1
+# --ignorefile .trivyignore`: only language packages (python/rust in the venv) are
+# scanned - OS-layer (debian base image) findings are excluded via --pkg-types and are
+# fixed by base-image bumps, which check_docker_base.py gates together with
+# requires-python (reviewed per release).
+# Every entry below needs the advisory id and a reason; remove entries as soon as they
+# are fixed. Reviewed 2026-11-30 (image workflows:ci, python:3.15-slim base).
+
+# msgpack: fix released upstream (>= 1.1.2); bumped by the weekly Dependabot uv PRs.
+# Remove these entries once uv.lock carries a fixed msgpack.
+CVE-2026-114613    # HIGH, msgpack
+GHSA-6v7p-g79w-8964 # HIGH, msgpack out-of-bounds read
+
+# setuptools / urllib3 in the venv: fixes released upstream (setuptools 78.1.1,
+# urllib3 2.8.0); bumped by the weekly Dependabot uv PRs. Remove once uv.lock carries
+# the fixed versions.
+CVE-2025-47273     # HIGH, setuptools path traversal
+CVE-2026-97687     # HIGH, urllib3 HTTPS-proxy TLS traffic interception
+CVE-2026-97689     # HIGH, urllib3 unbounded chunk-size line (same package, fix in 2.8.0)
+
+# Vendored in the temporalio wheel (bridge/Cargo.lock), cannot be bumped via uv.
+# quinn-proto is only used by temporalio's bridge for remote transport negotiation;
+# the managed deployment talks to the Mistral scheduler over TLS via the SDK.
+GHSA-4w2j-m93h-cj5j # HIGH, quinn-proto

@@ -1,0 +1,10 @@
+# hadolint configuration for this repository (gate: hadolint --failure-threshold warning,
+# config passed explicitly via --config). Rules ignored here carry their reason; review
+# them on every base-image bump.
+ignored:
+  # DL3008 (pin apt versions): the only apt-get install lives in the build-only stage,
+  # which is never shipped. The OS version is carried by the pinned-ish base tag
+  # python:3.15-slim; pinning apt package versions would break on every base bump.
+  # The shipped workflows stage installs its OS packages via
+  # deploy/docker/worker-packages/install.sh, tracked separately.
+  - DL3008
