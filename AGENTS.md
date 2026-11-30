@@ -21,14 +21,19 @@ Every change must pass (CI runs exactly these):
 | Gate | Command (run via `bash tools/uv.sh ...`) |
 | --- | --- |
 | Lock integrity | `sync --all-packages --frozen` |
+| Dependency audit (Python) | `audit --preview-features audit` against the committed `uv.lock` — fails on any known vulnerability (uv binary pinned via the `setup-uv` `version` input) *(blocking)* |
+| Dependency audit (JS/TS) | `bun audit` against the committed `bun.lock` — fails on any known vulnerability (bun pinned via `setup-bun` `bun-version`) *(blocking)* |
 | Docker base image | `run --frozen python .github/scripts/check_docker_base.py` (Dockerfile `FROM python:X.Y` must satisfy `requires-python` and match `.python-version`) |
 | Lint | `tool run ruff check .` |
 | Formatting | `tool run ruff@0.17.6 format --check .` *(blocking)* |
 | Workflow-specific lint | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979) |
 | Type-check | `run --all-packages --frozen --with mypy==2.4.1 mypy ...src dirs... --strict ...` *(blocking)* |
 | Tests | `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=55` (coverage floor 55%, to be ratcheted upward with intent), plus the `packages/py/cli` and `packages/py/utils` test suites |
+| CodeQL alerts | on PRs, `python3 .github/scripts/check_codeql_alerts.py <head-sha>` fails on open high/critical alerts of the newest code-scanning analysis (CodeQL itself runs in `.github/workflows/codeql.yml`, actions pinned to commit SHAs) |
 
 Run them locally before pushing. A red local run does not become a PR.
+
+CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's `github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow and its `Analyze (python)` check should be a required status check in the main ruleset.
 
 ## Typing rules
 
