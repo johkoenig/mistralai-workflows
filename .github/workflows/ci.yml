@@ -99,6 +99,39 @@ jobs:
         id: docker_base
         run: bash tools/uv.sh run --frozen python .github/scripts/check_docker_base.py 2>&1 | tee .ci-reports/docker-base.log; test "${PIPESTATUS[0]}" -eq 0
 
+      - name: hadolint the worker Dockerfile (gate)
+        # Pinned release binary (v2.15.1); fails on warnings and above. Accepted rules
+        # live in .hadolint.yaml with reasons (passed explicitly via --config).
+        id: hadolint
+        run: |
+          curl -sSfLo /tmp/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-Linux-x86_64
+          chmod +x /tmp/hadolint
+          /tmp/hadolint --config .hadolint.yaml --failure-threshold warning deploy/docker/Dockerfile.worker 2>&1 | tee .ci-reports/hadolint.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Build the worker image (workflows stage)
+        # Same Dockerfile and stage the managed deployment builds, so the scan below
+        # tests what is actually shipped. The registry_token secret mount gets an empty
+        # source here: tools/uv.sh pins the public index, no private registry is needed.
+        id: docker_build
+        run: docker build --target workflows --secret id=registry_token,src=/dev/null -f deploy/docker/Dockerfile.worker -t workflows:ci . 2>&1 | tee .ci-reports/docker-build.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Trivy image scan, fail on HIGH/CRITICAL (gate)
+        # Pinned release binary (v0.76.1). --pkg-types library scopes the scan to the
+        # language packages we control (python/rust in the venv); OS-layer (debian base)
+        # findings are excluded on purpose - they are fixed by base-image bumps, which
+        # check_docker_base.py gates together with requires-python. Accepted library
+        # findings are documented in .trivyignore. The aquasecurity/trivy-action package
+        # is deliberately NOT used
+        # (supply-chain compromise 2026-03, TeamPCP) - the CLI binary from the pinned
+        # GitHub release is used instead.
+        id: trivy
+        run: |
+          curl -sSfLo /tmp/trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-64bit.tar.gz
+          tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
+          /tmp/trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore --cache-dir /tmp/trivy-cache workflows:ci 2>&1 | tee .ci-reports/trivy.log
+          test "${PIPESTATUS[0]}" -eq 0
+
       - name: Ruff lint (gate)
         id: ruff
         run: |
@@ -182,6 +215,9 @@ jobs:
           ACTIONLINT: ${{ steps.actionlint.outcome }}
           ZIZMOR: ${{ steps.zizmor.outcome }}
           DOCKER_BASE: ${{ steps.docker_base.outcome }}
+          HADOLINT: ${{ steps.hadolint.outcome }}
+          DOCKER_BUILD: ${{ steps.docker_build.outcome }}
+          TRIVY: ${{ steps.trivy.outcome }}
           RUFF: ${{ steps.ruff.outcome }}
           RUFF_FIXDIFF: ${{ steps.ruff_fixdiff.outcome }}
           RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
@@ -204,6 +240,9 @@ jobs:
           ACTIONLINT: ${{ steps.actionlint.outcome }}
           ZIZMOR: ${{ steps.zizmor.outcome }}
           DOCKER_BASE: ${{ steps.docker_base.outcome }}
+          HADOLINT: ${{ steps.hadolint.outcome }}
+          DOCKER_BUILD: ${{ steps.docker_build.outcome }}
+          TRIVY: ${{ steps.trivy.outcome }}
           RUFF: ${{ steps.ruff.outcome }}
           RUFF_FIXDIFF: ${{ steps.ruff_fixdiff.outcome }}
           RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
