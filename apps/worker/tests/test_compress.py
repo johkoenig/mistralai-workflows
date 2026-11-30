@@ -55,7 +55,6 @@ def test_pdfa_is_a_separate_flag_not_a_profile():
     assert "-dPDFA=3" in cmd
     assert "-dPDFACompatibilityPolicy=1" in cmd
     # pdfa overrides the color conversion strategy (PDF/A needs RGB)
-    assert cmd.count("-dColorConversionStrategy=/sRGB") == 0 or True
     assert "-sColorConversionStrategy=RGB" in cmd
 
 
@@ -180,8 +179,9 @@ def test_gs_keeps_text_layer_and_vision_flag(tmp_path):
     # text layer survives (structurally: font + text operators still present)
     assert _has_text_objects(out)
     # vision flag survives (re-applied after gs, which may drop /Info)
-    assert reapply_vision_flag(str(flagged), str(out), str(out))
-    assert read_vision_flag(str(out)) == {"model": "m", "confidence": 0.8}
+    out_flagged = tmp_path / "out_flagged.pdf"
+    assert reapply_vision_flag(str(flagged), str(out), str(out_flagged))
+    assert read_vision_flag(str(out_flagged)) == {"model": "m", "confidence": 0.8}
 
 
 @needs_gs
@@ -213,21 +213,19 @@ def test_gs_never_downsamples_below_300dpi(tmp_path):
 
 @needs_gs
 def test_failed_gs_run_leaves_original_untouched(tmp_path):
-    # encrypted input: gs cannot open it and fails (any gs failure, incl.
-    # PDF/A conversion errors, must leave the original byte-identical and
-    # produce no output file)
+    # a gs failure (here: the output path is not writable, with pdfa=true to
+    # exercise that branch too) must produce no output file and leave the
+    # original byte-identical - the caller only replaces the file after a
+    # successful run
     import asyncio
 
-    import pikepdf
     from worker.compress import run_gs
 
-    src = tmp_path / "enc.pdf"
-    pdf = pikepdf.new()
-    pdf.add_blank_page(page_size=(100, 100))
-    pdf.save(src, encryption=pikepdf.Encryption(owner="o", user="u", R=6))
+    src = tmp_path / "src.pdf"
+    _make_text_pdf(src)
     before = src.read_bytes()
 
-    out = tmp_path / "out.pdf"
+    out = tmp_path / "no-such-dir" / "out.pdf"
     run = asyncio.run(
         run_gs(build_gs_command("archive", str(src), str(out), pdfa=True), str(out))
     )

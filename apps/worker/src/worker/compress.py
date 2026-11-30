@@ -52,7 +52,7 @@ COMPRESS_PROFILES: dict[str, dict[str, Any]] = {
     "web": {
         "qfactor": "1.0",
         "mono_filter": "/DCTEncode",
-        "color_conversion": "/sRGB",
+        "color_conversion": "/RGB",
     },
 }
 
