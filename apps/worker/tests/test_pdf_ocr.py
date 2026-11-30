@@ -260,7 +260,9 @@ async def test_workflow_processes_folder_and_reports_originals_dir(
         for line in Path(record_path).read_text(encoding="utf-8").splitlines()
     ]
     processed_paths = [c["path"] for c in calls if c["activity"] == "process"]
-    assert processed_paths == ["/D/OhneText.pdf", "/D/Fehler.pdf"]
+    # folder files are processed concurrently (gather + semaphore), so the
+    # record order is scheduling-dependent - compare sorted
+    assert sorted(processed_paths) == ["/D/Fehler.pdf", "/D/OhneText.pdf"]
     ohnetext = next(
         c
         for c in calls
