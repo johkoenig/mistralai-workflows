@@ -4,14 +4,15 @@
 
 Complete reference of the seven workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The deployment is a two-level system: `pdf-scanner-processor` (orchestrator) drives the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step — each step can also be started on its own. LLM-generated names, titles and follow-up questions follow the language of the document (the naming prompts instruct the model accordingly). Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
 
-All workflows:
+Conventions shared by all workflows:
 
-- are started manually (Studio or chat, or MCP `execute_workflow`); the steps are additionally called by `pdf-scanner-processor` as child workflows;
-- use `apply_changes` (default `true`); `false` is the dry run: everything is read, planned and checked, but nothing is written;
-- let the LLM choose file names — the project itself defines no name schema, it only sanitizes technically (ASCII, umlauts transliterated, max. 80 characters);
-- read the nearest naming rules from `AGENTS.md` (the folder itself or a parent folder; max. 4000 characters; if none exists: the LLM picks a suitable name itself), whenever the AI names something; those rules take precedence over the base prompt and are not part of the project;
-- never overwrite files (collisions get `_2`, `_3`, ...);
-- back up originals only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-alternating-merge` creates one subfolder per merge target; all other workflows park the file directly); the default is no backup, because intermediate states are covered by Nextcloud file versioning and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic backup (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed.
+| Convention | Detail |
+|---|---|
+| Start | manually (Studio, chat, or MCP `execute_workflow`); the steps are additionally called by `pdf-scanner-processor` as child workflows |
+| Dry run | `apply_changes: false` reads, plans and checks everything, writes nothing |
+| File names | chosen by the LLM; the project only sanitizes technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (collisions get `_2`, `_3`, ...) |
+| Naming rules | the nearest `AGENTS.md` (folder or a parent folder, max. 4000 characters) takes precedence over the base prompt and is not part of the project; without one the LLM picks a suitable name itself |
+| Backups | only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-alternating-merge` uses one subfolder per merge target, the others park the file directly); default is no backup — Nextcloud file versioning covers intermediate states and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic one (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed |
 
 ## Result and action glossary
 
@@ -44,13 +45,36 @@ Orchestrator over a scanner inbox folder (top folder level only): OCR, front/bac
 ```
 (The workspace secret `SCAN_INBOX_FOLDER` (environment variable in the deployment) applies when `folder_path` is omitted; `model` selects the LLM for the checks and naming; `compress: false` skips the compression step (2.5), `vision_fallback: false` skips the vision fallback (step 2.6), `merge_front_back: false` skips the pair detection/merge, `split_parts: false` skips the split step; `compress_profile`/`compress_pdfa` are passed to the pdf-compress child, `vision_model` overrides the `PDF_VISION_MODEL` env knob. `ocr_languages` sets the OCR languages for the pdf-ocr child (default `deu+eng`; scanner-inbox runs can use `deu` to roughly halve OCR time) — naming then runs on every unit directly.)
 
-**Flow**: find `Scan.pdf` / `ScanNNNN.pdf` → park a copy of each raw scan under `.originals/pdf-scanner-processor/` → child `pdf-ocr` on the folder with `keep_original=false` (`with_pages_text=true`; the result carries per-file page count, `has_text`, text snippet, per-page texts and the `ocr_quality` flag (`low_confidence` on weak OCR), so nothing is downloaded again) → child `pdf-compress` on the folder with `keep_original=false` (step 2.5; Ghostscript, 300 dpi downsampling floor, replace only above `min_savings`; runs before the vision fallback so the `/VisionOcrPass` flag survives) → vision fallback for `low_confidence` results via child `pdf-vision` (step 2.6; also covers skipped files whose existing text layer is garbage - in pipeline mode those carry `ocr_quality` too; vision text feeds detection/split/naming only, never the PDF text layer) → detect front/back candidates (consecutive scan order, same page count, size factor 0.5-2.0, both with text) and confirm each candidate with the LLM activity `front-back-check` (accept at confidence >= 0.7; the check is name-independent, so front and back may look completely different) → child `pdf-alternating-merge` per confirmed pair with the intermediate title `ScanMerged<N>.pdf` (N = larger scan number of the pair; child called with `keep_original=false`, so the sources stay in place) → split planning INLINE per unit via the `plan-split` activity (BEFORE naming; content-based, parts are named from the plan) — the `pdf-split` child is spawned only when a split is actually confirmed, then with fixed `split_at` + `titles` → name every unit that was NOT split (`name-document` with the nearest AGENTS.md rules — inbox folder or a parent folder; merged pairs via the combined text; split parts are reported as `named_by_split`) → rename only when confident (>= 0.7), otherwise `left_unchanged`.
+**Pipeline** (steps run in this order; `compress: false` skips 2.5, `vision_fallback: false` skips 2.6, `merge_front_back: false` skips 3-4, `split_parts: false` skips 5):
+
+```mermaid
+flowchart TD
+    S(["Scan.pdf / ScanNNNN.pdf in the inbox"]) --> B1["1 · backup: park each raw scan under .originals/pdf-scanner-processor/"]
+    B1 --> B2["2 · child pdf-ocr on the folder (keep_original=false, with_pages_text=true)"]
+    B2 --> B25["2.5 · child pdf-compress on the folder (300 dpi floor, min_savings, keep_original=false)"]
+    B25 --> B26["2.6 · child pdf-vision for low_confidence results (also skipped files with garbage text layer)"]
+    B26 --> B3["3 · front/back candidate detection + LLM front-back-check (accept >= 0.7)"]
+    B3 --> B4["4 · child pdf-alternating-merge per confirmed pair (ScanMerged<N>.pdf, keep_original=false)"]
+    B4 --> B5["5 · plan-split inline per unit (before naming); pdf-split child only when confirmed"]
+    B5 --> B6["6 · name-document per non-split unit (nearest AGENTS.md); rename only when confident (>= 0.7), else left_unchanged"]
+```
+
+Key details per step: the pdf-ocr result carries per-file page count, `has_text`, text snippet, per-page texts and the `ocr_quality` flag (`low_confidence` on weak OCR), so nothing is downloaded again; vision text feeds detection/split/naming only, never the PDF text layer; pair detection is name-independent (front and back may look completely different); split planning is content-based and runs BEFORE naming, parts are named from the plan (`named_by_split`).
 
 **Result**: `{folder, applied, actions[]}`; each action carries `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`) plus the step-specific fields (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
 ## pdf-alternating-merge
 
 Alternating merge of duplex pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check the page count, interleave front/back pages alternately (back pages in reverse order), name, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
+
+Interleaving (front pages in scan order, back pages reversed, so each front page is followed by its back):
+
+```mermaid
+flowchart LR
+    F["Front.pdf — pages 1..n (scan order)"] --> M["merged PDF"]
+    B["Back.pdf — pages n..1 (reversed)"] --> M
+    M --> O["page order: F1, Bn, F2, B(n-1), …"]
+```
 
 **Input**
 

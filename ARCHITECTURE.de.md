@@ -10,8 +10,8 @@ OPERATIONS.md. Hier sind Konventionen und Arbeitsteilung festgehalten.
 
 ## Arbeitsteilung
 
-Zwei Ebenen: vier spezialisierte Step-Workflows in `workflows/steps/` und ein
-Orchestrator in `workflows/`, der sie als Child-Workflows aufruft.
+Zwei Ebenen: sechs spezialisierte Step-Workflows in `workflows/steps/` und ein
+Orchestrator in `workflows/`, der fünf davon als Child-Workflows aufruft.
 
 | Workflow | Aufgabe | Trigger |
 |---|---|---|
@@ -132,7 +132,8 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
   Durchlaeufe waeren Qualitaetsverlust ohne Nutzen.
 - Repositorium heisst `mistralai-workflows`, Deployment `mistralai-workflows`; Workflow-Namen
   folgen dem Schema <Domae>-<Aktion> (pdf-scanner-processor,
-  pdf-alternating-merge, pdf-ocr, pdf-split).
+  pdf-alternating-merge, pdf-merge, pdf-ocr, pdf-split, pdf-vision,
+  pdf-compress).
 - Orchestrator-Mechanik: die Step-Klassen liegen in der STEPS-Registry von
   pdf_scanner_processor.py; Child-Workflows werden per Name ueber
   workflows.workflow.execute_workflow mit deterministischen Ausfuehrungs-IDs
