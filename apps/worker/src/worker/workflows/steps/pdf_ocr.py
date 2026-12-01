@@ -70,15 +70,33 @@ from worker.pdf_ops import (
     pick_url,
 )
 
+# per-run file limit for folder processing (rest is reported, not processed)
 MAX_FILES_PER_RUN = 200
 MAX_PAGES_TEXT = 100  # cap for the per-page text snippets (with_pages_text)
+# activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
 logger = logging.getLogger("worker.pdf_ocr")
 
 
 class PdfOcrInput(pydantic.BaseModel):
-    """Start input: target, recursion, force, keep_original and languages."""
+    """Start input of the pdf-ocr workflow.
+
+    Attributes:
+        target_path: Single PDF or folder to process.
+        recursive: Also process subfolders (folder mode).
+        force: Re-OCR even when a text layer is already present.
+        keep_original: Opt-in backup (default false): true moves the original to
+            .originals/pdf-ocr/<name> before replacement; false replaces in
+            place (Nextcloud versioning keeps the pre-OCR state). Resume of
+            interrupted runs applies only with true.
+        apply_changes: False = dry run (report as planned, write nothing).
+        languages: Tesseract language codes (default deu+eng).
+        connector: File connector name (empty = default).
+        with_pages_text: When true, every result action also carries has_text, a
+            text snippet and pages_text (per page, capped at MAX_PAGES_TEXT) so
+            pipeline callers need no second download.
+    """
 
     target_path: str
     recursive: bool = False
@@ -98,7 +116,14 @@ class PdfOcrInput(pydantic.BaseModel):
 
 
 def is_pdf_name(name: str) -> bool:
-    """True if the name ends in .pdf (case insensitive)."""
+    """Checks whether a name ends in .pdf.
+
+    Args:
+        name: File name to check.
+
+    Returns:
+        True when the name ends in .pdf (case insensitive).
+    """
     return name.lower().endswith(".pdf")
 
 
@@ -109,6 +134,14 @@ def split_entries(
 
     The .originals folder is skipped: backups stored there are never
     reprocessed, even with recursive=true.
+
+    Args:
+        folder: The folder the listing belongs to (paths are built from it).
+        entries: Raw files_list entries.
+
+    Returns:
+        Tuple (files, subfolders): files are dicts with name, path, size;
+        subfolders are folder paths.
     """
     files: list[dict[str, Any]] = []
     subfolders: list[str] = []
@@ -140,7 +173,19 @@ def split_entries(
 async def list_targets(
     target_path: str, recursive: bool, connector: str = ""
 ) -> dict[str, Any]:
-    """Single file (extension .pdf) or folder (contents) listing as targets."""
+    """Lists a single file (extension .pdf) or a folder (contents) as targets.
+
+    Args:
+        target_path: File or folder path in Nextcloud.
+        recursive: Also descend into subfolders (folder mode).
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with kind ("file" | "folder"), files (target dicts with name,
+        path, size), total (all found PDFs) and truncated (True when more than
+        MAX_FILES_PER_RUN were found; only the first MAX_FILES_PER_RUN are
+        returned).
+    """
     nc = file_client(connector)
     if is_pdf_name(target_path):
         return {
@@ -177,7 +222,17 @@ async def list_targets(
 
 
 def _text_metadata(info: dict[str, Any], with_pages_text: bool) -> dict[str, Any]:
-    """has_text + text snippet (+ per-page snippets) for the result action."""
+    """Builds the has_text + text snippet fields for a result action.
+
+    Args:
+        info: read_text_info result (pages, page_count, has_text).
+        with_pages_text: Also include pages_text (per page, capped at
+            SPLIT_TEXT_PER_PAGE, at most MAX_PAGES_TEXT pages).
+
+    Returns:
+        Dict with has_text and text (capped at TEXT_SNIPPET_CHARS), plus
+        pages_text when with_pages_text is true.
+    """
     meta: dict[str, Any] = {
         "has_text": info["has_text"],
         "text": "\n".join(info["pages"])[:TEXT_SNIPPET_CHARS],
@@ -198,7 +253,23 @@ async def _process_file_inner(
     nc: ToolCallClient,
     with_pages_text: bool = False,
 ) -> dict[str, Any]:
-    """Loads a PDF, checks the text layer, OCRs it and writes it back."""
+    """Loads a PDF, checks the text layer, OCRs it and writes it back.
+
+    Args:
+        entry: File dict with name and path (as built by list_targets).
+        force: Re-OCR even with an existing text layer.
+        keep_original: Move the original to .originals/pdf-ocr/ before the
+            replacement (enables resume of interrupted runs).
+        apply_changes: False = dry run (action "planned").
+        languages: Tesseract language codes.
+        nc: ToolCallClient of the file connector.
+        with_pages_text: Include per-page text snippets in the report.
+
+    Returns:
+        The per-file report dict with path, pages, has_text, text and action
+        (replaced | planned | skipped | error; "skipped" = text layer present
+        and not force).
+    """
     workdir = tempfile.mkdtemp(prefix="pdfocr-")
     try:
         checkout = await nc_call(
@@ -322,7 +393,22 @@ async def process_file(
     connector: str = "",
     with_pages_text: bool = False,
 ) -> dict[str, Any]:
-    """Processes one PDF file completely; log wrapper around _process_file_inner."""
+    """Processes one PDF file completely (activity ocr-process-file).
+
+    Log wrapper around _process_file_inner.
+
+    Args:
+        entry: File dict with name and path (as built by list_targets).
+        force: Re-OCR even with an existing text layer.
+        keep_original: Archive the original under .originals/pdf-ocr/.
+        apply_changes: False = dry run.
+        languages: Tesseract language codes.
+        connector: File connector name (empty = default).
+        with_pages_text: Include per-page text snippets in the report.
+
+    Returns:
+        The per-file report dict (see _process_file_inner).
+    """
     nc = file_client(connector)
     logger.info(
         "processing %s (force=%s keep_original=%s apply=%s)",
@@ -362,7 +448,20 @@ class PdfOcrWorkflow:
 
     @workflows.workflow.entrypoint
     async def run(self, input: PdfOcrInput) -> dict[str, Any]:
-        """Collects the targets and processes them with bounded parallelism (MAX_CONCURRENT_OCR)."""
+        """Collects the targets and processes them with bounded parallelism.
+
+        Per file, a weak OCR result is additionally flagged via the
+        assess-ocr-quality activity (ocr_quality in the action) so the orchestrator
+        can route it through the vision fallback.
+
+        Args:
+            input: The start input (target, switches, languages, connector).
+
+        Returns:
+            The run report dict: target, kind (file | folder | error), applied,
+            actions (per-file reports, including ocr_quality where assessed) and an
+            optional note (e.g. truncation at MAX_FILES_PER_RUN).
+        """
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
             return {

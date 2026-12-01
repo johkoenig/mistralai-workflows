@@ -53,13 +53,26 @@ from worker.pdf_ops import (
 )
 from worker.workflows.steps.pdf_ocr import list_targets
 
+# activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
 logger = logging.getLogger("worker.pdf_vision")
 
 
 class PdfVisionInput(pydantic.BaseModel):
-    """Start input: target, page selection, force, dry run, model, connector."""
+    """Start input of the pdf-vision workflow.
+
+    Attributes:
+        target_path: Single PDF or folder to process.
+        recursive: Also process subfolders (folder mode).
+        pages: Explicit 1-based page numbers to read; None = decide per file.
+        force: Read all pages even when the OCR quality looks ok.
+        apply_changes: False = dry run (report as planned, write nothing).
+        model: Vision model override (empty = PDF_VISION_MODEL env knob).
+        languages: Interface compatibility with pdf-ocr; the vision model reads
+            the document language itself.
+        connector: File connector name (empty = default).
+    """
 
     target_path: str
     recursive: bool = False
@@ -86,7 +99,19 @@ async def vision_load_file(
     """Downloads one PDF and decides which pages to vision-read.
 
     Explicit pages win; otherwise force=true reads all pages, and without
-    force only files flagged low_confidence by the OCR quality heuristic.
+    force only files flagged low_confidence by the OCR quality heuristic (or
+    without any text layer) are read.
+
+    Args:
+        entry: File dict with name and path (as built by list_targets).
+        pages: Explicit 1-based page numbers, or None.
+        force: Read all pages regardless of the OCR quality.
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with action ("vision_pass" | "skipped"), path, name, local_path,
+        workdir, page_count, has_text, render_pages and ocr_quality; "skipped"
+        carries only path, action, reason and ocr_quality.
     """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="pdfvision-")
@@ -151,9 +176,23 @@ async def vision_store_result(
 ) -> dict[str, Any]:
     """Stores a vision result: sidecar plus PDF metadata flag.
 
-    With apply_changes=true: sidecar <name>.txt next to the PDF and a
-    processing flag in the PDF metadata; with apply_changes=false (dry run)
-    only reports what would be written. Cleans up the workdir.
+    With apply_changes=true a sidecar <name>.txt is written next to the PDF
+    and a processing flag (model, confidence, date, pages) is set in the PDF
+    metadata; the searchable text layer is never replaced. With
+    apply_changes=false (dry run) only the plan is reported. Cleans up the
+    workdir.
+
+    Args:
+        entry: The loaded file dict (from vision_load_file).
+        workdir: Temp dir of the loaded file (removed afterwards).
+        local_path: Local path of the downloaded PDF.
+        vision: The vision_ocr_pass result.
+        apply_changes: False = dry run.
+        connector: File connector name (empty = default).
+
+    Returns:
+        The report dict with path, action (vision_pass | planned), pages, model,
+        confidence, low_confidence, text, sidecar and metadata_flag.
     """
     nc = file_client(connector)
     try:
@@ -213,6 +252,16 @@ async def vision_store_result(
 
 
 def _write_metadata_flag(pdf_path: str, out_path: str, flag: dict[str, Any]) -> None:
+    """Writes the /VisionOcrPass processing flag into a copy of the PDF.
+
+    Args:
+        pdf_path: Local source PDF (not modified).
+        out_path: Local output path for the flagged copy.
+        flag: The flag value (serialized as JSON into the PDF docinfo).
+
+    Returns:
+        None; the flagged PDF is written to out_path.
+    """
     import pikepdf
 
     with pikepdf.open(pdf_path) as pdf:
@@ -238,7 +287,17 @@ class PdfVisionWorkflow:
 
     @workflows.workflow.entrypoint
     async def run(self, input: PdfVisionInput) -> dict[str, Any]:
-        """Runs the vision pass over the target file/folder."""
+        """Runs the vision pass over the target file/folder.
+
+        Args:
+            input: The start input (target, page selection, force, dry run, model,
+                connector).
+
+        Returns:
+            The run report dict: target, kind (file | folder), applied, actions
+            (per-file reports from vision_load_file / vision_store_result) and an
+            optional note (e.g. truncation).
+        """
         connector = input.connector
         listing = await list_targets(input.target_path, input.recursive, connector)
         result: dict[str, Any] = {

@@ -11,8 +11,8 @@ This file records conventions and the division of work.
 
 ## Division of work
 
-Two levels: four single-purpose step workflows in `workflows/steps/` and one
-orchestrator in `workflows/` that calls them as child workflows.
+Two levels: six single-purpose step workflows in `workflows/steps/` and one
+orchestrator in `workflows/` that calls five of them as child workflows.
 
 | Workflow | Task | Trigger |
 |---|---|---|
@@ -138,7 +138,8 @@ pdf-split has two AI steps, both individually switchable:
   would be a quality loss without benefit.
 - Repository is `mistralai-workflows`, deployment is `mistralai-workflows`; workflow names
   follow the schema <domain>-<action> (pdf-scanner-processor,
-  pdf-alternating-merge, pdf-ocr, pdf-split).
+  pdf-alternating-merge, pdf-merge, pdf-ocr, pdf-split, pdf-vision,
+  pdf-compress).
 - Orchestrator mechanics: the step classes live in the STEPS registry of
   pdf_scanner_processor.py; child workflows are started by name via
   workflows.workflow.execute_workflow with deterministic execution IDs

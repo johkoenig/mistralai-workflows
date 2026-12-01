@@ -1,83 +1,67 @@
 > Sprache: Deutsch · [English version](README.md)
 
-# mistralai-workflows: PDF-Scan-Verarbeitung als Mistral-Workflows
+# ⚙️✨ Workflows für Mistral AI
+
+**`mistralai-workflows`** — fertige Workflows für Mistral AI, die auf den Dateien in **deinem eigenen Speicher** laufen. Aktuell: PDF-Scans — OCR, Duplex-Mischen, Split, Komprimierung und Benennung, komplett durchgereicht.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/releases)
+[![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![Letzter Commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
+[![Top-Sprache](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-Ein Repository, ein Managed Deployment in deinem Mistral-Workspace, fünf Workflows, die auf deinen Dokumenten **in deinem eigenen Speicher** laufen. Das Deployment hat zwei Ebenen: Ein **Orchestrator** fährt den kompletten Scan-Inbox-Prozess von vorne bis hinten und ruft die vier spezialisierten **Steps** als Child-Workflows auf — jeder Step ist auch einzeln startbar. Nichts verlässt den verbundenen Speicher, außer den OCR-/Benennungs-Prompts an die Mistral-API.
+Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace. Ein **Orchestrator** fährt den kompletten Scanner-Eingangs-Prozess von vorne bis hinten und ruft die spezialisierten **Step-Workflows** als Child-Workflows auf — jeder Step ist auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (OCR-/Benennungs-Prompts).
 
-## Workflows
+## 🛰 Die Workflows
 
-**Orchestrator**
+**Orchestrator** — fährt den kompletten Scanner-Eingangsprozess von vorne bis hinten; der einzige Workflow, der einen Ordnerpfad braucht (`folder_path` / `SCAN_INBOX_FOLDER`):
 
-| Workflow | Was er tut |
+| Orchestrator | Was er tut |
 |---|---|
-| `pdf-scanner-processor` | Kompletter Durchlauf über einen Scanner-Eingangsordner: OCR neuer Scans, Vorder-/Rückseiten-Erkennung + alternierendes Mischen (Zwischenname `ScanMerged<N>.pdf`), LLM-Benennung gemäß nächster AGENTS.md, Split pro Datei nur bei sicherer Erkennung |
+| 🚜 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split, Benennung |
 
-**Steps** — jeder macht genau eine Sache und ist auch einzeln startbar
+**Step-Workflows** — jeder läuft auch eigenständig auf einer einzelnen PDF (oder einem beliebigen Ordner) in deinem Speicher:
 
-| Workflow | Was er tut |
+| Step-Workflow | Was er tut |
 |---|---|
-| `pdf-ocr` | OCR für eine einzelne PDF oder einen ganzen Ordner (optional rekursiv) |
-| `pdf-alternating-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten alternierend) per `pairs`-Start-Input |
-| `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF (Quellen bleiben unangetastet) |
-| `pdf-split` | Teilt eine PDF an angegebenen Seitenzahlen oder per LLM geplanten Trennstellen (Rückfrage bei Unsicherheit) |
-| `pdf-vision` | Vision-OCR-Fallback für schwache OCR-Ergebnisse (Sidecar `.txt` + PDF-Metadaten-Flag; Textebene unangetastet) |
-| `pdf-compress` | Komprimiert gescannte PDFs (300-dpi-Grenze, Profile `archive`/`web`, optional PDF/A) |
+| 🔍 `pdf-ocr` | Legt eine durchsuchbare Textebene in PDFs an |
+| 🗜️ `pdf-compress` | Komprimiert Scans (300-dpi-Grenze, optional PDF/A) |
+| 👁️ `pdf-vision` | Vision-Fallback bei schwachem OCR (Sidecar-Text, PDF bleibt unangetastet) |
+| 🔄 `pdf-alternating-merge` | Mischt Duplex-Vorder-/Rückseiten zu einer PDF |
+| ✂️ `pdf-split` | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen) |
+| ➕ `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF |
 
-Alle fünf werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen unvollständigen Scan-Job auseinanderreißt.
+Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kompletten **Dry-Run** (`apply_changes: false`).
 
-## Schnellstart
+## 🚀 Schnellstart
 
-1. **Deployment**: Lege ein Managed-Workflow-Deployment namens `mistralai-workflows` aus diesem Repository an — Dockerfile `deploy/docker/Dockerfile.worker`, Build-Kontext `.`, `hardened=true` (die Workflows laufen `on_behalf_of` dir). Die Deployment-Parameter stehen in [OPERATIONS.de.md](OPERATIONS.de.md).
-2. **Secrets**: Workspace-Secret `scan_inbox_folder` (als Umgebungsvariable `SCAN_INBOX_FOLDER` gebunden) = Standard-Scanner-Eingang für den Workflow `pdf-scanner-processor`; Workspace-Secret `file_connector_names` (als `FILE_CONNECTOR_NAMES` gebunden, kommagetrennt, Default `nextcloud`) = deine Datei-Connector(s).
-3. **Workflow aufrufen** in Studio/Chat oder per MCP `execute_workflow`. Die wichtigsten Start-Optionen im Überblick (vollständige Referenz mit JSON-Beispielen und Ergebnis-Shapes: [WORKFLOWS.de.md](WORKFLOWS.de.md)):
+1. **Deployment anlegen**: Managed-Workflow-Deployment aus diesem Repository (Dockerfile `deploy/docker/Dockerfile.worker`, `hardened=true`) — Details und nötige Workspace-Secrets in [OPERATIONS.de.md](OPERATIONS.de.md).
+2. **Auf deinen Speicher zeigen lassen**: deinen Datei-Connector plus den Scanner-Eingangsordner, konfiguriert über Workspace-Secrets.
+3. **Workflow starten** in Studio/Chat oder per MCP — die vollständige Referenz mit allen Start-Inputs, JSON-Beispielen und Ergebnis-Shapes steht in [WORKFLOWS.de.md](WORKFLOWS.de.md) (inklusive Backup-Strategie und Benennungsregeln über die `AGENTS.md` deines Ordners).
 
-| Option | Bedeutung | Default |
-|---|---|---|
-| `folder_path` | Scanner-Eingangsordner (`pdf-scanner-processor`) | Wert des Secrets `SCAN_INBOX_FOLDER` |
-| `target_path` | PDF-Datei oder Ordner (`pdf-ocr`, `pdf-split`) | erforderlich |
-| `pairs` | Duplex-Paare für `pdf-alternating-merge`: Inline-Liste (front/back/title je Eintrag) | erforderlich |
-| `target_paths` / `output_path` | `pdf-merge`: geordnete Eingabe-PDFs (min. 2) und die Ausgabe (optional, wird sonst abgeleitet) | `target_paths` erforderlich |
-| `split_at` | Explizite Trennstellen für `pdf-split`: Seitenzahlen (1-basiert), nach denen geschnitten wird | LLM-geplante Trennstellen |
-| `merge_front_back` | Orchestrator: Vorder-/Rückseiten-Paare erkennen und mischen | `true` |
-| `split_parts` | Orchestrator: Split-Step vor der Benennung auf jede Einheit anwenden | `true` |
-| `ocr_languages` | Orchestrator: OCR-Sprachen für den pdf-ocr-Child (Scanner-Eingang: `deu`) | `deu+eng` |
-| `vision_fallback` / `vision_model` | Orchestrator: low-confidence-OCR-Ergebnisse durch `pdf-vision` routen; Modell-Override (`PDF_VISION_MODEL`-Env-Default) | `true` / `""` |
-| `apply_changes` | `false` = Dry-Run: alles wird gelesen, OCRed und geplant, geschrieben wird nichts | `true` |
-| `model` | LLM für Benennung, Planung und den Vorder-/Rückseiten-Check | `mistral-small-latest` |
-| `connector` | Datei-Connector aus `FILE_CONNECTOR_NAMES`, den dieser Aufruf ansprechen soll | Default-Connector |
-| `compress` / `compress_profile` / `compress_pdfa` | Orchestrator: pdf-compress-Step ausführen (Default `true`), Profil- und PDF/A-Durchgriff | `true` / `archive` / `false` |
-
-- `apply_changes: false` ist immer ein **Dry-Run**: alles wird gelesen, OCRed und geplant, das Ergebnis zeigt, was passieren würde — geschrieben wird nichts.
-
-## Konventionen
-
-Im Projekt eingebaut (Code und Basis-Prompt):
-
-- Das Projekt selbst definiert **kein Dateinamensschema** — Namen wählt das LLM. Das Projekt bereinigt Namen nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und überschreibt nie Dateien (Kollisionen bekommen `_2`, `_3`, ...). Gemischte Vorder-/Rückseiten-Paare bekommen zuerst den Zwischennamen `ScanMerged<N>.pdf` (N = größere Scan-Nummer des Paares) und werden danach in den endgültigen Namen umbenannt.
-- Das LLM benennt und fragt in der Sprache des Dokuments.
-- **Backup-Strategie**: der Orchestrator parkt jeden Roh-Scan unter `.originals/pdf-scanner-processor/` — das einzige automatische Backup. Step-Workflows sichern nur auf explizites Opt-in (`keep_original: true`, Standard `false`; Merge legt dann pro Ziel einen Unterordner an, die anderen parken die Datei direkt), weil die Nextcloud-Dateiversionierung Zwischenstaende bereits abdeckt. Die Workflows loeschen nie etwas; `.originals/` raeumst du nach der Pruefung von Hand auf.
-- OCR-, Download- und Upload-Aktivitäten senden Heartbeats: ein abgestürzter Worker wird binnen ~2 Minuten erkannt und die Aktivität automatisch wiederholt.
-
-Benennungskonventionen kommen aus deiner `AGENTS.md` — **nicht Teil dieses Repositories**:
-
-- Dateinamenskonventionen (Schema wie ein Datumpräfix, Ausnahmen, Qualifizierer) liegen in einer `AGENTS.md` im jeweiligen Ordner **oder einem darüberliegenden Ordner** — die nächstliegende gewinnt. Sie geht mit Priorität vor dem Basis-Prompt an das LLM (max. 4000 Zeichen). Existiert nirgendwo in der Kette eine `AGENTS.md`, wählt das LLM selbst einen passenden Namen. Der Inhalt der `AGENTS.md` ist privat und wird weder in diesem Repository noch in dessen Dokumentation gespiegelt.
-
-## Datenschutz
-
-Alle Dateioperationen laufen über den Datei-Connector deines Workspace **in deinem Namen** (`on_behalf_of=True`, daher das gehärtete Deployment). Dokumente werden nur in deinem eigenen Speicher gelesen und geschrieben; die einzigen externen Aufrufe sind die Mistral-API-Calls für OCR-Textextraktion und LLM-Benennung. Secrets (`SCAN_INBOX_FOLDER`, `FILE_CONNECTOR_NAMES`) liegen als Workspace-Secrets und werden als Umgebungsvariablen gebunden — nie im Repository oder im Image.
-
-## Lizenz
-
-GNU Affero General Public License v3.0 only (AGPL-3.0-only), siehe [LICENSE](LICENSE). Die §13 der AGPL (Netzwerknutzung) greift: Wer diese Software als Netzwerkdienst anbietet, muss den entsprechenden Quelltext den Netzwerknutzern verfügbar machen. Ein Link auf dieses Repository genügt dafür: Der vollständige Corresponding Source ist hier öffentlich verfügbar und kostenlos abrufbar.
-
-## Für Entwickler
+## 📚 Dokumentation
 
 | Datei | Inhalt |
 |---|---|
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Lokales Setup, Tests, CI-Gates |
-| [AGENTS.md](AGENTS.md) | Die verbindlichen Arbeitsregeln |
-| [ARCHITECTURE.de.md](ARCHITECTURE.de.md) | Konventionen und Arbeitsteilung |
-| [OPERATIONS.de.md](OPERATIONS.de.md) | Deployment und laufender Betrieb |
+| [WORKFLOWS.de.md](WORKFLOWS.de.md) | Referenz aller Workflows: Inputs, Ergebnisse, Pipeline-Diagramm, Backup-Strategie |
+| [ARCHITECTURE.de.md](ARCHITECTURE.de.md) | Wie das zweistufige System aufgebaut ist und warum |
+| [OPERATIONS.de.md](OPERATIONS.de.md) | Deployment, Secrets, laufender Betrieb, Limits |
+| [SECURITY.md](SECURITY.md) | Sicherheitsmodell und Meldung von Schwachstellen |
 | [CHANGELOG.de.md](CHANGELOG.de.md) | Änderungshistorie |
+
+## 🔒 Datenschutz
+
+Alle Dateioperationen laufen über den Datei-Connector deines Workspace **in deinem Namen** (`on_behalf_of=True`). Dokumente werden nur in deinem eigenen Speicher gelesen und geschrieben; die einzigen externen Aufrufe sind Mistral-API-Calls für OCR-Textextraktion und LLM-Benennung. Secrets liegen als Workspace-Secrets, nie im Repository oder im Image.
+
+## 🛡️ Security
+
+Schwachstellen bitte **privat** über GitHub Security Advisories melden (Security → Advisories → „Report a vulnerability“) — niemals als öffentliches Issue. Die vollständige Policy (Scope, unterstützte Versionen, koordinierte Offenlegung) steht in [SECURITY.md](SECURITY.md). Kurz: Das Repository enthält keine Secrets und keine personenbezogenen Daten (durchgesetzt durch CI, Push Protection und Secret Scanning), und nur das jeweils neueste Release aus `main` wird unterstützt und ausgeliefert (Releases sind Marker auf `main`, keine Branches — siehe SECURITY.md).
+
+## ⚖️ Lizenz
+
+GNU Affero General Public License v3.0 only (AGPL-3.0-only), siehe [LICENSE](LICENSE). §13 der AGPL (Netzwerknutzung) greift: Wer diese Software als Netzwerkdienst anbietet, muss den Nutzern den entsprechenden Quelltext verfügbar machen — ein Link auf dieses Repository genügt, der komplette Quelltext ist hier öffentlich.
+
+## 👩‍💻 Für Entwickler
+
+Contribution, lokales Setup, Tests und die CI-Gates stehen in [CONTRIBUTING.md](CONTRIBUTING.md); die verbindlichen Arbeitsregeln für Menschen und KI-Agenten in [AGENTS.md](AGENTS.md). Kurz: `bash tools/uv.sh sync --all-packages --frozen`, dann die in AGENTS.md aufgeführten Gates lokal laufen lassen, bevor du pushst — die CI führt genau diese aus.

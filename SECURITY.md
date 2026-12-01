@@ -10,7 +10,7 @@ Report privately via GitHub's private vulnerability reporting on this repository
 
 Please include, where possible:
 
-- the affected commit/branch (only `main` is served),
+- the affected commit/branch (only `main` is developed; the newest release on it is served),
 - a description of the issue and its security impact,
 - steps to reproduce or a proof of concept,
 - any suggested mitigation.
@@ -22,9 +22,12 @@ unless they prefer otherwise.
 
 ## Supported versions
 
-Only the latest commit on the default branch (`main`) is supported. Security fixes are merged to
-`main` (green CI is a required status check) and rolled out to the managed workflow deployment;
-there are no release branches to backport to.
+Only the newest release cut from the default branch (`main`) is supported and served: the managed
+workflow deployment runs the latest `vX.Y.Z` release commit on `main`. Security fixes are merged to
+`main` (green CI is a required status check) and reach the deployment with the next release; there are
+no release branches to backport to. The `vX.Y.Z` releases (tag + release notes) are version markers on
+`main`'s history, not long-lived branches — every release is a commit on `main`, and only the newest
+released state is deployed, so releases and "latest main" are the same line of development.
 
 ## Scope
 
