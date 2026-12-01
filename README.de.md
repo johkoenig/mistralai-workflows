@@ -1,12 +1,15 @@
 > Sprache: Deutsch · [English version](README.md)
 
-# 📄➡️✨ PDF-Scans, automatisiert
+# ⚙️✨ Workflows für Mistral AI
 
-**`mistralai-workflows`** — Mistral-Workflows, die auf den PDFs in **deinem eigenen Speicher** laufen: OCR, Duplex-Mischen, Split, Komprimierung und Benennung, komplett durchgereicht.
+**`mistralai-workflows`** — fertige Workflows für Mistral AI, die auf den Dateien in **deinem eigenen Speicher** laufen. Aktuell: PDF-Scans — OCR, Duplex-Mischen, Split, Komprimierung und Benennung, komplett durchgereicht.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
-[![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/releases)
+[![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![Letzter Commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
+[![Top-Sprache](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
 Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace. Ein **Orchestrator** fährt den kompletten Scanner-Eingangs-Prozess von vorne bis hinten und ruft die spezialisierten **Step-Workflows** als Child-Workflows auf — jeder Step ist auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (OCR-/Benennungs-Prompts).
 
@@ -53,7 +56,7 @@ Alle Dateioperationen laufen über den Datei-Connector deines Workspace **in dei
 
 ## 🛡️ Security
 
-Schwachstellen bitte **privat** über GitHub Security Advisories melden (Security → Advisories → „Report a vulnerability“) — niemals als öffentliches Issue. Die vollständige Policy (Scope, unterstützte Versionen, koordinierte Offenlegung) steht in [SECURITY.md](SECURITY.md). Kurz: Das Repository enthält keine Secrets und keine personenbezogenen Daten (durchgesetzt durch CI, Push Protection und Secret Scanning), und nur die jeweils neueste `main` wird unterstützt und ausgeliefert.
+Schwachstellen bitte **privat** über GitHub Security Advisories melden (Security → Advisories → „Report a vulnerability“) — niemals als öffentliches Issue. Die vollständige Policy (Scope, unterstützte Versionen, koordinierte Offenlegung) steht in [SECURITY.md](SECURITY.md). Kurz: Das Repository enthält keine Secrets und keine personenbezogenen Daten (durchgesetzt durch CI, Push Protection und Secret Scanning), und nur das jeweils neueste Release aus `main` wird unterstützt und ausgeliefert (Releases sind Marker auf `main`, keine Branches — siehe SECURITY.md).
 
 ## ⚖️ Lizenz
 

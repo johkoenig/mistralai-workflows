@@ -1,12 +1,15 @@
 > Language: English · [Deutsche Version](README.de.md)
 
-# 📄➡️✨ PDF scans, automated
+# ⚙️✨ Workflows for Mistral AI
 
-**`mistralai-workflows`** — Mistral workflows that run on the PDFs in **your own storage**: OCR, duplex merge, split, compression and naming, end to end.
+**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**. Today: PDF scans — OCR, duplex merge, split, compression and naming, end to end.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
 [![Release](https://img.shields.io/github/v/release/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/releases)
+[![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
+[![Top language](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
 One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace. A single **orchestrator** drives the whole scanner-inbox process end to end and calls the single-purpose **step workflows** as children — every step can also be started on its own. Nothing leaves your connected storage except the OCR/naming prompts sent to the Mistral API.
 
@@ -53,7 +56,7 @@ All file operations run through your workspace's file connector **on behalf of y
 
 ## 🛡️ Security
 
-Report vulnerabilities **privately** via GitHub Security Advisories (Security → Advisories → "Report a vulnerability") — never as a public issue. The full policy (scope, supported versions, coordinated disclosure) is in [SECURITY.md](SECURITY.md). In short: the repository contains no secrets or personal data (enforced by CI, push protection and secret scanning), and only the latest `main` is supported and served.
+Report vulnerabilities **privately** via GitHub Security Advisories (Security → Advisories → "Report a vulnerability") — never as a public issue. The full policy (scope, supported versions, coordinated disclosure) is in [SECURITY.md](SECURITY.md). In short: the repository contains no secrets or personal data (enforced by CI, push protection and secret scanning), and only the newest release cut from `main` is supported and served (releases are markers on `main`, not branches — see SECURITY.md).
 
 ## ⚖️ License
 
