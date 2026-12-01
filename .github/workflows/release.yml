@@ -9,6 +9,11 @@ on:
         required: false
         default: auto
         options: [auto, patch, minor, major]
+      force:
+        description: Release even when the last tag is younger than 30 days (monthly cadence)
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -34,9 +39,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BUMP: ${{ inputs.bump }}
+          FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
           last_tag=$(git describe --tags --abbrev=0)
+          tag_ts=$(git log -1 --format=%ct "$last_tag")
+          age_days=$(( ($(date +%s) - tag_ts) / 86400 ))
+          if [ "$FORCE" != "true" ] && [ "$age_days" -lt 30 ]; then
+            echo "last release $last_tag is $age_days days old - monthly cadence (>= 30 days, issue #78) not reached; re-run with force=true to override"
+            exit 0
+          fi
           current=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/worker/pyproject.toml | head -1)
           major=${current%%.*}
           rest=${current#*.}
