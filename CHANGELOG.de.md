@@ -14,6 +14,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Changed
 
+- Changelog-Formatregel in AGENTS.md ergänzt: genau eine Leerzeile vor und nach jeder Überschrift in `CHANGELOG.md`/`CHANGELOG.de.md` (wie in allen Release-Abschnitten). ([#69](https://github.com/johkoenig/mistralai-workflows/pull/69))
+
 - Release-Automatisierung: Das Pushen des annotierten Tags `vX.Y.Z` triggert jetzt `.github/workflows/sbom.yml`, das das GitHub-Release mit SBOM-Asset anlegt und den Commit „Bump to Next Version" automatisch auf `main` pusht (AGENTS.md/OPERATIONS.md entsprechend aktualisiert). ([#68](https://github.com/johkoenig/mistralai-workflows/pull/68))
 
 ### Deprecated
