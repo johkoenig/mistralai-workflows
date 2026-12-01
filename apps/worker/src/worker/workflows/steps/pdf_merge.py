@@ -297,12 +297,6 @@ async def merge_pdf_concat(
 
 @workflows.workflow.define(
     name="pdf-merge",
-    workflow_display_name="Merge PDFs (ordered)",
-    workflow_description=(
-        "Concatenates an ordered list of PDFs into one new PDF (page order = "
-        "list order). Inputs are read-only; an existing output file is never "
-        "overwritten (collision suffix). Dry run via apply_changes=false."
-    ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
 )

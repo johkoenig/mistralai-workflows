@@ -45,7 +45,7 @@ from typing import Any
 import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import (
-    ToolCallClient,
+    ConnectorClient,
     uses_connectors,
 )
 
@@ -250,7 +250,7 @@ async def _process_file_inner(
     keep_original: bool,
     apply_changes: bool,
     languages: str,
-    nc: ToolCallClient,
+    nc: ConnectorClient,
     with_pages_text: bool = False,
 ) -> dict[str, Any]:
     """Loads a PDF, checks the text layer, OCRs it and writes it back.
@@ -262,7 +262,7 @@ async def _process_file_inner(
             replacement (enables resume of interrupted runs).
         apply_changes: False = dry run (action "planned").
         languages: Tesseract language codes.
-        nc: ToolCallClient of the file connector.
+        nc: ConnectorClient of the file connector.
         with_pages_text: Include per-page text snippets in the report.
 
     Returns:
@@ -431,14 +431,6 @@ async def process_file(
 
 @workflows.workflow.define(
     name="pdf-ocr",
-    workflow_display_name="OCR-process PDFs",
-    workflow_description=(
-        "Generic PDF OCR processor: a single PDF or a folder "
-        "(optionally with subfolders). PDFs without a text layer are processed "
-        "with Tesseract (deskew, page rotation). keep_original (default false) "
-        "replaces in place (Nextcloud versioning keeps the pre-OCR state); "
-        "keep_original=true secures the original under .originals/pdf-ocr/."
-    ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=3),
 )

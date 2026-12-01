@@ -424,20 +424,6 @@ async def split_file(
 
 @workflows.workflow.define(
     name="pdf-split",
-    workflow_display_name="Split PDF",
-    workflow_description=(
-        "Splits a PDF into parts: at explicitly given page numbers or "
-        "automatically planned by an LLM from the OCR texts (split points and "
-        "part titles). split_at lists the page numbers (1-based) AFTER which "
-        "the PDF is cut - the given page stays in the previous part (example: "
-        "[2, 4] on 8 pages yields parts 1-2, 3-4, 5-8). A dry run "
-        "(apply_changes=false) reports the page range of every part before "
-        "anything is written. Naming rules come from the nearest AGENTS.md (the "
-        "folder or a parent folder); without one the LLM picks suitable names. "
-        "When unsure, the workflow asks back without writing. Parts stay in the "
-        "original file's folder; keep_original (default false) keeps the original "
-        "in place, true secures it under .originals/pdf-split/."
-    ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
 )

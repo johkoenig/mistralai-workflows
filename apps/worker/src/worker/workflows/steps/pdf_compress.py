@@ -156,7 +156,7 @@ async def _compress_file_inner(
         min_savings: Required savings fraction before replacing.
         keep_original: Archive the original under .originals/pdf-compress/.
         apply_changes: False = dry run.
-        nc: ToolCallClient of the file connector.
+        nc: ConnectorClient of the file connector.
 
     Returns:
         The per-file report dict with path, pages, has_text, size_before,
@@ -330,15 +330,6 @@ async def process_file(
 
 @workflows.workflow.define(
     name="pdf-compress",
-    workflow_display_name="Compress PDF scans",
-    workflow_description=(
-        "Compresses scanned PDFs (single file or folder) with Ghostscript: "
-        "downsampling never below 300 dpi (OCR-safe floor), JPEG quality per "
-        "profile (archive/web), optional PDF/A-3, replace only above "
-        "min_savings. keep_original (default false) replaces in place; true "
-        "secures the original under .originals/pdf-compress/. Dry run via "
-        "apply_changes=false."
-    ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=3),
 )
