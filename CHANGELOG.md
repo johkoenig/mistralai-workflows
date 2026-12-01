@@ -13,7 +13,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Added
 
 - New step workflow `pdf-merge`: concatenates an ordered list of PDFs into one new PDF (inputs stay read-only, collision suffix on the output, per-input page ranges in the result, dry run via `apply_changes: false`). ([#63](https://github.com/johkoenig/mistralai-workflows/issues/63))
-- New step workflow `pdf-compress`: Ghostscript compression of scanned PDFs (single file or folder) with a hard 300 dpi downsampling floor, profiles `archive`/`web`, optional PDF/A-3, `min_savings` threshold, and `keep_original` (default `false`); the orchestrator runs it as step 2.5 right after OCR (`compress: false` skips it). ([#59](https://github.com/johkoenig/mistralai-workflows/issues/59))
+- New step workflow `pdf-compress`: Ghostscript compression of scanned PDFs (single file or folder) with a hard 300 dpi downsampling floor, profiles `archive`/`web`, optional PDF/A-3, `min_savings` threshold, and `keep_original` (default `false`); the orchestrator runs it as step 2.5 right after OCR, so the vision fallback moves to step 2.6 (`compress: false` skips it). ([#59](https://github.com/johkoenig/mistralai-workflows/issues/59))
 
 ### Changed
 
@@ -110,6 +110,6 @@ The git history was squashed when the repository was recreated for publication; 
 
 [0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
-[0.2.1]: https://github.com/johkoenig/mistralai-workflows/pull/27
-[0.2.0]: https://github.com/johkoenig/mistralai-workflows/compare/a2db23a...d2e3984
-[0.1.0]: https://github.com/johkoenig/mistralai-workflows/tree/a2db23a
+[0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
+[0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
+[0.1.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.1.0

@@ -13,7 +13,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Added
 
 - Neuer Step-Workflow `pdf-merge`: konkateniert eine geordnete Liste von PDFs zu einer neuen PDF (Eingaben bleiben read-only, Kollisions-Suffix bei der Ausgabe, seitenweise Bereiche je Eingabe im Ergebnis, Dry-Run via `apply_changes: false`). ([#63](https://github.com/johkoenig/mistralai-workflows/issues/63))
-- Neuer Step-Workflow `pdf-compress`: Ghostscript-Komprimierung gescannter PDFs (einzelne Datei oder Ordner) mit harter 300-dpi-Downsampling-Grenze, Profilen `archive`/`web`, optional PDF/A-3, `min_savings`-Schwelle und `keep_original` (Standard `false`); der Orchestrator fuehrt ihn als Schritt 2.5 direkt nach dem OCR aus (`compress: false` ueberspringt ihn). ([#59](https://github.com/johkoenig/mistralai-workflows/issues/59))
+- Neuer Step-Workflow `pdf-compress`: Ghostscript-Komprimierung gescannter PDFs (einzelne Datei oder Ordner) mit harter 300-dpi-Downsampling-Grenze, Profilen `archive`/`web`, optional PDF/A-3, `min_savings`-Schwelle und `keep_original` (Standard `false`); der Orchestrator fuehrt ihn als Schritt 2.5 direkt nach dem OCR aus, dadurch rueckt der Vision-Fallback auf Schritt 2.6 (`compress: false` ueberspringt ihn). ([#59](https://github.com/johkoenig/mistralai-workflows/issues/59))
 
 ### Changed
 
@@ -107,9 +107,9 @@ Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffen
 
 [0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
-[0.2.1]: https://github.com/johkoenig/mistralai-workflows/pull/27
-[0.2.0]: https://github.com/johkoenig/mistralai-workflows/compare/a2db23a...d2e3984
-[0.1.0]: https://github.com/johkoenig/mistralai-workflows/tree/a2db23a
+[0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
+[0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
+[0.1.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.1.0
 - Child-Workflows (`pdf-split`, `pdf-alternating-merge`) akzeptieren caller-übergebene `naming_rules`; der Orchestrator reicht seine geladenen Regeln weiter, statt die AGENTS.md pro Child neu zu laden. ([#31](https://github.com/johkoenig/mistralai-workflows/issues/31))
 - Neues Orchestrator-Input `ocr_languages` (Default `deu+eng`) wird an den `pdf-ocr`-Child durchgereicht; Scanner-Eingangs-Läufe können `deu` nutzen. ([#32](https://github.com/johkoenig/mistralai-workflows/issues/32))
 - `MAX_CONCURRENT_OCR` ist jetzt eine Umgebungsvariable (Default `2`, OOM-Schutz). ([#33](https://github.com/johkoenig/mistralai-workflows/issues/33))
