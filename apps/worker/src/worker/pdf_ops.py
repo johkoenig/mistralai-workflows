@@ -35,22 +35,37 @@ if TYPE_CHECKING:
 
 
 def _file_connector_names() -> list[str]:
-    """Names of the file connectors from FILE_CONNECTOR_NAMES (comma list, default nextcloud)."""
+    """Parses the FILE_CONNECTOR_NAMES env var into a connector list.
+
+    Returns:
+        The deduplicated connector names (comma-separated env var, default
+        "nextcloud"); never empty - falls back to ["nextcloud"].
+    """
     raw = os.environ.get("FILE_CONNECTOR_NAMES", "nextcloud")
     names = [name.strip() for name in raw.split(",") if name.strip()]
     return list(dict.fromkeys(names)) or ["nextcloud"]
 
 
+# file connector names from the FILE_CONNECTOR_NAMES env var (comma-separated); the deployment binds the workspace secret
 FILE_CONNECTOR_NAMES = _file_connector_names()
+# first configured connector is the default target for empty connector inputs
 DEFAULT_FILE_CONNECTOR = FILE_CONNECTOR_NAMES[0]
 file_connectors = {name: connector(name) for name in FILE_CONNECTOR_NAMES}
 
 
 def file_client(connector: str = "") -> ToolCallClient:
-    """ToolCallClient for the selected file connector (empty = default).
+    """ToolCallClient for the selected file connector.
 
-    The name must match one of the slots declared via @uses_connectors
-    (FILE_CONNECTOR_NAMES); unknown names raise ValueError.
+    Args:
+        connector: Name of the connector; must be one of FILE_CONNECTOR_NAMES
+            (the slots declared via @uses_connectors). Empty string selects the
+            default connector (DEFAULT_FILE_CONNECTOR).
+
+    Returns:
+        The ToolCallClient for that connector.
+
+    Raises:
+        ValueError: When the name is not a configured connector.
     """
     name = connector or DEFAULT_FILE_CONNECTOR
     if name not in file_connectors:
@@ -64,39 +79,52 @@ def file_client(connector: str = "") -> ToolCallClient:
 logger = logging.getLogger("worker.pdf_ops")
 
 
+# ISO date in a document title, e.g. "2026-11-28"
 DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+# max chars of the combined text snippet in result actions (keeps folder-run results small)
 TEXT_SNIPPET_CHARS = 6000
 # Structural prefilter for front/back candidates (size ratio of the two scans).
 FRONT_BACK_SIZE_RATIO_MIN = 0.5
+# prefilter: back page may be at most twice as large as the front page (scan noise tolerance)
 FRONT_BACK_SIZE_RATIO_MAX = 2.0
 # Acceptance threshold of the front-back-check LLM activity.
 FRONT_BACK_MIN_CONFIDENCE = 0.7
+# technical file-name cap after sanitizing (keeps names portable)
 NAME_MAX_CHARS = 80
+# below this LLM confidence a unit is left unchanged instead of renamed
 MIN_NAMING_CONFIDENCE = 0.7
 # Memory guard: parallel OCR with -j 1 per file, uniform across all workflows.
 # Configurable via environment (same pattern as SCAN_INBOX_FOLDER), e.g. 3-4 on
 # stronger hardware; the default 2 protects small instances from OOM.
 MAX_CONCURRENT_OCR = int(os.environ.get("MAX_CONCURRENT_OCR", "2"))
+# parallel Ghostscript runs per worker; OOM guard like MAX_CONCURRENT_OCR (env knob)
 MAX_CONCURRENT_COMPRESS = int(os.environ.get("MAX_CONCURRENT_COMPRESS", "2"))
 # OCR quality heuristic (roadmap F): a page counts as empty below this many
 # non-space characters; files below OCR_QUALITY_MIN_CONFIDENCE are flagged
 # low_confidence in the run report (env-configurable like MAX_CONCURRENT_OCR).
 OCR_EMPTY_PAGE_CHARS = 20
+# confidence below this flags an OCR result as low_confidence (env knob)
 OCR_QUALITY_MIN_CONFIDENCE = float(os.environ.get("OCR_QUALITY_MIN_CONFIDENCE", "0.6"))
 # Vision fallback knobs (roadmap G): model, quality threshold, page cap.
 PDF_VISION_MODEL = os.environ.get("PDF_VISION_MODEL", "mistral-small-latest")
+# confidence below this triggers the vision fallback (env knob)
 PDF_VISION_THRESHOLD = float(os.environ.get("PDF_VISION_THRESHOLD", "0.6"))
+# page cap per vision pass (env knob); also the max images per Mistral request
 MAX_VISION_PAGES = int(os.environ.get("MAX_VISION_PAGES", "8"))
 # Vision API: max images per chat request (API limit), max render edge in px
 # (vision models downscale to ~1540x1540 anyway).
 VISION_MAX_IMAGES_PER_REQUEST = 8
+# page render edge cap in px for vision input (~3025 tokens per image at 1540 px)
 VISION_MAX_RENDER_PX = 1540
 # Folder-specific naming rules (AGENTS.md): maximum number of characters loaded.
 NAMING_RULES_MAX_CHARS = 4000
 # Uniform storage location for secured originals of all workflows.
 ORIGINALS_DIR_NAME = ".originals"
+# archive name of the front source inside the merge backup subfolder
 FRONT_FILE_NAME = "FrontPages.pdf"
+# archive name of the back source inside the merge backup subfolder
 BACK_FILE_NAME = "BackPages_reversed.pdf"
+# transliteration for technically sanitized file names (umlauts -> ascii)
 UMLAUT_MAP = {
     "ä": "ae",
     "ö": "oe",
@@ -106,6 +134,7 @@ UMLAUT_MAP = {
     "Ü": "Ue",
     "ß": "ss",
 }
+# base prompt for LLM naming (AGENTS.md rules take precedence over it)
 SYSTEM_PROMPT = (
     "You receive the OCR text of a scanned document. Derive a suitable file name "
     "for it (without the .pdf extension). Naming conventions are NOT defined here: "
@@ -124,7 +153,18 @@ SYSTEM_PROMPT = (
 
 
 def sanitize_title(title: str) -> str:
-    """Cleans a title for use as a file stem: transliterates umlauts, ASCII-only, length limit."""
+    """Cleans a title for use as a file stem.
+
+    Strips a trailing .pdf, transliterates umlauts (UMLAUT_MAP), reduces to
+    ASCII, removes path separators and collapses whitespace; capped at
+    NAME_MAX_CHARS characters.
+
+    Args:
+        title: Raw title from the LLM or an existing file name.
+
+    Returns:
+        The sanitized stem; "Document" when nothing usable remains.
+    """
     title = re.sub(r"\.pdf$", "", title.strip(), flags=re.IGNORECASE)
     for umlaut, replacement in UMLAUT_MAP.items():
         title = title.replace(umlaut, replacement)
@@ -139,7 +179,15 @@ def sanitize_title(title: str) -> str:
 
 
 def valid_date(date: str | None) -> str | None:
-    """Accepts only plausible date values of the form YYYY-MM-DD, otherwise None."""
+    """Validates a candidate date (typically from the LLM).
+
+    Args:
+        date: Candidate value; may be None or any string.
+
+    Returns:
+        The date as YYYY-MM-DD when well-formed and plausible (year 1900-2100,
+        month 1-12, day 1-31); otherwise None.
+    """
     if not date:
         return None
     match = DATE_RE.match(date)
@@ -152,13 +200,29 @@ def valid_date(date: str | None) -> str | None:
 
 
 def build_filename(date: str | None, title: str) -> str:
-    """Target file name from date and title; without a date only the cleaned title."""
+    """Builds the target file name from date and title.
+
+    Args:
+        date: Validated date (YYYY-MM-DD) or None (see valid_date).
+        title: Raw title; sanitized via sanitize_title.
+
+    Returns:
+        "<date> <title>.pdf", or "<title>.pdf" when there is no date.
+    """
     cleaned = sanitize_title(title)
     return f"{date} {cleaned}.pdf" if date else f"{cleaned}.pdf"
 
 
 def unique_filename(base: str, taken: set[str]) -> str:
-    """Adds counter suffixes (_2, _3, ...) as long as base is already taken."""
+    """Finds a free file name by adding counter suffixes.
+
+    Args:
+        base: Desired file name including extension.
+        taken: Names already present in the target folder.
+
+    Returns:
+        base when free, otherwise "<stem>_2.<ext>", "<stem>_3.<ext>", ...
+    """
     if base not in taken:
         return base
     stem, _, ext = base.rpartition(".")
@@ -169,7 +233,16 @@ def unique_filename(base: str, taken: set[str]) -> str:
 
 
 def interleave_order(page_count: int) -> list[tuple[str, int]]:
-    """Front pages in scan order, each followed by its back page (reverse order)."""
+    """Page interleave order for a duplex merge.
+
+    Args:
+        page_count: Number of pages per side (front and back are equal).
+
+    Returns:
+        List of ("front" | "back", 0-based page index): front page i is always
+        followed by back page page_count-1-i, because the back stack was
+        scanned in reverse order.
+    """
     order: list[tuple[str, int]] = []
     for i in range(page_count):
         order.append(("front", i))
@@ -177,11 +250,20 @@ def interleave_order(page_count: int) -> list[tuple[str, int]]:
     return order
 
 
+# scanner output pattern: Scan.pdf or ScanNNNN.pdf (NNNN = scan number, drives ordering/pairing)
 SCAN_NAME_RE = re.compile(r"^Scan(\d{4})?\.pdf$", re.IGNORECASE)
 
 
 def scan_order(name: str) -> int | None:
-    """Scan number from the name; Scan.pdf counts as first (-1), otherwise None."""
+    """Extracts the scan number from a scanner file name.
+
+    Args:
+        name: File name, e.g. "Scan.pdf" or "Scan0042.pdf".
+
+    Returns:
+        The scan number (Scan.pdf counts as the first, -1); None when the name
+        does not match SCAN_NAME_RE.
+    """
     match = SCAN_NAME_RE.match(name)
     if not match:
         return None
@@ -195,6 +277,12 @@ def merged_scan_name(orders: list[int]) -> str:
     ScanMerged<N>.pdf with N = the larger scan number of the pair, so there is
     always a number (also for a pair with Scan.pdf). Does not match
     SCAN_NAME_RE, so merged files are not picked up as new scans on later runs.
+
+    Args:
+        orders: Scan numbers (scan_order values) of the pair.
+
+    Returns:
+        The intermediate merged file name.
     """
     return f"ScanMerged{max(orders):04d}.pdf"
 
@@ -202,12 +290,21 @@ def merged_scan_name(orders: list[int]) -> str:
 def detect_front_back(
     files: list[dict[str, Any]],
 ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-    """Candidate front/back pairs: consecutive scans, equal page count, similar size, both with text.
+    """Finds candidate front/back pairs among scans (structural prefilter).
 
-    Deliberately name-independent and without lexical text comparison: front and
-    back of one duplex document can look completely different (date only on page
-    1, invoice spillover), so the content check happens afterwards via the
-    front-back-check LLM activity on these candidates.
+    Consecutive scans in scan order are paired when their page counts are equal
+    and non-zero, their sizes are non-zero with a ratio within
+    FRONT_BACK_SIZE_RATIO_MIN..FRONT_BACK_SIZE_RATIO_MAX, and both have a text
+    layer. Deliberately name-independent and without lexical text comparison:
+    the content decision happens afterwards via the front-back-check LLM
+    activity on these candidates.
+
+    Args:
+        files: Scan dicts with the keys order, path, page_count, size, has_text
+            (as built by list_scan_files / analyze_scan_file).
+
+    Returns:
+        List of (front, back) dict pairs; each scan appears in at most one pair.
     """
     ordered = sorted(files, key=lambda f: f["order"])
     pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
@@ -234,7 +331,14 @@ def merge_texts(front_text: str, back_text: str) -> str:
     """Combines front and back page text for joint naming.
 
     In a duplex scan the back pages are in reverse page order; their lines are
-    therefore inverted before both texts are concatenated. Empty pages drop out.
+    inverted before concatenation. Empty halves drop out.
+
+    Args:
+        front_text: Combined text of the front pages (in scan order).
+        back_text: Combined text of the back pages (in reverse order).
+
+    Returns:
+        The merged text handed to the name-document activity.
     """
     back_lines = back_text.strip().splitlines()[::-1]
     parts = [front_text.strip(), "\n".join(back_lines)]
@@ -242,7 +346,16 @@ def merge_texts(front_text: str, back_text: str) -> str:
 
 
 def unwrap_tool_result(result: Any) -> Any:
-    """Unwraps tool responses (JSON string, structuredContent, text blocks) into Python data."""
+    """Unwraps a tool response into Python data.
+
+    Handles JSON strings, structuredContent and text content blocks.
+
+    Args:
+        result: Raw tool result of any type.
+
+    Returns:
+        The parsed Python object; the input itself when nothing matches.
+    """
     if isinstance(result, str):
         try:
             return json.loads(result)
@@ -269,12 +382,33 @@ def unwrap_tool_result(result: Any) -> Any:
 
 
 async def nc_call(nc: ToolCallClient, tool: str, arguments: dict[str, Any]) -> Any:
-    """Runs a Nextcloud tool call and unwraps its response."""
+    """Runs a Nextcloud tool call and unwraps its response.
+
+    Args:
+        nc: ToolCallClient of the file connector.
+        tool: Tool name, e.g. "files_list".
+        arguments: Tool arguments dict.
+
+    Returns:
+        The unwrapped tool result (see unwrap_tool_result).
+    """
     return unwrap_tool_result(await nc.call_tool(tool_name=tool, arguments=arguments))
 
 
 def pick_url(payload: dict[str, Any], *keys: str) -> str:
-    """Returns the first non-empty URL field from the payload, case-insensitive."""
+    """Returns the first non-empty URL field of a payload.
+
+    Args:
+        payload: Tool result dict that holds a URL under one of the keys.
+        *keys: Candidate field names, tried in order; original and lowercased
+            key spellings are both checked (case-insensitive).
+
+    Returns:
+        The first non-empty URL value.
+
+    Raises:
+        ValueError: When none of the keys holds a value.
+    """
     for key in keys:
         if payload.get(key):
             return cast("str", payload[key])
@@ -286,7 +420,15 @@ def pick_url(payload: dict[str, Any], *keys: str) -> str:
 
 
 def http_get(url: str, dest: str) -> None:
-    """Streams url to dest (timeout 300 s)."""
+    """Streams a URL to a local file.
+
+    Args:
+        url: Download URL (from a files_checkout result; see pick_url).
+        dest: Local destination path.
+
+    Returns:
+        None; the file is written to dest (urlopen timeout: 300 s).
+    """
     import shutil
     import urllib.request
 
@@ -295,7 +437,15 @@ def http_get(url: str, dest: str) -> None:
 
 
 def http_put(url: str, src: str) -> None:
-    """Uploads src as an octet stream via PUT to url (timeout 600 s)."""
+    """Uploads a local file via HTTP PUT (octet stream).
+
+    Args:
+        url: Upload URL (from a files_upload / files_checkout result).
+        src: Local file to upload.
+
+    Returns:
+        None; urlopen timeout: 600 s.
+    """
     import urllib.request
 
     with open(src, "rb") as handle:
@@ -311,7 +461,17 @@ def http_put(url: str, src: str) -> None:
 
 
 def extract_texts(pdf_path: str) -> tuple[list[str], int]:
-    """Page texts and page count of a PDF; encrypted PDFs raise ValueError."""
+    """Reads page texts and page count of a local PDF.
+
+    Args:
+        pdf_path: Local path of the PDF.
+
+    Returns:
+        Tuple (page_texts, page_count); individual page texts may be empty.
+
+    Raises:
+        ValueError: When the PDF is encrypted.
+    """
     from pypdf import PdfReader
 
     reader = PdfReader(pdf_path)
@@ -322,7 +482,19 @@ def extract_texts(pdf_path: str) -> tuple[list[str], int]:
 
 
 def merge_pdf_files(front_path: str, back_path: str, out_path: str) -> int:
-    """Interleave front pages (in order) with back pages (reversed); returns page count."""
+    """Interleaves front and back pages into one PDF.
+
+    Args:
+        front_path: Local front PDF (pages in scan order).
+        back_path: Local back PDF (pages in reverse scan order).
+        out_path: Local output path to write.
+
+    Returns:
+        The total page count of the merged PDF (2x the front page count).
+
+    Raises:
+        ValueError: When an input is encrypted or unreadable (pypdf).
+    """
     from pypdf import PdfReader, PdfWriter
 
     front_reader = PdfReader(front_path)
@@ -342,8 +514,16 @@ def concat_pdf_files(
 ) -> tuple[int, list[tuple[int, int]]]:
     """Concatenates PDFs in the given order (no interleaving).
 
-    Returns (total page count, per-input 1-based page ranges of the result).
-    Encrypted or unreadable inputs raise ValueError.
+    Args:
+        paths: Local input PDFs; the list order is the page order of the result.
+        out_path: Local output path to write.
+
+    Returns:
+        Tuple (total page count, per-input 1-based page ranges of the result),
+        e.g. [(1, 3), (4, 7)] for two inputs with 3 and 4 pages.
+
+    Raises:
+        ValueError: When an input is encrypted.
     """
     from pypdf import PdfReader, PdfWriter
 
@@ -368,15 +548,29 @@ def originals_dir(folder: str, workflow: str) -> str:
     """Uniform storage location for secured originals.
 
     <folder>/.originals/<workflow>. Whether a further subfolder per file is
-    created below it depends on the workflow (pdf-split and pdf-alternating-merge
-    use one, pdf-ocr and pdf-scanner-processor park the file directly), so
-    repeated runs never overwrite anything.
+    created below it depends on the workflow (pdf-split and
+    pdf-alternating-merge use one, pdf-ocr and pdf-scanner-processor park the
+    file directly), so repeated runs never overwrite anything.
+
+    Args:
+        folder: Nextcloud folder of the source file.
+        workflow: Workflow name; used as the subfolder under .originals.
+
+    Returns:
+        The .originals path for this workflow.
     """
     return f"{folder.rstrip('/')}/{ORIGINALS_DIR_NAME}/{workflow}"
 
 
 def listing_entries(result: Any) -> list[Any]:
-    """Extracts the file list (first level) from a files_list result."""
+    """Extracts the file list (first level) from a files_list result.
+
+    Args:
+        result: Raw files_list result (a list, or a dict containing a list).
+
+    Returns:
+        The list of entries; empty list when none is found.
+    """
     return (
         result
         if isinstance(result, list)
@@ -385,7 +579,15 @@ def listing_entries(result: Any) -> list[Any]:
 
 
 async def ensure_folder(nc: ToolCallClient, path: str) -> None:
-    """Creates path (including intermediate folders); an existing folder is fine."""
+    """Creates a folder including intermediate folders.
+
+    Args:
+        nc: ToolCallClient of the file connector.
+        path: Folder path to create; an existing folder is fine.
+
+    Returns:
+        None; mkdir errors are logged at debug level and ignored.
+    """
     try:
         await nc_call(
             nc, "files_mkdir", {"path": path, "confirm": True, "confirm_shared": True}
@@ -395,7 +597,15 @@ async def ensure_folder(nc: ToolCallClient, path: str) -> None:
 
 
 async def list_names(nc: ToolCallClient, folder: str) -> set[str]:
-    """Names of the first level of folder; empty set when the folder does not exist (yet)."""
+    """Lists the first-level names of a folder.
+
+    Args:
+        nc: ToolCallClient of the file connector.
+        folder: Folder path.
+
+    Returns:
+        Set of entry names; empty set when the folder does not exist (yet).
+    """
     try:
         listing = await nc_call(nc, "files_list", {"path": folder})
     except Exception:
@@ -408,11 +618,19 @@ async def list_names(nc: ToolCallClient, folder: str) -> set[str]:
 
 
 async def park_original(nc: ToolCallClient, from_path: str, originals_root: str) -> str:
-    """Copies from_path into originals_root under its own name; returns the backup path.
+    """Copies a file into the .originals backup folder under its own name.
 
     Never overwrites: on a name collision the backup gets a _2, _3, ... suffix.
-    Used by workflows that keep the source in place (rename, OCR overwrite),
-    so the original is copied, not moved.
+    Used by workflows that keep the source in place (rename, OCR overwrite), so
+    the original is copied, not moved.
+
+    Args:
+        nc: ToolCallClient of the file connector.
+        from_path: Source path in Nextcloud.
+        originals_root: Backup folder (see originals_dir).
+
+    Returns:
+        The path of the created backup copy.
     """
     await ensure_folder(nc, originals_root)
     name = os.path.basename(from_path)
@@ -427,11 +645,19 @@ async def park_original(nc: ToolCallClient, from_path: str, originals_root: str)
 
 
 def part_ranges(page_count: int, split_at: list[int]) -> list[tuple[int, int]]:
-    """1-based inclusive page ranges per part from split points.
+    """Computes 1-based inclusive page ranges per part from split points.
 
-    split_at contains page numbers AFTER which to split; [2, 4] yields parts
-    1-2, 3-4, 5-8 for 8 pages. Invalid input (empty, not ascending, duplicates,
-    outside the document) raises ValueError.
+    Args:
+        page_count: Total page count of the PDF.
+        split_at: Page numbers AFTER which to split; [2, 4] on 8 pages yields
+            parts 1-2, 3-4, 5-8.
+
+    Returns:
+        List of (start, end) tuples, 1-based and inclusive.
+
+    Raises:
+        ValueError: On empty input, non-ascending or duplicate values, or split
+            points outside the document (1 .. page_count-1).
     """
     if not isinstance(split_at, (list, tuple)) or not split_at:
         raise ValueError("split_at missing: provide at least one split point")
@@ -456,7 +682,19 @@ def part_ranges(page_count: int, split_at: list[int]) -> list[tuple[int, int]]:
 def split_pdf_into_ranges(
     pdf_path: str, ranges: list[tuple[int, int]], out_paths: list[str]
 ) -> None:
-    """Writes one PDF per range (pages 1-based, inclusive end)."""
+    """Writes one PDF per page range.
+
+    Args:
+        pdf_path: Local source PDF.
+        ranges: (start, end) tuples, 1-based inclusive (see part_ranges).
+        out_paths: Output path per range; must match ranges in length.
+
+    Returns:
+        None; the part PDFs are written to out_paths.
+
+    Raises:
+        ValueError: When the lengths differ or the source is encrypted.
+    """
     from pypdf import PdfReader, PdfWriter
 
     if len(ranges) != len(out_paths):
@@ -480,7 +718,19 @@ def split_pdf_into_ranges(
 async def name_document(
     text: str, model: str, naming_rules: str = ""
 ) -> dict[str, Any]:
-    """Names a document via LLM: date, cleaned title and confidence."""
+    """Names a document via LLM (activity name-document).
+
+    Args:
+        text: Document text (OCR); truncated to TEXT_SNIPPET_CHARS.
+        model: Mistral chat model.
+        naming_rules: Content of the nearest AGENTS.md; empty when none exists.
+            The rules take precedence over the base prompt.
+
+    Returns:
+        Dict with date (YYYY-MM-DD or None), title (sanitized) and confidence
+        (0.0-1.0, clamped); an unparseable model answer yields
+        {"date": None, "title": "", "confidence": 0.0}.
+    """
     system = SYSTEM_PROMPT
     if naming_rules and naming_rules.strip():
         system += (
@@ -511,6 +761,7 @@ async def name_document(
     return {"date": date, "title": title, "confidence": max(0.0, min(1.0, confidence))}
 
 
+# prompt for the name-independent front/back content check
 FRONT_BACK_SYSTEM_PROMPT = (
     "You receive the OCR texts of two scans A and B that were scanned one after "
     "the other and have the same page count. Decide whether B contains the back "
@@ -533,7 +784,20 @@ FRONT_BACK_SYSTEM_PROMPT = (
 async def front_back_check(
     front_text: str, back_text: str, model: str
 ) -> dict[str, Any]:
-    """LLM check whether scan B holds the back sides of the same duplex document as scan A."""
+    """LLM check whether scan B holds the back sides of scan A.
+
+    Activity front-back-check; judges by content continuity, not wording.
+
+    Args:
+        front_text: OCR text of the front scan (A).
+        back_text: OCR text of the back scan (B).
+        model: Mistral chat model.
+
+    Returns:
+        Dict with is_front_back (bool), confidence (0.0-1.0, clamped) and
+        reason (short justification); an unparseable answer yields
+        is_front_back=False and confidence 0.0.
+    """
     client = get_mistral_client()
     messages: list[ChatCompletionRequestMessageTypedDict] = [
         {"role": "system", "content": FRONT_BACK_SYSTEM_PROMPT},
@@ -567,7 +831,9 @@ async def front_back_check(
     }
 
 
+# per-page text cap handed to the split planner (token budget per page)
 SPLIT_TEXT_PER_PAGE = 1200
+# prompt for LLM split planning (document-boundary heuristics inside)
 SPLIT_SYSTEM_PROMPT = (
     "You receive the texts of all pages of a scanned PDF, each marked with "
     "'=== page N ==='. Check whether the PDF contains several independent "
@@ -612,9 +878,19 @@ def parse_split_plan(
 ) -> dict[str, Any]:
     """Evaluates the model answer of the split-point/title planning.
 
-    fixed_split_at set = only plan titles, the split points are fixed.
-    Invalid proposals are reported as a follow-up question (needs_input) instead
-    of being passed on unchecked.
+    With fixed_split_at only titles are planned (the split points are fixed).
+    Invalid proposals become a follow-up question (needs_input) instead of
+    being passed on unchecked.
+
+    Args:
+        content: Raw model answer (JSON string or already parsed dict).
+        page_count: Total page count of the PDF.
+        fixed_split_at: Explicitly given split points, or None for full AI
+            planning.
+
+    Returns:
+        Dict with split_at (list of int), titles (list of str), confidence
+        (0.0-1.0), needs_input (bool) and question (str).
     """
 
     def question(message: str) -> dict[str, Any]:
@@ -687,12 +963,18 @@ async def plan_split(
     model: str,
     naming_rules: str,
 ) -> dict[str, Any]:
-    """Lets the LLM propose split points and part titles (pdf-split).
+    """Lets the LLM propose split points and part titles (activity plan-split).
 
-    Without fixed_split_at, split points and titles are planned; with
-    fixed_split_at only the titles for already fixed split points.
-    naming_rules contains the content of the nearest AGENTS.md (target file's
-    folder or a parent folder; empty when none exists).
+    Args:
+        page_texts: Per-page OCR texts; the list order is the 1-based page order.
+        page_count: Total page count of the PDF.
+        fixed_split_at: Explicitly given split points; with None, split points
+            and titles are planned by the model.
+        model: Mistral chat model.
+        naming_rules: Content of the nearest AGENTS.md; empty when none exists.
+
+    Returns:
+        The evaluated plan (see parse_split_plan).
     """
     pages = "\n\n".join(
         f"=== page {number} ===\n{(text or '')[:SPLIT_TEXT_PER_PAGE]}"
@@ -732,13 +1014,28 @@ async def plan_split(
 
 
 def read_rules_text(path: str) -> str:
-    """Reads the rules file synchronously, limited to NAMING_RULES_MAX_CHARS."""
+    """Reads a local rules file synchronously, capped at NAMING_RULES_MAX_CHARS.
+
+    Args:
+        path: Local path of the AGENTS.md.
+
+    Returns:
+        The file content (at most NAMING_RULES_MAX_CHARS characters).
+    """
     with open(path, "r", encoding="utf-8", errors="replace") as handle:
         return handle.read(NAMING_RULES_MAX_CHARS)
 
 
 def agents_md_candidates(folder: str) -> list[str]:
-    """AGENTS.md candidate paths from the folder up to the storage root, nearest first."""
+    """Lists AGENTS.md candidate paths from a folder up to the storage root.
+
+    Args:
+        folder: Starting folder (Nextcloud path).
+
+    Returns:
+        Candidate paths nearest first, e.g. ["/a/b/AGENTS.md", "/a/AGENTS.md",
+        "/AGENTS.md"]; the first existing one wins in load_naming_rules.
+    """
     current = folder.rstrip("/")
     if not current and folder.startswith("/"):
         current = "/"
@@ -758,7 +1055,15 @@ def agents_md_candidates(folder: str) -> list[str]:
 
 
 async def _read_rules_file(nc: ToolCallClient, path: str) -> str | None:
-    """Downloads and reads one AGENTS.md; None when it does not exist or is unreadable."""
+    """Downloads and reads one AGENTS.md from Nextcloud.
+
+    Args:
+        nc: ToolCallClient of the file connector.
+        path: Path of the AGENTS.md candidate.
+
+    Returns:
+        The file content, or None when it does not exist or is unreadable.
+    """
     workdir = tempfile.mkdtemp(prefix="rules-")
     try:
         checkout = await nc_call(
@@ -781,12 +1086,20 @@ async def _read_rules_file(nc: ToolCallClient, path: str) -> str | None:
     retry_policy_max_attempts=2,
 )
 async def load_naming_rules(folder: str, connector: str = "") -> dict[str, Any]:
-    """Reads naming rules from the nearest AGENTS.md: <folder>/AGENTS.md or one in a parent folder; if none: empty.
+    """Reads naming rules from the nearest AGENTS.md (activity load-naming-rules).
 
     Naming conventions (file name schema, exceptions, qualifiers) are not part
-    of the project: they live per folder tree as AGENTS.md and are passed to
-    all AI naming steps (name-document, plan-split), taking precedence over the
-    base prompt. Without an AGENTS.md the AI picks a suitable name itself.
+    of the project: they live per folder tree as AGENTS.md and take precedence
+    over the base prompt of all AI naming steps. Without an AGENTS.md the AI
+    picks a suitable name itself.
+
+    Args:
+        folder: Folder of the target file; parent folders are searched upwards.
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with rules (AGENTS.md content, empty when none found) and source
+        (path of the used AGENTS.md, or None).
     """
     nc = file_client(connector)
     for path in agents_md_candidates(folder):
@@ -798,12 +1111,20 @@ async def load_naming_rules(folder: str, connector: str = "") -> dict[str, Any]:
 
 
 def ocr_quality_metrics(pages: list[str]) -> dict[str, Any]:
-    """Pure OCR-quality heuristic (roadmap F, no LLM, no vision).
+    """Pure OCR-quality heuristic (no LLM, no vision).
 
-    Signals: empty pages, alphanumeric ratio of the non-space text, and the
-    word-length distribution (real words are typically 2-15 chars; OCR garbage
-    is a pile of 1-char or very long tokens). Returns metrics plus a
-    confidence in [0, 1] and the low_confidence flag.
+    Signals: empty pages (below OCR_EMPTY_PAGE_CHARS non-space chars), the
+    alphanumeric ratio of the non-space text, and the word-length distribution
+    (real words are typically 2-15 chars with a vowel; OCR garbage is a pile of
+    1-char or very long tokens). Weighted into a confidence in [0, 1].
+
+    Args:
+        pages: Per-page texts of the PDF.
+
+    Returns:
+        Dict with confidence (0.0-1.0), low_confidence (confidence below
+        OCR_QUALITY_MIN_CONFIDENCE) and metrics (pages, empty_pages,
+        alnum_ratio, mean_word_length, reasonable_word_ratio).
     """
     page_count = max(1, len(pages))
     empty_pages = sum(
@@ -856,10 +1177,18 @@ def ocr_quality_metrics(pages: list[str]) -> dict[str, Any]:
     retry_policy_max_attempts=2,
 )
 async def assess_ocr_quality(pages: list[str]) -> dict[str, Any]:
-    """Activity wrapper around the pure ocr_quality_metrics heuristic."""
+    """Activity wrapper around the pure ocr_quality_metrics heuristic.
+
+    Args:
+        pages: Per-page texts of the PDF (or a single combined text).
+
+    Returns:
+        The ocr_quality_metrics result: confidence, low_confidence, metrics.
+    """
     return ocr_quality_metrics(pages)
 
 
+# prompt for the vision OCR pass (reads page images, returns JSON page texts)
 VISION_OCR_SYSTEM_PROMPT = (
     "You receive the rendered page images of a scanned PDF (page numbers are "
     "given). Transcribe the visible text of every page exactly, in the "
@@ -878,13 +1207,22 @@ VISION_OCR_SYSTEM_PROMPT = (
 async def vision_ocr_pass(
     pdf_path: str, pages: list[int], model: str = ""
 ) -> dict[str, Any]:
-    """Vision fallback (roadmap G): renders and reads pages with a vision model.
+    """Vision fallback: renders pages and reads them with a vision model.
 
-    Renders the given pages of a local PDF and reads them with a
+    Renders the given pages of a local PDF and transcribes them with a
     vision-capable chat model (base64 image parts, at most
-    VISION_MAX_IMAGES_PER_REQUEST images per request). Returns the per-page
-    transcribed text plus a quality estimate of the vision text. Never writes
-    anything - the caller stores the result (sidecar txt / metadata flag).
+    VISION_MAX_IMAGES_PER_REQUEST images per request). Never writes anything -
+    the caller stores the result (sidecar txt / metadata flag).
+
+    Args:
+        pdf_path: Local path of the PDF.
+        pages: 1-based page numbers to read; capped at MAX_VISION_PAGES.
+        model: Vision model; empty selects the PDF_VISION_MODEL env knob.
+
+    Returns:
+        Dict with pages_text (per-page transcription), text (combined), model,
+        confidence and low_confidence (quality of the vision text, threshold
+        PDF_VISION_THRESHOLD) and pages; on failure an additional error key.
     """
     from worker.ocr import render_pdf_pages
 

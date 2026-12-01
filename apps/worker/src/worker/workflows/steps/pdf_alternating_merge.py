@@ -68,12 +68,28 @@ from worker.pdf_ops import (
 logger = logging.getLogger("worker.pdf_alternating_merge")
 
 
+# below this LLM title confidence the pair entry is an error and needs an explicit title
 MIN_TITLE_CONFIDENCE = 0.5
+# activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
 
 class PdfAlternatingMergeInput(pydantic.BaseModel):
-    """Start input: the pairs list directly (front/back/title per entry)."""
+    """Start input of the pdf-alternating-merge workflow.
+
+    Attributes:
+        pairs: The pairs to merge; each entry needs "front" and "back" (PDF
+            paths in Nextcloud) and may carry an explicit "title".
+        apply_changes: False = dry run (plan only, write nothing).
+        keep_original: Opt-in backup (default false): false leaves the sources
+            in place; true archives them under
+            .originals/pdf-alternating-merge/<target name>/.
+        model: Mistral chat model for title suggestions.
+        connector: File connector name (empty = default).
+        naming_rules: Naming rules passed by a caller (e.g. the orchestrator,
+            which already loaded the nearest AGENTS.md); when empty the workflow
+            loads the nearest AGENTS.md itself (standalone use).
+    """
 
     pairs: list[dict[str, Any]]
     apply_changes: bool = True
@@ -91,7 +107,14 @@ class PdfAlternatingMergeInput(pydantic.BaseModel):
 
 
 def entry_error(entry: Any) -> str | None:
-    """Validates a control-file entry; None means ok, otherwise an error message."""
+    """Validates one pairs entry.
+
+    Args:
+        entry: One entry of the pairs list (any type).
+
+    Returns:
+        None when the entry is valid, otherwise an error message.
+    """
     if not isinstance(entry, dict):
         return "entry is not an object"
     front = entry.get("front")
@@ -111,7 +134,15 @@ def entry_error(entry: Any) -> str | None:
     retry_policy_max_attempts=2,
 )
 async def list_folder_names(folder_path: str, connector: str = "") -> list[str]:
-    """File names (without folder) of the first level of folder_path."""
+    """File names (without folder) of the first level of a folder.
+
+    Args:
+        folder_path: Folder to list.
+        connector: File connector name (empty = default).
+
+    Returns:
+        List of file names (subfolders excluded).
+    """
     nc = file_client(connector)
     result = await nc_call(nc, "files_list", {"path": folder_path})
     entries = (
@@ -135,7 +166,20 @@ async def list_folder_names(folder_path: str, connector: str = "") -> list[str]:
 async def read_pair_texts(
     front_path: str, back_path: str, connector: str = ""
 ) -> dict[str, Any]:
-    """Loads both halves of a pair and returns combined text and page count."""
+    """Loads both halves of a pair and returns combined text and page count.
+
+    Args:
+        front_path: Front PDF in Nextcloud.
+        back_path: Back PDF in Nextcloud.
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with combined_text (back lines reversed, see merge_texts),
+        has_text and pages.
+
+    Raises:
+        ValueError: When the page counts of front and back differ.
+    """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="pair-")
     try:
@@ -188,7 +232,22 @@ async def apply_pair(
     keep_original: bool = False,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Merges a pair and uploads the target; archives the sources only with keep_original."""
+    """Merges a pair and uploads the target; archives the sources only with keep_original.
+
+    Args:
+        front_path: Front PDF in Nextcloud.
+        back_path: Back PDF in Nextcloud (reverse order).
+        target_path: Upload path of the merged PDF.
+        archive_dir: Backup folder for the sources (only used when
+            keep_original is true).
+        keep_original: True moves the sources into archive_dir (as
+            FrontPages.pdf / BackPages_reversed.pdf); false leaves them in place.
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with target, archive_dir (None when keep_original is false) and
+        pages (total page count of the merged PDF).
+    """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="mergepair-")
     try:
@@ -279,7 +338,15 @@ class PdfAlternatingMergeWorkflow:
 
     @workflows.workflow.entrypoint
     async def run(self, input: PdfAlternatingMergeInput) -> dict[str, Any]:
-        """Merges all pairs of the start input; results and errors in the run result."""
+        """Merges all pairs of the start input.
+
+        Args:
+            input: The start input (pairs, switches, model, connector).
+
+        Returns:
+            The run report dict with applied, actions (per pair: target, pages,
+            title source) and error when the run aborted early.
+        """
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
             return {

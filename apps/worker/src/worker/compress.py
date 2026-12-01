@@ -36,8 +36,11 @@ logger = logging.getLogger("worker.compress")
 # Hard floor: no profile may downsample below this (see module docstring).
 MIN_DPI_FLOOR = 300
 
+# max runtime of one gs run before it is killed (large scans can take minutes)
 GS_SUBPROCESS_TIMEOUT_S = 1800
+# gs output chars kept in an error result (enough to diagnose, small enough for reports)
 GS_ERROR_CHARS = 500
+# heartbeat cadence during gs runs; crash detection within heartbeat_timeout (120 s)
 HEARTBEAT_INTERVAL_S = 30
 
 # Profiles: everything ABOVE the 300 dpi floor. "archive" keeps high JPEG
@@ -58,15 +61,31 @@ COMPRESS_PROFILES: dict[str, dict[str, Any]] = {
     },
 }
 
+# default compression profile when the caller passes none (higher quality of the two)
 DEFAULT_PROFILE = "archive"
 
+# PDF docinfo key written by pdf-vision; re-applied after gs because gs may drop /Info
 VISION_FLAG_KEY = "/VisionOcrPass"
 
 
 def build_gs_command(
     profile: str, in_path: str, out_path: str, pdfa: bool = False
 ) -> list[str]:
-    """Ghostscript pdfwrite command for one file; raises KeyError on unknown profile."""
+    """Builds the Ghostscript pdfwrite command for one file.
+
+    Args:
+        profile: Key of COMPRESS_PROFILES ("archive" or "web").
+        in_path: Local input PDF.
+        out_path: Local output PDF (-sOutputFile).
+        pdfa: Additionally convert to PDF/A-3 (-dPDFA=3 with -dNOSAFER so gs can
+            read its bundled ICC profiles).
+
+    Returns:
+        The command as an argv list.
+
+    Raises:
+        KeyError: On an unknown profile.
+    """
     if profile not in COMPRESS_PROFILES:
         raise KeyError(
             f"unknown profile {profile!r}; available: {sorted(COMPRESS_PROFILES)}"
@@ -115,7 +134,18 @@ async def run_gs(
     base: str = "",
     timeout_s: int = GS_SUBPROCESS_TIMEOUT_S,
 ) -> dict[str, Any]:
-    """Runs the gs command with heartbeats; returns {"ok": bool, "error": ...}."""
+    """Runs a gs command with heartbeats and logs duration and result.
+
+    Args:
+        command: The gs argv (see build_gs_command).
+        out_path: Expected output file; a run without it counts as failed.
+        base: File name for logging; defaults to the basename of out_path.
+        timeout_s: Max runtime in seconds before the process is killed.
+
+    Returns:
+        Dict {"ok": bool, "error": str | None}; on failure error holds the
+        trimmed gs stdout+stderr (max GS_ERROR_CHARS characters).
+    """
     name = base or os.path.basename(out_path)
     logger.info("gs start: %s (%s)", name, " ".join(command[1:6]))
     started = time.monotonic()
@@ -170,14 +200,32 @@ async def run_gs(
 
 
 def should_replace(size_before: int, size_after: int, min_savings: float) -> bool:
-    """True when the compressed file is meaningfully smaller (min_savings fraction)."""
+    """Decides whether the compressed file should replace the original.
+
+    Args:
+        size_before: Size of the original in bytes.
+        size_after: Size of the compressed file in bytes.
+        min_savings: Required savings as a fraction (0.2 = 20%).
+
+    Returns:
+        True when size_after is at least min_savings smaller than size_before
+        (always True when size_before <= 0).
+    """
     if size_before <= 0:
         return True
     return size_after <= size_before * (1.0 - min_savings)
 
 
 def read_vision_flag(pdf_path: str) -> dict[str, Any] | None:
-    """The /VisionOcrPass metadata flag of a PDF (None when absent)."""
+    """Reads the /VisionOcrPass metadata flag of a PDF.
+
+    Args:
+        pdf_path: Local path of the PDF.
+
+    Returns:
+        The parsed flag dict, {"raw": str} for non-JSON values, or None when
+        the flag is absent.
+    """
     import pikepdf
 
     with pikepdf.open(pdf_path) as pdf:
@@ -192,7 +240,16 @@ def read_vision_flag(pdf_path: str) -> dict[str, Any] | None:
 
 
 def write_vision_flag(pdf_path: str, out_path: str, flag: dict[str, Any]) -> None:
-    """Writes the /VisionOcrPass metadata flag into out_path (pikepdf)."""
+    """Writes the /VisionOcrPass metadata flag into a copy of the PDF.
+
+    Args:
+        pdf_path: Local source PDF (not modified).
+        out_path: Local output path for the flagged copy.
+        flag: The flag value (serialized as JSON).
+
+    Returns:
+        None; the flagged PDF is written to out_path.
+    """
     import pikepdf
 
     with pikepdf.open(pdf_path) as pdf:
@@ -201,9 +258,16 @@ def write_vision_flag(pdf_path: str, out_path: str, flag: dict[str, Any]) -> Non
 
 
 def reapply_vision_flag(src_path: str, compressed_path: str, out_path: str) -> bool:
-    """Re-apply the vision flag after compression (gs may drop the /Info dict).
+    """Re-applies the vision flag after compression (gs may drop the /Info dict).
 
-    Returns True when a flag was present and re-applied.
+    Args:
+        src_path: Original PDF carrying the flag.
+        compressed_path: Compressed PDF (flag possibly dropped by gs).
+        out_path: Output path for the result.
+
+    Returns:
+        True when a flag was present and re-applied; False otherwise (out_path
+        is not written in that case).
     """
     flag = read_vision_flag(src_path)
     if flag is None:

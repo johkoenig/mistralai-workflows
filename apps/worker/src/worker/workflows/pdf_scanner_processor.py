@@ -118,15 +118,35 @@ from worker.workflows.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
 # Default folder from the deployment (workspace secret, environment variable);
 # a folder_path given at start always takes precedence.
 DEFAULT_FOLDER = os.environ.get("SCAN_INBOX_FOLDER", "")
+# own workflow name; used for the .originals/pdf-scanner-processor/ backup subfolder
 WORKFLOW_NAME = "pdf-scanner-processor"
 
+# activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
 logger = logging.getLogger("worker.pdf_scanner_processor")
 
 
 class PdfScannerProcessorInput(pydantic.BaseModel):
-    """Start input: inbox folder, apply_changes, model and the step switches."""
+    """Start input of the pdf-scanner-processor workflow.
+
+    Attributes:
+        folder_path: Inbox folder; defaults to the SCAN_INBOX_FOLDER env var.
+            An explicit start parameter always wins.
+        apply_changes: False = dry run (plan only, write nothing).
+        model: Mistral chat model for the LLM naming/check steps.
+        connector: File connector name (empty = default).
+        merge_front_back: Step switch for step 4 (pair merge).
+        split_parts: Step switch for step 5 (split planning).
+        vision_fallback: Step switch for step 2.6 (vision fallback).
+        vision_model: Vision model override (empty = PDF_VISION_MODEL env knob).
+        compress: Step switch for step 2.5 (default true in the scanner-inbox
+            flow; raw scans are the common case there).
+        compress_profile: Profile passed to the pdf-compress child (empty =
+            child default "archive").
+        compress_pdfa: PDF/A-3 switch passed to the pdf-compress child.
+        ocr_languages: Tesseract codes for the pdf-ocr child (default deu+eng).
+    """
 
     folder_path: str = DEFAULT_FOLDER
     apply_changes: bool = True
@@ -160,7 +180,17 @@ STEPS: dict[str, type[Any]] = {
 
 @workflows.activity(name="list-scan-files", start_to_close_timeout=timedelta(minutes=5))
 async def list_scan_files(folder_path: str, connector: str = "") -> dict[str, Any]:
-    """Lists the inbox folder: found scans and all existing file names."""
+    """Lists the inbox folder: found scans and all existing file names.
+
+    Args:
+        folder_path: Inbox folder to list (first level only).
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with folder, scans (dicts with name, path, size, etag, order -
+        sorted by scan number) and existing_names (all first-level file names,
+        used for collision checks).
+    """
     nc = file_client(connector)
     result = await nc_call(nc, "files_list", {"path": folder_path})
     scans: list[dict[str, Any]] = []
@@ -197,7 +227,16 @@ async def list_scan_files(folder_path: str, connector: str = "") -> dict[str, An
 async def analyze_scan_file(
     entry: dict[str, Any], connector: str = ""
 ) -> dict[str, Any]:
-    """Downloads a scan and returns page count, text-layer info and a text snippet."""
+    """Downloads a scan and returns page count, text-layer info and a text snippet.
+
+    Args:
+        entry: Scan dict as built by list_scan_files (needs path, name, order).
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with name, path, size, etag, order, page_count, has_text and text
+        (combined page texts, capped at TEXT_SNIPPET_CHARS).
+    """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="scan-")
     try:
@@ -241,7 +280,18 @@ async def analyze_scan_file(
     retry_policy_max_attempts=2,
 )
 async def backup_scan_file(from_path: str, connector: str = "") -> dict[str, Any]:
-    """Parks a copy of the raw scan under .originals/pdf-scanner-processor/ before it is modified."""
+    """Parks a copy of a raw scan under .originals/pdf-scanner-processor/.
+
+    Runs before anything modifies the scan (pipeline step 1).
+
+    Args:
+        from_path: Scan path in Nextcloud.
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with from and backup (the created backup path; never overwrites -
+        name collisions get a _2, _3, ... suffix).
+    """
     nc = file_client(connector)
     backup = await park_original(
         nc, from_path, originals_dir(os.path.dirname(from_path), WORKFLOW_NAME)
@@ -257,7 +307,16 @@ async def backup_scan_file(from_path: str, connector: str = "") -> dict[str, Any
 async def rename_scan_file(
     from_path: str, to_path: str, connector: str = ""
 ) -> dict[str, Any]:
-    """Renames a file via files_move."""
+    """Renames a file via files_move.
+
+    Args:
+        from_path: Current path in Nextcloud.
+        to_path: New path in Nextcloud.
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with from and to.
+    """
     nc = file_client(connector)
     await nc_call(
         nc,
@@ -288,7 +347,19 @@ class PdfScannerProcessorWorkflow:
 
     @workflows.workflow.entrypoint
     async def run(self, input: PdfScannerProcessorInput) -> dict[str, Any]:
-        """Runs the pipeline: park raw scans, OCR, detect, merge, split, name."""
+        """Runs the pipeline: park raw scans, OCR, compress, vision fallback, detect, merge, split, name.
+
+        See the module docstring for the exact step order. Child workflows are
+        spawned with deterministic execution IDs ({run}-{step}-{item}), so a
+        replayed run reuses existing child executions instead of duplicating them.
+
+        Args:
+            input: The start input (folder, step switches, model, connector).
+
+        Returns:
+            The run report dict: folder, applied, actions (per file/step) and error
+            when the run aborted early.
+        """
         folder = input.folder_path.rstrip("/") if input.folder_path else ""
         if not folder:
             return {

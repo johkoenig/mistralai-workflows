@@ -86,12 +86,30 @@ from worker.pdf_ops import (
     unique_filename,
 )
 
+# activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 logger = logging.getLogger("worker.pdf_split")
 
 
 class PdfSplitInput(pydantic.BaseModel):
-    """Start input of the workflow; the fields are explained in the module docstring."""
+    """Start input of the pdf-split workflow; the fields are explained in the module docstring.
+
+    Attributes:
+        target_path: The PDF to split (must end in .pdf).
+        split_at: Page numbers (1-based) AFTER which the PDF is cut; an explicit
+            split_at always wins over AI planning. None = plan via LLM.
+        plan_splits: Allow AI planning when split_at is None (default true).
+        titles: Explicit part titles; must match the number of parts.
+        name_parts: Name the parts (from titles or via LLM) when split_at is
+            given without titles.
+        model: Mistral chat model for planning/naming.
+        apply_changes: False = dry run (report the page range of every part).
+        keep_original: Opt-in backup (default false): false keeps the original
+            in place; true moves it to .originals/pdf-split/<name>.
+        connector: File connector name (empty = default).
+        naming_rules: Naming rules passed by a caller (e.g. the orchestrator);
+            when empty the workflow loads the nearest AGENTS.md itself.
+    """
 
     target_path: str
     split_at: list[int] | None = pydantic.Field(
@@ -123,8 +141,13 @@ class PdfSplitInput(pydantic.BaseModel):
 def resolve_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """Evaluates an LLM plan proposal.
 
-    Returns ("split", {"split_at": [...], "titles": [...] | None}) when it
-    should be applied, otherwise ("clarification" | "no_split", details).
+    Args:
+        plan: The plan dict from plan_split / parse_split_plan.
+
+    Returns:
+        Tuple (decision, details): "split" with {"split_at", "titles"} when the
+        plan should be applied, "clarification" with the question and proposal
+        when input is needed, or "no_split" when the document is coherent.
     """
     if plan.get("needs_input") or plan.get("confidence", 0.0) < MIN_NAMING_CONFIDENCE:
         details = {
@@ -149,11 +172,17 @@ def resolve_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 
 
 def part_filename(stem: str, number: int, title: str | None) -> str:
-    """File name of a part.
+    """Builds the file name of a part.
 
-    With an (AI or explicit) title the part is called "<title>.pdf" without
-    the original stem prefix; without a title "<stem> Part-N.pdf". A
-    title consisting only of whitespace counts as a missing title.
+    Args:
+        stem: Stem of the original file name.
+        number: 1-based part number.
+        title: Optional (AI or explicit) part title; whitespace-only counts as
+            missing.
+
+    Returns:
+        "<title>.pdf" (sanitized) when a title is given, otherwise
+        "<stem> Part-<number>.pdf".
     """
     if title is not None and title.strip():
         # sanitize_title never returns an empty string (fallback "Document")
@@ -168,7 +197,16 @@ def part_filename(stem: str, number: int, title: str | None) -> str:
     retry_policy_max_attempts=2,
 )
 async def load_pages(target_path: str, connector: str = "") -> dict[str, Any]:
-    """Loads the PDF and returns texts and page count; writes nothing."""
+    """Loads the PDF and returns its texts and page count; writes nothing.
+
+    Args:
+        target_path: PDF path in Nextcloud.
+        connector: File connector name (empty = default).
+
+    Returns:
+        Dict with action ("loaded" | "error"), base_name, stem, parent, pages
+        and page_count; on error additionally error.
+    """
     nc = file_client(connector)
     base_name = os.path.basename(target_path)
     stem = (
@@ -224,7 +262,22 @@ async def split_file(
     keep_original: bool = False,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Splits the PDF at the given split points; secures the original only with keep_original."""
+    """Splits the PDF at the given split points (activity split-file).
+
+    Args:
+        target_path: PDF path in Nextcloud.
+        split_at: Page numbers AFTER which to cut (validated via part_ranges).
+        titles: One title per part, or None (parts get "<stem> Part-N.pdf").
+        apply_changes: False = dry run (action "planned" with the part list).
+        keep_original: Move the original to .originals/pdf-split/ after the
+            split.
+        connector: File connector name (empty = default).
+
+    Returns:
+        The report dict with target, applied, action (split | planned | error),
+        pages, parts (per part: pages range, count, to) and original (backup
+        path when keep_original).
+    """
     nc = file_client(connector)
     base_name = os.path.basename(target_path)
     stem = (
@@ -394,7 +447,17 @@ class PdfSplitWorkflow:
 
     @workflows.workflow.entrypoint
     async def run(self, input: PdfSplitInput) -> dict[str, Any]:
-        """Loads the PDF, clarifies split points and titles, then splits."""
+        """Loads the PDF, clarifies split points and titles, then splits.
+
+        Args:
+            input: The start input (target, split_at/titles or AI planning,
+                switches, connector).
+
+        Returns:
+            The run report dict (same shape as the split_file report); action
+            "clarification" carries the question back to the caller when the LLM is
+            unsure, and nothing is written then.
+        """
         if not input.target_path.lower().endswith(".pdf"):
             return {
                 "target": input.target_path,

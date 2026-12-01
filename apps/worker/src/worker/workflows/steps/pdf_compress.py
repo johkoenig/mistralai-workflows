@@ -77,11 +77,27 @@ from worker.workflows.steps.pdf_ocr import MAX_FILES_PER_RUN, list_targets
 
 logger = logging.getLogger("worker.pdf_compress")
 
+# activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
 
 class PdfCompressInput(pydantic.BaseModel):
-    """Start input: target, profile, pdfa, savings threshold, keep_original."""
+    """Start input of the pdf-compress workflow.
+
+    Attributes:
+        target_path: Single PDF or folder to compress.
+        recursive: Also process subfolders (folder mode).
+        profile: Compression profile "archive" (default) or "web"; both enforce
+            the 300 dpi downsampling floor and differ only above it.
+        pdfa: Additionally convert to PDF/A-3 (separate flag, not a profile).
+        min_savings: Replace only when the result is at least this fraction
+            smaller (default 0.2 = 20%).
+        keep_original: Opt-in backup (default false): true moves the original to
+            .originals/pdf-compress/<name> before replacement; false replaces in
+            place (Nextcloud file versioning keeps the pre-compression state).
+        apply_changes: False = dry run (report as planned, write nothing).
+        connector: File connector name (empty = default).
+    """
 
     target_path: str
     recursive: bool = False
@@ -131,7 +147,21 @@ async def _compress_file_inner(
     apply_changes: bool,
     nc: Any,
 ) -> dict[str, Any]:
-    """Downloads a PDF, compresses it with gs and writes it back (or plans)."""
+    """Downloads a PDF, compresses it with gs and writes it back (or plans).
+
+    Args:
+        entry: File dict with name and path (as built by list_targets).
+        profile: Compression profile key.
+        pdfa: PDF/A-3 switch.
+        min_savings: Required savings fraction before replacing.
+        keep_original: Archive the original under .originals/pdf-compress/.
+        apply_changes: False = dry run.
+        nc: ToolCallClient of the file connector.
+
+    Returns:
+        The per-file report dict with path, pages, has_text, size_before,
+        size_after, saved_pct and action (replaced | planned | skipped | error).
+    """
     workdir = tempfile.mkdtemp(prefix="pdfcompress-")
     try:
         checkout = await nc_call(
@@ -261,7 +291,22 @@ async def process_file(
     apply_changes: bool,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Processes one PDF file completely; log wrapper around _compress_file_inner."""
+    """Processes one PDF file completely (activity compress-process-file).
+
+    Log wrapper around _compress_file_inner.
+
+    Args:
+        entry: File dict with name and path (as built by list_targets).
+        profile: Compression profile key.
+        pdfa: PDF/A-3 switch.
+        min_savings: Required savings fraction before replacing.
+        keep_original: Archive the original under .originals/pdf-compress/.
+        apply_changes: False = dry run.
+        connector: File connector name (empty = default).
+
+    Returns:
+        The per-file report dict (see _compress_file_inner).
+    """
     nc = file_client(connector)
     logger.info(
         "compressing %s (profile=%s pdfa=%s keep_original=%s apply=%s)",
@@ -303,7 +348,16 @@ class PdfCompressWorkflow:
 
     @workflows.workflow.entrypoint
     async def run(self, input: PdfCompressInput) -> dict[str, Any]:
-        """Collects the targets and compresses them with bounded parallelism."""
+        """Collects the targets and compresses them with bounded parallelism.
+
+        Args:
+            input: The start input (target, profile, switches, connector).
+
+        Returns:
+            The run report dict: target, kind (file | folder | error), applied,
+            actions (per-file reports) and an optional note (e.g. truncation at
+            MAX_FILES_PER_RUN).
+        """
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
             return {

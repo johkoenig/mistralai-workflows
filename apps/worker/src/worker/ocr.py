@@ -34,18 +34,31 @@ from mistralai.workflows import activity_heartbeat
 
 from worker.pdf_ops import extract_texts
 
+# default Tesseract languages for OCR (env-overridable via the workflow input)
 OCR_LANGUAGES = "deu+eng"
+# ocrmypdf --rotate-pages threshold in degrees; below this a page is kept as scanned
 OCR_ROTATE_THRESHOLD = "5"
 OCR_JOBS = "1"  # pages serially per file: parallelism comes from the file level; protects small instances from OOM
+# max runtime of one ocrmypdf run before it is killed (large scans can take minutes)
 OCR_SUBPROCESS_TIMEOUT_S = 1800
+# stderr/stdout chars kept in an OCR error result (enough to diagnose, small enough for reports)
 OCR_ERROR_CHARS = 500
+# heartbeat cadence during long subprocesses; crash detection within heartbeat_timeout (120 s)
 HEARTBEAT_INTERVAL_S = 30
 
 logger = logging.getLogger("worker.ocr")
 
 
 def read_text_info(pdf_path: str) -> dict[str, Any]:
-    """Page count, page texts and whether a text layer exists at all."""
+    """Reads page count, page texts and the text-layer flag of a local PDF.
+
+    Args:
+        pdf_path: Local path of the PDF.
+
+    Returns:
+        Dict with pages (list of per-page texts), page_count (int) and has_text
+        (True when at least one page has non-whitespace text).
+    """
     pages, page_count = extract_texts(pdf_path)
     return {
         "pages": pages,
@@ -62,6 +75,14 @@ def render_pdf_pages(
     The longest edge is capped at max_px (vision models downscale to
     ~1540x1540 anyway), which keeps the base64 payload small. Used by the
     vision OCR fallback (pdf-vision / vision-ocr-pass).
+
+    Args:
+        pdf_path: Local path of the PDF.
+        pages: 1-based page numbers to render.
+        max_px: Maximum length of the longest page edge in pixels.
+
+    Returns:
+        Dict mapping page number to PNG bytes; out-of-range pages are skipped.
     """
     import pypdfium2 as pdfium
 
@@ -83,6 +104,14 @@ def render_pdf_pages(
 
 
 def _pil_to_png(bitmap: Any) -> bytes:
+    """Converts a pypdfium2 bitmap to PNG bytes.
+
+    Args:
+        bitmap: The rendered page bitmap (result of page.render()).
+
+    Returns:
+        PNG-encoded image bytes (RGB).
+    """
     import io
 
     pil_image = bitmap.to_pil().convert("RGB")
@@ -101,7 +130,20 @@ def build_ocr_command(
     *,
     force: bool = False,
 ) -> list[str]:
-    """Build the ocrmypdf invocation; rotate and deskew are options of the same pass."""
+    """Builds the ocrmypdf invocation; rotate and deskew are options of the same pass.
+
+    Args:
+        input_path: Local input PDF.
+        output_path: Local output PDF.
+        languages: Tesseract language codes, e.g. "deu+eng".
+        rotate: Add --rotate-pages (threshold OCR_ROTATE_THRESHOLD degrees).
+        deskew: Add --deskew.
+        jobs: -j value (pages per file; "1" - parallelism is at file level).
+        force: Add --mode force (re-OCR even with an existing text layer).
+
+    Returns:
+        The command as an argv list, ready for create_subprocess_exec.
+    """
     command = ["ocrmypdf", "-l", languages, "--output-type", "pdf", "-j", jobs, "-q"]
     if rotate:
         command += ["--rotate-pages", "--rotate-pages-threshold", OCR_ROTATE_THRESHOLD]
@@ -119,11 +161,20 @@ async def run_with_heartbeat(
     detail: dict[str, Any] | None = None,
     **kwargs: Any,
 ) -> Any:
-    """Run a blocking call in a thread while heartbeating.
+    """Runs a blocking call in a thread while heartbeating.
 
     If the worker process dies in between, the heartbeat stops and Temporal
     detects the task loss after heartbeat_timeout instead of only after
     start_to_close_timeout.
+
+    Args:
+        blocking: The blocking callable to run in a thread.
+        *args: Positional arguments for blocking.
+        detail: Heartbeat payload (dict); defaults to an empty dict.
+        **kwargs: Keyword arguments for blocking.
+
+    Returns:
+        The return value of blocking.
     """
     payload = detail or {}
     stop = asyncio.Event()
@@ -159,7 +210,22 @@ async def run_ocrmypdf(
     *,
     force: bool = False,
 ) -> dict[str, Any]:
-    """OCRmyPDF run with heartbeats; returns {"ok": bool, "error": ...}."""
+    """Runs ocrmypdf with heartbeats and logs duration and result.
+
+    Args:
+        input_path: Local input PDF.
+        output_path: Local output PDF (written by ocrmypdf).
+        languages: Tesseract language codes.
+        rotate: Enable --rotate-pages.
+        deskew: Enable --deskew.
+        jobs: -j value (pages per file).
+        timeout_s: Max runtime in seconds before the process is killed.
+        force: --mode force (re-OCR even with an existing text layer).
+
+    Returns:
+        Dict {"ok": bool, "error": str | None}; on failure error holds the
+        trimmed ocrmypdf stderr (max OCR_ERROR_CHARS characters).
+    """
     command = build_ocr_command(
         input_path, output_path, languages, rotate, deskew, jobs, force=force
     )
