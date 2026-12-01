@@ -1,0 +1,11 @@
+# CODEOWNERS — every path requires the repo owner as reviewer (solo repo: @johkoenig).
+# Security-critical paths are listed explicitly so future contributors see them.
+# Effective as a hard gate together with "require code owner review" in the main
+# ruleset (owner setting, tracked in issue #70).
+* @johkoenig
+
+# Security-critical paths, explicit:
+/.github/ @johkoenig
+/deploy/ @johkoenig
+/AGENTS.md @johkoenig
+/uv.lock @johkoenig
