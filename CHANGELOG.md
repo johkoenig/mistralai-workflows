@@ -15,6 +15,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Changed
 
 - Release automation: pushing the annotated tag `vX.Y.Z` now triggers `.github/workflows/sbom.yml`, which creates the GitHub release with SBOM asset and pushes the "Bump to Next Version" commit to `main` automatically (AGENTS.md/OPERATIONS.md updated accordingly). ([#68](https://github.com/johkoenig/mistralai-workflows/pull/68))
+- Changelog formatting rule added to AGENTS.md: exactly one blank line before and after every heading in `CHANGELOG.md`/`CHANGELOG.de.md`; entries within a category stay packed (no blank line between them). ([#68](https://github.com/johkoenig/mistralai-workflows/pull/68))
+
 ### Deprecated
 
 ### Removed
