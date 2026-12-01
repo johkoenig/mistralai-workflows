@@ -52,17 +52,17 @@ jobs:
             grep -qx "$sha" /tmp/merged_shas.txt || continue
             count=$((count + 1))
             if [ "$bump" = "auto" ] && case "$title" in feat:*) true;; *) false;; esac; then
-              bump=minor
+              bump="minor"
             fi
             if printf '%s' "$title" | grep -qi 'breaking'; then
-              bump=major
+              bump="major"
             fi
           done < /tmp/merged_prs.tsv
           if [ "$count" -eq 0 ]; then
             echo "nothing to release since $last_tag"
             exit 0
           fi
-          if [ "$bump" = "auto" ]; then bump=patch; fi
+          if [ "$bump" = "auto" ]; then bump="patch"; fi
           case "$bump" in
             major) major=$((major + 1)); minor=0; patch=0 ;;
             minor) minor=$((minor + 1)); patch=0 ;;
@@ -102,7 +102,7 @@ jobs:
           NEXT_VERSION: ${{ steps.compute.outputs.next_version }}
         run: |
           set -euo pipefail
-          for i in $(seq 1 240); do
+          for _ in $(seq 1 240); do
             state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')
             if [ "$state" = "MERGED" ]; then
               break
