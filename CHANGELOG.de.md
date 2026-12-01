@@ -18,6 +18,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Changed
 
 - Dokumentations-Housekeeping: Die README ist jetzt eine menschenfreundliche Startseite (Badges, Workflow-Übersicht, Doku-Map), die technische Tiefe liegt in WORKFLOWS/ARCHITECTURE/OPERATIONS; WORKFLOWS.md visualisiert Pipeline und Duplex-Verschränkung mit Mermaid; das Changelog verlinkt Tickets statt PRs bis runter zu 0.2.0; AGENTS.md hält die allgemeinen Dokumentationsregeln fest; Worker-Docstrings dokumentieren jetzt alle Parameter und jede Modul-Konstante hat eine einzeilige Erklärung. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
+- README/WORKFLOWS trennen den Orchestrator (einziger Workflow mit Ordnerpfad) von den Step-Workflows (eigenständig auf jeder einzelnen PDF); Input-JSON-Beispiele sind mehrzeilig, das Pipeline-Diagramm läuft in zwei Zeilen von links nach rechts. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
 - Einheitliche Backup-Strategie: `pdf-ocr` hat jetzt standardmäßig `keep_original: false` (Ersetzen an Ort und Stelle; die Nextcloud-Dateiversionierung sichert den Zustand vor dem OCR), und `pdf-alternating-merge`/`pdf-split` erhalten `keep_original` (Standard `false`, Opt-in-Archivierung unter `.originals/<Workflow>/`); der Orchestrator übergibt `keep_original=false` explizit bei jedem Child-Aufruf, sodass das Roh-Scan-Backup unter `.originals/pdf-scanner-processor/` das einzige automatische Backup bleibt. ([#60](https://github.com/johkoenig/mistralai-workflows/issues/60))
 
 ### Deprecated
@@ -28,6 +29,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Fixed
 
+- Der CI-Quality-Report landet wieder als PR-Kommentar: Der Body wird jetzt unterhalb von GitHubs Größenlimit gedeckelt (Log-Tails werden schrittweise gekürzt), statt dass das Upsert mit HTTP 422 fehlschlägt. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
 - `pdf-ocr` bewertet im Pipeline-Modus (`with_pages_text=true`) jetzt auch uebersprungene Dateien mit vorhandener Textebene, sodass eine Muell-Textebene als `low_confidence` markiert und an den `pdf-vision`-Fallback geroutet wird. ([#44](https://github.com/johkoenig/mistralai-workflows/issues/44))
 - `pdf-ocr` verarbeitet PDFs mit vorhandener Textebene erneut, wenn `force: true` gesetzt ist. ([#43](https://github.com/johkoenig/mistralai-workflows/issues/43))
 - `pdf-vision` läuft jetzt mit `on_behalf_of=True` wie alle anderen Workflows; ohne OBO schlug die Connector-Auflösung auf dem Managed Deployment mit 404 fehl. ([#42](https://github.com/johkoenig/mistralai-workflows/pull/42))

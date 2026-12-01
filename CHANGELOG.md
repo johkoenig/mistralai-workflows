@@ -18,6 +18,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Changed
 
 - Documentation housekeeping: the README is now a human-friendly start page (badges, workflow overview, doc map) with the technical depth in WORKFLOWS/ARCHITECTURE/OPERATIONS; WORKFLOWS.md visualizes the pipeline and the duplex interleave with Mermaid; the changelog links tickets instead of PRs down to 0.2.0; AGENTS.md records the general documentation rules; worker docstrings now document all parameters and every module-level constant carries a one-line explanation. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
+- README/WORKFLOWS separate the orchestrator (only workflow that needs a folder path) from the step workflows (standalone on any single PDF); input JSON examples are multi-line and the pipeline diagram flows left-to-right in two rows. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
 - Consistent backup strategy: `pdf-ocr` now defaults to `keep_original: false` (replace in place; Nextcloud file versioning keeps the pre-OCR state), and `pdf-alternating-merge`/`pdf-split` gain `keep_original` (default `false`, opt-in archiving under `.originals/<workflow>/`); the orchestrator passes `keep_original=false` explicitly on every child call, so the raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic backup. ([#60](https://github.com/johkoenig/mistralai-workflows/issues/60))
 
 ### Deprecated
@@ -28,6 +29,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Fixed
 
+- CI quality report is published to the PR again: the comment body is now capped below GitHub's size limit (log tails shrink stepwise) instead of the upsert failing with HTTP 422. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
 - `pdf-ocr` in pipeline mode (`with_pages_text=true`) now also quality-assesses skipped files with an existing text layer, so a garbage text layer is flagged `low_confidence` and routed to the `pdf-vision` fallback. ([#44](https://github.com/johkoenig/mistralai-workflows/issues/44))
 - `pdf-ocr` now reprocesses PDFs with an existing text layer when `force: true` is set. ([#43](https://github.com/johkoenig/mistralai-workflows/issues/43))
 - `pdf-vision` now runs `on_behalf_of=True` like all other workflows; without it the connector resolve failed with 404 on the managed deployment. ([#42](https://github.com/johkoenig/mistralai-workflows/pull/42))
