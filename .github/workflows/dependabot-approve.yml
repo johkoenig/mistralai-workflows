@@ -1,0 +1,45 @@
+name: Dependabot auto-approve
+
+on:
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: dependabot-approve
+  cancel-in-progress: true
+
+jobs:
+  approve:
+    name: Approve green minor/patch Dependabot PRs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Approve or report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          for pr in $(gh pr list --repo "$repo" --author app/dependabot --state open --limit 50 --jq '.[].number'); do
+            title=$(gh pr view "$pr" --repo "$repo" --json title --jq '.title')
+            not_green=$(gh pr view "$pr" --repo "$repo" --json statusCheckRollup --jq '[.statusCheckRollup[]? | select(.conclusion != "SUCCESS")] | length')
+            if [ "$not_green" != "0" ]; then
+              echo "PR #$pr: $not_green check(s) not green yet - skip"
+              continue
+            fi
+            from_major=$(printf '%s' "$title" | grep -oP 'from\s+\S*?(\d+)\.' | head -1 | grep -oP '\d+' || true)
+            to_major=$(printf '%s' "$title" | grep -oP 'to\s+\S*?(\d+)\.' | head -1 | grep -oP '\d+' || true)
+            if [ -n "$from_major" ] && [ -n "$to_major" ] && [ "$from_major" != "$to_major" ]; then
+              echo "PR #$pr: major bump ($from_major -> $to_major) - report only, never auto-approve"
+              gh pr comment "$pr" --repo "$repo" --body "Major dependency bump - not auto-approved; manual review required (policy in issue #78)."
+              continue
+            fi
+            echo "PR #$pr: green + minor/patch - approving ($title)"
+            gh pr review "$pr" --repo "$repo" --approve --body "Auto-approved by dependabot-approve: all checks green, minor/patch bump."
+            gh pr merge "$pr" --repo "$repo" --auto --merge || echo "::warning::could not queue auto-merge on #$pr"
+          done
