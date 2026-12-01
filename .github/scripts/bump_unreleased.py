@@ -1,6 +1,6 @@
 """Re-create the empty `## Unreleased` section in both changelogs after a release.
 
-Run by .github/workflows/sbom.yml on every tag push `vX.Y.Z` (job `bump`), after the
+Run by .github/workflows/post_release.yaml on every tag push `vX.Y.Z` (job `bump`), after the
 release PR has merged and the tag was pushed on its merge commit. Idempotent: when an
 Unreleased section already exists, nothing is changed and the script exits 0, so a
 re-run of the workflow or a hotfix tag on an already-bumped main is a no-op.

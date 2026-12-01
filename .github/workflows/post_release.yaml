@@ -1,4 +1,4 @@
-name: Release SBOM
+name: Post-release
 
 # On every annotated release tag vX.Y.Z:
 # - job "sbom": generate an SPDX JSON SBOM of the repository with a pinned syft release
@@ -18,7 +18,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: sbom-${{ github.ref }}
+  group: post-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
