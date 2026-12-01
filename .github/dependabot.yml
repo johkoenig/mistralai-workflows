@@ -8,6 +8,11 @@ updates:
     open-pull-requests-limit: 10
     # Keep Dependabot PRs mergeable on their own: rebase onto main automatically.
     rebase-strategy: "auto"
+    # Group minor+patch updates into one PR per ecosystem; majors stay separate
+    # (deliberate, reviewable bumps - see the docker entry below for the pattern).
+    groups:
+      minor-patch:
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
   # JS/TS workspace: root package.json + bun.lock (bun workspaces)
   - package-ecosystem: "bun"
     directory: "/"
@@ -15,12 +20,22 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 10
     rebase-strategy: "auto"
+    # Group minor+patch updates into one PR per ecosystem; majors stay separate
+    # (deliberate, reviewable bumps - see the docker entry below for the pattern).
+    groups:
+      minor-patch:
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
   # CI actions in .github/workflows
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     rebase-strategy: "auto"
+    # Group minor+patch updates into one PR per ecosystem; majors stay separate
+    # (deliberate, reviewable bumps - see the docker entry below for the pattern).
+    groups:
+      minor-patch:
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
   # Worker image base. Major bumps of the python base image are ignored on
   # purpose: requires-python in pyproject.toml caps the supported interpreter,
   # and the CI gate check_docker_base.py fails such PRs anyway. A Python major
