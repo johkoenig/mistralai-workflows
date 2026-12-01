@@ -5,9 +5,9 @@
     "": {
       "name": "app",
       "dependencies": {
-        "@mistralai-capabilities/backend-workflows": "0.1.71",
-        "@mistralai-capabilities/base-core": "0.1.71",
-        "@mistralai-capabilities/deployment-apps": "0.1.71",
+        "@mistralai-capabilities/backend-workflows": "0.1.85",
+        "@mistralai-capabilities/base-core": "0.1.85",
+        "@mistralai-capabilities/deployment-apps": "0.1.85",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
@@ -48,11 +48,11 @@
 
     "@jest/diff-sequences": ["@jest/diff-sequences@30.3.0", "", {}, "sha512-cG51MVnLq1ecVUaQ3fr6YuuAOitHK1S4WUJHnsPFE/quQr33ADUx1FfrTCpMCRxvy0Yr9BThKpDjSlcTi91tMA=="],
 
-    "@mistralai-capabilities/backend-workflows": ["@mistralai-capabilities/backend-workflows@0.1.71", "", {}, "sha512-A69/yfJtWIyIbuHJy0Rx6TO8dDCHNeQ2jrDYr1oMe5itSJVJasHXzCBTIvwaB52Cx0y8EUwFuVj9HCljx/rxnQ=="],
+    "@mistralai-capabilities/backend-workflows": ["@mistralai-capabilities/backend-workflows@0.1.85", "", {}, "sha512-4Hpk9piGAzdp4gcB5zEgsj87ydGxPEgJC25h+tiAQ9oOS1WwWUczzsKH4abOiQO9cpdsFLnsQhtBV2WVPgHsYw=="],
 
-    "@mistralai-capabilities/base-core": ["@mistralai-capabilities/base-core@0.1.71", "", {}, "sha512-QF6tt3NEWoFDvUIlMCmBxzVWjbsEUPK2T2+cJd5uNxXoug6Ih/0RxTq4VYV0+U5rQ6cYJI/HxYZCz2A5x9Tnrg=="],
+    "@mistralai-capabilities/base-core": ["@mistralai-capabilities/base-core@0.1.85", "", {}, "sha512-zqhi0rdy8dlbPhXxoTmtrdLZnmWPDv5J5KfCmiDblQGaL4NqzvBft2ldoZap6CzFtlX5u9GbuII97gRcrFJSUQ=="],
 
-    "@mistralai-capabilities/deployment-apps": ["@mistralai-capabilities/deployment-apps@0.1.71", "", {}, "sha512-j8EwAn884LJffuQLsb8DEa2XEK510KOfU6I6i1ScckwkYfR2rxlnb0QrYBzu/Lkeze0lh9LkkyKUiJr7gSxssg=="],
+    "@mistralai-capabilities/deployment-apps": ["@mistralai-capabilities/deployment-apps@0.1.85", "", {}, "sha512-2J+D/135u9EAINVgYHjsKyp3c2pt62+4NI/7RgaRJGoXuWF9qN9M2TQr/lEBGyEX9FwnQAhmfDr6sXWHIkH8rA=="],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@0.2.4", "", { "dependencies": { "@emnapi/core": "^1.1.0", "@emnapi/runtime": "^1.1.0", "@tybys/wasm-util": "^0.9.0" } }, "sha512-9zESzOO5aDByvhIAsOy9TbpZ0Ur2AJbUI7UT73kcUTS2mxAMHOBaa1st/jAymNoCtvrit99kkzT1FZuXVcgfIQ=="],
 

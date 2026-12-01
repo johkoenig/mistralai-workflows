@@ -42,8 +42,8 @@
   },
   "packageManager": "bun@1.4.0",
   "dependencies": {
-    "@mistralai-capabilities/backend-workflows": "0.1.71",
-    "@mistralai-capabilities/base-core": "0.1.71",
-    "@mistralai-capabilities/deployment-apps": "0.1.71"
+    "@mistralai-capabilities/backend-workflows": "0.1.85",
+    "@mistralai-capabilities/base-core": "0.1.85",
+    "@mistralai-capabilities/deployment-apps": "0.1.85"
   }
 }
