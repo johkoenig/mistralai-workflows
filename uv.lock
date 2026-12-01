@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12, <3.16"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -15,8 +15,8 @@ required-markers = [
 [options]
 
 [options.exclude-newer-package]
-mistralai-capabilities-backend-workflows = false
 mistralai-capabilities-deployment-apps = false
+mistralai-capabilities-backend-workflows = false
 
 [manifest]
 members = [
@@ -326,7 +326,7 @@ wheels = [
 
 [[package]]
 name = "cli"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "packages/py/cli" }
 dependencies = [
     { name = "env" },
@@ -428,7 +428,7 @@ wheels = [
 
 [[package]]
 name = "env"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "packages/py/env" }
 dependencies = [
     { name = "pydantic-settings" },
@@ -2186,7 +2186,7 @@ wheels = [
 
 [[package]]
 name = "utils"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "packages/py/utils" }
 dependencies = [
     { name = "env" },
@@ -2261,7 +2261,7 @@ wheels = [
 
 [[package]]
 name = "workflows-app"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "apps/worker" }
 dependencies = [
     { name = "env" },
