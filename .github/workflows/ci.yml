@@ -53,9 +53,9 @@ jobs:
         run: |
           set -e
           set -o pipefail
-          sudo apt-get update 2>&1 | tee .ci-reports/apt.log
-          (sudo apt-get install -y --no-install-recommends ghostscript tesseract-ocr-all jbig2dec pngquant ||
-            sudo apt-get install -y --no-install-recommends ghostscript tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng jbig2dec pngquant) 2>&1 | tee -a .ci-reports/apt.log
+          sudo apt-get update -o Acquire::Retries=5 2>&1 | tee .ci-reports/apt.log
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 \
+            ghostscript tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-osd jbig2dec pngquant 2>&1 | tee -a .ci-reports/apt.log
 
       - name: Sync the workspace from the committed lock (gate)
         id: sync
