@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Entries are one-liners; the ticket is linked manually in parentheses at the end (`.../issues/NN`) — the pull request (`.../pull/NN`) only when there is no ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the bottom.
 
-## Unreleased
+## [0.5.0] - 2026-12-01
 
 ### Added
 
@@ -22,8 +22,6 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 - README headline is now "Workflows for Mistral AI" (not PDF-specific, more document types can follow), plus CodeQL / last-commit / language badges; SECURITY.md clarifies that releases are version markers on `main` and only the newest release is supported and served — no contradiction with "latest main". ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
 - Consistent backup strategy: `pdf-ocr` now defaults to `keep_original: false` (replace in place; Nextcloud file versioning keeps the pre-OCR state), and `pdf-alternating-merge`/`pdf-split` gain `keep_original` (default `false`, opt-in archiving under `.originals/<workflow>/`); the orchestrator passes `keep_original=false` explicitly on every child call, so the raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic backup. ([#60](https://github.com/johkoenig/mistralai-workflows/issues/60))
 
-### Deprecated
-
 ### Removed
 
 - `pdf-alternating-merge` no longer supports the JSON control-file variant (`control_file`, per-entry status write-back, resume-by-status); `pairs` in the start input is the only input shape. ([#62](https://github.com/johkoenig/mistralai-workflows/issues/62))
@@ -34,8 +32,6 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 - `pdf-ocr` in pipeline mode (`with_pages_text=true`) now also quality-assesses skipped files with an existing text layer, so a garbage text layer is flagged `low_confidence` and routed to the `pdf-vision` fallback. ([#44](https://github.com/johkoenig/mistralai-workflows/issues/44))
 - `pdf-ocr` now reprocesses PDFs with an existing text layer when `force: true` is set. ([#43](https://github.com/johkoenig/mistralai-workflows/issues/43))
 - `pdf-vision` now runs `on_behalf_of=True` like all other workflows; without it the connector resolve failed with 404 on the managed deployment. ([#42](https://github.com/johkoenig/mistralai-workflows/pull/42))
-
-### Security
 
 ## [0.4.0] - 2026-11-27
 
@@ -112,6 +108,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
 [0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
 [0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
