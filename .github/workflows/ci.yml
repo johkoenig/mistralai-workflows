@@ -159,6 +159,45 @@ jobs:
           --metrics=off apps/worker/src/worker/workflows 2>&1 | tee .ci-reports/semgrep.log;
           test "${PIPESTATUS[0]}" -eq 0
 
+      - name: Semgrep repo-wide secrets/security/owasp rules (gate)
+        id: semgrep_repo
+        # Same ulimit guard as above (Python 3.15, semgrep/semgrep#11979). Two audit rules
+        # are excluded as documented false positives on this codebase:
+        # - logger-credential-leak: fires on log TEXT containing the word "secret"
+        #   (env package logs about unreadable workspace secrets, never their values)
+        # - dynamic-urllib-use-detected: the only urlopen calls are http_get/http_put in
+        #   worker/pdf_ops.py - URLs come from the file connector's checkout/upload
+        #   responses and every call sets an explicit timeout
+        run: >
+          ulimit -Hs 2929688 &&
+          bash tools/uv.sh tool run semgrep@1.176.0
+          --config p/secrets --config p/security-audit --config p/owasp-top-ten
+          --exclude-rule python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+          --exclude-rule python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+          --metrics=off apps/worker/src packages/py 2>&1 | tee .ci-reports/semgrep-repo.log;
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: gitleaks secret scan of the working tree (gate)
+        # Pinned release binary v8.30.1, sha256-verified against the release's checksums
+        # asset. --no-git: scanning git history is GitHub secret scanning / push
+        # protection's job (issue #70 A2); this gate covers the working tree of every PR.
+        id: gitleaks
+        run: |
+          curl -sSfLo /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-git --redact --exit-code 1 2>&1 | tee .ci-reports/gitleaks.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Trivy config scan of the Dockerfile (gate)
+        # Reuses the pinned trivy binary downloaded by the image-scan step above.
+        # hadolint already lints the Dockerfile; trivy config adds the CIS-style
+        # misconfiguration checks on top.
+        id: trivy_config
+        run: |
+          /tmp/trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker 2>&1 | tee .ci-reports/trivy-config.log
+          test "${PIPESTATUS[0]}" -eq 0
+
       - name: mypy strict (gate)
         id: mypy
         run: >
@@ -222,6 +261,9 @@ jobs:
           RUFF_FIXDIFF: ${{ steps.ruff_fixdiff.outcome }}
           RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
           SEMGREP: ${{ steps.semgrep.outcome }}
+          SEMGREP_REPO: ${{ steps.semgrep_repo.outcome }}
+          GITLEAKS: ${{ steps.gitleaks.outcome }}
+          TRIVY_CONFIG: ${{ steps.trivy_config.outcome }}
           MYPY: ${{ steps.mypy.outcome }}
           WORKER_TESTS: ${{ steps.worker_tests.outcome }}
           CLI_TESTS: ${{ steps.cli_tests.outcome }}
@@ -247,6 +289,9 @@ jobs:
           RUFF_FIXDIFF: ${{ steps.ruff_fixdiff.outcome }}
           RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
           SEMGREP: ${{ steps.semgrep.outcome }}
+          SEMGREP_REPO: ${{ steps.semgrep_repo.outcome }}
+          GITLEAKS: ${{ steps.gitleaks.outcome }}
+          TRIVY_CONFIG: ${{ steps.trivy_config.outcome }}
           MYPY: ${{ steps.mypy.outcome }}
           WORKER_TESTS: ${{ steps.worker_tests.outcome }}
           CLI_TESTS: ${{ steps.cli_tests.outcome }}

@@ -45,6 +45,13 @@ SECTIONS = [
     ("RUFF_FIXDIFF", "ruff autofix diff (onboarding helper)", "ruff-fixdiff.log"),
     ("RUFF_FORMAT", "ruff formatting (gate)", "ruff-format.log"),
     ("SEMGREP", "semgrep workflow rules (gate)", "semgrep.log"),
+    (
+        "SEMGREP_REPO",
+        "semgrep repo-wide secrets/security/owasp (gate)",
+        "semgrep-repo.log",
+    ),
+    ("GITLEAKS", "gitleaks secret scan of the working tree (gate)", "gitleaks.log"),
+    ("TRIVY_CONFIG", "trivy config scan of the Dockerfile (gate)", "trivy-config.log"),
     ("MYPY", "mypy strict (gate)", "mypy.log"),
     ("WORKER_TESTS", "worker tests + coverage, floor 55% (gate)", "worker-tests.log"),
     ("CLI_TESTS", "cli tests (gate)", "cli-tests.log"),
