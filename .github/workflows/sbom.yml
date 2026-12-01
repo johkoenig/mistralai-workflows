@@ -1,17 +1,21 @@
 name: Release SBOM
 
-# On every annotated release tag vX.Y.Z: generate an SPDX JSON SBOM of the repository
-# with a pinned syft release binary (its python cataloger picks up uv.lock; JS deps from
-# bun.lock where supported) and attach it to the GitHub release as sbom.spdx.json,
-# creating the release with generated notes when it does not exist yet.
+# On every annotated release tag vX.Y.Z:
+# - job "sbom": generate an SPDX JSON SBOM of the repository with a pinned syft release
+#   binary (its python cataloger picks up uv.lock; JS deps from bun.lock where supported)
+#   and attach it to the GitHub release as sbom.spdx.json, creating the release with
+#   generated notes when it does not exist yet.
+# - job "bump": push the "Bump to Next Version" commit to main (re-creates the empty
+#   Unreleased section in both changelogs via .github/scripts/bump_unreleased.py,
+#   idempotent). Direct push is allowed: the main ruleset only requires PR reviews for
+#   PRs, not for direct pushes (non_fast_forward still blocks history rewrites).
 # See "Releases and SBOM" in OPERATIONS.md. Actions pinned to commit SHAs, minimal
-# permissions (contents: write is needed to attach the asset).
+# permissions (contents: write is needed for the asset upload and the bump push).
 on:
   push:
     tags: ["v*.*.*"]
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: sbom-${{ github.ref }}
@@ -22,6 +26,9 @@ jobs:
     name: Generate and attach SBOM
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # contents: write per job (zizmor: workflow-level write is overly broad with 2 jobs)
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,3 +53,38 @@ jobs:
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TAG" --generate-notes
           fi
           gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" sbom.spdx.json --clobber
+
+  bump:
+    name: Bump to Next Version on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # main, not the tag: the bump commit goes on top of current main. Credentials are
+      # persisted here (only in this job) because GITHUB_TOKEN must push the commit;
+      # the sbom job above keeps persist-credentials: false.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Re-create the empty Unreleased section in both changelogs
+        env:
+          # via env, not inline in the script: zizmor flags ${{ }} in run blocks
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: python3 .github/scripts/bump_unreleased.py
+
+      - name: Commit and push the bump to main
+        run: |
+          if git diff --quiet; then
+            echo "nothing to bump (Unreleased already present) - tag re-push or hotfix, ok"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md CHANGELOG.de.md
+          git commit -m "Bump to Next Version"
+          # retry once with a rebase when main moved between the release merge and this run
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
