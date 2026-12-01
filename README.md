@@ -10,17 +10,24 @@
 
 One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace. A single **orchestrator** drives the whole scanner-inbox process end to end and calls the single-purpose **step workflows** as children — every step can also be started on its own. Nothing leaves your connected storage except the OCR/naming prompts sent to the Mistral API.
 
-## 🧰 The workflows
+## 🛰 The workflows
 
-| Workflow | What it does |
+**Orchestrator** — drives the whole scanner-inbox process end to end; the only workflow that needs a folder path (`folder_path` / `SCAN_INBOX_FOLDER`):
+
+| Orchestrator | What it does |
 |---|---|
-| 🚜 `pdf-scanner-processor` | **Orchestrator**: the whole scan-inbox pipeline — backup, OCR, duplex-pair detection + merge, compression, split, naming |
-| 🔍 `pdf-ocr` | Adds a searchable text layer to PDFs (single file or folder) |
-| 🔀 `pdf-alternating-merge` | Interleaves duplex front/back pairs into one PDF |
-| ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
-| ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
-| 👁️ `pdf-vision` | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
+| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split, naming |
+
+**Step workflows** — each also runs standalone on a single PDF (or any folder) in your storage:
+
+| Step workflow | What it does |
+|---|---|
+| 🔍 `pdf-ocr` | Adds a searchable text layer to PDFs |
 | 🗜️ `pdf-compress` | Shrinks scans (300 dpi floor, optional PDF/A) |
+| 👁️ `pdf-vision` | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
+| 🔄 `pdf-alternating-merge` | Interleaves duplex front/back pairs into one PDF |
+| ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
+| ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
 
 All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`) — never by schedule or webhook, so a run never tears apart an incomplete scan job. Every workflow supports a full **dry run** (`apply_changes: false`).
 

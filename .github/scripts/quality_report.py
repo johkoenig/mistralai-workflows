@@ -19,6 +19,11 @@ import urllib.request
 MARKER = "<!--ci-quality-report-->"
 LOG_DIR = pathlib.Path(".ci-reports")
 MAX_LOG_LINES = 2000
+# GitHub rejects over-long issue comments with HTTP 422, so the assembled report
+# must stay safely below the documented 65536-character comment limit; the log
+# tails are shrunk step by step until the body fits (see build_report).
+MAX_BODY_CHARS = 60000
+MIN_LOG_LINES = 20
 
 # (outcome env var, section title, log file name)
 SECTIONS = [
@@ -55,16 +60,16 @@ ICONS = {"success": "✅", "failure": "❌", "skipped": "⏭️"}
 STATUSES = {"success": "passed", "failure": "FAILED", "skipped": "skipped"}
 
 
-def read_tail(name: str) -> str:
+def read_tail(name: str, max_lines: int = MAX_LOG_LINES) -> str:
     """The last lines of a step log, in a fenced block, ready to embed."""
     path = LOG_DIR / name
     if not path.is_file():
         return "_no output recorded_"
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    if len(lines) > MAX_LOG_LINES:
+    if len(lines) > max_lines:
         lines = [
-            f"_... {len(lines) - MAX_LOG_LINES} earlier lines cut ..._",
-            *lines[-MAX_LOG_LINES:],
+            f"_... {len(lines) - max_lines} earlier lines cut ..._",
+            *lines[-max_lines:],
         ]
     if not lines:
         return "_empty_"
@@ -84,7 +89,7 @@ def versions() -> str:
     return "\n**Tools:** " + " · ".join(parts) + "\n" if parts else ""
 
 
-def build_body() -> str:
+def build_body(max_lines: int = MAX_LOG_LINES) -> str:
     """One markdown report: the outcome of every gate, then each log in a foldable section."""
     env = os.environ
     lines = [MARKER, "## CI quality report", ""]
@@ -103,12 +108,38 @@ def build_body() -> str:
         lines += [
             f"<details><summary>{title}</summary>",
             "",
-            read_tail(log),
+            read_tail(log, max_lines),
             "",
             "</details>",
             "",
         ]
     return "\n".join(lines)
+
+
+def build_report() -> str:
+    """The report, with per-section log tails shrunk until the body fits the comment limit.
+
+    Without the cap, a full run embeds tens of thousands of log lines and GitHub
+    answers the comment create/update with HTTP 422 (body too long), so the report
+    would only appear in the job log, never on the PR.
+    """
+    cap = MAX_LOG_LINES
+    body = build_body(cap)
+    while len(body) > MAX_BODY_CHARS and cap > MIN_LOG_LINES:
+        cap = max(MIN_LOG_LINES, cap // 2)
+        body = build_body(cap)
+    if cap < MAX_LOG_LINES:
+        body += (
+            f"\n_Log tails capped at {cap} lines per section to fit the "
+            "GitHub comment size limit._\n"
+        )
+    if len(body) > MAX_BODY_CHARS:
+        cut = body.rfind("\n", 0, MAX_BODY_CHARS - 300)
+        body = (
+            body[:cut]
+            + "\n\n_... report truncated to fit the GitHub comment size limit ..._\n"
+        )
+    return body
 
 
 def api_headers(token: str) -> dict[str, str]:
@@ -152,7 +183,7 @@ def upsert_comment(repository: str, pr_number: int, body: str) -> None:
 
 def main() -> None:
     """Publish the report to the PR or the job summary; publishing never fails the run."""
-    body = build_body()
+    body = build_report()
     pr_number = os.environ.get("PR_NUMBER", "")
     try:
         if pr_number.isdigit():
@@ -167,7 +198,17 @@ def main() -> None:
     except (
         Exception
     ) as error:  # publishing is best-effort; the report goes to the job log
-        print(f"Quality report could not be published ({error!r}); report follows:")
+        detail = ""
+        read = getattr(error, "read", None)
+        if callable(read):
+            try:
+                detail = read().decode("utf-8", "replace")[:500]
+            except Exception:
+                detail = ""
+        suffix = f"; {detail}" if detail else ""
+        print(
+            f"Quality report could not be published ({error!r}{suffix}); report follows:"
+        )
         print(body)
 
 

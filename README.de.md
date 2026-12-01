@@ -10,17 +10,24 @@
 
 Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace. Ein **Orchestrator** fährt den kompletten Scanner-Eingangs-Prozess von vorne bis hinten und ruft die spezialisierten **Step-Workflows** als Child-Workflows auf — jeder Step ist auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (OCR-/Benennungs-Prompts).
 
-## 🧰 Die Workflows
+## 🛰 Die Workflows
 
-| Workflow | Was er tut |
+**Orchestrator** — fährt den kompletten Scanner-Eingangsprozess von vorne bis hinten; der einzige Workflow, der einen Ordnerpfad braucht (`folder_path` / `SCAN_INBOX_FOLDER`):
+
+| Orchestrator | Was er tut |
 |---|---|
-| 🚜 `pdf-scanner-processor` | **Orchestrator**: die komplette Scanner-Inbox-Pipeline — Backup, OCR, Duplex-Paar-Erkennung + Mischen, Komprimierung, Split, Benennung |
-| 🔍 `pdf-ocr` | Legt eine durchsuchbare Textebene in PDFs an (einzeln oder ganzer Ordner) |
-| 🔀 `pdf-alternating-merge` | Mischt Duplex-Vorder-/Rückseiten zu einer PDF |
-| ➕ `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF |
-| ✂️ `pdf-split` | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen) |
-| 👁️ `pdf-vision` | Vision-Fallback bei schwachem OCR (Sidecar-Text, PDF bleibt unangetastet) |
+| 🚜 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split, Benennung |
+
+**Step-Workflows** — jeder läuft auch eigenständig auf einer einzelnen PDF (oder einem beliebigen Ordner) in deinem Speicher:
+
+| Step-Workflow | Was er tut |
+|---|---|
+| 🔍 `pdf-ocr` | Legt eine durchsuchbare Textebene in PDFs an |
 | 🗜️ `pdf-compress` | Komprimiert Scans (300-dpi-Grenze, optional PDF/A) |
+| 👁️ `pdf-vision` | Vision-Fallback bei schwachem OCR (Sidecar-Text, PDF bleibt unangetastet) |
+| 🔄 `pdf-alternating-merge` | Mischt Duplex-Vorder-/Rückseiten zu einer PDF |
+| ✂️ `pdf-split` | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen) |
+| ➕ `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF |
 
 Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kompletten **Dry-Run** (`apply_changes: false`).
 

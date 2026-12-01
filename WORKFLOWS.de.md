@@ -4,6 +4,13 @@
 
 Vollständige Referenz der sieben Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Deployment ist ein zweistufiges System: `pdf-scanner-processor` (Orchestrator) steuert die Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows an; `pdf-merge` ist ein eigenstaendiger manueller Step — jeder Step ist auch einzeln startbar. KI-generierte Namen, Titel und Rückfragen folgen der Sprache des Dokuments (entsprechende Anweisung in den Prompts). Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
+Rollen auf einen Blick — Orchestrator vs. Step-Workflows:
+
+| Rolle | Workflows | Typischer Input |
+|---|---|---|
+| Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
+| Step-Workflows | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-alternating-merge`, `pdf-split` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
+
 Gemeinsame Konventionen aller Workflows:
 
 | Konvention | Detail |
@@ -34,14 +41,26 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 | `clarification` | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben | split |
 | `error` | Fehler mit `error`-Meldung | alle |
 
-## pdf-scanner-processor
+## Orchestrator
+
+### pdf-scanner-processor
 
 Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen, LLM-Benennung und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit deterministischen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
 
 **Input**
 
 ```json
-{"folder_path": "/<Scanner-Eingang>", "apply_changes": true, "model": "mistral-small-latest", "connector": "", "merge_front_back": true, "split_parts": true, "vision_fallback": true, "vision_model": "", "ocr_languages": "deu+eng"}
+{
+  "folder_path": "/<Scanner-Eingang>",
+  "apply_changes": true,
+  "model": "mistral-small-latest",
+  "connector": "",
+  "merge_front_back": true,
+  "split_parts": true,
+  "vision_fallback": true,
+  "vision_model": "",
+  "ocr_languages": "deu+eng"
+}
 ```
 
 - `folder_path`: Scanner-Eingang; fehlt er, gilt das Workspace-Secret `SCAN_INBOX_FOLDER` (Umgebungsvariable im Deployment).
@@ -51,22 +70,32 @@ Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vo
 **Pipeline** (die Schritte laufen in dieser Reihenfolge; `compress: false` überspringt 2.5, `vision_fallback: false` überspringt 2.6, `merge_front_back: false` überspringt 3-4, `split_parts: false` überspringt 5):
 
 ```mermaid
-flowchart TD
-    S(["Scan.pdf / ScanNNNN.pdf im Eingang"]) --> B1["1 · Backup: jeden Roh-Scan unter .originals/pdf-scanner-processor/ parken"]
-    B1 --> B2["2 · Child pdf-ocr auf den Ordner (keep_original=false, with_pages_text=true)"]
-    B2 --> B25["2.5 · Child pdf-compress auf den Ordner (300-dpi-Grenze, min_savings, keep_original=false)"]
-    B25 --> B26["2.6 · Child pdf-vision für low_confidence-Ergebnisse (auch übersprungene Dateien mit Müll-Textebene)"]
-    B26 --> B3["3 · Vorder-/Rückseiten-Kandidaten erkennen + LLM front-back-check (Annahme ab >= 0.7)"]
-    B3 --> B4["4 · Child pdf-alternating-merge pro bestätigtem Paar (ScanMerged<N>.pdf, keep_original=false)"]
-    B4 --> B5["5 · plan-split inline pro Einheit (vor der Benennung); pdf-split-Child nur bei bestätigtem Split"]
-    B5 --> B6["6 · name-document pro nicht gesplitteter Einheit (nächste AGENTS.md); Umbenennen nur bei sicherer Erkennung (>= 0.7), sonst left_unchanged"]
+flowchart TB
+    subgraph row1["Ordner-Durchlauf: jeder Scan im Eingang"]
+        direction LR
+        S(["Scan.pdf / ScanNNNN.pdf im Eingang"]) --> B1["1 · Backup: jeden Roh-Scan unter .originals/pdf-scanner-processor/ parken"]
+        B1 --> B2["2 · Child pdf-ocr auf den Ordner (keep_original=false, with_pages_text=true)"]
+        B2 --> B25["2.5 · Child pdf-compress auf den Ordner (300-dpi-Grenze, min_savings)"]
+        B25 --> B26["2.6 · Child pdf-vision für low_confidence-Ergebnisse (auch übersprungene Dateien mit Müll-Textebene)"]
+    end
+    subgraph row2["pro Einheit: erkennen, mischen, teilen, benennen"]
+        direction LR
+        B3["3 · Vorder-/Rückseiten-Kandidaten erkennen + LLM front-back-check (Annahme ab >= 0.7)"] --> B4["4 · Child pdf-alternating-merge pro bestätigtem Paar (ScanMerged<N>.pdf)"]
+        B4 --> B5["5 · plan-split inline pro Einheit (vor der Benennung); pdf-split-Child nur bei bestätigtem Split"]
+        B5 --> B6["6 · name-document pro nicht gesplitteter Einheit (nächste AGENTS.md); Umbenennen nur bei sicherer Erkennung (>= 0.7), sonst left_unchanged"]
+    end
+    B26 --> B3
 ```
 
 Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text`, Textausschnitt, seitenweise Texte und das `ocr_quality`-Flag (`low_confidence` bei schwachem OCR), es wird also nichts erneut heruntergeladen; Vision-Text fließt nur in Erkennung/Split/Benennung ein, nie in die PDF-Textebene; die Paar-Erkennung ist namensunabhängig (Vorder- und Rückseite dürfen völlig anders aussehen); die Split-Planung ist inhaltsbasiert und läuft VOR der Benennung, die Teile werden aus dem Plan benannt (`named_by_split`).
 
 **Ergebnis**: `{folder, applied, actions[]}`; jeder Eintrag trägt `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`) plus die step-spezifischen Felder (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
-## pdf-alternating-merge
+## Step-Workflows
+
+Jeder Step läuft auch eigenständig auf einer einzelnen PDF oder einem Ordner irgendwo in deinem Speicher — der Orchestrator ruft sie nur als Child-Workflows auf.
+
+### pdf-alternating-merge
 
 Alternierendes Mischen von Duplex-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: Seitenzahl prüfen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), benennen und neben den Quellen hochladen; `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter `.originals/pdf-alternating-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
 
@@ -82,26 +111,47 @@ flowchart LR
 **Input**
 
 ```json
-{"pairs": [{"front": "/Ordner/Dok Vorderseite.pdf", "back": "/Ordner/Dok Rueckseite.pdf", "title": "2026-01-15 Rechnung A"}], "apply_changes": true, "keep_original": false, "model": "mistral-small-latest", "connector": "", "naming_rules": ""}
+{
+  "pairs": [
+    {
+      "front": "/Ordner/Dok Vorderseite.pdf",
+      "back": "/Ordner/Dok Rueckseite.pdf",
+      "title": "2026-01-15 Rechnung A"
+    }
+  ],
+  "apply_changes": true,
+  "keep_original": false,
+  "model": "mistral-small-latest",
+  "connector": "",
+  "naming_rules": ""
+}
 ```
 
 Expliziter `title` gewinnt; sonst benennt die KI (`name-document` mit den nächstliegenden AGENTS.md-Regeln — Ordner der Vorderseite oder ein Elternordner). Unsichere Benennung meldet den Eintrag mit Fehler.
 
 **Ergebnis**: `{applied, actions[]}` mit `action` pro Eintrag aus `planned` / `merged` / `error`.
 
-## pdf-merge
+### pdf-merge
 
 Geordnete Aneinanderreihung mehrerer PDFs zu einer neuen PDF (reine Konkatenation - kein Interleaving, das ist `pdf-alternating-merge`; kein OCR, keine Komprimierung). Die Reihenfolge von `target_paths` ist die Seitenreihenfolge des Ergebnisses; die Reihenfolge ist semantisch, deshalb gibt es bewusst keinen Ordner-Scan. Die Eingaben sind read-only: `pdf-merge` legt eine neue Datei an und veraendert, verschiebt oder loescht die Quellen nie. `output_path` ist optional (Default: Ordner der ersten Eingabe, Name `<Stamm>-merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`, ...), und ein fehlender Elternordner ist ein Fehler - Ordner werden nie implizit angelegt. Weniger als 2 Eingaben, ein Nicht-PDF-Pfad, ein fehlender/unlesbarer Pfad oder eine korrupte PDF erzeugen Fehler je Eintrag, und es wird nichts geschrieben (keine Teil-Merges). Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
 
 **Input**
 
 ```json
-{"target_paths": ["/Ordner/Dok Teil 1.pdf", "/Ordner/Dok Teil 2.pdf"], "output_path": "/Ordner/Dok.pdf", "apply_changes": true, "connector": ""}
+{
+  "target_paths": [
+    "/Ordner/Dok Teil 1.pdf",
+    "/Ordner/Dok Teil 2.pdf"
+  ],
+  "output_path": "/Ordner/Dok.pdf",
+  "apply_changes": true,
+  "connector": ""
+}
 ```
 
 **Ergebnis**: `{applied, action, output, size, pages, inputs[]}` mit `action` = `planned` (Dry-Run, nichts geschrieben) / `merged` / `error`; `inputs[]` traegt je Eingabe `path`, `pages` und den 1-basierten `range` im Ergebnis zur Pruefung.
 
-## pdf-ocr
+### pdf-ocr
 
 Generischer OCR-Prozessor für eine einzelne PDF oder einen Ordner (`recursive: true` auch Unterordner, aber nie `.originals`). PDFs ohne Textebene werden mit OCRmyPDF (Tesseract `deu+eng`, Deskew, automatische Seitenrotation) aufbereitet und ersetzt; PDFs mit Textebene werden übersprungen (`force: true` ersetzt die vorhandene Textebene im Force-Modus von OCRmyPDF). `keep_original` (Standard `false`; bei `true` wird das Original vor dem Ersetzen nach `.originals/pdf-ocr/<Name>` verschoben - Opt-in, weil die Nextcloud-Dateiversionierung den Zustand vor dem OCR bereits sichert). Bei `keep_original=true` bleibt die Datei mit Fehlermeldung stehen, wenn bereits ein Backup existiert, und ein Backup ohne Zieldatei setzt einen unterbrochenen Lauf fort. Höchstens 200 Dateien pro Lauf.
 - `with_pages_text` (Standard `false`): jede Ergebnis-Action enthält dann zusätzlich `has_text`, einen `text`-Ausschnitt (max. 6000 Zeichen) und `pages_text` (pro Seite gedeckelt) — Pipeline-Caller (pdf-scanner-processor) brauchen dann keinen zweiten Download. Standard aus, damit Ordner-Läufe schlanke Ergebnisse liefern. Dateien, die per OCR aufbereitet wurden (`replaced` / `planned` mit Text), tragen außerdem `ocr_quality` (`confidence`, `low_confidence`, `metrics`) aus der Heuristik `assess-ocr-quality` — `low_confidence` markiert schwache OCR-Ergebnisse (Schwelle `OCR_QUALITY_MIN_CONFIDENCE`, Default `0.6`). Übersprungene Dateien mit vorhandener Textebene werden im Pipeline-Modus ebenfalls bewertet, sodass auch eine Müll-Textebene aus einem frühen schlechten OCR-Lauf als `low_confidence` markiert und vom Orchestrator an den Vision-Fallback geroutet wird.
@@ -109,19 +159,42 @@ Generischer OCR-Prozessor für eine einzelne PDF oder einen Ordner (`recursive: 
 **Input**
 
 ```json
-{"target_path": "/Ordner", "recursive": false, "force": false, "keep_original": false, "apply_changes": true, "languages": "deu+eng", "connector": "", "with_pages_text": false}
+{
+  "target_path": "/Ordner",
+  "recursive": false,
+  "force": false,
+  "keep_original": false,
+  "apply_changes": true,
+  "languages": "deu+eng",
+  "connector": "",
+  "with_pages_text": false
+}
 ```
 
 **Ergebnis**: `{target, kind, applied, actions[]}` mit `action` pro Datei aus `planned` / `replaced` / `skipped` / `error`; `note` meldet Limits und leere Ergebnisse.
 
-## pdf-split
+### pdf-split
 
 Teilt eine PDF in Teile und benennt sie; Teile bleiben im Ordner der Originaldatei. `keep_original` (Standard `false`): bei `false` bleibt das Original liegen (nie geloescht, keine `.originals`-Kopie); bei `true` wird es nach `.originals/pdf-split/<Name>` gesichert (Opt-in, weil die Nextcloud-Dateiversionierung den Zustand vor dem Split bereits sichert).
 
 **Input**
 
 ```json
-{"target_path": "/Ordner/Dokument.pdf", "split_at": [2, 4], "plan_splits": true, "titles": null, "name_parts": true, "model": "mistral-small-latest", "apply_changes": true, "keep_original": false, "connector": "", "naming_rules": ""}
+{
+  "target_path": "/Ordner/Dokument.pdf",
+  "split_at": [
+    2,
+    4
+  ],
+  "plan_splits": true,
+  "titles": null,
+  "name_parts": true,
+  "model": "mistral-small-latest",
+  "apply_changes": true,
+  "keep_original": false,
+  "connector": "",
+  "naming_rules": ""
+}
 ```
 
 - `split_at`: Seitenzahlen (1-basiert), NACH denen getrennt wird — die angegebene Seite bleibt im vorherigen Teil; gewinnt immer über die Planung. Beispiel: `[2, 4]` bei 8 Seiten ergibt die Teile 1-2, 3-4, 5-8. Dieselbe Semantik steht in der Input-Schema-Beschreibung des Feldes `split_at` und in der Workflow-Beschreibung. Ein Dry-Run (`apply_changes: false`) liefert `action: "planned"` mit dem genauen `pages`-Bereich jedes Teils, bevor etwas geschrieben wird.
@@ -136,14 +209,23 @@ AI-benannte Teile heißen `<Titel>.pdf` (kein Stamm-Präfix), benannt nach den n
 
 **Ergebnis**: `{target, applied, action, pages, parts[], original?}`; `action` aus `planned` / `split` / `no_split` / `clarification` / `error`, `parts` mit `pages` (z. B. `"1-2"`), `count`, `to`.
 
-## pdf-vision
+### pdf-vision
 
 Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, max. Kante 1540 px) und liest sie mit einem vision-fähigen Chat-Modell (base64-PNG-Teile, max. 8 Bilder pro Request). Der Vision-Text fließt in Duplex-Erkennung, Split-Planung und Benennung im Orchestrator ein - die durchsuchbare Textebene der PDF wird nie ersetzt.
 
 **Input**
 
 ```json
-{"target_path": "/Ordner", "recursive": false, "pages": null, "force": false, "apply_changes": true, "model": "", "languages": "deu+eng", "connector": ""}
+{
+  "target_path": "/Ordner",
+  "recursive": false,
+  "pages": null,
+  "force": false,
+  "apply_changes": true,
+  "model": "",
+  "languages": "deu+eng",
+  "connector": ""
+}
 ```
 
 - `pages`: explizite 1-basierte Seitenzahlen; leer = bei `force=true` alle Seiten, sonst nur Dateien mit `low_confidence` laut OCR-Quality-Heuristik (assess-ocr-quality). Pro Datei gedeckelt durch `MAX_VISION_PAGES` (Default 8).
@@ -154,14 +236,23 @@ Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, max. Kante 1
 
 **Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `vision_pass` / `planned` / `skipped` / `error`, mit `pages`, `model`, `confidence`, `low_confidence`, `text`, `sidecar`.
 
-## pdf-compress
+### pdf-compress
 
 Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursive` optional, nie `.originals`; hoechstens 200 Dateien pro Lauf). Eingebettete Bilder werden neu komprimiert - Downsampling, JPEG-Qualitaet, PNG-Quantisierung - mit einer harten Untergrenze: **kein Bild wird von irgendeinem Profil unter 300 dpi heruntergerechnet** (Tesseract arbeitet mit ~300 dpi, jedes komprimierte PDF bleibt also voll OCR- und vision-tauglich; Bilder bei oder unter 300 dpi behalten ihre Originalaufloesung, werden nur neu kodiert). Profile unterscheiden sich nur oberhalb der Grenze. Die OCR-Textebene und das Metadaten-Flag `/VisionOcrPass` ueberleben die Komprimierung (das Flag wird nach gs erneut gesetzt). `pdfa=true` konvertiert zusaetzlich nach PDF/A-3 (eigenes Flag, kein Profil); eine fehlgeschlagene Konvertierung laesst das Original unberuehrt und wird als `error` gemeldet. `min_savings` (Default `0.2`): die Datei wird nur ersetzt, wenn das Ergebnis mindestens 20% kleiner ist, sonst `skipped` mit beiden Groessen. `keep_original` (Standard `false`): Ersetzen an Ort und Stelle (die Nextcloud-Dateiversionierung sichert den Zustand vor der Komprimierung); `true` verschiebt das Original zuerst nach `.originals/pdf-compress/<Name>` (Opt-in, siehe Backup-Strategie in ARCHITECTURE.md).
 
 **Input**
 
 ```json
-{"target_path": "/Ordner", "recursive": false, "profile": "archive", "pdfa": false, "min_savings": 0.2, "keep_original": false, "apply_changes": true, "connector": ""}
+{
+  "target_path": "/Ordner",
+  "recursive": false,
+  "profile": "archive",
+  "pdfa": false,
+  "min_savings": 0.2,
+  "keep_original": false,
+  "apply_changes": true,
+  "connector": ""
+}
 ```
 
 - `profile`: `archive` (Default, hohe Qualitaet, CCITT fuer Mono) oder `web` (kleiner, niedrigere JPEG-Qualitaet); beide setzen die 300-dpi-Grenze durch.
