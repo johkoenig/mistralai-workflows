@@ -1,0 +1,106 @@
+"""Turn `## Unreleased` into a released section and bump the member package versions.
+
+Run by .github/workflows/release.yml (workflow_dispatch) when preparing the release PR:
+the release branch gets the version bump in all four member pyproject.toml files and the
+`## Unreleased` heading in both changelogs becomes `## [X.Y.Z] - YYYY-MM-DD` with empty
+categories stripped and the version link definition added (newest first), exactly as
+AGENTS.md prescribes for a release PR. Pure stdlib, so it is safe to run in CI.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+from datetime import UTC, datetime
+
+PYPROJECTS = [
+    pathlib.Path("apps/worker/pyproject.toml"),
+    pathlib.Path("packages/py/utils/pyproject.toml"),
+    pathlib.Path("packages/py/cli/pyproject.toml"),
+    pathlib.Path("packages/py/env/pyproject.toml"),
+]
+CHANGELOGS = [pathlib.Path("CHANGELOG.md"), pathlib.Path("CHANGELOG.de.md")]
+REPO = "johkoenig/mistralai-workflows"
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+UNRELEASED_RE = re.compile(r"^## Unreleased$", re.MULTILINE)
+VERSION_HEADING_RE = re.compile(r"^## \[(\d+\.\d+\.\d+)\]", re.MULTILINE)
+LINK_DEF_RE = re.compile(r"^\[\d+\.\d+\.\d+\]: ", re.MULTILINE)
+VERSION_LINE_RE = re.compile(r'^version = ".*"$', re.MULTILINE)
+
+
+def bump_pyproject(version: str) -> None:
+    """Set `version = "X.Y.Z"` in every member pyproject.toml."""
+    for path in PYPROJECTS:
+        text = path.read_text(encoding="utf-8")
+        if not VERSION_LINE_RE.search(text):
+            raise SystemExit(f"{path}: no version line found")
+        path.write_text(
+            VERSION_LINE_RE.sub(f'version = "{version}"', text, count=1),
+            encoding="utf-8",
+        )
+
+
+def strip_empty_categories(lines: list[str]) -> list[str]:
+    """Drop `###` category headers that have no entries, keeping one blank line around headings."""
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        if lines[i].startswith("### "):
+            j = i + 1
+            while j < len(lines) and lines[j].strip() == "":
+                j += 1
+            if (
+                j >= len(lines)
+                or lines[j].startswith("### ")
+                or lines[j].startswith("## ")
+            ):
+                i = j
+                continue
+        out.append(lines[i])
+        i += 1
+    return out
+
+
+def release_changelog(path: pathlib.Path, version: str, date: str) -> None:
+    """Rename `## Unreleased` to the released heading, strip empty categories, add the link def."""
+    text = path.read_text(encoding="utf-8")
+    if not UNRELEASED_RE.search(text):
+        raise SystemExit(f"{path}: no '## Unreleased' section found")
+    if VERSION_HEADING_RE.search(text) and f"## [{version}]" in text:
+        raise SystemExit(f"{path}: released heading for {version} already exists")
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line == "## Unreleased")
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")),
+        len(lines),
+    )
+    section = strip_empty_categories(lines[start + 1 : end])
+    while section and section[0].strip() == "":
+        section.pop(0)
+    lines[start:end] = [f"## [{version}] - {date}", ""] + section
+    text = "\n".join(lines) + "\n"
+    link = f"[{version}]: https://github.com/{REPO}/releases/tag/v{version}"
+    if LINK_DEF_RE.search(text):
+        text = LINK_DEF_RE.sub(
+            link + "\n" + LINK_DEF_RE.search(text).group(0), text, count=1
+        )
+    else:
+        text = text.rstrip("\n") + "\n\n" + link + "\n"
+    path.write_text(text, encoding="utf-8")
+
+
+def main() -> None:
+    """Entry point: validate the version argument and run the release preparation."""
+    if len(sys.argv) != 2 or not VERSION_RE.match(sys.argv[1]):
+        raise SystemExit(f"usage: {sys.argv[0]} X.Y.Z")
+    version = sys.argv[1]
+    date = datetime.now(UTC).date().isoformat()
+    bump_pyproject(version)
+    for changelog in CHANGELOGS:
+        release_changelog(changelog, version, date)
+    print(f"prepared release v{version} ({date}): 4 pyprojects + 2 changelogs")
+
+
+if __name__ == "__main__":
+    main()

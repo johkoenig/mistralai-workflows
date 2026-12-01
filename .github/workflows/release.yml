@@ -1,0 +1,124 @@
+name: Release pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump type; auto detects it from the merged PR titles since the last tag
+        type: choice
+        required: false
+        default: auto
+        options: [auto, patch, minor, major]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-pipeline
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release PR, wait for approval+merge, tag automatically
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Compute next version from merged PRs since last tag
+        id: compute
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+          last_tag=$(git describe --tags --abbrev=0)
+          current=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/worker/pyproject.toml | head -1)
+          major=${current%%.*}
+          rest=${current#*.}
+          minor=${rest%%.*}
+          patch=${rest#*.}
+          git rev-list "$last_tag..HEAD" | sort > /tmp/merged_shas.txt
+          gh pr list --repo "$GITHUB_REPOSITORY" --state merged --limit 200 \
+            --json title,mergeCommit --jq -r '.[] | select(.mergeCommit) | "\(.mergeCommit.oid)\t\(.title)"' \
+            > /tmp/merged_prs.tsv
+          count=0
+          bump="$BUMP"
+          while IFS=$'\t' read -r sha title; do
+            grep -qx "$sha" /tmp/merged_shas.txt || continue
+            count=$((count + 1))
+            if [ "$bump" = "auto" ] && case "$title" in feat:*) true;; *) false;; esac; then
+              bump=minor
+            fi
+            if printf '%s' "$title" | grep -qi 'breaking'; then
+              bump=major
+            fi
+          done < /tmp/merged_prs.tsv
+          if [ "$count" -eq 0 ]; then
+            echo "nothing to release since $last_tag"
+            exit 0
+          fi
+          if [ "$bump" = "auto" ]; then bump=patch; fi
+          case "$bump" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          next="$major.$minor.$patch"
+          echo "next version v$next (bump=$bump, $count merged PRs since $last_tag)"
+          echo "next_version=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare the release branch and PR
+        if: steps.compute.outputs.next_version != ''
+        id: prepare
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_VERSION: ${{ steps.compute.outputs.next_version }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/prepare_release.py "$NEXT_VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "release/v$NEXT_VERSION"
+          git add -A
+          git commit -m "chore: release v$NEXT_VERSION"
+          git push origin "HEAD:refs/heads/release/v$NEXT_VERSION"
+          pr=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "release/v$NEXT_VERSION" \
+            --title "chore: release v$NEXT_VERSION" \
+            --body "Automated release PR (issue #78, started via workflow_dispatch). Approve to merge; the pipeline then tags v$NEXT_VERSION automatically and post_release.yaml attaches release notes + SBOM and pushes the bump commit.")
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "opened PR #$pr for v$NEXT_VERSION - waiting for approval + merge (auto-merge is queued by pr-enable-autocomplete)"
+
+      - name: Wait for the release PR to merge, then tag automatically
+        if: steps.prepare.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PR: ${{ steps.prepare.outputs.pr }}
+          NEXT_VERSION: ${{ steps.compute.outputs.next_version }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 240); do
+            state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')
+            if [ "$state" = "MERGED" ]; then
+              break
+            fi
+            sleep 60
+          done
+          if [ "$state" != "MERGED" ]; then
+            echo "::error::release PR #$PR was not merged within the timeout - approve it, then re-run this workflow with the same input"
+            exit 1
+          fi
+          merge_sha=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json mergeCommit --jq '.mergeCommit.oid')
+          if [ -z "${RELEASE_TOKEN:-}" ]; then
+            echo "::error::repo secret RELEASE_TOKEN is missing - create the fine-grained PAT once (see OPERATIONS.md, section on release automation); the tag ruleset blocks the default GITHUB_TOKEN from pushing tags"
+            exit 1
+          fi
+          git fetch origin "$merge_sha"
+          git tag -a "v$NEXT_VERSION" -m "Release v$NEXT_VERSION" "$merge_sha"
+          git push "https://x-access-token:$RELEASE_TOKEN@github.com/$GITHUB_REPOSITORY.git" "refs/tags/v$NEXT_VERSION"
+          echo "tagged v$NEXT_VERSION on $merge_sha - post_release.yaml now creates the GitHub release + SBOM and pushes the Bump-to-Next-Version commit"
