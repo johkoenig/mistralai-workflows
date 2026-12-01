@@ -48,7 +48,7 @@ class TestPureHelpers:
 
 
 class _FakeNC:
-    """Minimal ToolCallClient stand-in for the pdf_ops backup helpers."""
+    """Minimal ConnectorClient stand-in for the pdf_ops backup helpers."""
 
     def __init__(self, listings: dict[str, list] | None = None):
         self.calls: list[tuple[str, dict]] = []

@@ -323,12 +323,6 @@ async def apply_pair(
 
 @workflows.workflow.define(
     name="pdf-alternating-merge",
-    workflow_display_name="Alternating merge PDF duplex",
-    workflow_description=(
-        "Interleaves front/back pairs alternately into one PDF via the pairs "
-        "start input. keep_original (default false) leaves the sources in "
-        "place; true archives them under .originals/pdf-alternating-merge/."
-    ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
 )

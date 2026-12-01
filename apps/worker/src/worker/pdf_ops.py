@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai import get_mistral_client
 from mistralai.workflows.plugins.mistralai.connectors import (
-    ToolCallClient,
+    ConnectorClient,
     connector,
 )
 
@@ -53,8 +53,8 @@ DEFAULT_FILE_CONNECTOR = FILE_CONNECTOR_NAMES[0]
 file_connectors = {name: connector(name) for name in FILE_CONNECTOR_NAMES}
 
 
-def file_client(connector: str = "") -> ToolCallClient:
-    """ToolCallClient for the selected file connector.
+def file_client(connector: str = "") -> ConnectorClient:
+    """ConnectorClient for the selected file connector.
 
     Args:
         connector: Name of the connector; must be one of FILE_CONNECTOR_NAMES
@@ -62,7 +62,7 @@ def file_client(connector: str = "") -> ToolCallClient:
             default connector (DEFAULT_FILE_CONNECTOR).
 
     Returns:
-        The ToolCallClient for that connector.
+        The ConnectorClient for that connector.
 
     Raises:
         ValueError: When the name is not a configured connector.
@@ -73,7 +73,7 @@ def file_client(connector: str = "") -> ToolCallClient:
             f"unbekannter Datei-Connector {name!r}; konfiguriert via "
             f"FILE_CONNECTOR_NAMES: {FILE_CONNECTOR_NAMES}"
         )
-    return ToolCallClient(name)
+    return ConnectorClient(name)
 
 
 logger = logging.getLogger("worker.pdf_ops")
@@ -381,11 +381,11 @@ def unwrap_tool_result(result: Any) -> Any:
     return result
 
 
-async def nc_call(nc: ToolCallClient, tool: str, arguments: dict[str, Any]) -> Any:
+async def nc_call(nc: ConnectorClient, tool: str, arguments: dict[str, Any]) -> Any:
     """Runs a Nextcloud tool call and unwraps its response.
 
     Args:
-        nc: ToolCallClient of the file connector.
+        nc: ConnectorClient of the file connector.
         tool: Tool name, e.g. "files_list".
         arguments: Tool arguments dict.
 
@@ -578,11 +578,11 @@ def listing_entries(result: Any) -> list[Any]:
     )
 
 
-async def ensure_folder(nc: ToolCallClient, path: str) -> None:
+async def ensure_folder(nc: ConnectorClient, path: str) -> None:
     """Creates a folder including intermediate folders.
 
     Args:
-        nc: ToolCallClient of the file connector.
+        nc: ConnectorClient of the file connector.
         path: Folder path to create; an existing folder is fine.
 
     Returns:
@@ -596,11 +596,11 @@ async def ensure_folder(nc: ToolCallClient, path: str) -> None:
         logger.debug("files_mkdir %s skipped (probably exists): %s", path, exc)
 
 
-async def list_names(nc: ToolCallClient, folder: str) -> set[str]:
+async def list_names(nc: ConnectorClient, folder: str) -> set[str]:
     """Lists the first-level names of a folder.
 
     Args:
-        nc: ToolCallClient of the file connector.
+        nc: ConnectorClient of the file connector.
         folder: Folder path.
 
     Returns:
@@ -617,7 +617,9 @@ async def list_names(nc: ToolCallClient, folder: str) -> set[str]:
     }
 
 
-async def park_original(nc: ToolCallClient, from_path: str, originals_root: str) -> str:
+async def park_original(
+    nc: ConnectorClient, from_path: str, originals_root: str
+) -> str:
     """Copies a file into the .originals backup folder under its own name.
 
     Never overwrites: on a name collision the backup gets a _2, _3, ... suffix.
@@ -625,7 +627,7 @@ async def park_original(nc: ToolCallClient, from_path: str, originals_root: str)
     the original is copied, not moved.
 
     Args:
-        nc: ToolCallClient of the file connector.
+        nc: ConnectorClient of the file connector.
         from_path: Source path in Nextcloud.
         originals_root: Backup folder (see originals_dir).
 
@@ -1054,11 +1056,11 @@ def agents_md_candidates(folder: str) -> list[str]:
     return candidates
 
 
-async def _read_rules_file(nc: ToolCallClient, path: str) -> str | None:
+async def _read_rules_file(nc: ConnectorClient, path: str) -> str | None:
     """Downloads and reads one AGENTS.md from Nextcloud.
 
     Args:
-        nc: ToolCallClient of the file connector.
+        nc: ConnectorClient of the file connector.
         path: Path of the AGENTS.md candidate.
 
     Returns:

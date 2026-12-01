@@ -328,16 +328,6 @@ async def rename_scan_file(
 
 @workflows.workflow.define(
     name="pdf-scanner-processor",
-    workflow_display_name="Process PDF scanner inbox",
-    workflow_description=(
-        "End-to-end processing of a scanner inbox folder: OCR of new scans, "
-        "detection and alternating merge of front/back pairs (intermediate "
-        "ScanMerged<N>.pdf), a confidence-checked split of multi-part PDFs "
-        "(the split step names its parts), then LLM naming of the remaining "
-        "files (per the nearest AGENTS.md; without one the LLM picks a "
-        "suitable name) - built from the step workflows pdf-ocr, "
-        "pdf-alternating-merge and pdf-split. Uncertain cases are left unchanged."
-    ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=6),
 )

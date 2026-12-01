@@ -271,13 +271,6 @@ def _write_metadata_flag(pdf_path: str, out_path: str, flag: dict[str, Any]) -> 
 
 @workflows.workflow.define(
     name="pdf-vision",
-    workflow_display_name="Vision OCR fallback",
-    workflow_description=(
-        "Vision fallback for scanned PDFs: renders pages and reads them with a "
-        "vision-capable model; stores the text as a sidecar <name>.txt plus a "
-        "processing flag in the PDF metadata (model, confidence, date). The "
-        "searchable text layer is never replaced. Dry run via apply_changes=false."
-    ),
     on_behalf_of=True,
     execution_timeout=timedelta(hours=3),
 )
