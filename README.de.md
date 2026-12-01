@@ -1,8 +1,8 @@
 > Sprache: Deutsch · [English version](README.md)
 
-# 📄➡️✨ mistralai-workflows
+# 📄➡️✨ PDF-Scans, automatisiert
 
-**PDF-Scans, automatisiert — als Mistral-Workflows, die auf deinen Dokumenten in deinem eigenen Speicher laufen.**
+**`mistralai-workflows`** — Mistral-Workflows, die auf den PDFs in **deinem eigenen Speicher** laufen: OCR, Duplex-Mischen, Split, Komprimierung und Benennung, komplett durchgereicht.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
 [![Lizenz](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
@@ -50,6 +50,10 @@ Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder M
 ## 🔒 Datenschutz
 
 Alle Dateioperationen laufen über den Datei-Connector deines Workspace **in deinem Namen** (`on_behalf_of=True`). Dokumente werden nur in deinem eigenen Speicher gelesen und geschrieben; die einzigen externen Aufrufe sind Mistral-API-Calls für OCR-Textextraktion und LLM-Benennung. Secrets liegen als Workspace-Secrets, nie im Repository oder im Image.
+
+## 🛡️ Security
+
+Schwachstellen bitte **privat** über GitHub Security Advisories melden (Security → Advisories → „Report a vulnerability“) — niemals als öffentliches Issue. Die vollständige Policy (Scope, unterstützte Versionen, koordinierte Offenlegung) steht in [SECURITY.md](SECURITY.md). Kurz: Das Repository enthält keine Secrets und keine personenbezogenen Daten (durchgesetzt durch CI, Push Protection und Secret Scanning), und nur die jeweils neueste `main` wird unterstützt und ausgeliefert.
 
 ## ⚖️ Lizenz
 
