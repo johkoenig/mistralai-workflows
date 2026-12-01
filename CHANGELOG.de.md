@@ -17,6 +17,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Changed
 
+- Dokumentations-Housekeeping: Die README ist jetzt eine menschenfreundliche Startseite (Badges, Workflow-Übersicht, Doku-Map), die technische Tiefe liegt in WORKFLOWS/ARCHITECTURE/OPERATIONS; WORKFLOWS.md visualisiert Pipeline und Duplex-Verschränkung mit Mermaid; das Changelog verlinkt Tickets statt PRs bis runter zu 0.2.0; AGENTS.md hält die allgemeinen Dokumentationsregeln fest; Worker-Docstrings dokumentieren jetzt alle Parameter und jede Modul-Konstante hat eine einzeilige Erklärung. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
 - Einheitliche Backup-Strategie: `pdf-ocr` hat jetzt standardmäßig `keep_original: false` (Ersetzen an Ort und Stelle; die Nextcloud-Dateiversionierung sichert den Zustand vor dem OCR), und `pdf-alternating-merge`/`pdf-split` erhalten `keep_original` (Standard `false`, Opt-in-Archivierung unter `.originals/<Workflow>/`); der Orchestrator übergibt `keep_original=false` explizit bei jedem Child-Aufruf, sodass das Roh-Scan-Backup unter `.originals/pdf-scanner-processor/` das einzige automatische Backup bleibt. ([#60](https://github.com/johkoenig/mistralai-workflows/issues/60))
 
 ### Deprecated
