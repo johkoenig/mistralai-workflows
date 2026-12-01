@@ -30,6 +30,9 @@ Every change must pass (CI runs exactly these):
 | Lint | `tool run ruff check .` |
 | Formatting | `tool run ruff@0.17.6 format --check .` *(blocking)* |
 | Workflow-specific lint | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979) |
+| Repo-wide semgrep | same semgrep + ulimit guard with `--config p/secrets --config p/security-audit --config p/owasp-top-ten` on `apps/worker/src packages/py`, excluding the two documented FP rules (logger-credential-leak, dynamic-urllib-use-detected — reasons in ci.yml) *(blocking)* |
+| Secret scan | pinned gitleaks release binary (sha256-verified): `gitleaks detect --source . --no-git --redact --exit-code 1` *(blocking)*; git history is covered by GitHub secret scanning/push protection (issue #70) |
+| Dockerfile config scan | `trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker` (reuses the pinned trivy binary from the image scan) *(blocking)* |
 | Type-check | `run --all-packages --frozen --with mypy==2.4.1 mypy ...src dirs... --strict ...` *(blocking)* |
 | Tests | `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=55` (coverage floor 55%, to be ratcheted upward with intent), plus the `packages/py/cli` and `packages/py/utils` test suites |
 | CodeQL alerts | on PRs, `python3 .github/scripts/check_codeql_alerts.py <head-sha>` fails on open high/critical alerts of the newest code-scanning analysis (CodeQL itself runs in `.github/workflows/codeql.yml`, actions pinned to commit SHAs) |
