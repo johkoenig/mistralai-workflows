@@ -34,7 +34,7 @@ Every change must pass (CI runs exactly these):
 | Secret scan | pinned gitleaks release binary (sha256-verified): `gitleaks detect --source . --no-git --redact --exit-code 1` *(blocking)*; git history is covered by GitHub secret scanning/push protection (issue #70) |
 | Dockerfile config scan | `trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker` (reuses the pinned trivy binary from the image scan) *(blocking)* |
 | Type-check | `run --all-packages --frozen --with mypy==2.4.1 mypy ...src dirs... --strict ...` *(blocking)* |
-| Tests | `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=55` (coverage floor 55%, to be ratcheted upward with intent), plus the `packages/py/cli` and `packages/py/utils` test suites |
+| Tests | `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=75` (coverage floor 75%, ratcheted up from 55% in #79; raise it further with intent), plus the `packages/py/cli` and `packages/py/utils` test suites |
 | CodeQL alerts | on PRs, `python3 .github/scripts/check_codeql_alerts.py <head-sha>` fails on open high/critical alerts of the newest code-scanning analysis (CodeQL itself runs in `.github/workflows/codeql.yml`, actions pinned to commit SHAs) |
 
 Run them locally before pushing. A red local run does not become a PR.

@@ -207,11 +207,11 @@ jobs:
           2>&1 | tee .ci-reports/mypy.log;
           test "${PIPESTATUS[0]}" -eq 0
 
-      - name: Worker tests with coverage, floor 55% (gate)
+      - name: Worker tests with coverage, floor 75% (gate)
         id: worker_tests
         run: >
           bash tools/uv.sh run --directory apps/worker --frozen --with pytest-cov
-          python -m pytest --cov=worker --cov-fail-under=55 -q 2>&1 | tee .ci-reports/worker-tests.log;
+          python -m pytest --cov=worker --cov-fail-under=75 -q 2>&1 | tee .ci-reports/worker-tests.log;
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: CLI package tests (gate)

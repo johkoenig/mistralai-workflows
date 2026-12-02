@@ -1,0 +1,28 @@
+"""Behavior test for the dev entrypoint (worker.entrypoints.dev.main)."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+from worker.entrypoints import dev
+
+
+def test_main_chdirs_to_repo_root_and_exits_with_serve_code(monkeypatch):
+    calls: dict = {}
+
+    def fake_serve(cmd, watch):
+        calls["cmd"] = cmd
+        calls["watch"] = watch
+        return 7
+
+    monkeypatch.setattr(dev, "serve", fake_serve)
+    monkeypatch.setattr(os, "chdir", lambda path: calls.setdefault("chdir", path))
+
+    with pytest.raises(SystemExit) as excinfo:
+        dev.main()
+
+    assert excinfo.value.code == 7
+    assert calls["chdir"] == dev.ROOT
+    assert calls["cmd"] == dev.SERVE
+    assert calls["watch"] == dev.WATCH
