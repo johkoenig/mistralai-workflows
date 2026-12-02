@@ -1,5 +1,7 @@
 """Tests for worker/compress.py: gs command building, savings decision, metadata flags."""
 
+import asyncio
+import pathlib
 import shutil
 
 import pytest
@@ -234,3 +236,91 @@ def test_failed_gs_run_leaves_original_untouched(tmp_path):
     assert run["ok"] is False
     assert src.read_bytes() == before
     assert not out.exists()
+
+
+class _FakeStream:
+    def __init__(self, data: bytes):
+        self._data = data
+
+    async def read(self) -> bytes:
+        return self._data
+
+
+class _FakeProc:
+    def __init__(
+        self,
+        returncode: int = 0,
+        stdout: bytes = b"",
+        stderr: bytes = b"",
+        hang: bool = False,
+    ):
+        self.returncode = returncode
+        self.stdout = _FakeStream(stdout)
+        self.stderr = _FakeStream(stderr)
+        self.killed = False
+        self._hang = hang
+
+    async def wait(self) -> int:
+        while self._hang and not self.killed:
+            await asyncio.sleep(0.01)
+        return self.returncode
+
+    def kill(self) -> None:
+        self.killed = True
+        self.returncode = -9
+
+
+class TestRunGsWithFakedProcess:
+    """run_gs subprocess handling without a real ghostscript binary."""
+
+    def _install(self, monkeypatch, proc=None, exc=None, write_output: bool = False):
+        from worker import compress
+
+        monkeypatch.setattr(compress, "activity_heartbeat", lambda payload: None)
+        monkeypatch.setattr(compress, "HEARTBEAT_INTERVAL_S", 0.01)
+
+        async def fake_exec(*cmd, **kwargs):
+            if exc is not None:
+                raise exc
+            if write_output:
+                await asyncio.to_thread(pathlib.Path(cmd[-1]).write_bytes, b"%PDF-fake")
+            return proc
+
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+
+    def test_success(self, monkeypatch, tmp_path):
+        from worker.compress import run_gs
+
+        out = tmp_path / "out.pdf"
+        self._install(monkeypatch, proc=_FakeProc(0), write_output=True)
+        run = asyncio.run(run_gs(["gs", "-o", str(out)], str(out)))
+        assert run == {"ok": True, "error": None}
+
+    def test_nonzero_exit_reports_output(self, monkeypatch, tmp_path):
+        from worker.compress import run_gs
+
+        out = tmp_path / "out.pdf"
+        self._install(
+            monkeypatch, proc=_FakeProc(2, stderr=b"gs broke"), write_output=True
+        )
+        run = asyncio.run(run_gs(["gs", "-o", str(out)], str(out)))
+        assert run["ok"] is False
+        assert "gs broke" in run["error"]
+
+    def test_missing_binary(self, monkeypatch, tmp_path):
+        from worker.compress import run_gs
+
+        self._install(monkeypatch, exc=FileNotFoundError())
+        run = asyncio.run(run_gs(["gs"], str(tmp_path / "out.pdf")))
+        assert run["ok"] is False
+        assert "not installed" in run["error"]
+
+    def test_timeout_kills_process(self, monkeypatch, tmp_path):
+        from worker.compress import run_gs
+
+        proc = _FakeProc(0, hang=True)
+        self._install(monkeypatch, proc=proc)
+        run = asyncio.run(run_gs(["gs"], str(tmp_path / "out.pdf"), timeout_s=0))
+        assert run["ok"] is False
+        assert "timeout" in run["error"]
+        assert proc.killed is True
