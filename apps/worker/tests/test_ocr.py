@@ -103,9 +103,18 @@ class TestRenderPdfPages:
 
 class TestRunWithHeartbeat:
     async def test_returns_blocking_result_and_beats(self, monkeypatch):
+        import time
+
         beats: list[dict] = []
         monkeypatch.setattr(ocr, "activity_heartbeat", beats.append)
-        result = await ocr.run_with_heartbeat(lambda a, b=0: a + b, 2, b=3)
+
+        def blocking(a, b=0):
+            deadline = time.monotonic() + 5
+            while not beats and time.monotonic() < deadline:
+                time.sleep(0.001)
+            return a + b
+
+        result = await ocr.run_with_heartbeat(blocking, 2, b=3)
         assert result == 5
         assert len(beats) >= 1
 
