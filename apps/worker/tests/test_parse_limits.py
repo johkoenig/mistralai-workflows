@@ -27,7 +27,10 @@ def _make_pdf(path, pages: int = 1, text: str = "Hello") -> None:
     pdf.output(str(path))
 
 
-def test_http_get_streams_small_file(tmp_path):
+def test_http_get_streams_small_file(tmp_path, monkeypatch):
+    # file:// stands in for the connector URL here; the https/host allowlist itself
+    # is covered in test_connector_urls.py
+    monkeypatch.setattr(pdf_ops, "check_connector_url", lambda url: None)
     src = tmp_path / "src.bin"
     src.write_bytes(b"x" * 4096)
     dest = tmp_path / "dest.bin"
@@ -36,6 +39,7 @@ def test_http_get_streams_small_file(tmp_path):
 
 
 def test_http_get_caps_download_bytes_and_cleans_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(pdf_ops, "check_connector_url", lambda url: None)
     src = tmp_path / "big.bin"
     src.write_bytes(os.urandom(3 * 1024 * 1024))
     dest = tmp_path / "dest.bin"
