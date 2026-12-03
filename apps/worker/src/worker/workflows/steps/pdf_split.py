@@ -68,7 +68,7 @@ from worker.pdf_ops import (
     FILE_CONNECTOR_NAMES,
     MIN_NAMING_CONFIDENCE,
     ensure_folder,
-    extract_texts,
+    extract_texts_bounded,
     file_client,
     file_connectors,
     http_get,
@@ -232,7 +232,7 @@ async def load_pages(target_path: str, connector: str = "") -> dict[str, Any]:
         except Exception as exc:
             return {"action": "error", "error": f"source file not loadable: {exc}"}
         try:
-            pages, page_count = extract_texts(local)
+            pages, page_count = await extract_texts_bounded(local)
         except Exception as exc:
             return {"action": "error", "error": f"PDF not readable: {exc}"}
         logger.info("loaded: %s (%d pages)", base_name, page_count)
@@ -314,7 +314,7 @@ async def split_file(
             return report("error", error=f"source file not loadable: {exc}")
 
         try:
-            _, page_count = extract_texts(local)
+            _, page_count = await extract_texts_bounded(local)
         except Exception as exc:
             return report("error", error=f"PDF not readable: {exc}")
 

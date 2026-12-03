@@ -32,7 +32,7 @@ from typing import Any, cast
 
 from mistralai.workflows import activity_heartbeat
 
-from worker.pdf_ops import extract_texts
+from worker.pdf_ops import PDF_PARSE_TIMEOUT_S, extract_texts
 
 # default Tesseract languages for OCR (env-overridable via the workflow input)
 OCR_LANGUAGES = "deu+eng"
@@ -65,6 +65,27 @@ def read_text_info(pdf_path: str) -> dict[str, Any]:
         "page_count": page_count,
         "has_text": any(page.strip() for page in pages),
     }
+
+
+async def read_text_info_bounded(pdf_path: str) -> dict[str, Any]:
+    """read_text_info in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
+
+    Keeps the event loop (and the activity heartbeats) responsive while an
+    untrusted PDF is parsed.
+
+    Args:
+        pdf_path: Local path of the PDF.
+
+    Returns:
+        The read_text_info result.
+
+    Raises:
+        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
+        ValueError: From extract_texts (encrypted or over the caps).
+    """
+    return await asyncio.wait_for(
+        asyncio.to_thread(read_text_info, pdf_path), timeout=PDF_PARSE_TIMEOUT_S
+    )
 
 
 def render_pdf_pages(

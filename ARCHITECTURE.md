@@ -61,7 +61,9 @@ workflows with deterministic execution IDs.
   already exists, the file is left behind with an error message, and a backup
   without a target file resumes an interrupted run.
 - pdf-ocr processes PDFs only (any case), no images, and at most 200
-  files per run (the rest is reported).
+  files per run (the rest is reported). Per file, downloads and parsing are
+  bounded (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`,
+  `PDF_PARSE_TIMEOUT_S`, issue #87); over-limit files are reported as error.
 
 ## pdf-alternating-merge input
 

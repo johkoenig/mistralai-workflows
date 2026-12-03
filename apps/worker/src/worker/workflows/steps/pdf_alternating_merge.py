@@ -50,7 +50,7 @@ from worker.pdf_ops import (
     FRONT_FILE_NAME,
     build_filename,
     ensure_folder,
-    extract_texts,
+    extract_texts_bounded,
     file_client,
     file_connectors,
     http_get,
@@ -198,7 +198,7 @@ async def read_pair_texts(
                 local,
                 detail={"phase": "download", "file": os.path.basename(path)},
             )
-            page_texts, page_count = extract_texts(local)
+            page_texts, page_count = await extract_texts_bounded(local)
             texts.append("\n".join(page_texts))
             pages.append(page_count)
         if pages[0] != pages[1]:

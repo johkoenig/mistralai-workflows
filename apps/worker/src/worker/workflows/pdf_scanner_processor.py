@@ -75,7 +75,7 @@ from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
 from worker.compress import DEFAULT_PROFILE
-from worker.ocr import OCR_LANGUAGES, read_text_info, run_with_heartbeat
+from worker.ocr import OCR_LANGUAGES, read_text_info_bounded, run_with_heartbeat
 from worker.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
@@ -253,7 +253,7 @@ async def analyze_scan_file(
             local,
             detail={"phase": "download", "file": entry["name"]},
         )
-        info = read_text_info(local)
+        info = await read_text_info_bounded(local)
         logger.info(
             "analysis done: %s (text=%s pages=%s)",
             entry["name"],

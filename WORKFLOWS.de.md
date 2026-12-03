@@ -20,6 +20,7 @@ Gemeinsame Konventionen aller Workflows:
 | Dateinamen | von der KI gewählt; das Projekt bereinigt nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und überschreibt nie (Kollisionen erhalten `_2`, `_3`, ...) |
 | Benennungsregeln | die nächstliegende `AGENTS.md` (Ordner oder darüberliegender, max. 4000 Zeichen) geht vor dem Basis-Prompt und ist nicht Teil des Projekts; ohne eine wählt die KI selbst einen passenden Namen |
 | Backups | nur auf explizites Opt-in (`keep_original: true`) unter `<Ordner>/.originals/<Workflow>/` (`pdf-alternating-merge` legt pro Misch-Ziel einen Unterordner an, die anderen parken die Datei direkt); Default ist kein Backup — die Nextcloud-Dateiversionierung deckt Zwischenstände ab und das Roh-Scan-Backup des Orchestrators unter `.originals/pdf-scanner-processor/` ist das einzige automatische (Backup-Strategie: siehe ARCHITECTURE.md). `.originals` wird nie durchsucht oder erneut verarbeitet |
+| Eingabe-Limits | je Datei: Download gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parse gedeckelt auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` gemeldet, nie unbegrenzt geparst |
 
 ## Ergebnis- und Action-Glossar
 

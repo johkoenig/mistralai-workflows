@@ -59,7 +59,9 @@ deterministischen Ausfuehrungs-IDs.
   betreten, Backups werden also nie erneut verarbeitet; existiert ein Backup bereits, bleibt die Datei mit
   Fehlermeldung liegen, und ein Backup ohne Zieldatei setzt einen unterbrochenen Lauf fort.
 - pdf-ocr verarbeitet nur PDFs (Schreibweise egal), keine Bilder, und pro
-  Lauf maximal 200 Dateien (der Rest wird gemeldet).
+  Lauf maximal 200 Dateien (der Rest wird gemeldet). Je Datei sind Download und
+  Parsen begrenzt (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`,
+  `PDF_PARSE_TIMEOUT_S`, Issue #87); ueberlimitierte Dateien werden als Fehler gemeldet.
 
 ## pdf-alternating-merge-Input
 

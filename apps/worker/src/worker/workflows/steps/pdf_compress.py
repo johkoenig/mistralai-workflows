@@ -57,7 +57,7 @@ from worker.compress import (
     run_gs,
     should_replace,
 )
-from worker.ocr import read_text_info, run_with_heartbeat
+from worker.ocr import read_text_info_bounded, run_with_heartbeat
 from worker.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
@@ -177,7 +177,7 @@ async def _compress_file_inner(
             detail={"phase": "download", "file": entry["name"]},
         )
 
-        info = read_text_info(local)
+        info = await read_text_info_bounded(local)
         vision_flag = read_vision_flag(local)
         size_before = os.path.getsize(local)
         report: dict[str, Any] = {
