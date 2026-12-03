@@ -9,6 +9,7 @@ from worker.compress import (
     COMPRESS_PROFILES,
     MIN_DPI_FLOOR,
     build_gs_command,
+    looks_like_pdf,
     read_vision_flag,
     reapply_vision_flag,
     should_replace,
@@ -324,3 +325,37 @@ class TestRunGsWithFakedProcess:
         assert run["ok"] is False
         assert "timeout" in run["error"]
         assert proc.killed is True
+
+
+def test_pdfa_never_disables_gs_safer():
+    # security (#86): the gs sandbox must stay on for the untrusted input file;
+    # -dNOSAFER would re-enable PostScript %pipe% and unrestricted file access
+    for pdfa in (False, True):
+        cmd = build_gs_command("archive", "in.pdf", "out.pdf", pdfa=pdfa)
+        assert "-dNOSAFER" not in cmd
+    cmd = build_gs_command("archive", "in.pdf", "out.pdf", pdfa=True)
+    assert "-dSAFER" in cmd
+    permits = [flag for flag in cmd if flag.startswith("--permit-file-read=")]
+    assert permits, "pdfa needs the bundled ICC profiles readable under SAFER"
+    assert all("ICCProfiles" in flag for flag in permits)
+
+
+def test_looks_like_pdf(tmp_path):
+    # gs sniffs content by magic, not extension: a PostScript file named *.pdf
+    # must be rejected before it reaches the interpreter
+    pdf = tmp_path / "scan.pdf"
+    _make_pdf(pdf)
+    assert looks_like_pdf(str(pdf))
+
+    ps = tmp_path / "evil.pdf"
+    ps.write_bytes(b"%!PS-Adobe-3.0\n(%pipe%id) (w) file\n")
+    assert not looks_like_pdf(str(ps))
+
+    junk = tmp_path / "junk.pdf"
+    junk.write_bytes(b"\x00\x01garbage without any magic")
+    assert not looks_like_pdf(str(junk))
+
+    # the PDF spec allows the header within the first 1024 bytes
+    prefixed = tmp_path / "prefixed.pdf"
+    prefixed.write_bytes(b"%" + b" " * 100 + b"%PDF-1.4\n%%EOF\n")
+    assert looks_like_pdf(str(prefixed))
