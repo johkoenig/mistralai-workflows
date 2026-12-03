@@ -80,10 +80,12 @@ jobs:
         run: bun audit 2>&1 | tee .ci-reports/bun-audit.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: actionlint the workflows (gate)
-        # Pinned release binary (v1.7.12): syntax/schema checks on .github/workflows/*.
+        # Pinned, sha256-verified release binary (v1.7.12; checksum from the release's checksums asset):
+        # syntax/schema checks on .github/workflows/*.
         id: actionlint
         run: |
           curl -sSfLo /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum -c -
           tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
           /tmp/actionlint .github/workflows/*.yml .github/workflows/*.yaml 2>&1 | tee .ci-reports/actionlint.log
           test "${PIPESTATUS[0]}" -eq 0
@@ -100,11 +102,12 @@ jobs:
         run: bash tools/uv.sh run --frozen python .github/scripts/check_docker_base.py 2>&1 | tee .ci-reports/docker-base.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: hadolint the worker Dockerfile (gate)
-        # Pinned release binary (v2.15.1); fails on warnings and above. Accepted rules
-        # live in .hadolint.yaml with reasons (passed explicitly via --config).
+        # Pinned, sha256-verified release binary (v2.15.1; checksum from the release's checksums.sha256);
+        # fails on warnings and above. Accepted rules live in .hadolint.yaml with reasons (via --config).
         id: hadolint
         run: |
           curl -sSfLo /tmp/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-Linux-x86_64
+          echo "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507  /tmp/hadolint" | sha256sum -c -
           chmod +x /tmp/hadolint
           /tmp/hadolint --config .hadolint.yaml --failure-threshold warning deploy/docker/Dockerfile.worker 2>&1 | tee .ci-reports/hadolint.log
           test "${PIPESTATUS[0]}" -eq 0
@@ -123,11 +126,12 @@ jobs:
         # check_docker_base.py gates together with requires-python. Accepted library
         # findings are documented in .trivyignore. The aquasecurity/trivy-action package
         # is deliberately NOT used
-        # (supply-chain compromise 2026-03, TeamPCP) - the CLI binary from the pinned
-        # GitHub release is used instead.
+        # (supply-chain compromise 2026-03, TeamPCP) - the CLI binary from the pinned,
+        # sha256-verified (checksums asset) GitHub release is used instead.
         id: trivy
         run: |
           curl -sSfLo /tmp/trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-64bit.tar.gz
+          echo "c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0  /tmp/trivy.tar.gz" | sha256sum -c -
           tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
           /tmp/trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore --cache-dir /tmp/trivy-cache workflows:ci 2>&1 | tee .ci-reports/trivy.log
           test "${PIPESTATUS[0]}" -eq 0
