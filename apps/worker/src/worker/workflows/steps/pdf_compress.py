@@ -52,6 +52,7 @@ from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 from worker.compress import (
     DEFAULT_PROFILE,
     build_gs_command,
+    looks_like_pdf,
     read_vision_flag,
     reapply_vision_flag,
     run_gs,
@@ -176,6 +177,14 @@ async def _compress_file_inner(
             local,
             detail={"phase": "download", "file": entry["name"]},
         )
+
+        # gs sniffs content by magic, not extension: never hand a non-PDF file to it
+        if not looks_like_pdf(local):
+            return {
+                "path": entry["path"],
+                "action": "error",
+                "error": "input is not a PDF (header magic check failed); gs not invoked",
+            }
 
         info = await read_text_info_bounded(local)
         vision_flag = read_vision_flag(local)

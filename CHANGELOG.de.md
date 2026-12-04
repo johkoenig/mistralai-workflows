@@ -24,6 +24,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Security
 
+- `pdf-compress` deaktiviert die Ghostscript-Sandbox nicht mehr für untrusted Downloads: `pdfa=true` lässt SAFER an (nur die gebündelten ICC-Profile sind lese-berechtigt) und ein PDF-Header-Magic-Check weist Nicht-PDF-Input zurück, bevor gs läuft. ([#86](https://github.com/johkoenig/mistralai-workflows/issues/86))
 - Untrusted PDFs werden je Datei begrenzt: Downloads gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parsen auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) extrahierten Text und eine `PDF_PARSE_TIMEOUT_S`-Deadline (120 s), in einen Thread ausgelagert, damit die Event-Loop des Workers weiter heartbeatet; ueberlimitierte Dateien werden als `error` gemeldet. ([#87](https://github.com/johkoenig/mistralai-workflows/issues/87))
 
 ## [0.5.0] - 2026-12-01

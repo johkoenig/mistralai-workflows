@@ -67,6 +67,32 @@ DEFAULT_PROFILE = "archive"
 # PDF docinfo key written by pdf-vision; re-applied after gs because gs may drop /Info
 VISION_FLAG_KEY = "/VisionOcrPass"
 
+# PDF header magic; gs sniffs file content by magic, not extension, so a PostScript
+# file named *.pdf would reach the PS interpreter - the magic check is defense in
+# depth at the gs sink (SAFER itself stays on, see build_gs_command)
+PDF_MAGIC = b"%PDF-"
+# PostScript magic: any file starting with it is never handed to gs
+PS_MAGIC = b"%!"
+# PDF spec allows the %PDF- header within the first 1024 bytes of the file
+PDF_HEADER_WINDOW = 1024
+
+
+def looks_like_pdf(path: str) -> bool:
+    """Checks the file header for a PDF magic, rejecting PostScript and non-PDF content.
+
+    Args:
+        path: Local file to check.
+
+    Returns:
+        True when the first PDF_HEADER_WINDOW bytes contain the PDF magic and do
+        not start with the PostScript magic; False otherwise.
+    """
+    with open(path, "rb") as handle:
+        head = handle.read(PDF_HEADER_WINDOW)
+    if head.startswith(PS_MAGIC):
+        return False
+    return PDF_MAGIC in head
+
 
 def build_gs_command(
     profile: str, in_path: str, out_path: str, pdfa: bool = False
@@ -77,8 +103,8 @@ def build_gs_command(
         profile: Key of COMPRESS_PROFILES ("archive" or "web").
         in_path: Local input PDF.
         out_path: Local output PDF (-sOutputFile).
-        pdfa: Additionally convert to PDF/A-3 (-dPDFA=3 with -dNOSAFER so gs can
-            read its bundled ICC profiles).
+        pdfa: Additionally convert to PDF/A-3 (-dPDFA=3). SAFER stays on: only the
+            bundled ICC profiles are permitted for reading via --permit-file-read.
 
     Returns:
         The command as an argv list.
@@ -117,9 +143,13 @@ def build_gs_command(
     ]
     if pdfa:
         # PDF/A is a separate flag, not a profile: different failure modes.
-        # NOSAFER lets gs read its bundled ICC profiles (SAFER blocks them).
+        # SAFER is never disabled on the untrusted input (-dNOSAFER would re-enable
+        # PostScript %pipe% and unrestricted file access in the worker container);
+        # only the bundled ICC profiles are additionally permitted for reading.
         command += [
-            "-dNOSAFER",
+            "-dSAFER",
+            "--permit-file-read=/usr/share/ghostscript/*/ICCProfiles/*",
+            "--permit-file-read=/usr/share/ghostscript/*/Resource/ICCProfiles/*",
             "-dPDFA=3",
             "-dPDFACompatibilityPolicy=1",
             "-sColorConversionStrategy=RGB",
