@@ -24,6 +24,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Security
 
+- Untrusted PDFs are now bounded per file: downloads capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parsing at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline, offloaded to a thread so the worker event loop keeps heartbeating; over-limit files are reported as `error`. ([#87](https://github.com/johkoenig/mistralai-workflows/issues/87))
+
 ## [0.5.0] - 2026-12-01
 
 ### Added

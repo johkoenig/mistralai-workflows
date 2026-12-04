@@ -49,7 +49,12 @@ from mistralai.workflows.plugins.mistralai.connectors import (
     uses_connectors,
 )
 
-from worker.ocr import OCR_LANGUAGES, read_text_info, run_ocrmypdf, run_with_heartbeat
+from worker.ocr import (
+    OCR_LANGUAGES,
+    read_text_info_bounded,
+    run_ocrmypdf,
+    run_with_heartbeat,
+)
 from worker.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
@@ -285,7 +290,7 @@ async def _process_file_inner(
             detail={"phase": "download", "file": entry["name"]},
         )
 
-        info = read_text_info(local)
+        info = await read_text_info_bounded(local)
         report: dict[str, Any] = {
             "path": entry["path"],
             "pages": info["page_count"],
@@ -302,7 +307,7 @@ async def _process_file_inner(
             report["action"] = "error"
             report["error"] = run["error"]
             return report
-        new_info = read_text_info(out_path)
+        new_info = await read_text_info_bounded(out_path)
         report["pages"] = new_info["page_count"]
         report.update(_text_metadata(new_info, with_pages_text))
         if not new_info["has_text"]:

@@ -20,6 +20,7 @@ Conventions shared by all workflows:
 | File names | chosen by the LLM; the project only sanitizes technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (collisions get `_2`, `_3`, ...) |
 | Naming rules | the nearest `AGENTS.md` (folder or a parent folder, max. 4000 characters) takes precedence over the base prompt and is not part of the project; without one the LLM picks a suitable name itself |
 | Backups | only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-alternating-merge` uses one subfolder per merge target, the others park the file directly); default is no backup — Nextcloud file versioning covers intermediate states and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic one (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed |
+| Input limits | per file: download capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parse capped at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline; over-limit files are reported as `error`, never parsed unbounded |
 
 ## Result and action glossary
 

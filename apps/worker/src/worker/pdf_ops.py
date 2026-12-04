@@ -118,6 +118,14 @@ VISION_MAX_IMAGES_PER_REQUEST = 8
 VISION_MAX_RENDER_PX = 1540
 # Folder-specific naming rules (AGENTS.md): maximum number of characters loaded.
 NAMING_RULES_MAX_CHARS = 4000
+# max bytes streamed from one connector download URL (env knob); bounds disk use of the worker on untrusted input
+MAX_DOWNLOAD_BYTES = int(os.environ.get("MAX_DOWNLOAD_BYTES", str(500 * 1024 * 1024)))
+# max pages parsed per untrusted PDF (env knob); bounds pypdf CPU/memory on crafted files
+MAX_PAGES = int(os.environ.get("MAX_PAGES", "2000"))
+# max total extracted text chars per untrusted PDF (env knob); pypdf caps each zlib stream at 75 MB, this caps the sum across pages
+MAX_TOTAL_TEXT_CHARS = int(os.environ.get("MAX_TOTAL_TEXT_CHARS", str(20_000_000)))
+# max wall time of one untrusted PDF parse in the worker (env knob); the parse runs in a thread so the event loop keeps heartbeating
+PDF_PARSE_TIMEOUT_S = int(os.environ.get("PDF_PARSE_TIMEOUT_S", "120"))
 # Uniform storage location for secured originals of all workflows.
 ORIGINALS_DIR_NAME = ".originals"
 # archive name of the front source inside the merge backup subfolder
@@ -420,7 +428,7 @@ def pick_url(payload: dict[str, Any], *keys: str) -> str:
 
 
 def http_get(url: str, dest: str) -> None:
-    """Streams a URL to a local file.
+    """Streams a URL to a local file, capped at MAX_DOWNLOAD_BYTES.
 
     Args:
         url: Download URL (from a files_checkout result; see pick_url).
@@ -428,12 +436,32 @@ def http_get(url: str, dest: str) -> None:
 
     Returns:
         None; the file is written to dest (urlopen timeout: 300 s).
+
+    Raises:
+        ValueError: When the download exceeds MAX_DOWNLOAD_BYTES; dest is removed again.
     """
-    import shutil
     import urllib.request
 
-    with urllib.request.urlopen(url, timeout=300) as response, open(dest, "wb") as out:
-        shutil.copyfileobj(response, out)
+    try:
+        with (
+            urllib.request.urlopen(url, timeout=300) as response,
+            open(dest, "wb") as out,
+        ):
+            remaining = MAX_DOWNLOAD_BYTES
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                if len(chunk) > remaining:
+                    raise ValueError(
+                        f"download exceeds MAX_DOWNLOAD_BYTES={MAX_DOWNLOAD_BYTES}"
+                    )
+                out.write(chunk)
+                remaining -= len(chunk)
+    except Exception:
+        if os.path.exists(dest):
+            os.unlink(dest)
+        raise
 
 
 def http_put(url: str, src: str) -> None:
@@ -461,7 +489,7 @@ def http_put(url: str, src: str) -> None:
 
 
 def extract_texts(pdf_path: str) -> tuple[list[str], int]:
-    """Reads page texts and page count of a local PDF.
+    """Reads page texts and page count of a local PDF, capped at MAX_PAGES / MAX_TOTAL_TEXT_CHARS.
 
     Args:
         pdf_path: Local path of the PDF.
@@ -470,15 +498,51 @@ def extract_texts(pdf_path: str) -> tuple[list[str], int]:
         Tuple (page_texts, page_count); individual page texts may be empty.
 
     Raises:
-        ValueError: When the PDF is encrypted.
+        ValueError: When the PDF is encrypted, has more than MAX_PAGES pages, or
+            the extracted text exceeds MAX_TOTAL_TEXT_CHARS.
     """
     from pypdf import PdfReader
 
     reader = PdfReader(pdf_path)
     if reader.is_encrypted:
         raise ValueError("PDF is encrypted")
-    pages = [page.extract_text() or "" for page in reader.pages]
-    return pages, len(reader.pages)
+    page_count = len(reader.pages)
+    if page_count > MAX_PAGES:
+        raise ValueError(
+            f"PDF has too many pages: {page_count} > MAX_PAGES={MAX_PAGES}"
+        )
+    pages: list[str] = []
+    total_chars = 0
+    for page in reader.pages:
+        text = page.extract_text() or ""
+        total_chars += len(text)
+        if total_chars > MAX_TOTAL_TEXT_CHARS:
+            raise ValueError(
+                f"extracted text exceeds MAX_TOTAL_TEXT_CHARS={MAX_TOTAL_TEXT_CHARS}"
+            )
+        pages.append(text)
+    return pages, page_count
+
+
+async def extract_texts_bounded(pdf_path: str) -> tuple[list[str], int]:
+    """extract_texts in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
+
+    Keeps the event loop (and the activity heartbeats) responsive while an
+    untrusted PDF is parsed.
+
+    Args:
+        pdf_path: Local path of the PDF.
+
+    Returns:
+        The extract_texts result.
+
+    Raises:
+        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
+        ValueError: From extract_texts (encrypted or over the caps).
+    """
+    return await asyncio.wait_for(
+        asyncio.to_thread(extract_texts, pdf_path), timeout=PDF_PARSE_TIMEOUT_S
+    )
 
 
 def merge_pdf_files(front_path: str, back_path: str, out_path: str) -> int:

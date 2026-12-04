@@ -37,7 +37,7 @@ from mistralai.workflows.plugins.mistralai.connectors import (
     uses_connectors,
 )
 
-from worker.ocr import OCR_LANGUAGES, read_text_info, run_with_heartbeat
+from worker.ocr import OCR_LANGUAGES, read_text_info_bounded, run_with_heartbeat
 from worker.pdf_ops import (
     MAX_CONCURRENT_OCR,
     file_client,
@@ -128,7 +128,7 @@ async def vision_load_file(
             local,
             detail={"phase": "download", "file": entry["name"]},
         )
-        info = read_text_info(local)
+        info = await read_text_info_bounded(local)
         quality = ocr_quality_metrics(info["pages"])
         if pages:
             render_pages = sorted({p for p in pages if 1 <= p <= info["page_count"]})

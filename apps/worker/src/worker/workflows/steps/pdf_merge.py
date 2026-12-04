@@ -61,7 +61,7 @@ from worker.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
     concat_pdf_files,
-    extract_texts,
+    extract_texts_bounded,
     file_client,
     file_connectors,
     http_get,
@@ -180,7 +180,7 @@ async def merge_pdf_info(
                     local,
                     detail={"phase": "download", "file": os.path.basename(path)},
                 )
-                _pages, page_count = extract_texts(local)
+                _pages, page_count = await extract_texts_bounded(local)
                 entry["pages"] = page_count
             except Exception as exc:
                 entry["error"] = str(exc) or exc.__class__.__name__
