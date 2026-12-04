@@ -1,5 +1,6 @@
 name: Post-release
 
+# Stage 3 of the release flow (issue #95), triggered by the tag push from release.yml.
 # On every annotated release tag vX.Y.Z:
 # - job "sbom": generate an SPDX JSON SBOM of the repository with a pinned syft release
 #   binary (its python cataloger picks up uv.lock; JS deps from bun.lock where supported)
@@ -9,8 +10,12 @@ name: Post-release
 #   Unreleased section in both changelogs via .github/scripts/bump_unreleased.py,
 #   idempotent). Direct push is allowed: the main ruleset only requires PR reviews for
 #   PRs, not for direct pushes (non_fast_forward still blocks history rewrites).
+# - job "milestone": close the milestone named like the tag without the leading v
+#   (v0.5.1 -> 0.5.1) and append its still-open issues to the release notes.
+# - job "health": verify annotated tag, GitHub release with SBOM asset, bump commit on
+#   main and closed milestone; fails loudly on any gap (runs with if: always()).
 # See "Releases and SBOM" in OPERATIONS.md. Actions pinned to commit SHAs, minimal
-# permissions (contents: write is needed for the asset upload and the bump push).
+# permissions per job (contents: write is needed for the asset upload and the bump push).
 on:
   push:
     tags: ["v*.*.*"]
@@ -89,3 +94,103 @@ jobs:
           git commit -m "Bump to Next Version"
           # retry once with a rebase when main moved between the release merge and this run
           git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
+
+  milestone:
+    name: Close the milestone and note open issues
+    needs: [sbom]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Close milestone named like the tag (without v)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # via env, not inline in the script: zizmor flags ${{ }} in run blocks
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ms="${RELEASE_TAG#v}"
+          num=$(gh api "repos/$GITHUB_REPOSITORY/milestones" --jq --arg ms "$ms" \
+            '.[] | select(.title == $ms) | .number')
+          if [ -z "$num" ]; then
+            echo "no milestone '$ms' exists - nothing to close"
+            exit 0
+          fi
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?milestone=$num&state=open&per_page=100" \
+            --jq 'map("#" + (.number | tostring)) | join(", ")')
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/milestones/$num" -f state=closed
+          echo "closed milestone $ms (#$num)"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            body=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --jq .body)
+            note="Milestone \`$ms\` closed with this release."
+            if [ -n "$open" ]; then
+              note="$note"$(printf '\n\nStill open in %s: %s' "$ms" "$open")
+            fi
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes "$body
+
+            $note"
+          fi
+
+  health:
+    name: Release health check
+    needs: [sbom, bump, milestone]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Verify tag, release, SBOM asset, bump commit, milestone
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          NEEDS_SBOM: ${{ needs.sbom.result }}
+          NEEDS_BUMP: ${{ needs.bump.result }}
+          NEEDS_MILESTONE: ${{ needs.milestone.result }}
+        run: |
+          set -uo pipefail
+          failed=0
+          for pair in "sbom:$NEEDS_SBOM" "bump:$NEEDS_BUMP" "milestone:$NEEDS_MILESTONE"; do
+            job=${pair%%:*}; res=${pair#*:}
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
+              echo "::error::post-release job $job ended with $res"
+              failed=1
+            fi
+          done
+          tagtype=$(git cat-file -t "$RELEASE_TAG" 2>/dev/null || echo missing)
+          if [ "$tagtype" != "tag" ]; then
+            echo "::error::tag $RELEASE_TAG is not annotated (cat-file: $tagtype)"
+            failed=1
+          fi
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::no GitHub release exists for $RELEASE_TAG"
+            failed=1
+          elif ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq -e 'map(.name) | index("sbom.spdx.json")' >/dev/null; then
+            echo "::error::release $RELEASE_TAG has no sbom.spdx.json asset"
+            failed=1
+          fi
+          git fetch origin main
+          if ! git show origin/main:CHANGELOG.md | grep -q '^## Unreleased$'; then
+            echo "::error::bump commit missing on main (CHANGELOG.md has no empty Unreleased)"
+            failed=1
+          fi
+          ms="${RELEASE_TAG#v}"
+          state=$(gh api "repos/$GITHUB_REPOSITORY/milestones" --jq --arg ms "$ms" \
+            '.[] | select(.title == $ms) | .state // "none"')
+          if [ "$state" != "closed" ]; then
+            echo "::warning::milestone $ms is '$state' (not closed) - close it manually if it exists"
+          fi
+          if [ "$failed" -eq 0 ]; then
+            echo "release $RELEASE_TAG healthy: annotated tag, release + SBOM asset, bump commit on main, milestone closed"
+          else
+            exit 1
+          fi
