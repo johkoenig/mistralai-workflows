@@ -26,6 +26,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 - `pdf-compress` no longer disables the Ghostscript sandbox on untrusted downloads: `pdfa=true` keeps SAFER on (only the bundled ICC profiles are read-permitted) and a PDF header magic check rejects non-PDF input before gs runs. ([#86](https://github.com/johkoenig/mistralai-workflows/issues/86))
 - Untrusted PDFs are now bounded per file: downloads capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parsing at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline, offloaded to a thread so the worker event loop keeps heartbeating; over-limit files are reported as `error`. ([#87](https://github.com/johkoenig/mistralai-workflows/issues/87))
+- Connector-returned download/upload URLs are now validated before fetching: https scheme required, and when `FILE_CONNECTOR_URL_HOSTS` is set the host must be allowlisted (`http_get`/`http_put` in `worker/pdf_ops.py`). ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
 
 ## [0.5.0] - 2026-12-01
 

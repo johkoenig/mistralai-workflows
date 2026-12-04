@@ -427,6 +427,42 @@ def pick_url(payload: dict[str, Any], *keys: str) -> str:
     raise ValueError(f"no URL field {keys} in {sorted(payload)}")
 
 
+def _allowed_url_hosts() -> frozenset[str]:
+    """Parses FILE_CONNECTOR_URL_HOSTS (comma-separated, case-insensitive) into a set.
+
+    Returns:
+        The allowed URL hosts; empty frozenset when the variable is unset (https-only mode).
+    """
+    raw = os.environ.get("FILE_CONNECTOR_URL_HOSTS", "")
+    return frozenset(host.strip().lower() for host in raw.split(",") if host.strip())
+
+
+def check_connector_url(url: str) -> None:
+    """Validates a connector-returned URL before it is fetched.
+
+    Downloads/uploads must use https (urllib would otherwise also read file://
+    URLs); when FILE_CONNECTOR_URL_HOSTS is set, the URL host must be listed in it.
+
+    Args:
+        url: URL from a files_checkout / files_upload result (see pick_url).
+
+    Raises:
+        ValueError: On a non-https scheme or a host outside the allowlist. The URL
+            itself is never part of the error message (signed URLs carry secrets).
+    """
+    import urllib.parse
+
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https":
+        raise ValueError(f"connector URL must use https, got scheme {parts.scheme!r}")
+    allowed = _allowed_url_hosts()
+    host = (parts.hostname or "").lower()
+    if allowed and host not in allowed:
+        raise ValueError(
+            f"connector URL host {host!r} is not in FILE_CONNECTOR_URL_HOSTS"
+        )
+
+
 def http_get(url: str, dest: str) -> None:
     """Streams a URL to a local file, capped at MAX_DOWNLOAD_BYTES.
 
@@ -439,9 +475,11 @@ def http_get(url: str, dest: str) -> None:
 
     Raises:
         ValueError: When the download exceeds MAX_DOWNLOAD_BYTES; dest is removed again.
+        ValueError: When check_connector_url rejects the URL.
     """
     import urllib.request
 
+    check_connector_url(url)
     try:
         with (
             urllib.request.urlopen(url, timeout=300) as response,
@@ -473,9 +511,13 @@ def http_put(url: str, src: str) -> None:
 
     Returns:
         None; urlopen timeout: 600 s.
+
+    Raises:
+        ValueError: When check_connector_url rejects the URL.
     """
     import urllib.request
 
+    check_connector_url(url)
     with open(src, "rb") as handle:
         data = handle.read()
     request = urllib.request.Request(
