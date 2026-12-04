@@ -51,7 +51,7 @@ Das Taggen selbst ist in AGENTS.md definiert (annotierter Tag `vX.Y.Z` auf dem M
 
 ## Benennungsregeln (AGENTS.md)
 
-Ordnerspezifische Benennungsregeln liegen als `AGENTS.md` im jeweiligen Ordner oder einem Elternordner — die nächstliegende gewinnt (z. B. eine AGENTS.md im Scanner-Eingang oder darüber). Jeder AI-benannte Workflow (`pdf-scanner-processor`, `pdf-alternating-merge` ohne expliziten `title`, `pdf-split`) lädt sie über die Activity `load-naming-rules` (max. 4000 Zeichen) und gibt sie dem Modell mit Vorrang vor dem Basis-Prompt. Ohne AGENTS.md wählt das LLM selbst passende Namen. Das Projekt definiert kein eigenes Namensschema, und AGENTS.md-Inhalt ist privat — er wird weder in diesem Repository noch in dessen Doku gespiegelt. Änderungen an der AGENTS.md wirken ohne Redeploy ab dem nächsten Lauf.
+Ordnerspezifische Benennungsregeln liegen als `AGENTS.md` im jeweiligen Ordner oder einem Elternordner — die nächstliegende gewinnt (z. B. eine AGENTS.md im Scanner-Eingang oder darüber). Nur die standalone-KI-Benennungsschritte (`pdf-alternating-merge` ohne expliziten `title`, `pdf-split` mit `name_parts: true`) laden sie über die Activity `load-naming-rules` (max. 4000 Zeichen) und geben sie dem Modell mit Vorrang vor dem Basis-Prompt. Der Orchestrator `pdf-scanner-processor` benennt deterministisch (Originalname + Suffix ` processed`) und lädt keine Ordner-AGENTS.md in einen Prompt — das war eine Prompt-Injection-Lücke (Issue #88). AGENTS.md-Inhalt ist privat — er wird weder in diesem Repository noch in dessen Doku gespiegelt. Änderungen an der AGENTS.md wirken ohne Redeploy ab dem nächsten Lauf des standalone-Schritts.
 
 ## Bekannte Einschränkungen
 
@@ -60,4 +60,4 @@ Ordnerspezifische Benennungsregeln liegen als `AGENTS.md` im jeweiligen Ordner o
 - **OCR-Limits**: `ocrmypdf -j 1` je Datei und `MAX_CONCURRENT_OCR = 2` parallel (Speicherschutz der Managed-Instanz); pro pdf-ocr-Lauf maximal 200 Dateien. Große Konvolute besser lokal verarbeiten.
 - **Komprimierungs-Limits**: Ghostscript je Datei mit `MAX_CONCURRENT_COMPRESS = 2` parallel; pro pdf-compress-Lauf maximal 200 Dateien. Harte Regel: kein Bild wird von irgendeinem Profil unter 300 dpi heruntergerechnet (OCR-sichere Grenze).
 - **Eingabe-Limits je Datei** (Issue #87): Downloads sind auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB) begrenzt, das Parsen auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) extrahierten Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` je Datei gemeldet, statt den Worker zu blockieren oder per OOM zu killen.
-- **OCR bei handschriftlichen Inhalten** (z. B. handschriftliche Nummern auf Belegen) ist unzuverlässig; ordnerspezifische AGENTS.md-Regeln können solche Fälle abfangen.
+- **OCR bei handschriftlichen Inhalten** (z. B. handschriftliche Nummern auf Belegen) ist unzuverlässig; im Orchestrator fängt der Vision-Fallback (Schritt 2.6) solche Fälle ab.

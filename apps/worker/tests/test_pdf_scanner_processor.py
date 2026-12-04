@@ -296,6 +296,8 @@ def _make_fakes(
     async def fake_name(
         text: str, model: str, naming_rules: str = ""
     ) -> dict[str, Any]:
+        # must never be called anymore (deterministic naming, issue #88)
+        _write_calls(record_path, {"activity": "name-document", "rules": naming_rules})
         for marker, naming in naming_by_marker.items():
             if marker in text:
                 return naming
@@ -343,6 +345,7 @@ def _make_fakes(
 
     @workflows.activity(name="load-naming-rules")
     async def fake_rules(folder: str, connector: str = "") -> dict[str, Any]:
+        # must never be called anymore by the orchestrator (issue #88)
         _write_calls(record_path, {"activity": "rules", "folder": folder})
         return {"rules": "FAKE_RULES", "source": "AGENTS.md"}
 
@@ -500,23 +503,29 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     steps_in_order = [a["step"] for a in result["actions"]]
     assert steps_in_order.index("split") < steps_in_order.index("name")
 
-    # naming: only the unit that was NOT split is renamed; the split unit's
-    # parts are named from the split plan (named_by_split)
+    # naming is deterministic now: original name + " processed" suffix, merged
+    # pair gets " Merged processed"; split parts get processed names too.
+    # No LLM naming and no AGENTS.md load anywhere (issue #88).
     renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
     assert renames == {
-        "SCANNER_INBOX/ScanMerged0007.pdf": (
-            "SCANNER_INBOX/2026-11-18 Rechnung Beispielpraxis.pdf"
-        )
+        "SCANNER_INBOX/ScanMerged0007.pdf": "SCANNER_INBOX/Scan Merged processed.pdf",
+        "SCANNER_INBOX/Teil 1.pdf": "SCANNER_INBOX/Scan0009 processed.pdf",
+        "SCANNER_INBOX/Teil 2.pdf": "SCANNER_INBOX/Scan0009 processed_2.pdf",
     }
     name_actions = {
-        a.get("path") or a.get("from"): a["action"] for a in by_step["name"]
+        tuple(
+            a.get("from")
+            if isinstance(a.get("from"), list)
+            else [a.get("path") or a.get("from")]
+        ): a["action"]
+        for a in by_step["name"]
     }
     assert name_actions == {
-        "SCANNER_INBOX/ScanMerged0007.pdf": "renamed",
-        "SCANNER_INBOX/Scan0009.pdf": "named_by_split",
+        ("SCANNER_INBOX/ScanMerged0007.pdf",): "renamed",
+        ("SCANNER_INBOX/Teil 1.pdf", "SCANNER_INBOX/Teil 2.pdf"): "renamed_parts",
     }
-    named_by_split = next(a for a in by_step["name"] if a["action"] == "named_by_split")
-    assert named_by_split["parts"] == ["Teil A.pdf", "Teil B.pdf"]
+    assert not [c for c in calls if c["activity"] == "name-document"]
+    assert not [c for c in calls if c["activity"] == "rules"]
 
 
 async def test_dry_run_writes_nothing(temporal_env, tmp_path):
@@ -536,9 +545,7 @@ async def test_dry_run_writes_nothing(temporal_env, tmp_path):
     name_actions = by_step["name"]
     assert len(name_actions) == 1
     assert name_actions[0]["action"] == "planned"
-    assert (
-        name_actions[0]["to"] == "SCANNER_INBOX/2026-11-18 Rechnung Beispielpraxis.pdf"
-    )
+    assert name_actions[0]["to"] == "SCANNER_INBOX/Scan0001 Merged processed.pdf"
     # split planned inline from the pair's texts (no SPLITME -> no_split);
     # in a dry run no split child is spawned at all
     assert {s["action"] for s in by_step["split"]} == {"no_split"}
@@ -557,15 +564,15 @@ async def test_llm_rejects_pair_then_both_named_as_singles(temporal_env, tmp_pat
     assert "merge" not in by_step
     assert by_step["front-back"][0]["action"] == "no_pair"
     renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
-    assert set(renames) == {"SCANNER_INBOX/Scan0001.pdf", "SCANNER_INBOX/Scan0002.pdf"}
-    # same title for both -> counter suffix on the second
-    assert sorted(renames.values()) == [
-        "SCANNER_INBOX/2026-11-18 Rechnung Beispielpraxis.pdf",
-        "SCANNER_INBOX/2026-11-18 Rechnung Beispielpraxis_2.pdf",
-    ]
+    assert renames == {
+        "SCANNER_INBOX/Scan0001.pdf": "SCANNER_INBOX/Scan0001 processed.pdf",
+        "SCANNER_INBOX/Scan0002.pdf": "SCANNER_INBOX/Scan0002 processed.pdf",
+    }
 
 
-async def test_low_naming_confidence_left_unchanged(temporal_env, tmp_path):
+async def test_naming_is_deterministic_processed_suffix(temporal_env, tmp_path):
+    # no LLM naming anymore: whatever the text looks like, the file keeps its
+    # original name and only gets the " processed" suffix (issue #88)
     scans = [_file("Scan0005.pdf", 5, size=900, page_count=1, text=SINGLE)]
     naming = {"SINGLE": {"date": None, "title": "", "confidence": 0.4}}
     result, calls = await _run_processor(
@@ -573,10 +580,19 @@ async def test_low_naming_confidence_left_unchanged(temporal_env, tmp_path):
     )
     by_step = _by_step(result)
     name_action = by_step["name"][0]
-    assert name_action["action"] == "left_unchanged"
-    assert name_action["path"] == "SCANNER_INBOX/Scan0005.pdf"
-    assert not [c for c in calls if c["activity"] == "rename"]
-    # split still ran on the unchanged file
+    assert name_action["action"] == "renamed"
+    assert name_action["from"] == "SCANNER_INBOX/Scan0005.pdf"
+    assert name_action["to"] == "SCANNER_INBOX/Scan0005 processed.pdf"
+    assert [c for c in calls if c["activity"] == "rename"] == [
+        {
+            "activity": "rename",
+            "from": "SCANNER_INBOX/Scan0005.pdf",
+            "to": "SCANNER_INBOX/Scan0005 processed.pdf",
+        }
+    ]
+    assert not [c for c in calls if c["activity"] == "name-document"]
+    assert not [c for c in calls if c["activity"] == "rules"]
+    # split still ran on the file
     assert by_step["split"][0]["target"] == "SCANNER_INBOX/Scan0005.pdf"
 
 
@@ -656,11 +672,11 @@ def test_step_registry_points_at_the_step_workflows():
     }
 
 
-async def test_orchestrator_passes_ocr_languages_and_naming_rules_to_children(
+async def test_orchestrator_passes_ocr_languages_but_never_naming_rules(
     temporal_env, tmp_path
 ):
-    # D: ocr_languages reaches the pdf-ocr child; C: the loaded naming rules are
-    # passed to the pdf-split child instead of re-loading the AGENTS.md there.
+    # ocr_languages reaches the pdf-ocr child; naming rules are NOT passed or
+    # loaded anywhere anymore (issue #88 - folder AGENTS.md must never reach a prompt)
     scans = [_file("Scan0001.pdf", 1, size=1000, page_count=2, text=SPLITTABLE)]
     result, calls = await _run_processor(
         temporal_env, tmp_path, scans, NAMING, FRONT_BACK_NO, ocr_languages="deu"
@@ -669,15 +685,17 @@ async def test_orchestrator_passes_ocr_languages_and_naming_rules_to_children(
     assert by_step["ocr"][0]["result"]["languages"] == "deu"
     split = by_step["split"][0]
     assert split["action"] == "split"  # SPLITTABLE -> confirmed, child spawned
-    assert split["result"]["naming_rules_seen"] == "FAKE_RULES"
-    # rules were loaded exactly once (by the orchestrator), not per child
-    assert len([c for c in calls if c["activity"] == "rules"]) == 1
+    assert split["result"]["naming_rules_seen"] == ""
+    merge = by_step.get("merge")
+    assert merge is None or all(a["naming_rules_seen"] == "" for a in merge)
+    assert not [c for c in calls if c["activity"] == "rules"]
+    assert not [c for c in calls if c["activity"] == "name-document"]
 
 
 async def test_low_confidence_scan_is_routed_through_vision(temporal_env, tmp_path):
     # G: a scan flagged low_confidence by the OCR quality heuristic goes through
-    # the pdf-vision child (step 2.5), and the vision text feeds naming: the
-    # SINGLE marker is gone, so the namer is not confident -> left_unchanged.
+    # the pdf-vision child (step 2.5); naming afterwards is deterministic and
+    # does not depend on the (vision) text at all.
     scans = [
         _file(
             "Scan0001.pdf", 1, size=1000, page_count=2, text=SINGLE, low_confidence=True
@@ -693,9 +711,12 @@ async def test_low_confidence_scan_is_routed_through_vision(temporal_env, tmp_pa
     assert vision["action"] == "vision_pass"
     steps_in_order = [a["step"] for a in result["actions"]]
     assert steps_in_order.index("vision") < steps_in_order.index("name")
-    # vision text replaced the OCR text for naming (no SINGLE marker anymore)
-    assert by_step["name"][0]["action"] == "left_unchanged"
-    assert not [c for c in calls if c["activity"] == "rename"]
+    assert by_step["name"][0]["action"] == "renamed"
+    assert by_step["name"][0]["to"] == "SCANNER_INBOX/Scan0001 processed.pdf"
+    assert [c["to"] for c in calls if c["activity"] == "rename"] == [
+        "SCANNER_INBOX/Scan0001 processed.pdf"
+    ]
+    assert not [c for c in calls if c["activity"] == "name-document"]
 
 
 async def test_vision_fallback_disabled_skips_step(temporal_env, tmp_path):
