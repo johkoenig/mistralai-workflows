@@ -132,5 +132,8 @@ jobs:
           fi
           git fetch origin "$merge_sha"
           git tag -a "v$NEXT_VERSION" -m "Release v$NEXT_VERSION" "$merge_sha"
-          git push "https://x-access-token:$RELEASE_TOKEN@github.com/$GITHUB_REPOSITORY.git" "refs/tags/v$NEXT_VERSION"
+          # the token goes in via an Authorization header, never embedded in the URL: a URL-embedded
+          # credential is visible in the runner's process list and can leak into git error output
+          auth_header="Authorization: Basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.extraHeader=$auth_header" push origin "refs/tags/v$NEXT_VERSION"
           echo "tagged v$NEXT_VERSION on $merge_sha - post_release.yaml now creates the GitHub release + SBOM and pushes the Bump-to-Next-Version commit"

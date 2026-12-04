@@ -14,11 +14,53 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import urllib.request
 
 MARKER = "<!--ci-quality-report-->"
 LOG_DIR = pathlib.Path(".ci-reports")
 MAX_LOG_LINES = 2000
+# secret-shaped values are redacted before log tails are published to a PR comment or job
+# summary (the repository is public); group 1..n-1 are kept, the last group is the secret
+_REDACT_RULES = [
+    # known token prefixes (GitHub classic/fine-grained/other, OpenAI-style keys, JWTs)
+    re.compile(
+        r"\b(ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|ghs_[A-Za-z0-9]{20,}"
+        r"|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}"
+        r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b"
+    ),
+    # key=value / key: value assignments of secret-sounding names
+    re.compile(
+        r"(?i)\b(authorization|api[_-]?key|access[_-]?token|refresh[_-]?token"
+        r"|client[_-]?secret|secret|password|passwd)(\s*[:=]\s*)([^\s,;&]+)"
+    ),
+    # Bearer credentials in headers
+    re.compile(r"(?i)\b(bearer)(\s+)([A-Za-z0-9._~+/=-]{8,})"),
+]
+
+
+def _redact_match(match: re.Match[str]) -> str:
+    """Keeps the non-secret leading groups of a redaction rule, replaces the trailing secret group."""
+    if match.lastindex and match.lastindex >= 2:
+        kept = "".join(match.group(i) or "" for i in range(1, match.lastindex))
+        return kept + "<redacted>"
+    return "<redacted>"
+
+
+def redact(text: str) -> str:
+    """Replaces secret-shaped values in log text with a redaction marker.
+
+    Args:
+        text: Raw log text.
+
+    Returns:
+        The text with all _REDACT_RULES matches redacted.
+    """
+    for rule in _REDACT_RULES:
+        text = rule.sub(_redact_match, text)
+    return text
+
+
 # GitHub rejects over-long issue comments with HTTP 422, so the assembled report
 # must stay safely below the documented 65536-character comment limit; the log
 # tails are shrunk step by step until the body fits (see build_report).
@@ -72,7 +114,7 @@ def read_tail(name: str, max_lines: int = MAX_LOG_LINES) -> str:
     path = LOG_DIR / name
     if not path.is_file():
         return "_no output recorded_"
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    lines = redact(path.read_text(encoding="utf-8", errors="replace")).splitlines()
     if len(lines) > max_lines:
         lines = [
             f"_... {len(lines) - max_lines} earlier lines cut ..._",
