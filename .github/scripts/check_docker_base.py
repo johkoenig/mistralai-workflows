@@ -19,7 +19,10 @@ DOCKERFILE = pathlib.Path("deploy/docker/Dockerfile.worker")
 PYTHON_VERSION_FILE = pathlib.Path(".python-version")
 PYPROJECT = pathlib.Path("pyproject.toml")
 
-FROM_PYTHON_RE = re.compile(r"^FROM\s+python:(\d+)\.(\d+)(?:[-\w.]*)?\s", re.MULTILINE)
+# the base may carry a digest pin: FROM python:3.15-slim@sha256:<64 hex> AS ...
+FROM_PYTHON_RE = re.compile(
+    r"^FROM\s+python:(\d+)\.(\d+)(?:[-\w.]*)?(?:@sha256:[0-9a-f]{64})?\s", re.MULTILINE
+)
 CLAUSE_RE = re.compile(r"(>=|<=|==|!=|>|<)\s*(\d+(?:\.\d+)*)")
 
 

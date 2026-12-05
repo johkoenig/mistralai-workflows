@@ -52,7 +52,7 @@ Transitive dependencies by license group:
 ## System packages in the worker image (`deploy/docker/worker-packages/workflows.txt`)
 
 - `ghostscript` — **AGPL-3.0-or-later**
-- `tesseract-ocr-all` (incl. deu/eng/fra/ita/spa language packs) — Apache-2.0
+- `tesseract-ocr`, `tesseract-ocr-deu`, `tesseract-ocr-eng`, `tesseract-ocr-osd` — Apache-2.0
 - `jbig2dec` — **AGPL-3.0-or-later**
 
 These run as separate processes invoked by OCRmyPDF; they are not linked into the Python code.
