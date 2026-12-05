@@ -1,5 +1,9 @@
 # System toolchain for the scanner-sort workflow: OCRmyPDF (pip) drives these.
-# tesseract-ocr-all carries the deu/eng/fra/ita/spa language packs and OSD data.
+# Tesseract ships only the default OCR languages deu+eng plus osd (page orientation);
+# when a deployment needs more languages, add their packs here (e.g. tesseract-ocr-fra).
 ghostscript
-tesseract-ocr-all
+tesseract-ocr
+tesseract-ocr-deu
+tesseract-ocr-eng
+tesseract-ocr-osd
 jbig2dec

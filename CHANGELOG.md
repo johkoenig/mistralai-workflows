@@ -15,6 +15,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Changed
 
 - Release automation: pushing the annotated tag `vX.Y.Z` now triggers `.github/workflows/post_release.yaml`, which creates the GitHub release with SBOM asset and pushes the "Bump to Next Version" commit to `main` automatically (AGENTS.md/OPERATIONS.md updated accordingly). ([#68](https://github.com/johkoenig/mistralai-workflows/pull/68))
+- Worker image hardening: the base image, the build frontend and the uv image in `deploy/docker/Dockerfile.worker` are now digest-pinned (Dependabot's docker ecosystem keeps the digests current), and Tesseract ships only the default `deu`+`eng` packs plus `osd` instead of `tesseract-ocr-all` (~160 language packs); further languages can be added per deployment in `deploy/docker/worker-packages/workflows.txt`. ([#89](https://github.com/johkoenig/mistralai-workflows/issues/89))
 
 ### Deprecated
 
