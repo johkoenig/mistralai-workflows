@@ -54,7 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if ! gh label list --json name --jq -r '.[].name' | grep -qx release; then
+          if ! gh label list --json name -q '.[].name' | grep -qx release; then
             gh label create release --description "Release PR; the tag job of release.yml fires on merge" --color FFD966
           fi
 
@@ -75,7 +75,7 @@ jobs:
 
           git rev-list "$last_tag..HEAD" | sort > /tmp/merged_shas.txt
           gh pr list --repo "$GITHUB_REPOSITORY" --state merged --limit 200 \
-            --json title,mergeCommit --jq -r '.[] | select(.mergeCommit) | "\(.mergeCommit.oid)\t\(.title)"' \
+            --json title,mergeCommit -q '.[] | select(.mergeCommit) | "\(.mergeCommit.oid)\t\(.title)"' \
             > /tmp/merged_prs.tsv
           : > /tmp/merged_titles.txt
           while IFS=$'\t' read -r sha title; do
@@ -174,12 +174,12 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          labels=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels | [.[].name] | join(",")')
+          labels=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels -q '.labels | [.[].name] | join(",")')
           case ",$labels," in
             *,release,*) ;;
             *) echo "PR #$PR is not labeled 'release' - not a release PR, nothing to do"; exit 0 ;;
           esac
-          title=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title --jq '.title')
+          title=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json title -q '.title')
           tag=$(printf '%s' "$title" | sed -n 's/^chore: release \(v[0-9]*\.[0-9]*\.[0-9]*\)$/\1/p')
           if [ -z "$tag" ]; then
             echo "::error::PR #$PR title '$title' does not match 'chore: release vX.Y.Z'"
@@ -193,7 +193,7 @@ jobs:
             echo "::error::repo secret RELEASE_TOKEN is missing - create the fine-grained PAT once (see OPERATIONS.md); the tag ruleset blocks the default GITHUB_TOKEN from pushing tags"
             exit 1
           fi
-          merge_sha=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json mergeCommit --jq '.mergeCommit.oid')
+          merge_sha=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json mergeCommit -q '.mergeCommit.oid')
           git fetch origin "$merge_sha"
           git tag -a "$tag" -m "Release ${tag#v}" "$merge_sha"
           # the token goes in via an Authorization header, never embedded in the URL:
