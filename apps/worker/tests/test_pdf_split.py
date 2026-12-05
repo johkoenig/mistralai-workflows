@@ -113,15 +113,21 @@ def test_split_pdf_into_ranges(tmp_path):
 
 class TestPartFilename:
     def test_titled_part_has_no_stem_prefix(self):
-        assert part_filename("Sehr langer Originalstamm", 1, "DBV Michaela") == (
+        assert part_filename("Sehr langer Originalstamm", 1, 3, 6, "DBV Michaela") == (
             "DBV Michaela.pdf"
         )
 
-    def test_fallback_part_uses_stem(self):
-        assert part_filename("Original", 2, None) == "Original Part-2.pdf"
+    def test_fallback_part_uses_pages_range(self):
+        # page numbers zero-padded to 2 digits
+        assert part_filename("Original", 2, 5, 12, None) == "Original_pages_02-05.pdf"
 
-    def test_empty_title_falls_back_to_teil(self):
-        assert part_filename("Original", 1, "  ") == "Original Part-1.pdf"
+    def test_fallback_pads_to_3_digits_for_100_plus_pages(self):
+        assert (
+            part_filename("Original", 1, 42, 120, None) == "Original_pages_001-042.pdf"
+        )
+
+    def test_empty_title_falls_back_to_pages(self):
+        assert part_filename("Original", 1, 1, 6, "  ") == "Original_pages_01-01.pdf"
 
 
 class TestParseSplitPlan:
@@ -327,9 +333,9 @@ def _loaded(pages: list[str]) -> dict[str, Any]:
 
 
 def _fakes(record_path: str, *, plan, split_result, rules: str = ""):
+    # no load-naming-rules fake anymore: nothing loads folder AGENTS.md (issue #99)
     return [
         _fake_load(record_path, _loaded(["a", "b", "c", "d", "e", "f"])),
-        _fake_rules(record_path, rules),
         _make_plan(record_path, plan),
         _make_split(record_path, split_result),
     ]
@@ -385,21 +391,19 @@ async def test_auto_mode_plans_and_splits(temporal_env, tmp_path, monkeypatch):
     )
     assert raw == split_result
     calls = _read_calls(record_path)
-    assert [c["activity"] for c in calls] == ["load", "rules", "plan", "split"]
-    assert calls[1]["rules"] == "maximal 40 Zeichen"
-    assert calls[2]["fixed"] is None
-    assert calls[2]["pages"] == 6
-    assert calls[2]["rules"] == "maximal 40 Zeichen"
-    assert calls[3]["split_at"] == [2, 4]
-    assert calls[3]["titles"] == ["Erster", "Zweiter", "Dritter"]
-    assert calls[3]["keep_original"] is True
+    # no AGENTS.md load anywhere; the LLM plans split points only (rules="")
+    assert [c["activity"] for c in calls] == ["load", "plan", "split"]
+    assert calls[1]["fixed"] is None
+    assert calls[1]["pages"] == 6
+    assert calls[1]["rules"] == ""
+    assert calls[2]["split_at"] == [2, 4]
+    assert calls[2]["titles"] is None  # plan titles discarded: deterministic names
+    assert calls[2]["keep_original"] is True
 
 
-async def test_naming_rules_input_skips_load_and_wins(
-    temporal_env, tmp_path, monkeypatch
-):
-    # Caller-provided naming_rules (e.g. from the orchestrator) win; the
-    # workflow does not load the AGENTS.md itself in that case.
+async def test_no_naming_rules_anywhere(temporal_env, tmp_path, monkeypatch):
+    # issue #99/#88: no AGENTS.md is loaded or passed; the plan runs on the base
+    # prompt only and its titles are discarded (deterministic part names)
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     split_result = {
@@ -408,26 +412,19 @@ async def test_naming_rules_input_skips_load_and_wins(
         "action": "split",
         "pages": 6,
         "parts": [],
-        "original": "/D/.originals/pdf-split/Scan.pdf",
     }
     raw = await _run(
         temporal_env,
         record_path,
-        PdfSplitInput(
-            target_path="/D/Scan.pdf",
-            apply_changes=True,
-            keep_original=True,
-            naming_rules="VOM_ORCHESTRATOR",
-        ),
+        PdfSplitInput(target_path="/D/Scan.pdf", apply_changes=True),
         CONFIDENT_PLAN,
         split_result,
-        rules="aus AGENTS.md",
     )
     assert raw == split_result
     calls = _read_calls(record_path)
     assert [c["activity"] for c in calls] == ["load", "plan", "split"]
-    assert calls[1]["rules"] == "VOM_ORCHESTRATOR"
-    assert calls[2]["keep_original"] is True
+    assert calls[1]["rules"] == ""
+    assert calls[2]["titles"] is None
 
 
 async def test_auto_mode_clarification_blocks(temporal_env, tmp_path, monkeypatch):
@@ -453,7 +450,6 @@ async def test_auto_mode_clarification_blocks(temporal_env, tmp_path, monkeypatc
     assert raw["mode"] == "auto"
     assert [c["activity"] for c in _read_calls(record_path)] == [
         "load",
-        "rules",
         "plan",
     ]
 
@@ -480,20 +476,17 @@ async def test_auto_mode_no_split(temporal_env, tmp_path, monkeypatch):
     assert raw["applied"] is False
     assert [c["activity"] for c in _read_calls(record_path)] == [
         "load",
-        "rules",
         "plan",
     ]
 
 
-async def test_auto_mode_name_parts_false_discards_titles(
-    temporal_env, tmp_path, monkeypatch
-):
+async def test_auto_mode_discards_plan_titles(temporal_env, tmp_path, monkeypatch):
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     raw = await _run(
         temporal_env,
         record_path,
-        PdfSplitInput(target_path="/D/Scan.pdf", name_parts=False),
+        PdfSplitInput(target_path="/D/Scan.pdf"),
         CONFIDENT_PLAN,
         {"action": "split", "applied": True, "parts": []},
     )
@@ -525,33 +518,28 @@ async def test_plan_splits_false_without_split_at_errors(
     assert [c["activity"] for c in _read_calls(record_path)] == ["load"]
 
 
-async def test_manual_mode_uses_ai_titles(temporal_env, tmp_path, monkeypatch):
+async def test_manual_mode_deterministic_names_skip_plan(
+    temporal_env, tmp_path, monkeypatch
+):
+    # explicit split_at, no titles: no LLM call at all - the parts get
+    # deterministic pages-based names (issue #99)
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
-    plan = {
-        "split_at": [9],
-        "titles": ["A", "B"],
-        "confidence": 0.9,
-        "needs_input": False,
-        "question": "",
-    }
     raw = await _run(
         temporal_env,
         record_path,
         PdfSplitInput(target_path="/D/Scan.pdf", split_at=[2], apply_changes=True),
-        plan,
+        {"needs_input": True},
         {"action": "split", "applied": True, "parts": []},
     )
     assert raw["action"] == "split"
     calls = _read_calls(record_path)
-    assert [c["activity"] for c in calls] == ["load", "rules", "plan", "split"]
-    assert calls[1]["folder"] == "/D"
-    assert calls[2]["fixed"] == [2]
-    assert calls[3]["split_at"] == [2]
-    assert calls[3]["titles"] == ["A", "B"]
+    assert [c["activity"] for c in calls] == ["load", "split"]
+    assert calls[1]["split_at"] == [2]
+    assert calls[1]["titles"] is None
 
 
-async def test_manual_mode_name_parts_false_skips_plan(
+async def test_manual_mode_without_titles_skips_plan(
     temporal_env, tmp_path, monkeypatch
 ):
     record_path = str(tmp_path / "calls.jsonl")
@@ -559,7 +547,7 @@ async def test_manual_mode_name_parts_false_skips_plan(
     raw = await _run(
         temporal_env,
         record_path,
-        PdfSplitInput(target_path="/D/Scan.pdf", split_at=[2], name_parts=False),
+        PdfSplitInput(target_path="/D/Scan.pdf", split_at=[2]),
         {"needs_input": True},
         {"action": "split", "applied": True, "parts": []},
     )
@@ -694,7 +682,7 @@ def test_all_activities_present():
     assert pdf_split.HEARTBEAT_TIMEOUT is not None
     assert callable(pdf_split.load_pages)
     assert callable(pdf_split.split_file)
-    assert callable(pdf_split.load_naming_rules)
+    assert callable(pdf_split.pages_part_name)
     assert callable(pdf_split.resolve_plan)
     assert callable(pdf_split.part_filename)
 

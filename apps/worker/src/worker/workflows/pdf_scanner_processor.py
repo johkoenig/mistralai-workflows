@@ -44,8 +44,8 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
 5. Split planning inline via the plan_split activity per unit - BEFORE naming:
    splitting is content-based, not name-based. The pdf-split child is spawned
    only when a split is actually confirmed, then with fixed split_at and
-   name_parts=false (no AI planning or naming inside the child - the parts get
-   placeholder names that step 6 renames deterministically).
+   titles=None (no AI naming inside the child - the parts get deterministic
+   "<stem>_pages_XX-YY.pdf" names that step 6 renames to "... processed.pdf").
 6. Deterministic naming, no LLM and no folder AGENTS.md (the folder's
    AGENTS.md must never influence the workflow - prompt injection, issue #88):
    every final artifact keeps its original name and only gets a " processed"
@@ -93,6 +93,7 @@ from worker.pdf_ops import (
     nc_call,
     originals_dir,
     park_original,
+    part_ranges,
     pick_url,
     plan_split,
     scan_order,
@@ -107,6 +108,7 @@ from worker.workflows.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
 from worker.workflows.steps.pdf_split import (
     PdfSplitInput,
     PdfSplitWorkflow,
+    pages_part_name,
     resolve_plan,
 )
 from worker.workflows.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
@@ -715,10 +717,9 @@ class PdfScannerProcessorWorkflow:
                             PdfSplitInput(
                                 target_path=unit["path"],
                                 split_at=details["split_at"],
-                                # deterministic placeholder names ("<stem> Part-N.pdf");
+                                # deterministic part names ("<stem>_pages_XX-YY.pdf");
                                 # step 6 renames the parts to "... processed.pdf"
                                 titles=None,
-                                name_parts=False,
                                 apply_changes=input.apply_changes,
                                 keep_original=False,
                                 model=input.model,
@@ -779,11 +780,19 @@ class PdfScannerProcessorWorkflow:
                 "split",
                 "planned",
             ):
-                # The split child runs with name_parts=false, so it writes
-                # "<stem> Part-<n>.pdf" - computed here from the plan, so the
-                # rename does not depend on the child result payload.
+                # The split child names its parts deterministically
+                # ("<stem>_pages_<start>-<end>.pdf") - computed here from the
+                # plan, so the rename does not depend on the child result payload.
                 split_at = list(split_result.get("plan", {}).get("split_at") or [])
+                page_count = int(unit.get("page_count") or 0)
+                try:
+                    ranges = part_ranges(page_count, split_at)
+                except ValueError:
+                    ranges = []
                 part_paths = [
+                    f"{folder}/{pages_part_name(stem, start, end, page_count)}"
+                    for start, end in ranges
+                ] or [
                     f"{folder}/{stem} Part-{i + 1}.pdf"
                     for i in range(len(split_at) + 1)
                 ]

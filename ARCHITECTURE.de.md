@@ -100,16 +100,14 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 - Trennstellen-Planung (plan_splits, Default true): ohne split_at schlaegt das
   LLM Trennstellen vor; ein angegebenes split_at gewinnt immer. plan_splits
   false ohne split_at ist ein Fehler (nicht: stille keine Trennung).
-- Teil-Benennung (name_parts, Default true): das LLM liefert Teil-Titel
-  (im AI-Modus im selben plan-split-Aufruf wie die Trennstellen, im manuellen
-  Modus als separater Aufruf gegen feste Trennstellen); false => Fallback
-  <Stamm> Teil-N. Explizite titles schalten die AI-Benennung ab.
-- Ordnerspezifische Benennungsregeln (AGENTS.md, max. 4000 Zeichen) gelten nur
-  noch fuer die standalone-KI-Benennungsschritte (pdf-split,
-  pdf-alternating-merge ohne expliziten `title`) ueber die gemeinsame
-  load-naming-rules-Activity in worker/pdf_ops.py; pdf-scanner-processor laedt
-  sie nicht mehr und uebergibt sie nicht (Issue #88: AGENTS.md-Inhalt des Ordners
-  darf nie in einen Orchestrator-Prompt gelangen).
+- Teil-Benennung ist deterministisch (Issue #99): ohne explizite Titel heisst
+  ein Teil `<Stamm>_pages_<Start>-<Ende>.pdf` (Seitenzahlen null-gepadded auf
+  2 Stellen, 3 Stellen ab 100 Seiten). Explizite Titel gewinnen (`<Titel>.pdf`).
+  Keine KI-Benennung, keine Ordner-AGENTS.md.
+- Ordnerspezifische Benennungsregeln (AGENTS.md) gelten aktuell nur noch fuer
+  pdf-alternating-merge ohne expliziten `title` (Issue #100 entfernt auch diesen
+  letzten KI-Benennungs-Pfad); Orchestrator und pdf-split laden nie eine
+  Ordner-AGENTS.md (Issues #88/#97/#99).
 - AI-benannte Teile heissen <Titel>.pdf ohne Praefix des Original-Stamms
   (part_filename); mit keep_original=true bleibt Kontext ueber das Original in .originals/pdf-split/.
 - Ungueltige Vorschlaege werden als Rueckfrage gemeldet (parse_split_plan

@@ -20,6 +20,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Removed
 
+- `pdf-split` no longer names parts via LLM or folder `AGENTS.md`: parts get deterministic `<stem>_pages_<start>-<end>.pdf` names (zero-padded to 2 digits, 3 for >= 100 pages); explicit `titles` still win. ([#99](https://github.com/johkoenig/mistralai-workflows/issues/99))
 - `pdf-scanner-processor` no longer renames via LLM or folder `AGENTS.md`: naming is deterministic (original name + ` processed` suffix; merged pairs `<stem> Merged processed.pdf`; split parts `<stem> processed.pdf`, `_2`, ...), so folder AGENTS.md content never reaches an orchestrator prompt anymore. The standalone steps `pdf-split`/`pdf-alternating-merge` keep their AI naming. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
 
 ### Fixed

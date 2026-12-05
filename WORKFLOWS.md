@@ -191,20 +191,15 @@ Splits a PDF into parts and names them; the parts stay in the folder of the orig
   "model": "mistral-small-latest",
   "apply_changes": true,
   "keep_original": false,
-  "connector": "",
-  "naming_rules": ""
+  "connector": ""
 }
 ```
 
 - `split_at`: page numbers (1-based) AFTER which the PDF is cut — the given page stays in the previous part; always wins over planning. Example: `[2, 4]` on 8 pages yields parts 1-2, 3-4, 5-8. The same semantics are stated in the input schema (field description of `split_at`) and in the workflow description. A dry run (`apply_changes: false`) returns `action: "planned"` with the exact `pages` range of every part before anything is written.
 - `plan_splits` (default `true`): AI planning of the split points; `false` without `split_at` is an error.
-- `titles`: explicit part names (count must match); disable AI naming.
-- `name_parts` (default `true`): AI naming; `false` => `<stem> Teil-N.pdf`.
-- `naming_rules`: naming rules passed by a caller (e.g. the pdf-scanner-processor orchestrator); when empty, the workflow loads the nearest AGENTS.md itself.
+- `titles`: explicit part names (count must match). Without titles the parts get deterministic names: `<stem>_pages_<start>-<end>.pdf`, page numbers zero-padded to 2 digits (3 digits for >= 100 pages), e.g. `Scan_pages_01-05.pdf`. No AI naming and no folder AGENTS.md (issue #99).
 
 AI planning heuristics (in the split prompt): a NEW document is assumed when the date changes, when a (running) page number changes (e.g. a new 'Seite 1 von 2' / 'Page 1 of 2' run starts), or when a new company name / letterhead appears at the top of a page — a changed company or contract partner almost always means a new document (e.g. invoice). Exception: a company name that appears only because a third-party service was billed or passed through on someone else's behalf ('Fremdleistung im Namen von XY' / 'on behalf of XY') is NOT a new document. The model also verifies every planned boundary before finalizing and removes (merges back) boundaries that would cut through one coherent document.
-
-AI-named parts are called `<title>.pdf` (no stem prefix), named by the nearest AGENTS.md rules.
 
 **Result**: `{target, applied, action, pages, parts[], original?}`; `action` from `planned` / `split` / `no_split` / `clarification` / `error`, `parts` with `pages` (e.g. `"1-2"`), `count`, `to`.
 

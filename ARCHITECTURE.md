@@ -102,26 +102,14 @@ pdf-split has two AI steps, both individually switchable:
 - Split-point planning (plan_splits, default true): without split_at the
   LLM proposes split points; a given split_at always wins. plan_splits
   false without split_at is an error (not: silently no split).
-- Part naming (name_parts, default true): the LLM provides part titles
-  (in AI mode in the same plan-split call as the split points, in manual
-  mode as a separate call against fixed split points); false => fallback
-  <stem> Teil-N. Explicit titles disable AI naming.
-- Folder-specific naming rules (AGENTS.md, max. 4000 characters) apply only to
-  the standalone AI-naming steps (pdf-split, pdf-alternating-merge without an
-  explicit `title`) via the shared load-naming-rules activity in
-  worker/pdf_ops.py; pdf-scanner-processor no longer loads or passes them
-  (issue #88: folder AGENTS.md content must never reach an orchestrator prompt).
-- AI-named parts are called <title>.pdf without the prefix of the
-  original stem (part_filename); with keep_original=true context remains via
-  the original in .originals/pdf-split/.
-- Invalid proposals are reported as a follow-up question
-  (parse_split_plan validates against part_ranges), never applied
-  blindly. Uncertain (confidence < 0.7 or needs_input) => action
-  "clarification" with question and proposal, without writing. All one
-  document => action "no_split".
-- Structure: load-split-pages loads and reads, the workflow entrypoint
-  plans and decides (resolve_plan, pure logic, testable), split-file
-  writes.
+- Part naming is deterministic (issue #99): without explicit titles a part is
+  called `<stem>_pages_<start>-<end>.pdf` (page numbers zero-padded to 2 digits,
+  3 digits for >= 100 pages). Explicit titles still win (`<title>.pdf`). No AI
+  naming, no folder AGENTS.md.
+- Folder-specific naming rules (AGENTS.md) currently apply only to the
+  standalone pdf-alternating-merge without an explicit `title` (issue #100
+  removes that last AI-naming path as well); the orchestrator and pdf-split
+  never load a folder AGENTS.md (issues #88/#97/#99).
 
 ## Code conventions
 

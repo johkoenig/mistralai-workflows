@@ -18,7 +18,7 @@ Gemeinsame Konventionen aller Workflows:
 | Start | manuell (Studio, Chat oder MCP `execute_workflow`); die Steps werden zusätzlich von `pdf-scanner-processor` als Child-Workflows aufgerufen |
 | Dry-Run | `apply_changes: false` liest, plant und prüft alles, schreibt aber nichts |
 | Dateinamen | von der KI gewählt; das Projekt bereinigt nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und überschreibt nie (Kollisionen erhalten `_2`, `_3`, ...) |
-| Benennung | der Orchestrator benennt deterministisch: Originalname + Suffix ` processed` (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `<Stamm> processed_2.pdf`, ...). Nur die standalone-Benennungsschritte (`pdf-alternating-merge` ohne expliziten `title`, `pdf-split` mit `name_parts: true`) benennen per KI, gesteuert von der nächstliegenden `AGENTS.md` (max. 4000 Zeichen, nicht Teil des Projekts) |
+| Benennung | der Orchestrator benennt deterministisch: Originalname + Suffix ` processed` (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `<Stamm> processed_2.pdf`, ...). `pdf-split` benennt Teile deterministisch (`<Stamm>_pages_XX-YY.pdf`, Issue #99); nur `pdf-alternating-merge` ohne expliziten `title` benennt noch per KI (Issue #100) |
 | Backups | nur auf explizites Opt-in (`keep_original: true`) unter `<Ordner>/.originals/<Workflow>/` (`pdf-alternating-merge` legt pro Misch-Ziel einen Unterordner an, die anderen parken die Datei direkt); Default ist kein Backup — die Nextcloud-Dateiversionierung deckt Zwischenstände ab und das Roh-Scan-Backup des Orchestrators unter `.originals/pdf-scanner-processor/` ist das einzige automatische (Backup-Strategie: siehe ARCHITECTURE.md). `.originals` wird nie durchsucht oder erneut verarbeitet |
 | Eingabe-Limits | je Datei: Download gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parse gedeckelt auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` gemeldet, nie unbegrenzt geparst |
 
@@ -125,7 +125,6 @@ flowchart LR
   "keep_original": false,
   "model": "mistral-small-latest",
   "connector": "",
-  "naming_rules": ""
 }
 ```
 
@@ -190,20 +189,17 @@ Teilt eine PDF in Teile und benennt sie; Teile bleiben im Ordner der Originaldat
   ],
   "plan_splits": true,
   "titles": null,
-  "name_parts": true,
   "model": "mistral-small-latest",
   "apply_changes": true,
   "keep_original": false,
   "connector": "",
-  "naming_rules": ""
 }
 ```
 
 - `split_at`: Seitenzahlen (1-basiert), NACH denen getrennt wird — die angegebene Seite bleibt im vorherigen Teil; gewinnt immer über die Planung. Beispiel: `[2, 4]` bei 8 Seiten ergibt die Teile 1-2, 3-4, 5-8. Dieselbe Semantik steht in der Input-Schema-Beschreibung des Feldes `split_at` und in der Workflow-Beschreibung. Ein Dry-Run (`apply_changes: false`) liefert `action: "planned"` mit dem genauen `pages`-Bereich jedes Teils, bevor etwas geschrieben wird.
 - `plan_splits` (Standard `true`): AI-Planung der Trennstellen; `false` ohne `split_at` ist ein Fehler.
 - `titles`: explizite Teilnamen (Anzahl muss passen); schalten die AI-Benennung ab.
-- `name_parts` (Standard `true`): AI-Benennung; `false` => `<Stamm> Teil-N.pdf`.
-- `naming_rules`: vom Caller übergebene Benennungsregeln (z. B. vom Orchestrator pdf-scanner-processor); leer = die nächstliegende AGENTS.md wird selbst geladen.
+- `titles`: explizite Teilnamen (Anzahl muss passen). Ohne titles bekommen die Teile deterministische Namen: `<Stamm>_pages_<Start>-<Ende>.pdf`, Seitenzahlen null-gepadded auf 2 Stellen (3 Stellen ab 100 Seiten), z. B. `Scan_pages_01-05.pdf`. Keine KI-Benennung und keine Ordner-AGENTS.md (Issue #99).
 
 Heuristiken der AI-Planung (im Split-Prompt): Ein NEUES Dokument wird angenommen, wenn sich das Datum ändert, wenn sich eine (laufende) Seitenzahl ändert (z. B. ein neuer Lauf 'Seite 1 von 2' beginnt) oder wenn oben auf einer Seite ein neuer Firmenname/Briefkopf steht — eine geänderte Firma oder ein geänderter Vertragspartner bedeutet fast immer ein neues Dokument (z. B. Rechnung). Ausnahme: Ein Firmenname, der nur erscheint, weil eine Fremdleistung im Namen von jemandem abgerechnet oder durchgerechnet wurde ('Fremdleistung im Namen von XY' / 'on behalf of XY'), ist KEIN neues Dokument. Das Modell prüft außerdem jede geplante Trennstelle vor dem Finalisieren und entfernt Trennstellen (führt betroffene Teile wieder zusammen), die mitten durch ein kohärentes Dokument schneiden würden.
 

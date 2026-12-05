@@ -5,26 +5,23 @@ Start input:
 - target_path: path of exactly one PDF file in Nextcloud
 - split_at: page numbers (1-based) AFTER which to split, e.g. [2, 4]
   yields parts 1-2, 3-4, 5-8 for 8 pages. Without split_at the
-  LLM plans split points and part titles from the OCR texts (AI mode).
+  LLM plans split points from the OCR texts (AI mode).
   An explicit split_at always wins over the plan.
 - plan_splits (default true): AI planning of the split points. With false and
   no split_at the run aborts with an error message.
-- titles: optional labels per part (count must match the number of parts).
-  Explicit titles take precedence and disable AI naming.
-- name_parts (default true): AI naming of the parts. With false the
-  parts are called "<stem> Part-N.pdf".
+- titles: optional explicit labels per part (count must match the number of
+  parts); without titles the parts get deterministic names.
 - model: LLM for the planning (default mistral-small-latest)
 - apply_changes: dry run reads and checks everything, writes nothing, and
   reports the planned parts with their exact page ranges ("parts[].pages")
 - connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
   with several active Nextcloud connectors the caller selects the target connector
 
-Naming rules: before AI naming the workflow reads the nearest AGENTS.md
-(the target PDF's folder or a parent folder) and passes it to the model as
-additional rules that take precedence over the base prompt (max. 4000
-characters). If no AGENTS.md exists, the model picks suitable names itself.
-AI-named parts
-are called "<title>.pdf" (without the original stem prefix). With
+Part names are deterministic: without explicit titles a part is called
+"<stem>_pages_<start>-<end>.pdf" with the page numbers zero-padded to 2 digits
+(3 digits for PDFs with >= 100 pages), e.g. "Scan_pages_01-05.pdf". Explicit
+titles are called "<title>.pdf" (without the original stem prefix). No LLM
+naming and no folder AGENTS.md anymore (issue #99 / #88). With
 keep_original=true (opt-in) the original is stored with its full name under
 .originals/pdf-split/; with the default false it stays in place (Nextcloud
 file versioning covers the pre-split state) and is never deleted.
@@ -33,7 +30,7 @@ In AI mode (no split_at) the workflow answers with
 action="clarification" (question plus proposal, nothing is written)
 when the model is unsure or asks questions. action="no_split"
 reports that everything is one coherent document. Otherwise the
-proposed split points and titles are applied.
+proposed split points are applied.
 
 The parts are created in the same folder as the original file. With
 keep_original=true the original is moved as a backup to
@@ -75,7 +72,6 @@ from worker.pdf_ops import (
     http_put,
     list_names,
     listing_entries,
-    load_naming_rules,
     nc_call,
     originals_dir,
     part_ranges,
@@ -100,15 +96,11 @@ class PdfSplitInput(pydantic.BaseModel):
             split_at always wins over AI planning. None = plan via LLM.
         plan_splits: Allow AI planning when split_at is None (default true).
         titles: Explicit part titles; must match the number of parts.
-        name_parts: Name the parts (from titles or via LLM) when split_at is
-            given without titles.
-        model: Mistral chat model for planning/naming.
+        model: Mistral chat model for planning.
         apply_changes: False = dry run (report the page range of every part).
         keep_original: Opt-in backup (default false): false keeps the original
             in place; true moves it to .originals/pdf-split/<name>.
         connector: File connector name (empty = default).
-        naming_rules: Naming rules passed by a caller (e.g. the orchestrator);
-            when empty the workflow loads the nearest AGENTS.md itself.
     """
 
     target_path: str
@@ -124,7 +116,6 @@ class PdfSplitInput(pydantic.BaseModel):
     )
     plan_splits: bool = True
     titles: list[str] | None = None
-    name_parts: bool = True
     model: str = "mistral-small-latest"
     apply_changes: bool = True
     keep_original: bool = False
@@ -132,10 +123,6 @@ class PdfSplitInput(pydantic.BaseModel):
     the original, which stays in place (never deleted, no .originals copy);
     with true the original is moved to .originals/pdf-split/<name>."""
     connector: str = ""
-    naming_rules: str = ""
-    """Naming rules passed by a caller (e.g. the pdf-scanner-processor
-    orchestrator, which already loaded the nearest AGENTS.md). When empty, the
-    workflow loads the nearest AGENTS.md itself as before (standalone use)."""
 
 
 def resolve_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -171,23 +158,43 @@ def resolve_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     }
 
 
-def part_filename(stem: str, number: int, title: str | None) -> str:
+def pages_part_name(stem: str, start: int, end: int, page_count: int) -> str:
+    """Deterministic part name from the page range.
+
+    Args:
+        stem: Stem of the original file name.
+        start: First page of the part (1-based).
+        end: Last page of the part (1-based, inclusive).
+        page_count: Total page count of the source PDF; the page numbers are
+            zero-padded to at least 2 digits, to 3 digits for >= 100 pages.
+
+    Returns:
+        "<stem>_pages_<start>-<end>.pdf" with zero-padded page numbers.
+    """
+    width = max(2, len(str(page_count)))
+    return f"{stem}_pages_{start:0{width}d}-{end:0{width}d}.pdf"
+
+
+def part_filename(
+    stem: str, start: int, end: int, page_count: int, title: str | None
+) -> str:
     """Builds the file name of a part.
 
     Args:
         stem: Stem of the original file name.
-        number: 1-based part number.
-        title: Optional (AI or explicit) part title; whitespace-only counts as
-            missing.
+        start: First page of the part (1-based).
+        end: Last page of the part (1-based, inclusive).
+        page_count: Total page count of the source PDF (padding width).
+        title: Optional explicit part title; whitespace-only counts as missing.
 
     Returns:
-        "<title>.pdf" (sanitized) when a title is given, otherwise
-        "<stem> Part-<number>.pdf".
+        "<title>.pdf" (sanitized) when a title is given, otherwise the
+        deterministic pages-based name from pages_part_name.
     """
     if title is not None and title.strip():
         # sanitize_title never returns an empty string (fallback "Document")
         return f"{sanitize_title(title)}.pdf"
-    return f"{stem} Part-{number}.pdf"
+    return pages_part_name(stem, start, end, page_count)
 
 
 @workflows.activity(
@@ -267,7 +274,8 @@ async def split_file(
     Args:
         target_path: PDF path in Nextcloud.
         split_at: Page numbers AFTER which to cut (validated via part_ranges).
-        titles: One title per part, or None (parts get "<stem> Part-N.pdf").
+        titles: One title per part, or None (parts get the deterministic
+            "<stem>_pages_<start>-<end>.pdf" name).
         apply_changes: False = dry run (action "planned" with the part list).
         keep_original: Move the original to .originals/pdf-split/ after the
             split.
@@ -347,7 +355,9 @@ async def split_file(
         parts: list[dict[str, Any]] = []
         for number, (start, end) in enumerate(ranges, start=1):
             title = clean_titles[number - 1] if clean_titles else None
-            part_name = unique_filename(part_filename(stem, number, title), taken)
+            part_name = unique_filename(
+                part_filename(stem, start, end, page_count, title), taken
+            )
             taken.add(part_name)
             parts.append(
                 {
@@ -491,23 +501,10 @@ class PdfSplitWorkflow:
                 ),
             }
 
-        # Load naming rules only when the AI should name something; rules passed
-        # by the caller win, standalone loading is the fallback.
-        rules = ""
-        if (split_at is None and input.plan_splits) or (
-            split_at is not None and titles is None and input.name_parts
-        ):
-            if input.naming_rules.strip():
-                rules = input.naming_rules
-            else:
-                rules_doc = await load_naming_rules(loaded["parent"], connector)
-                rules = rules_doc["rules"]
-
         if split_at is None:
-            # AI mode: let the LLM plan split points and titles.
-            plan = await plan_split(
-                loaded["pages"], page_count, None, input.model, rules
-            )
+            # AI mode: let the LLM plan split points (no titles, no folder rules -
+            # part names are deterministic, issue #99/#88).
+            plan = await plan_split(loaded["pages"], page_count, None, input.model, "")
             kind, details = resolve_plan(plan)
             if kind != "split":
                 return {
@@ -522,24 +519,8 @@ class PdfSplitWorkflow:
                     **details,
                 }
             split_at = details["split_at"]
-            if input.name_parts:
-                titles = details["titles"]
-            else:
-                # Naming disabled: discard the plan's titles, the
-                # parts get the Part-N fallback.
-                titles = None
-        elif titles is None and input.name_parts:
-            # Explicit split points without titles: LLM proposes part names;
-            # insecure proposals fall back to Part-N.
-            naming = await plan_split(
-                loaded["pages"], page_count, split_at, input.model, rules
-            )
-            if (
-                not naming.get("needs_input")
-                and naming.get("confidence", 0.0) >= MIN_NAMING_CONFIDENCE
-                and naming.get("titles")
-            ):
-                titles = naming["titles"]
+            # discard the plan's titles: part names are deterministic
+            titles = None
 
         return await split_file(
             input.target_path,
