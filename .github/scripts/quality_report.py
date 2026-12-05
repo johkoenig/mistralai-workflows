@@ -67,6 +67,25 @@ def redact(text: str) -> str:
 MAX_BODY_CHARS = 60000
 MIN_LOG_LINES = 20
 
+
+def worker_floor() -> str:
+    """The coverage floor for the worker-tests section title, parsed from ci.yml.
+
+    The gate value lives in .github/workflows/ci.yml as --cov-fail-under=N;
+    parsing it here keeps the report label in sync instead of hardcoding it.
+
+    Returns:
+        The floor as a string ("75"), or "?" when ci.yml is unreadable.
+    """
+    ci_yml = pathlib.Path(__file__).resolve().parents[1] / "workflows" / "ci.yml"
+    try:
+        text = ci_yml.read_text(encoding="utf-8")
+    except OSError:
+        return "?"
+    match = re.search(r"--cov-fail-under=(\d+)", text)
+    return match.group(1) if match else "?"
+
+
 # (outcome env var, section title, log file name)
 SECTIONS = [
     ("APT", "system tools for OCRmyPDF", "apt.log"),
@@ -95,7 +114,11 @@ SECTIONS = [
     ("GITLEAKS", "gitleaks secret scan of the working tree (gate)", "gitleaks.log"),
     ("TRIVY_CONFIG", "trivy config scan of the Dockerfile (gate)", "trivy-config.log"),
     ("MYPY", "mypy strict (gate)", "mypy.log"),
-    ("WORKER_TESTS", "worker tests + coverage, floor 55% (gate)", "worker-tests.log"),
+    (
+        "WORKER_TESTS",
+        f"worker tests + coverage, floor {worker_floor()}% (gate)",
+        "worker-tests.log",
+    ),
     ("CLI_TESTS", "cli tests (gate)", "cli-tests.log"),
     ("UTILS_TESTS", "utils tests (gate)", "utils-tests.log"),
     (
