@@ -167,6 +167,24 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
 
 # Step workflows of the pipeline, called as child workflows; tests substitute
 # the entries with fakes.
+def unwrap_child_result(raw: Any) -> Any:
+    """Unwraps the result of an execute_workflow(..., wait=False) handle.
+
+    Awaiting such a handle resolves either to the plain child result dict or to
+    a {"result": <dict>} wrapper (observed in the test worker); callers must
+    never see the wrapper.
+
+    Args:
+        raw: The awaited handle result.
+
+    Returns:
+        The plain child result.
+    """
+    if isinstance(raw, dict) and set(raw) == {"result"}:
+        return raw["result"]
+    return raw
+
+
 STEPS: dict[str, type[Any]] = {
     "ocr": PdfOcrWorkflow,
     "merge": PdfAlternatingMergeWorkflow,
@@ -474,7 +492,7 @@ class PdfScannerProcessorWorkflow:
                         execution_id=f"{run_id}-vision-{index}",
                         wait=False,
                     )
-                    result = await handle
+                    result = unwrap_child_result(await handle)
                 entry = result["actions"][0] if result.get("actions") else {}
                 return {
                     "step": "vision",
@@ -621,7 +639,7 @@ class PdfScannerProcessorWorkflow:
                         execution_id=f"{run_id}-merge-{index}",
                         wait=False,
                     )
-                    result = await handle
+                    result = unwrap_child_result(await handle)
                 entry = result["actions"][0] if result.get("actions") else {}
                 return {
                     "step": "merge",
@@ -726,7 +744,7 @@ class PdfScannerProcessorWorkflow:
                             execution_id=f"{run_id}-split-{index}",
                             wait=False,
                         )
-                        result = await handle
+                        result = unwrap_child_result(await handle)
                     record["action"] = result.get("action", kind)
                     record["result"] = result
                 elif kind == "split":
