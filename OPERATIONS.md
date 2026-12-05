@@ -57,7 +57,7 @@ Manual steps per release: start the pipeline, approve the release PR — nothing
 
 ## Naming rules (AGENTS.md)
 
-Folder-specific naming rules live as `AGENTS.md` in the respective folder or a parent folder — the nearest one wins (e.g. an AGENTS.md in the scanner inbox or above it). Every AI-naming workflow (`pdf-scanner-processor`, `pdf-alternating-merge` without an explicit `title`, `pdf-split`) loads them via the `load-naming-rules` activity (max. 4000 characters) and passes them to the model with priority over the base prompt. Without an AGENTS.md the LLM picks suitable names itself. The project defines no naming schema of its own, and AGENTS.md content is private — it is never reflected in this repository. Changes to AGENTS.md take effect from the next run, without a redeploy.
+Folder-specific naming rules live as `AGENTS.md` in the respective folder or a parent folder — the nearest one wins (e.g. an AGENTS.md in the scanner inbox or above it). Only the standalone AI-naming steps (`pdf-alternating-merge` without an explicit `title`, `pdf-split` with `name_parts: true`) load them via the `load-naming-rules` activity (max. 4000 characters) and pass them to the model with priority over the base prompt. The orchestrator `pdf-scanner-processor` names deterministically (original name + ` processed` suffix) and never loads a folder AGENTS.md into a prompt — that was a prompt-injection vector (issue #88). AGENTS.md content is private — it is never reflected in this repository. Changes to AGENTS.md take effect from the next standalone-step run, without a redeploy.
 
 ## Known limitations
 
@@ -66,4 +66,4 @@ Folder-specific naming rules live as `AGENTS.md` in the respective folder or a p
 - **OCR limits**: `ocrmypdf -j 1` per file and `MAX_CONCURRENT_OCR = 2` in parallel (memory protection of the managed instance); at most 200 files per pdf-ocr run. Large batches are better processed locally.
 - **Compression limits**: Ghostscript per file with `MAX_CONCURRENT_COMPRESS = 2` in parallel; at most 200 files per pdf-compress run. Hard rule: no image is downsampled below 300 dpi by any profile (OCR-safe floor).
 - **Per-file input limits** (issue #87): downloads are capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parsing at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline; over-limit files are reported as `error` per file instead of stalling or OOM-killing the worker.
-- **OCR on handwritten content** (e.g. handwritten numbers on receipts) is unreliable; folder-specific AGENTS.md rules can catch such cases.
+- **OCR on handwritten content** (e.g. handwritten numbers on receipts) is unreliable; the vision fallback (step 2.6) catches such cases in the orchestrator.

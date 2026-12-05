@@ -20,6 +20,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Removed
 
+- `pdf-scanner-processor` benennt nicht mehr per LLM oder Ordner-`AGENTS.md`: Die Benennung ist deterministisch (Originalname + Suffix ` processed`; gemischte Paare `<Stamm> Merged processed.pdf`; Split-Teile `<Stamm> processed.pdf`, `_2`, ...), damit gelangt AGENTS.md-Inhalt des Ordners nie mehr in einen Orchestrator-Prompt. Die standalone-Schritte `pdf-split`/`pdf-alternating-merge` behalten ihre KI-Benennung. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
+
 ### Fixed
 
 ### Security

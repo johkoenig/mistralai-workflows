@@ -18,7 +18,7 @@ Conventions shared by all workflows:
 | Start | manually (Studio, chat, or MCP `execute_workflow`); the steps are additionally called by `pdf-scanner-processor` as child workflows |
 | Dry run | `apply_changes: false` reads, plans and checks everything, writes nothing |
 | File names | chosen by the LLM; the project only sanitizes technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (collisions get `_2`, `_3`, ...) |
-| Naming rules | the nearest `AGENTS.md` (folder or a parent folder, max. 4000 characters) takes precedence over the base prompt and is not part of the project; without one the LLM picks a suitable name itself |
+| Naming | the orchestrator names deterministically: original name + ` processed` suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `<stem> processed_2.pdf`, ...). Only the standalone naming steps (`pdf-alternating-merge` without an explicit `title`, `pdf-split` with `name_parts: true`) use AI naming, driven by the nearest `AGENTS.md` (max. 4000 characters, not part of the project) |
 | Backups | only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-alternating-merge` uses one subfolder per merge target, the others park the file directly); default is no backup — Nextcloud file versioning covers intermediate states and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic one (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed |
 | Input limits | per file: download capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parse capped at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline; over-limit files are reported as `error`, never parsed unbounded |
 
@@ -29,8 +29,9 @@ Every run result contains `applied` at the top (true = written, false = planned/
 | Action | Meaning | Workflow |
 |---|---|---|
 | `planned` | dry run: this would happen | all |
-| `renamed` | file renamed | orchestrator (step `name`) |
-| `left_unchanged` | uncertain (confidence < 0.7 or no title), nothing changed | orchestrator (step `name`) |
+| `renamed` | file renamed to `<name> processed.pdf` | orchestrator (step `name`) |
+| `renamed_parts` | split parts renamed to `<stem> processed.pdf`, `_2`, ... (`from`/`to` are lists) | orchestrator (step `name`) |
+| `planned_parts` | dry run: parts would get the processed names | orchestrator (step `name`) |
 | `pair` / `no_pair` | front/back decision of the LLM check | orchestrator (step `front-back`) |
 | `merged` | duplex pair merged | merge step (also orchestrator step `merge`) |
 | `deferred` | dry run: merged file is only planned, split would run on it after a real merge | orchestrator (step `split`) |
@@ -46,7 +47,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 
 ### pdf-scanner-processor
 
-Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + alternating merge, LLM naming, and a confidence-checked split per file — end to end, built from the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and `pdf-vision` (called as child workflows with deterministic execution IDs `{run}-{step}-{item}`).
+Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + alternating merge, deterministic naming (`... processed.pdf`), and a confidence-checked split per file — end to end, built from the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and `pdf-vision` (called as child workflows with deterministic execution IDs `{run}-{step}-{item}`).
 
 **Input**
 
@@ -63,7 +64,7 @@ Orchestrator over a scanner inbox folder (top folder level only): OCR, front/bac
   "ocr_languages": "deu+eng"
 }
 ```
-(The workspace secret `SCAN_INBOX_FOLDER` (environment variable in the deployment) applies when `folder_path` is omitted; `model` selects the LLM for the checks and naming; `compress: false` skips the compression step (2.5), `vision_fallback: false` skips the vision fallback (step 2.6), `merge_front_back: false` skips the pair detection/merge, `split_parts: false` skips the split step; `compress_profile`/`compress_pdfa` are passed to the pdf-compress child, `vision_model` overrides the `PDF_VISION_MODEL` env knob. `ocr_languages` sets the OCR languages for the pdf-ocr child (default `deu+eng`; scanner-inbox runs can use `deu` to roughly halve OCR time) — naming then runs on every unit directly.)
+(The workspace secret `SCAN_INBOX_FOLDER` (environment variable in the deployment) applies when `folder_path` is omitted; `model` selects the LLM for the checks; `compress: false` skips the compression step (2.5), `vision_fallback: false` skips the vision fallback (step 2.6), `merge_front_back: false` skips the pair detection/merge, `split_parts: false` skips the split step; `compress_profile`/`compress_pdfa` are passed to the pdf-compress child, `vision_model` overrides the `PDF_VISION_MODEL` env knob. `ocr_languages` sets the OCR languages for the pdf-ocr child (default `deu+eng`; scanner-inbox runs can use `deu` to roughly halve OCR time).)
 
 **Pipeline** (steps run in this order; `compress: false` skips 2.5, `vision_fallback: false` skips 2.6, `merge_front_back: false` skips 3-4, `split_parts: false` skips 5):
 
@@ -80,12 +81,12 @@ flowchart TB
         direction LR
         B3["3 · front/back candidate detection + LLM front-back-check (accept >= 0.7)"] --> B4["4 · child pdf-alternating-merge per confirmed pair (ScanMerged<N>.pdf)"]
         B4 --> B5["5 · plan-split inline per unit (before naming); pdf-split child only when confirmed"]
-        B5 --> B6["6 · name-document per non-split unit (nearest AGENTS.md); rename only when confident (>= 0.7), else left_unchanged"]
+        B5 --> B6["6 · deterministic naming: <name> processed.pdf (<name> Merged processed.pdf for merged pairs; split parts get processed names) - no LLM, no AGENTS.md"]
     end
     B26 --> B3
 ```
 
-Key details per step: the pdf-ocr result carries per-file page count, `has_text`, text snippet, per-page texts and the `ocr_quality` flag (`low_confidence` on weak OCR), so nothing is downloaded again; vision text feeds detection/split/naming only, never the PDF text layer; pair detection is name-independent (front and back may look completely different); split planning is content-based and runs BEFORE naming, parts are named from the plan (`named_by_split`).
+Key details per step: the pdf-ocr result carries per-file page count, `has_text`, text snippet, per-page texts and the `ocr_quality` flag (`low_confidence` on weak OCR), so nothing is downloaded again; vision text feeds detection/split only, never the PDF text layer; pair detection is name-independent (front and back may look completely different); split planning is content-based and runs BEFORE naming, the split child gets placeholder part names which step 6 renames to `... processed.pdf` (`renamed_parts`).
 
 **Result**: `{folder, applied, actions[]}`; each action carries `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`) plus the step-specific fields (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
@@ -209,7 +210,7 @@ AI-named parts are called `<title>.pdf` (no stem prefix), named by the nearest A
 
 ### pdf-vision
 
-Vision OCR fallback for scanned PDFs: renders pages (pypdfium2, max edge 1540 px) and reads them with a vision-capable chat model (base64 PNG parts, max 8 images per request). The vision text feeds duplex detection, split planning and naming in the orchestrator - it never replaces the PDF's searchable text layer.
+Vision OCR fallback for scanned PDFs: renders pages (pypdfium2, max edge 1540 px) and reads them with a vision-capable chat model (base64 PNG parts, max 8 images per request). The vision text feeds duplex detection and split planning in the orchestrator - it never replaces the PDF's searchable text layer (naming is deterministic since #88).
 
 **Input**
 

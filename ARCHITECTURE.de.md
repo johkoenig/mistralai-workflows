@@ -36,12 +36,17 @@ deterministischen Ausfuehrungs-IDs.
 
 ## Ablage- und Benennungskonventionen
 
-- Benennungskonventionen sind NICHT Teil des Projekts: die naechstliegende
-  AGENTS.md (der Ordner selbst oder ein Elternordner) definiert sie und hat
-  Vorrang vor dem Basis-Prompt; ohne AGENTS.md waehlt das LLM selbst einen
-  passenden Namen. Das Projekt bereinigt Dateinamen nur technisch (ASCII,
-  Umlaute transliteriert, max. 80 Zeichen) und ueberschreibt nie
-  (Zaehler-Suffixe).
+- Der Orchestrator (pdf-scanner-processor) benennt deterministisch und ohne LLM:
+  Originalname + Suffix " processed" (`Scan.pdf` -> `Scan processed.pdf`,
+  gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile ->
+  `<Stamm> processed.pdf`, `_2`, ...). Die AGENTS.md des Ordners wird nie in
+  einen Orchestrator-Prompt geladen (Prompt-Injection-Haertung, #88).
+- Die standalone-Benennungsschritte (pdf-alternating-merge ohne expliziten Titel,
+  pdf-split mit name_parts) benennen weiterhin per KI: die naechstliegende
+  AGENTS.md (Ordner oder Elternordner) definiert die Konventionen und hat Vorrang
+  vor dem Basis-Prompt; ohne AGENTS.md waehlt das LLM selbst einen passenden
+  Namen. Das Projekt bereinigt Dateinamen nur technisch (ASCII, Umlaute
+  transliteriert, max. 80 Zeichen) und ueberschreibt nie (Zaehler-Suffixe).
 - Ein gemischtes Vorder-/Rueckseiten-Paar bekommt zunaechst den Zwischennamen
   ScanMerged<N>.pdf (N = groessere Scan-Nummer des Paares); der Orchestrator
   benennt ihn im Benennungsschritt in den endgueltigen Titel um. ScanMerged*.pdf
@@ -99,14 +104,12 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
   (im AI-Modus im selben plan-split-Aufruf wie die Trennstellen, im manuellen
   Modus als separater Aufruf gegen feste Trennstellen); false => Fallback
   <Stamm> Teil-N. Explizite titles schalten die AI-Benennung ab.
-- Ordnerspezifische Benennungsregeln gelten fuer jede AI-Benennung: die
-  gemeinsame load-naming-rules-Activity in worker/pdf_ops.py liest die
-  naechstliegende AGENTS.md (<Ordner> oder ein Elternordner; max. 4000
-  Zeichen, fehlt sie: leer) und haengt sie im Prompt an (hat Vorrang vor
-  dem Basis-Prompt). pdf-split nutzt den Ordner der
-  Ziel-PDF, pdf-scanner-processor laedt die Regeln einmal pro Lauf aus dem
-  Eingangsordner, pdf-alternating-merge ohne expliziten title aus dem Ordner
-  der Vorderseite (name_document nimmt naming_rules auf).
+- Ordnerspezifische Benennungsregeln (AGENTS.md, max. 4000 Zeichen) gelten nur
+  noch fuer die standalone-KI-Benennungsschritte (pdf-split,
+  pdf-alternating-merge ohne expliziten `title`) ueber die gemeinsame
+  load-naming-rules-Activity in worker/pdf_ops.py; pdf-scanner-processor laedt
+  sie nicht mehr und uebergibt sie nicht (Issue #88: AGENTS.md-Inhalt des Ordners
+  darf nie in einen Orchestrator-Prompt gelangen).
 - AI-benannte Teile heissen <Titel>.pdf ohne Praefix des Original-Stamms
   (part_filename); mit keep_original=true bleibt Kontext ueber das Original in .originals/pdf-split/.
 - Ungueltige Vorschlaege werden als Rueckfrage gemeldet (parse_split_plan

@@ -42,16 +42,16 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
    "ScanMerged<N>.pdf" (N = larger scan number of the pair), keep_original=false:
    the sources stay in place (the raw scans are already backed up in step 1).
 5. Split planning inline via the plan_split activity per unit - BEFORE naming:
-   splitting is content-based, not name-based, and the parts are named from
-   the plan, so a pre-split name would be discarded anyway. The pdf-split
-   child is spawned only when a split is actually confirmed, then with fixed
-   split_at + titles (no AI planning inside the child).
-6. Naming via name-document per unit that was NOT split (parts of split units
-   are already named by pdf-split; merged pairs via combined text): the naming
-   conventions come from the nearest AGENTS.md (the inbox folder or a parent
-   folder) and take precedence over the base prompt; without an AGENTS.md the
-   LLM picks a suitable name itself. Confidence below the threshold ->
-   left unchanged. Rename only.
+   splitting is content-based, not name-based. The pdf-split child is spawned
+   only when a split is actually confirmed, then with fixed split_at and
+   name_parts=false (no AI planning or naming inside the child - the parts get
+   placeholder names that step 6 renames deterministically).
+6. Deterministic naming, no LLM and no folder AGENTS.md (the folder's
+   AGENTS.md must never influence the workflow - prompt injection, issue #88):
+   every final artifact keeps its original name and only gets a " processed"
+   suffix - "Scan.pdf" -> "Scan processed.pdf", a merged pair ->
+   "<stem> Merged processed.pdf", split parts -> "<stem> processed.pdf",
+   "<stem> processed_2.pdf", ... (unique_filename). Rename only.
 
 apply_changes=false (dry run) plans everything and writes nothing.
 Step switches: compress=false skips step 2.5, vision_fallback=false skips step 2.6, merge_front_back=false skips step 4, split_parts=false skips step 5. vision_model overrides the PDF_VISION_MODEL env knob; compress_profile/compress_pdfa are passed to the pdf-compress child.
@@ -81,19 +81,15 @@ from worker.pdf_ops import (
     FILE_CONNECTOR_NAMES,
     FRONT_BACK_MIN_CONFIDENCE,
     MAX_CONCURRENT_OCR,
-    MIN_NAMING_CONFIDENCE,
     TEXT_SNIPPET_CHARS,
-    build_filename,
     detect_front_back,
     file_client,
     file_connectors,
     front_back_check,
     http_get,
     listing_entries,
-    load_naming_rules,
     merge_texts,
     merged_scan_name,
-    name_document,
     nc_call,
     originals_dir,
     park_original,
@@ -544,9 +540,9 @@ class PdfScannerProcessorWorkflow:
 
         analyzed = list(await asyncio.gather(*(metadata_bounded(s) for s in scans)))
 
-        # Naming rules are loaded once here and passed to the child workflows
-        # (naming_rules), so they do not re-download the AGENTS.md per child.
-        rules = (await load_naming_rules(folder, connector))["rules"]
+        # No AGENTS.md is loaded or passed anywhere: folder naming rules must never
+        # reach an LLM prompt of this workflow (prompt injection, issue #88). The
+        # children get explicit titles/split plans, so they never load it either.
 
         pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
         if input.merge_front_back:
@@ -616,7 +612,6 @@ class PdfScannerProcessorWorkflow:
                     keep_original=False,
                     model=input.model,
                     connector=connector,
-                    naming_rules=rules,
                 )
                 async with semaphore:
                     handle = await workflows.workflow.execute_workflow(
@@ -693,7 +688,7 @@ class PdfScannerProcessorWorkflow:
                         unit.get("page_count", len(pages_text)),
                         None,
                         input.model,
-                        rules,
+                        "",
                     )
                 kind, details = resolve_plan(plan)
                 record: dict[str, Any] = {
@@ -720,12 +715,14 @@ class PdfScannerProcessorWorkflow:
                             PdfSplitInput(
                                 target_path=unit["path"],
                                 split_at=details["split_at"],
-                                titles=details.get("titles"),
+                                # deterministic placeholder names ("<stem> Part-N.pdf");
+                                # step 6 renames the parts to "... processed.pdf"
+                                titles=None,
+                                name_parts=False,
                                 apply_changes=input.apply_changes,
                                 keep_original=False,
                                 model=input.model,
                                 connector=connector,
-                                naming_rules=rules,
                             ),
                             execution_id=f"{run_id}-split-{index}",
                             wait=False,
@@ -746,47 +743,88 @@ class PdfScannerProcessorWorkflow:
             )
             actions.extend(split_results)
 
-        # 6) Naming: LLM title + date per unit that was NOT split (merged pairs
-        #    via combined text; parts of split units are named from the split
-        #    plan). LLM calls in parallel, unique-name assignment and renames
-        #    sequential. Rename only when confident.
+        # 6) Deterministic naming - no LLM, no folder AGENTS.md (issue #88): every
+        #    final artifact keeps its original name and only gets a " processed"
+        #    suffix, so it is visible that the orchestrator ran over it.
+        #    Merged pair -> "<stem> Merged processed.pdf"; split parts ->
+        #    "<stem> processed.pdf", "<stem> processed_2.pdf", ... Rename only.
         taken = set(listing["existing_names"])
         for unit in units:
             if unit["kind"] == "merged":
                 # str ops only: the workflow sandbox restricts os.path
                 taken.add(unit["path"].rsplit("/", 1)[-1])
-        name_units = [
-            unit
-            for index, unit in enumerate(units)
-            if not (
-                index < len(split_results)
-                and split_results[index].get("action") in ("split", "planned")
-            )
-        ]
 
-        async def name_bounded(unit: dict[str, Any]) -> dict[str, Any]:
-            async with semaphore:
-                return await name_document(unit["text"], input.model, rules)
+        def stem_of(unit: dict[str, Any]) -> str:
+            """File stem (name without .pdf) of the unit's first source file."""
+            name = str(unit["files"][0]["name"])
+            return name[: -len(".pdf")] if name.lower().endswith(".pdf") else name
 
-        namings = list(await asyncio.gather(*(name_bounded(u) for u in name_units)))
-        for unit, naming in zip(name_units, namings, strict=True):
+        def unique_target(taken: set[str], current: str, base: str) -> str:
+            """unique_filename for `base`, ignoring the file's own current name (idempotent re-runs)."""
+            taken.discard(current)
+            target = unique_filename(base, taken)
+            taken.add(target)
+            return target
+
+        for index, unit in enumerate(units):
             names = [f["name"] for f in unit["files"]]
-            if naming["confidence"] < MIN_NAMING_CONFIDENCE or not naming["title"]:
-                actions.append(
-                    {
-                        "step": "name",
-                        "files": names,
-                        "action": "left_unchanged",
-                        "path": unit["path"],
-                        "confidence": naming["confidence"],
-                        "reason": "naming or date not confident enough",
-                    }
-                )
-                continue
-            target_name = unique_filename(
-                build_filename(naming["date"], naming["title"]), taken
+            stem = stem_of(unit)
+            base = (
+                f"{stem} Merged processed.pdf"
+                if unit["kind"] == "merged"
+                else f"{stem} processed.pdf"
             )
-            taken.add(target_name)
+            split_result = split_results[index] if index < len(split_results) else None
+            if split_result is not None and split_result.get("action") in (
+                "split",
+                "planned",
+            ):
+                # The split child runs with name_parts=false, so it writes
+                # "<stem> Part-<n>.pdf" - computed here from the plan, so the
+                # rename does not depend on the child result payload.
+                split_at = list(split_result.get("plan", {}).get("split_at") or [])
+                part_paths = [
+                    f"{folder}/{stem} Part-{i + 1}.pdf"
+                    for i in range(len(split_at) + 1)
+                ]
+                if part_paths:
+                    moves = []
+                    for part_path in part_paths:
+                        current = part_path.rsplit("/", 1)[-1]
+                        target_name = unique_target(taken, current, base)
+                        moves.append((part_path, f"{folder}/{target_name}"))
+                    action = "renamed_parts" if input.apply_changes else "planned_parts"
+                    if input.apply_changes:
+                        for from_path, to_path in moves:
+                            if from_path != to_path:
+                                await rename_scan_file(from_path, to_path, connector)
+                    actions.append(
+                        {
+                            "step": "name",
+                            "files": names,
+                            "action": action,
+                            "from": [m[0] for m in moves],
+                            "to": [m[1] for m in moves],
+                        }
+                    )
+                else:
+                    # dry run on a not-yet-created merged file: the split is only
+                    # planned, no parts exist yet - report the planned part count
+                    planned_count = (
+                        len(split_result.get("plan", {}).get("split_at") or []) + 1
+                    )
+                    actions.append(
+                        {
+                            "step": "name",
+                            "files": names,
+                            "action": "planned_parts",
+                            "path": unit["path"],
+                            "parts_planned": planned_count,
+                        }
+                    )
+                continue
+            current = unit["path"].rsplit("/", 1)[-1]
+            target_name = unique_target(taken, current, base)
             target_path = f"{folder}/{target_name}"
             if not input.apply_changes:
                 actions.append(
@@ -796,11 +834,11 @@ class PdfScannerProcessorWorkflow:
                         "action": "planned",
                         "from": unit["path"],
                         "to": target_path,
-                        "confidence": naming["confidence"],
                     }
                 )
                 continue
-            await rename_scan_file(unit["path"], target_path, connector)
+            if unit["path"] != target_path:
+                await rename_scan_file(unit["path"], target_path, connector)
             actions.append(
                 {
                     "step": "name",
@@ -808,29 +846,7 @@ class PdfScannerProcessorWorkflow:
                     "action": "renamed",
                     "from": unit["path"],
                     "to": target_path,
-                    "confidence": naming["confidence"],
                 }
             )
-        # Units that were split: their parts are already named from the split
-        # plan (named_by_split) - record that instead of renaming.
-        for index, unit in enumerate(units):
-            if index < len(split_results) and split_results[index].get("action") in (
-                "split",
-                "planned",
-            ):
-                split_result = split_results[index]
-                parts = [
-                    str(part.get("to", "")).rsplit("/", 1)[-1]
-                    for part in (split_result.get("result") or {}).get("parts", [])
-                ] or list(split_result.get("plan", {}).get("titles") or [])
-                actions.append(
-                    {
-                        "step": "name",
-                        "files": [f["name"] for f in unit["files"]],
-                        "action": "named_by_split",
-                        "path": unit["path"],
-                        "parts": parts,
-                    }
-                )
 
         return {"folder": folder, "applied": input.apply_changes, "actions": actions}
