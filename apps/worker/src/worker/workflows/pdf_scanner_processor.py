@@ -779,9 +779,13 @@ class PdfScannerProcessorWorkflow:
                 "split",
                 "planned",
             ):
+                # The split child runs with name_parts=false, so it writes
+                # "<stem> Part-<n>.pdf" - computed here from the plan, so the
+                # rename does not depend on the child result payload.
+                split_at = list(split_result.get("plan", {}).get("split_at") or [])
                 part_paths = [
-                    str(part.get("to", ""))
-                    for part in (split_result.get("result") or {}).get("parts", [])
+                    f"{folder}/{stem} Part-{i + 1}.pdf"
+                    for i in range(len(split_at) + 1)
                 ]
                 if part_paths:
                     moves = []

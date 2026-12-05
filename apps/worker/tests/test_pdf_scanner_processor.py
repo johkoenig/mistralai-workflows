@@ -103,7 +103,15 @@ class FakeSplitStep:
         # Only called with a CONFIRMED plan (explicit split_at + titles):
         # the orchestrator plans inline via the plan-split activity first.
         split_at = input.split_at or []
-        titles = input.titles or [f"Teil {i + 1}" for i in range(len(split_at) + 1)]
+        if input.titles is not None:
+            titles = input.titles
+        elif input.name_parts:
+            titles = [f"Teil {i + 1}" for i in range(len(split_at) + 1)]
+        else:
+            # same fallback as the real child (part_filename): "<stem> Part-<n>"
+            base = input.target_path.rsplit("/", 1)[-1]
+            stem = base[: -len(".pdf")] if base.lower().endswith(".pdf") else base
+            titles = [f"{stem} Part-{i + 1}" for i in range(len(split_at) + 1)]
         folder = input.target_path.rsplit("/", 1)[0] if "/" in input.target_path else ""
         parts = [
             {"to": f"{folder}/{title}.pdf", "count": i + 1}
@@ -509,8 +517,8 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
     assert renames == {
         "SCANNER_INBOX/ScanMerged0007.pdf": "SCANNER_INBOX/Scan Merged processed.pdf",
-        "SCANNER_INBOX/Teil 1.pdf": "SCANNER_INBOX/Scan0009 processed.pdf",
-        "SCANNER_INBOX/Teil 2.pdf": "SCANNER_INBOX/Scan0009 processed_2.pdf",
+        "SCANNER_INBOX/Scan0009 Part-1.pdf": "SCANNER_INBOX/Scan0009 processed.pdf",
+        "SCANNER_INBOX/Scan0009 Part-2.pdf": "SCANNER_INBOX/Scan0009 processed_2.pdf",
     }
     name_actions = {
         tuple(
@@ -522,7 +530,10 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     }
     assert name_actions == {
         ("SCANNER_INBOX/ScanMerged0007.pdf",): "renamed",
-        ("SCANNER_INBOX/Teil 1.pdf", "SCANNER_INBOX/Teil 2.pdf"): "renamed_parts",
+        (
+            "SCANNER_INBOX/Scan0009 Part-1.pdf",
+            "SCANNER_INBOX/Scan0009 Part-2.pdf",
+        ): "renamed_parts",
     }
     assert not [c for c in calls if c["activity"] == "name-document"]
     assert not [c for c in calls if c["activity"] == "rules"]
