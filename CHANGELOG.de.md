@@ -8,24 +8,18 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und d
 
 Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`.../issues/NN`) — der Pull-Request (`.../pull/NN`) nur, wenn es kein Ticket gibt. `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende auf Tag oder PR.
 
-## Unreleased
-
-### Added
+## [0.5.1] - 2026-12-05
 
 ### Changed
 
 - Release-Automatisierung: Das Pushen des annotierten Tags `vX.Y.Z` triggert jetzt `.github/workflows/post_release.yaml`, das das GitHub-Release mit SBOM-Asset anlegt und den Commit „Bump to Next Version" automatisch auf `main` pusht (AGENTS.md/OPERATIONS.md entsprechend aktualisiert). ([#68](https://github.com/johkoenig/mistralai-workflows/pull/68))
 - Worker-Image-Härtung: Basis-Image, Build-Frontend und das uv-Image in `deploy/docker/Dockerfile.worker` sind jetzt digest-gepinnt (das Dependabot-Docker-Ökosystem hält die Digests aktuell), und Tesseract liefert nur noch die Standard-Sprachpakete `deu`+`eng` plus `osd` statt `tesseract-ocr-all` (~160 Sprachpakete); weitere Sprachen lassen sich pro Deployment in `deploy/docker/worker-packages/workflows.txt` ergänzen. ([#89](https://github.com/johkoenig/mistralai-workflows/issues/89))
 
-### Deprecated
-
 ### Removed
 
 - `pdf-split` benennt Teile nicht mehr per LLM oder Ordner-`AGENTS.md`: Teile heissen deterministisch `<Stamm>_pages_<Start>-<Ende>.pdf` (null-gepadded auf 2 Stellen, 3 ab 100 Seiten); explizite `titles` gewinnen weiterhin. ([#99](https://github.com/johkoenig/mistralai-workflows/issues/99))
 - `pdf-alternating-merge` benennt nicht mehr per LLM oder Ordner-`AGENTS.md`: ein expliziter `title` wird zu `<Titel>.pdf`, sonst heisst die gemischte Datei `<Stamm-der-Vorderseite>_merged.pdf` (Kollisions-Suffix `_2`, ...); die Seitenzahl-Prüfung ist jetzt ein reines Seiten-Parsen ohne Textextraktion. Damit liest kein Workflow mehr eine Ordner-AGENTS.md in einen Prompt - der letzte KI-Benennungspfad ist entfallen. Die Activities `name-document`/`load-naming-rules` und die Merge-Inputs `model`/`naming_rules` wurden entfernt. ([#100](https://github.com/johkoenig/mistralai-workflows/issues/100))
 - `pdf-scanner-processor` benennt nicht mehr per LLM oder Ordner-`AGENTS.md`: Die Benennung ist deterministisch (Originalname + Suffix ` processed`; gemischte Paare `<Stamm> Merged processed.pdf`; Split-Teile `<Stamm> processed.pdf`, `_2`, ...), damit gelangt AGENTS.md-Inhalt des Ordners nie mehr in einen Orchestrator-Prompt. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
-
-### Fixed
 
 ### Security
 
@@ -130,6 +124,7 @@ Erstes öffentliches Release von `mistralai-workflows` — Mistral-Workflows fü
 
 Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffentlichung auf einen Commit squasht; frühere PR-Referenzen lösen nicht mehr auf.
 
+[0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
 [0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
 [0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0

@@ -8,24 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Entries are one-liners; the ticket is linked manually in parentheses at the end (`.../issues/NN`) — the pull request (`.../pull/NN`) only when there is no ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the bottom.
 
-## Unreleased
-
-### Added
+## [0.5.1] - 2026-12-05
 
 ### Changed
 
 - Release automation: pushing the annotated tag `vX.Y.Z` now triggers `.github/workflows/post_release.yaml`, which creates the GitHub release with SBOM asset and pushes the "Bump to Next Version" commit to `main` automatically (AGENTS.md/OPERATIONS.md updated accordingly). ([#68](https://github.com/johkoenig/mistralai-workflows/pull/68))
 - Worker image hardening: the base image, the build frontend and the uv image in `deploy/docker/Dockerfile.worker` are now digest-pinned (Dependabot's docker ecosystem keeps the digests current), and Tesseract ships only the default `deu`+`eng` packs plus `osd` instead of `tesseract-ocr-all` (~160 language packs); further languages can be added per deployment in `deploy/docker/worker-packages/workflows.txt`. ([#89](https://github.com/johkoenig/mistralai-workflows/issues/89))
 
-### Deprecated
-
 ### Removed
 
 - `pdf-split` no longer names parts via LLM or folder `AGENTS.md`: parts get deterministic `<stem>_pages_<start>-<end>.pdf` names (zero-padded to 2 digits, 3 for >= 100 pages); explicit `titles` still win. ([#99](https://github.com/johkoenig/mistralai-workflows/issues/99))
 - `pdf-alternating-merge` no longer names via LLM or folder `AGENTS.md`: an explicit `title` becomes `<title>.pdf`, otherwise the merged file is `<front stem>_merged.pdf` (collision suffix `_2`, ...); the page-count check is now a pure page parse without text extraction. With this, no workflow reads a folder AGENTS.md into a prompt anymore - the last AI-naming path is gone. The `name-document`/`load-naming-rules` activities and the `model`/`naming_rules` inputs of the merge step were removed. ([#100](https://github.com/johkoenig/mistralai-workflows/issues/100))
 - `pdf-scanner-processor` no longer renames via LLM or folder `AGENTS.md`: naming is deterministic (original name + ` processed` suffix; merged pairs `<stem> Merged processed.pdf`; split parts `<stem> processed.pdf`, `_2`, ...), so folder AGENTS.md content never reaches an orchestrator prompt anymore. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
-
-### Fixed
 
 ### Security
 
@@ -133,6 +127,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
 [0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
 [0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
