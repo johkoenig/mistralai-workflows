@@ -39,7 +39,8 @@ jobs:
     name: Guards, compute version, open release PR
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # generous: the main-CI guard may wait up to MAX_CI_WAIT_S (10 min) for a running main CI
+    timeout-minutes: 25
     permissions:
       contents: write
       pull-requests: write
