@@ -84,7 +84,6 @@ class FakeMergeStep:
                     "back": pair.get("back"),
                     "action": "merged" if input.apply_changes else "planned",
                     "to": f"{folder}/{title}",
-                    "naming_rules_seen": input.naming_rules,
                 }
             )
         return {
@@ -103,15 +102,9 @@ class FakeSplitStep:
         # Only called with a CONFIRMED plan (explicit split_at + titles):
         # the orchestrator plans inline via the plan-split activity first.
         split_at = input.split_at or []
-        if input.titles is not None:
-            titles = input.titles
-        elif input.name_parts:
-            titles = [f"Teil {i + 1}" for i in range(len(split_at) + 1)]
-        else:
-            # same fallback as the real child (part_filename): "<stem> Part-<n>"
-            base = input.target_path.rsplit("/", 1)[-1]
-            stem = base[: -len(".pdf")] if base.lower().endswith(".pdf") else base
-            titles = [f"{stem} Part-{i + 1}" for i in range(len(split_at) + 1)]
+        # the real child names parts deterministically ("<stem>_pages_XX-YY.pdf");
+        # the orchestrator computes those paths itself and never reads them back
+        titles = input.titles or [f"Teil {i + 1}" for i in range(len(split_at) + 1)]
         folder = input.target_path.rsplit("/", 1)[0] if "/" in input.target_path else ""
         parts = [
             {"to": f"{folder}/{title}.pdf", "count": i + 1}
@@ -123,7 +116,6 @@ class FakeSplitStep:
             "action": "split" if input.apply_changes else "planned",
             "keep_original": input.keep_original,
             "parts": parts,
-            "naming_rules_seen": input.naming_rules,
         }
 
 
@@ -517,8 +509,8 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
     assert renames == {
         "SCANNER_INBOX/ScanMerged0007.pdf": "SCANNER_INBOX/Scan Merged processed.pdf",
-        "SCANNER_INBOX/Scan0009 Part-1.pdf": "SCANNER_INBOX/Scan0009 processed.pdf",
-        "SCANNER_INBOX/Scan0009 Part-2.pdf": "SCANNER_INBOX/Scan0009 processed_2.pdf",
+        "SCANNER_INBOX/Scan0009_pages_01-01.pdf": "SCANNER_INBOX/Scan0009 processed.pdf",
+        "SCANNER_INBOX/Scan0009_pages_02-02.pdf": "SCANNER_INBOX/Scan0009 processed_2.pdf",
     }
     name_actions = {
         tuple(
@@ -531,8 +523,8 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     assert name_actions == {
         ("SCANNER_INBOX/ScanMerged0007.pdf",): "renamed",
         (
-            "SCANNER_INBOX/Scan0009 Part-1.pdf",
-            "SCANNER_INBOX/Scan0009 Part-2.pdf",
+            "SCANNER_INBOX/Scan0009_pages_01-01.pdf",
+            "SCANNER_INBOX/Scan0009_pages_02-02.pdf",
         ): "renamed_parts",
     }
     assert not [c for c in calls if c["activity"] == "name-document"]
@@ -696,9 +688,9 @@ async def test_orchestrator_passes_ocr_languages_but_never_naming_rules(
     assert by_step["ocr"][0]["result"]["languages"] == "deu"
     split = by_step["split"][0]
     assert split["action"] == "split"  # SPLITTABLE -> confirmed, child spawned
-    assert split["result"]["naming_rules_seen"] == ""
+    assert "naming_rules_seen" not in split["result"]  # field removed (issue #99)
     merge = by_step.get("merge")
-    assert merge is None or all(a["naming_rules_seen"] == "" for a in merge)
+    assert merge is None or all("naming_rules_seen" not in a for a in merge)
     assert not [c for c in calls if c["activity"] == "rules"]
     assert not [c for c in calls if c["activity"] == "name-document"]
 
