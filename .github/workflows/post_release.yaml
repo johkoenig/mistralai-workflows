@@ -111,18 +111,18 @@ jobs:
         run: |
           set -euo pipefail
           ms="${RELEASE_TAG#v}"
-          num=$(gh api "repos/$GITHUB_REPOSITORY/milestones" --jq -r \
+          num=$(gh api "repos/$GITHUB_REPOSITORY/milestones" -q \
             '.[] | "\(.title) \(.number)"' | grep -F "$ms " | cut -d' ' -f2)
           if [ -z "$num" ]; then
             echo "no milestone '$ms' exists - nothing to close"
             exit 0
           fi
           open=$(gh api "repos/$GITHUB_REPOSITORY/issues?milestone=$num&state=open&per_page=100" \
-            --jq 'map("#" + (.number | tostring)) | join(", ")')
+            -q 'map("#" + (.number | tostring)) | join(", ")')
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/milestones/$num" -f state=closed
           echo "closed milestone $ms (#$num)"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            body=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --jq .body)
+            body=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -q .body)
             note="Milestone \`$ms\` closed with this release."
             if [ -n "$open" ]; then
               note="$note"$(printf '\n\nStill open in %s: %s' "$ms" "$open")
@@ -174,7 +174,7 @@ jobs:
             echo "::error::no GitHub release exists for $RELEASE_TAG"
             failed=1
           elif ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-              --jq -e 'map(.name) | index("sbom.spdx.json")' >/dev/null; then
+              -q '.assets | map(.name) | any(. == "sbom.spdx.json")' | grep -qx true; then
             echo "::error::release $RELEASE_TAG has no sbom.spdx.json asset"
             failed=1
           fi
@@ -184,7 +184,7 @@ jobs:
             failed=1
           fi
           ms="${RELEASE_TAG#v}"
-          state=$(gh api "repos/$GITHUB_REPOSITORY/milestones" --jq -r \
+          state=$(gh api "repos/$GITHUB_REPOSITORY/milestones" -q \
             '.[] | "\(.title) \(.state)"' | grep -F "$ms " | cut -d' ' -f2)
           state=${state:-none}
           if [ "$state" != "closed" ]; then
