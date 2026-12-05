@@ -154,7 +154,8 @@ jobs:
 
   tag:
     name: Push annotated tag after the release PR merged
-    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true
+    # only release PRs (label `release`) tag; every other merged PR skips this job
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'release')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -173,7 +174,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          labels=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '[.[].name] | join(",")')
+          labels=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels | [.[].name] | join(",")')
           case ",$labels," in
             *,release,*) ;;
             *) echo "PR #$PR is not labeled 'release' - not a release PR, nothing to do"; exit 0 ;;
