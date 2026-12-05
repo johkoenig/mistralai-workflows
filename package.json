@@ -27,8 +27,10 @@
   },
   "//overrides": "Every capability package peer-depends on `@tanstack/react-query` at `^5` and dev-depends on it at the same range. The CLI vendors them as `file:` deps, so bun installs those dev deps nested, and `^5` floats to a newer patch than the exact version apps/web pins -- two versions, so nothing hoists. Two copies is not a size problem: each has its own `QueryClientContext`, so a hook inside a capability package throws `No QueryClient set` under the app's own provider. Pin it here, next to the other cross-package singletons.",
   "//overrides-diffs": "`@pierre/diffs` is held at 1.6.2 because 1.6.3 (npm latest since 2026-11-03) was published with unresolved `workspace:*` and `catalog:` dependencies, which fail `bun install`. It arrives only through mistral-design-system's UI library, at `^1.5.1`, and only an override reaches a transitive dependency. Inert without that capability. Drop this pin once npm serves a fixed release past 1.6.3.",
+  "//overrides-minimatch": "nx@24 pins minimatch exactly at 11.0.8, which is vulnerable to GHSA-3924-r96c-gp9w / CVE-2026-141514 (proto-key cache poisoning, low; patched in 11.0.10). Only an override reaches this transitive dev dependency. Drop the pin once a nx release ships minimatch >= 11.0.10.",
   "overrides": {
     "@pierre/diffs": "1.6.2",
+    "minimatch": "11.0.10",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "@tanstack/react-query": "5.101.4",
