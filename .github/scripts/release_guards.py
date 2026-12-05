@@ -239,7 +239,15 @@ def run_guards(
         "Unreleased section of CHANGELOG.md is empty - nothing to release"
         if not checks["unreleased_nonempty"]
         else "",
-        f"latest ci.yml run on main is {ci_conclusion!r}, not 'success'"
+        (
+            f"latest ci.yml run on main is {ci_conclusion!r}, not 'success'"
+            + (
+                " (still running - retry once it finishes)"
+                if ci_conclusion
+                in ("in_progress", "queued", "waiting", "requested", "pending")
+                else ""
+            )
+        )
         if not checks["main_ci_green"]
         else "",
         f"tag v{version} already exists" if not checks["tag_absent"] else "",
