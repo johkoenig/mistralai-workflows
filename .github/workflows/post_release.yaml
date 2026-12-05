@@ -111,8 +111,8 @@ jobs:
         run: |
           set -euo pipefail
           ms="${RELEASE_TAG#v}"
-          num=$(gh api "repos/$GITHUB_REPOSITORY/milestones" --jq --arg ms "$ms" \
-            '.[] | select(.title == $ms) | .number')
+          num=$(gh api "repos/$GITHUB_REPOSITORY/milestones" --jq -r \
+            '.[] | "\(.title) \(.number)"' | grep -F "$ms " | cut -d' ' -f2)
           if [ -z "$num" ]; then
             echo "no milestone '$ms' exists - nothing to close"
             exit 0
@@ -184,8 +184,9 @@ jobs:
             failed=1
           fi
           ms="${RELEASE_TAG#v}"
-          state=$(gh api "repos/$GITHUB_REPOSITORY/milestones" --jq --arg ms "$ms" \
-            '.[] | select(.title == $ms) | .state // "none"')
+          state=$(gh api "repos/$GITHUB_REPOSITORY/milestones" --jq -r \
+            '.[] | "\(.title) \(.state)"' | grep -F "$ms " | cut -d' ' -f2)
+          state=${state:-none}
           if [ "$state" != "closed" ]; then
             echo "::warning::milestone $ms is '$state' (not closed) - close it manually if it exists"
           fi
