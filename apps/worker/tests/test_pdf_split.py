@@ -276,7 +276,6 @@ def _make_plan(record_path: str, result: dict[str, Any]):
         page_count: int,
         fixed_split_at: list[int] | None,
         model: str,
-        naming_rules: str,
     ) -> dict[str, Any]:
         _write_calls(
             record_path,
@@ -286,7 +285,6 @@ def _make_plan(record_path: str, result: dict[str, Any]):
                 "pages": page_count,
                 "fixed": fixed_split_at,
                 "model": model,
-                "rules": naming_rules,
             },
         )
         return result
@@ -391,19 +389,19 @@ async def test_auto_mode_plans_and_splits(temporal_env, tmp_path, monkeypatch):
     )
     assert raw == split_result
     calls = _read_calls(record_path)
-    # no AGENTS.md load anywhere; the LLM plans split points only (rules="")
+    # no AGENTS.md load anywhere; the LLM plans split points only (no rules
+    # argument exists anymore, issue #88/#100)
     assert [c["activity"] for c in calls] == ["load", "plan", "split"]
     assert calls[1]["fixed"] is None
     assert calls[1]["pages"] == 6
-    assert calls[1]["rules"] == ""
     assert calls[2]["split_at"] == [2, 4]
     assert calls[2]["titles"] is None  # plan titles discarded: deterministic names
     assert calls[2]["keep_original"] is True
 
 
 async def test_no_naming_rules_anywhere(temporal_env, tmp_path, monkeypatch):
-    # issue #99/#88: no AGENTS.md is loaded or passed; the plan runs on the base
-    # prompt only and its titles are discarded (deterministic part names)
+    # issue #99/#88/#100: no AGENTS.md is loaded or passed; the plan runs on the
+    # base prompt only and its titles are discarded (deterministic part names)
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     split_result = {
@@ -423,7 +421,6 @@ async def test_no_naming_rules_anywhere(temporal_env, tmp_path, monkeypatch):
     assert raw == split_result
     calls = _read_calls(record_path)
     assert [c["activity"] for c in calls] == ["load", "plan", "split"]
-    assert calls[1]["rules"] == ""
     assert calls[2]["titles"] is None
 
 

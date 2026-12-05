@@ -309,7 +309,6 @@ def _make_fakes(
         page_count: int,
         fixed_split_at: list[int] | None,
         model: str,
-        naming_rules: str = "",
     ) -> dict[str, Any]:
         joined = "\n".join(page_texts or [])
         if fixed_split_at is not None:

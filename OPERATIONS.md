@@ -55,9 +55,9 @@ Manual steps per release: start the pipeline, approve the release PR — nothing
 - **Manual starts only**: no schedule, no webhook; rationale in ARCHITECTURE.md. Heavy processing only after a completed scan job.
 - **Backup strategy** (rules: see ARCHITECTURE.md "Backup strategy"): the orchestrator parks every raw scan under `.originals/pdf-scanner-processor/` - the only automatic backup in the scanner-inbox flow. Step workflows back up only on explicit opt-in (`keep_original: true`, default `false`; alternating merge then uses a `<target name>/` subfolder, the other steps park the file directly); intermediate states are covered by Nextcloud file versioning. Clean up `.originals` by hand once the results are verified; the workflows never delete.
 
-## Naming rules (AGENTS.md)
+## Folder AGENTS.md: no longer read
 
-Folder-specific naming rules live as `AGENTS.md` in the respective folder or a parent folder — the nearest one wins (e.g. an AGENTS.md in the scanner inbox or above it). Only the standalone AI-naming steps (`pdf-alternating-merge` without an explicit `title`, `pdf-split` with `name_parts: true`) load them via the `load-naming-rules` activity (max. 4000 characters) and pass them to the model with priority over the base prompt. The orchestrator `pdf-scanner-processor` names deterministically (original name + ` processed` suffix) and never loads a folder AGENTS.md into a prompt — that was a prompt-injection vector (issue #88). AGENTS.md content is private — it is never reflected in this repository. Changes to AGENTS.md take effect from the next standalone-step run, without a redeploy.
+No workflow reads a folder `AGENTS.md` anymore — naming is fully deterministic (orchestrator: original name + ` processed`; standalone merge: explicit `title` or `<front stem>_merged.pdf`; split parts: `<stem>_pages_<start>-<end>.pdf`), issues #88/#97/#99/#100. Loading folder AGENTS.md into a prompt was a prompt-injection vector; that path is gone, so AGENTS.md files in the storage now have no effect on the workflows and can be kept purely as human documentation. AGENTS.md content was and is never reflected in this repository.
 
 ## Known limitations
 

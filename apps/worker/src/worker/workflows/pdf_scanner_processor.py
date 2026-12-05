@@ -132,7 +132,7 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
         folder_path: Inbox folder; defaults to the SCAN_INBOX_FOLDER env var.
             An explicit start parameter always wins.
         apply_changes: False = dry run (plan only, write nothing).
-        model: Mistral chat model for the LLM naming/check steps.
+        model: Mistral chat model for the LLM steps (front/back check, split planning, vision).
         connector: File connector name (empty = default).
         merge_front_back: Step switch for step 4 (pair merge).
         split_parts: Step switch for step 5 (split planning).
@@ -612,7 +612,6 @@ class PdfScannerProcessorWorkflow:
                     ],
                     apply_changes=input.apply_changes,
                     keep_original=False,
-                    model=input.model,
                     connector=connector,
                 )
                 async with semaphore:
@@ -690,7 +689,6 @@ class PdfScannerProcessorWorkflow:
                         unit.get("page_count", len(pages_text)),
                         None,
                         input.model,
-                        "",
                     )
                 kind, details = resolve_plan(plan)
                 record: dict[str, Any] = {

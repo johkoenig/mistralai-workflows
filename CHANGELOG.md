@@ -21,7 +21,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Removed
 
 - `pdf-split` no longer names parts via LLM or folder `AGENTS.md`: parts get deterministic `<stem>_pages_<start>-<end>.pdf` names (zero-padded to 2 digits, 3 for >= 100 pages); explicit `titles` still win. ([#99](https://github.com/johkoenig/mistralai-workflows/issues/99))
-- `pdf-scanner-processor` no longer renames via LLM or folder `AGENTS.md`: naming is deterministic (original name + ` processed` suffix; merged pairs `<stem> Merged processed.pdf`; split parts `<stem> processed.pdf`, `_2`, ...), so folder AGENTS.md content never reaches an orchestrator prompt anymore. The standalone steps `pdf-split`/`pdf-alternating-merge` keep their AI naming. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
+- `pdf-alternating-merge` no longer names via LLM or folder `AGENTS.md`: an explicit `title` becomes `<title>.pdf`, otherwise the merged file is `<front stem>_merged.pdf` (collision suffix `_2`, ...); the page-count check is now a pure page parse without text extraction. With this, no workflow reads a folder AGENTS.md into a prompt anymore - the last AI-naming path is gone. The `name-document`/`load-naming-rules` activities and the `model`/`naming_rules` inputs of the merge step were removed. ([#100](https://github.com/johkoenig/mistralai-workflows/issues/100))
+- `pdf-scanner-processor` no longer renames via LLM or folder `AGENTS.md`: naming is deterministic (original name + ` processed` suffix; merged pairs `<stem> Merged processed.pdf`; split parts `<stem> processed.pdf`, `_2`, ...), so folder AGENTS.md content never reaches an orchestrator prompt anymore. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
 
 ### Fixed
 

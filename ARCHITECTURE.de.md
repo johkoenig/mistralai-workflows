@@ -41,12 +41,13 @@ deterministischen Ausfuehrungs-IDs.
   gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile ->
   `<Stamm> processed.pdf`, `_2`, ...). Die AGENTS.md des Ordners wird nie in
   einen Orchestrator-Prompt geladen (Prompt-Injection-Haertung, #88).
-- Die standalone-Benennungsschritte (pdf-alternating-merge ohne expliziten Titel,
-  pdf-split mit name_parts) benennen weiterhin per KI: die naechstliegende
-  AGENTS.md (Ordner oder Elternordner) definiert die Konventionen und hat Vorrang
-  vor dem Basis-Prompt; ohne AGENTS.md waehlt das LLM selbst einen passenden
-  Namen. Das Projekt bereinigt Dateinamen nur technisch (ASCII, Umlaute
-  transliteriert, max. 80 Zeichen) und ueberschreibt nie (Zaehler-Suffixe).
+- Auch der standalone-Merge-Step (pdf-alternating-merge) benennt deterministisch
+  (Issue #100): ein expliziter `title` wird zu `<Titel>.pdf`, sonst heisst die
+  gemischte Datei `<Stamm-der-Vorderseite>_merged.pdf`. Kein Workflow nutzt mehr
+  KI-Benennung, und keine Ordner-AGENTS.md wird in irgendeinen Prompt geladen
+  (Issues #88/#97/#99/#100). Das Projekt bereinigt Dateinamen nur technisch
+  (ASCII, Umlaute transliteriert, max. 80 Zeichen) und ueberschreibt nie
+  (Zaehler-Suffixe).
 - Ein gemischtes Vorder-/Rueckseiten-Paar bekommt zunaechst den Zwischennamen
   ScanMerged<N>.pdf (N = groessere Scan-Nummer des Paares); der Orchestrator
   benennt ihn im Benennungsschritt in den endgueltigen Titel um. ScanMerged*.pdf
@@ -56,8 +57,9 @@ deterministischen Ausfuehrungs-IDs.
   unter .originals/pdf-alternating-merge/<Zielname>/ (als FrontPages.pdf /
   BackPages_reversed.pdf); standardmaessig (keep_original=false) bleiben die
   Quellen liegen - siehe Backup-Strategie weiter unten.
-- Unsichere Benennungen (confidence < 0.7 im Orchestrator) bleiben unveraendert
-  liegen; der Merge-Step verlangt dann einen expliziten Titel.
+- Der Merge-Step prueft, dass Vorder- und Rueckseite dieselbe Seitenzahl haben;
+  bei Abweichung wird das Paar als `error` gemeldet und nichts geschrieben.
+  Zum Mischen wird keine Textebene gebraucht (und kein LLM aufgerufen).
 - Gescannt wird der Scanner-Eingang (Start-Parameter folder_path; Default aus der Umgebungsvariable SCAN_INBOX_FOLDER, im Deployment als Workspace-Secret gebunden), nie Unterordner.
 - pdf-ocr verschiebt das Original mit keep_original=true (Opt-in, Standard false) vor dem
   Ersetzen nach .originals/pdf-ocr/<Name>. Im Ordner-Modus wird .originals nie
@@ -85,10 +87,12 @@ Die Paare werden als "pairs"-Liste im Start-Input uebergeben
 
 Regeln:
 
-- front/back: absolute Nextcloud-Pfade, beide PDFs, gleiche Seitenzahl.
-- title: optional. Ohne Titel benennt das LLM aus dem kombinierten OCR-Text;
-  ist das Ergebnis unsicher, wird der Eintrag mit Fehler gemeldet und der
-  Titel muss nachgetragen werden.
+- front/back: absolute Nextcloud-Pfade, beide PDFs, gleiche Seitenzahl (bei
+  Abweichung Fehler pro Eintrag).
+- title: optional. Mit Titel heisst die gemischte Datei `<Titel>.pdf`
+  (bereinigt); ohne Titel `<Stamm-der-Vorderseite>_merged.pdf`, bei Kollision
+  mit `_2`, `_3`, ... Vollstaendig deterministisch - kein LLM, keine Ordner-
+  AGENTS.md (Issue #100).
 - Ergebnisse und Fehler erscheinen im Lauf-Ergebnis; in keine Datei wird
   etwas zurueckgeschrieben.
 - apply_changes=false (Dry-Run): plant Ziele, schreibt nichts.
@@ -104,12 +108,11 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
   ein Teil `<Stamm>_pages_<Start>-<Ende>.pdf` (Seitenzahlen null-gepadded auf
   2 Stellen, 3 Stellen ab 100 Seiten). Explizite Titel gewinnen (`<Titel>.pdf`).
   Keine KI-Benennung, keine Ordner-AGENTS.md.
-- Ordnerspezifische Benennungsregeln (AGENTS.md) gelten aktuell nur noch fuer
-  pdf-alternating-merge ohne expliziten `title` (Issue #100 entfernt auch diesen
-  letzten KI-Benennungs-Pfad); Orchestrator und pdf-split laden nie eine
-  Ordner-AGENTS.md (Issues #88/#97/#99).
-- AI-benannte Teile heissen <Titel>.pdf ohne Praefix des Original-Stamms
-  (part_filename); mit keep_original=true bleibt Kontext ueber das Original in .originals/pdf-split/.
+- Eine Ordner-AGENTS.md wird nirgends mehr gelesen (Issues #88/#97/#99/#100):
+  Die Benennung ist im Orchestrator und in jedem Step-Workflow deterministisch,
+  AGENTS.md-Inhalt im Speicher kann also nie in einen Prompt gelangen. AGENTS.md-
+  Dateien im Speicher haben keine Wirkung auf die Workflows.
+- Mit keep_original=true bleibt Kontext ueber das Original in .originals/pdf-split/.
 - Ungueltige Vorschlaege werden als Rueckfrage gemeldet (parse_split_plan
   validiert gegen part_ranges), nie blind angewendet. Unsicher
   (confidence < 0.7 oder needs_input) => action "clarification" mit Frage und
@@ -124,11 +127,10 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
   apps/worker/tests/ (Dateinamen spiegeln den Workflow-Namen). Der Worker
   entdeckt das Package rekursiv (discover_all_workflows_in_package), das
   Steps-Unterpackage braucht also keine Entrypoint-Aenderung.
-- Gemeinsame Logik (Benennungsregeln, Duplex-Interleaving, Vorder-/Rueckseiten-
+- Gemeinsame Logik (Dateinamen-Bereinigung, Duplex-Interleaving, Vorder-/Rueckseiten-
   Erkennung, Scan-Namen-Behandlung, Nextcloud-Transfer, die Activities
-  name-document, front-back-check und load-naming-rules) liegt in
-  worker/pdf_ops.py und wird importiert, nie dupliziert. Auch die Konstanten
-  MAX_CONCURRENT_OCR und NAMING_RULES_MAX_CHARS liegen nur dort.
+  front-back-check und plan-split) liegt in worker/pdf_ops.py und wird
+  importiert, nie dupliziert. Auch die Konstante MAX_CONCURRENT_OCR liegt nur dort.
 - Die OCR-Pipeline (OCRmyPDF-Aufruf, Seitenrotation, Deskew, Pruefung der
   Textebene) liegt in worker/ocr.py und wird importiert, nie dupliziert.
   Rotate und Deskew sind Optionen eines einzigen ocrmypdf-Aufrufs; separate

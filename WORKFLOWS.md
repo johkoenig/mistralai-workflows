@@ -17,8 +17,8 @@ Conventions shared by all workflows:
 |---|---|
 | Start | manually (Studio, chat, or MCP `execute_workflow`); the steps are additionally called by `pdf-scanner-processor` as child workflows |
 | Dry run | `apply_changes: false` reads, plans and checks everything, writes nothing |
-| File names | chosen by the LLM; the project only sanitizes technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (collisions get `_2`, `_3`, ...) |
-| Naming | the orchestrator names deterministically: original name + ` processed` suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `<stem> processed_2.pdf`, ...). Only the standalone naming steps (`pdf-alternating-merge` without an explicit `title`, `pdf-split` with `name_parts: true`) use AI naming, driven by the nearest `AGENTS.md` (max. 4000 characters, not part of the project) |
+| File names | deterministic or from an explicit `title`; the project only sanitizes titles technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (collisions get `_2`, `_3`, ...). No workflow uses LLM naming and no folder `AGENTS.md` is read (issues #88/#99/#100) |
+| Naming | everywhere deterministic: the orchestrator uses original name + ` processed` suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `<stem> processed_2.pdf`, ...); the standalone merge uses an explicit `title` (`<title>.pdf`) or `<front stem>_merged.pdf`; `pdf-split` parts are `<stem>_pages_<start>-<end>.pdf` or explicit `titles` |
 | Backups | only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-alternating-merge` uses one subfolder per merge target, the others park the file directly); default is no backup — Nextcloud file versioning covers intermediate states and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic one (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed |
 | Input limits | per file: download capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parse capped at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline; over-limit files are reported as `error`, never parsed unbounded |
 
@@ -96,7 +96,7 @@ Every step also runs standalone on a single PDF or a folder anywhere in your sto
 
 ### pdf-alternating-merge
 
-Alternating merge of duplex pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check the page count, interleave front/back pages alternately (back pages in reverse order), name, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
+Alternating merge of duplex pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check that the page counts match, interleave front/back pages alternately (back pages in reverse order), name deterministically, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
 
 Interleaving (front pages in scan order, back pages reversed, so each front page is followed by its back):
 
@@ -120,13 +120,11 @@ flowchart LR
   ],
   "apply_changes": true,
   "keep_original": false,
-  "model": "mistral-small-latest",
-  "connector": "",
-  "naming_rules": ""
+  "connector": ""
 }
 ```
 
-An explicit `title` wins; otherwise the AI names (`name-document` with the nearest AGENTS.md rules — the front page's folder or a parent folder). Uncertain naming reports the entry with an error.
+An explicit `title` wins (`<title>.pdf`, sanitized); without it the merged file is named after the front file: `<front stem>_merged.pdf` (collision suffix `_2`, `_3`, ...). Fully deterministic - no LLM call and no folder AGENTS.md (issue #100). A page-count mismatch between front and back reports the entry as `error` and writes nothing.
 
 **Result**: `{applied, actions[]}` with `action` per entry from `planned` / `merged` / `error`.
 
