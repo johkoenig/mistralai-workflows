@@ -18,8 +18,7 @@ For each entry: load both PDFs, check that the page counts match, interleave
 front pages in scan order with back pages in reverse order and upload the
 result next to the sources under a deterministic name (explicit title ->
 "<title>.pdf", otherwise "<front stem>_merged.pdf"; collisions get _2, _3,
-...). No LLM call and no folder AGENTS.md anywhere - a merger only merges
-(issue #100, part of #88). With keep_original=true (opt-in) the source files
+...). With keep_original=true (opt-in) the source files
 are additionally archived under .originals/pdf-alternating-merge/<target
 name>/; with the default false they simply remain in place (Nextcloud file
 versioning covers intermediate states) and are never deleted. The workflow

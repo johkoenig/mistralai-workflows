@@ -36,18 +36,14 @@ deterministischen Ausfuehrungs-IDs.
 
 ## Ablage- und Benennungskonventionen
 
-- Der Orchestrator (pdf-scanner-processor) benennt deterministisch und ohne LLM:
-  Originalname + Suffix " processed" (`Scan.pdf` -> `Scan processed.pdf`,
-  gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile ->
-  `<Stamm> processed.pdf`, `_2`, ...). Die AGENTS.md des Ordners wird nie in
-  einen Orchestrator-Prompt geladen (Prompt-Injection-Haertung, #88).
-- Auch der standalone-Merge-Step (pdf-alternating-merge) benennt deterministisch
-  (Issue #100): ein expliziter `title` wird zu `<Titel>.pdf`, sonst heisst die
-  gemischte Datei `<Stamm-der-Vorderseite>_merged.pdf`. Kein Workflow nutzt mehr
-  KI-Benennung, und keine Ordner-AGENTS.md wird in irgendeinen Prompt geladen
-  (Issues #88/#97/#99/#100). Das Projekt bereinigt Dateinamen nur technisch
-  (ASCII, Umlaute transliteriert, max. 80 Zeichen) und ueberschreibt nie
-  (Zaehler-Suffixe).
+- Der Orchestrator (pdf-scanner-processor) benennt deterministisch: Originalname
+  + Suffix " processed" (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar ->
+  `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `_2`, ...).
+- Auch der standalone-Merge-Step (pdf-alternating-merge) benennt deterministisch:
+  ein expliziter `title` wird zu `<Titel>.pdf`, sonst heisst die gemischte Datei
+  `<Stamm-der-Vorderseite>_merged.pdf`. Das Projekt bereinigt Dateinamen nur
+  technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und ueberschreibt
+  nie (Zaehler-Suffixe).
 - Ein gemischtes Vorder-/Rueckseiten-Paar bekommt zunaechst den Zwischennamen
   ScanMerged<N>.pdf (N = groessere Scan-Nummer des Paares); der Orchestrator
   benennt ihn im Benennungsschritt in den endgueltigen Titel um. ScanMerged*.pdf
@@ -59,7 +55,7 @@ deterministischen Ausfuehrungs-IDs.
   Quellen liegen - siehe Backup-Strategie weiter unten.
 - Der Merge-Step prueft, dass Vorder- und Rueckseite dieselbe Seitenzahl haben;
   bei Abweichung wird das Paar als `error` gemeldet und nichts geschrieben.
-  Zum Mischen wird keine Textebene gebraucht (und kein LLM aufgerufen).
+  Zum Mischen wird keine Textebene gebraucht.
 - Gescannt wird der Scanner-Eingang (Start-Parameter folder_path; Default aus der Umgebungsvariable SCAN_INBOX_FOLDER, im Deployment als Workspace-Secret gebunden), nie Unterordner.
 - pdf-ocr verschiebt das Original mit keep_original=true (Opt-in, Standard false) vor dem
   Ersetzen nach .originals/pdf-ocr/<Name>. Im Ordner-Modus wird .originals nie
@@ -91,8 +87,7 @@ Regeln:
   Abweichung Fehler pro Eintrag).
 - title: optional. Mit Titel heisst die gemischte Datei `<Titel>.pdf`
   (bereinigt); ohne Titel `<Stamm-der-Vorderseite>_merged.pdf`, bei Kollision
-  mit `_2`, `_3`, ... Vollstaendig deterministisch - kein LLM, keine Ordner-
-  AGENTS.md (Issue #100).
+  mit `_2`, `_3`, ... Vollstaendig deterministisch.
 - Ergebnisse und Fehler erscheinen im Lauf-Ergebnis; in keine Datei wird
   etwas zurueckgeschrieben.
 - apply_changes=false (Dry-Run): plant Ziele, schreibt nichts.
@@ -104,14 +99,9 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 - Trennstellen-Planung (plan_splits, Default true): ohne split_at schlaegt das
   LLM Trennstellen vor; ein angegebenes split_at gewinnt immer. plan_splits
   false ohne split_at ist ein Fehler (nicht: stille keine Trennung).
-- Teil-Benennung ist deterministisch (Issue #99): ohne explizite Titel heisst
-  ein Teil `<Stamm>_pages_<Start>-<Ende>.pdf` (Seitenzahlen null-gepadded auf
-  2 Stellen, 3 Stellen ab 100 Seiten). Explizite Titel gewinnen (`<Titel>.pdf`).
-  Keine KI-Benennung, keine Ordner-AGENTS.md.
-- Eine Ordner-AGENTS.md wird nirgends mehr gelesen (Issues #88/#97/#99/#100):
-  Die Benennung ist im Orchestrator und in jedem Step-Workflow deterministisch,
-  AGENTS.md-Inhalt im Speicher kann also nie in einen Prompt gelangen. AGENTS.md-
-  Dateien im Speicher haben keine Wirkung auf die Workflows.
+- Teil-Benennung ist deterministisch: ohne explizite Titel heisst ein Teil
+  `<Stamm>_pages_<Start>-<Ende>.pdf` (Seitenzahlen null-gepadded auf 2 Stellen,
+  3 Stellen ab 100 Seiten). Explizite Titel gewinnen (`<Titel>.pdf`).
 - Mit keep_original=true bleibt Kontext ueber das Original in .originals/pdf-split/.
 - Ungueltige Vorschlaege werden als Rueckfrage gemeldet (parse_split_plan
   validiert gegen part_ranges), nie blind angewendet. Unsicher

@@ -3,8 +3,7 @@
 Pure logic (file-name sanitizing, duplex interleaving, front/back detection)
 and the shared LLM activities (front-back-check, plan-split) live here, so the
 merge algorithm and the content checks exist exactly once. File naming itself
-is deterministic everywhere - no LLM naming and no folder AGENTS.md in any
-prompt (issue #88).
+is deterministic everywhere (issue #88).
 """
 
 from __future__ import annotations
@@ -1017,9 +1016,8 @@ async def plan_split(
 ) -> dict[str, Any]:
     """Lets the LLM propose split points (activity plan-split).
 
-    The prompt is only the fixed base prompt: no folder AGENTS.md or other
-    storage content is ever appended (issue #88), and the planned titles are
-    discarded by the callers - part names are deterministic.
+    The prompt is only the fixed base prompt; the planned titles are discarded
+    by the callers - part names are deterministic.
 
     Args:
         page_texts: Per-page OCR texts; the list order is the 1-based page order.

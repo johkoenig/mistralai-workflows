@@ -55,10 +55,6 @@ Manual steps per release: start the pipeline, approve the release PR — nothing
 - **Manual starts only**: no schedule, no webhook; rationale in ARCHITECTURE.md. Heavy processing only after a completed scan job.
 - **Backup strategy** (rules: see ARCHITECTURE.md "Backup strategy"): the orchestrator parks every raw scan under `.originals/pdf-scanner-processor/` - the only automatic backup in the scanner-inbox flow. Step workflows back up only on explicit opt-in (`keep_original: true`, default `false`; alternating merge then uses a `<target name>/` subfolder, the other steps park the file directly); intermediate states are covered by Nextcloud file versioning. Clean up `.originals` by hand once the results are verified; the workflows never delete.
 
-## Folder AGENTS.md: no longer read
-
-No workflow reads a folder `AGENTS.md` anymore — naming is fully deterministic (orchestrator: original name + ` processed`; standalone merge: explicit `title` or `<front stem>_merged.pdf`; split parts: `<stem>_pages_<start>-<end>.pdf`), issues #88/#97/#99/#100. Loading folder AGENTS.md into a prompt was a prompt-injection vector; that path is gone, so AGENTS.md files in the storage now have no effect on the workflows and can be kept purely as human documentation. AGENTS.md content was and is never reflected in this repository.
-
 ## Known limitations
 
 - **No moves between team stores**: the Nextcloud connector supports `files_move` only within one file area. Files that need to be sorted from the scanner inbox into another area are copied via `files_copy`; the originals in the scanner inbox have to be deleted by hand afterwards. A later step (an extension of pdf-scanner-processor) can move the sorting into the worker directly.

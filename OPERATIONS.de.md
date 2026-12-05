@@ -55,10 +55,6 @@ Manuelle Schritte pro Release: Pipeline starten, Release-PR approven — sonst n
 - **Manuelle Starts nur**: kein Zeitplan, kein Webhook; Begründung in ARCHITECTURE.md. Sperrige Verarbeitung erst nach vollständigem Scanvorgang.
 - **Backup-Strategie** (Regeln: siehe ARCHITECTURE.md "Backup-Strategie"): der Orchestrator parkt jeden Roh-Scan unter `.originals/pdf-scanner-processor/` - das einzige automatische Backup im Scanner-Eingangs-Flow. Step-Workflows sichern nur auf explizites Opt-in (`keep_original: true`, Standard `false`; alternierendes Mischen legt dann einen Unterordner `<Zielname>/` an, die uebrigen Steps parken die Datei direkt); Zwischenstaende sind ueber die Nextcloud-Dateiversionierung abgedeckt. `.originals` wird von Hand aufgeraeumt, sobald die Ergebnisse geprueft sind; die Workflows loeschen nie.
 
-## Ordner-AGENTS.md: wird nicht mehr gelesen
-
-Kein Workflow liest mehr eine Ordner-`AGENTS.md` — die Benennung ist vollständig deterministisch (Orchestrator: Originalname + ` processed`; standalone-Merge: expliziter `title` oder `<Stamm-der-Vorderseite>_merged.pdf`; Split-Teile: `<Stamm>_pages_<Start>-<Ende>.pdf`), Issues #88/#97/#99/#100. Das Laden einer Ordner-AGENTS.md in einen Prompt war eine Prompt-Injection-Lücke; dieser Pfad ist entfallen, AGENTS.md-Dateien im Speicher haben also keine Wirkung mehr auf die Workflows und können rein als Dokumentation für Menschen bleiben. AGENTS.md-Inhalt wurde weder in dieses Repository noch in dessen Doku gespiegelt.
-
 ## Bekannte Einschränkungen
 
 - **Kein Verschieben zwischen Team-Speichern**: Der Nextcloud-Connector unterstützt `files_move` nur innerhalb eines Dateibereichs. Dateien, die aus dem Scanner-Eingang (`<Scanner-Eingang>`) in einen anderen Bereich (`<Zielordner>`) einsortiert werden sollen, werden per `files_copy` übernommen; die Originale im Scanner-Eingang sind danach von Hand zu löschen. Ein späterer Arbeitsschritt (eine Erweiterung von pdf-scanner-processor) kann das Einsortieren im Worker direkt übernehmen.

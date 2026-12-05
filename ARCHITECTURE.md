@@ -36,17 +36,14 @@ workflows with deterministic execution IDs.
 
 ## Storage and naming conventions
 
-- The orchestrator (pdf-scanner-processor) names deterministically and never
-  uses an LLM for names: original name + " processed" suffix
-  (`Scan.pdf` -> `Scan processed.pdf`, merged pair -> `<stem> Merged processed.pdf`,
-  split parts -> `<stem> processed.pdf`, `_2`, ...). The folder's AGENTS.md is
-  never loaded into an orchestrator prompt (prompt-injection hardening, #88).
-- The standalone merge step (pdf-alternating-merge) also names deterministically
-  (issue #100): an explicit `title` becomes `<title>.pdf`, otherwise the merged
-  file is `<front stem>_merged.pdf`. No workflow uses LLM naming anymore, and no
-  folder AGENTS.md is loaded into any prompt (issues #88/#97/#99/#100). The
-  project only sanitizes names technically (ASCII, umlauts transliterated,
-  max. 80 characters) and never overwrites (counter suffixes).
+- The orchestrator (pdf-scanner-processor) names deterministically: original
+  name + " processed" suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair
+  -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `_2`, ...).
+- The standalone merge step (pdf-alternating-merge) also names deterministically:
+  an explicit `title` becomes `<title>.pdf`, otherwise the merged file is
+  `<front stem>_merged.pdf`. The project only sanitizes names technically
+  (ASCII, umlauts transliterated, max. 80 characters) and never overwrites
+  (counter suffixes).
 - A merged front/back pair first gets the intermediate name
   ScanMerged<N>.pdf (N = larger scan number of the pair); the orchestrator
   renames it to the final title in the naming step. ScanMerged*.pdf does not
@@ -57,7 +54,7 @@ workflows with deterministic execution IDs.
   in place - see Backup strategy below.
 - The merge step checks that front and back have the same page count; a
   mismatch reports the pair as `error` and nothing is written. Merging needs
-  no text layer (and no LLM call).
+  no text layer.
 - Scanned is the scanner inbox (start parameter folder_path; default from
   the environment variable SCAN_INBOX_FOLDER, bound as a workspace secret
   in the deployment), never subfolders.
@@ -92,7 +89,7 @@ Rules:
   mismatch is a per-entry error).
 - title: optional. With a title the merged file is `<title>.pdf` (sanitized);
   without one it is `<front stem>_merged.pdf`, with `_2`, `_3`, ... on
-  collisions. Fully deterministic - no LLM, no folder AGENTS.md (issue #100).
+  collisions.
 - Results and errors appear in the run result; nothing is written back to
   any file.
 - apply_changes=false (dry run): plans targets, writes nothing.
@@ -104,14 +101,9 @@ pdf-split has two AI steps, both individually switchable:
 - Split-point planning (plan_splits, default true): without split_at the
   LLM proposes split points; a given split_at always wins. plan_splits
   false without split_at is an error (not: silently no split).
-- Part naming is deterministic (issue #99): without explicit titles a part is
+- Part naming is deterministic: without explicit titles a part is
   called `<stem>_pages_<start>-<end>.pdf` (page numbers zero-padded to 2 digits,
-  3 digits for >= 100 pages). Explicit titles still win (`<title>.pdf`). No AI
-  naming, no folder AGENTS.md.
-- No folder AGENTS.md is read anywhere anymore (issues #88/#97/#99/#100):
-  naming is deterministic in the orchestrator and in every step workflow, so
-  AGENTS.md content in storage folders can never reach a prompt. AGENTS.md
-  files in the storage have no effect on the workflows.
+  3 digits for >= 100 pages). Explicit titles still win (`<title>.pdf`).
 
 ## Code conventions
 
