@@ -52,10 +52,12 @@ jobs:
 
       - name: Ensure the `release` label exists
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # owner PAT, not GITHUB_TOKEN: the repo keeps "Allow GitHub Actions to create
+          # and approve pull requests" OFF (least privilege), and label creation needs it
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          if ! gh label list --json name -q '.[].name' | grep -qx release; then
-            gh label create release --description "Release PR; the tag job of release.yml fires on merge" --color FFD966
+          if ! GH_TOKEN="$RELEASE_TOKEN" gh label list --json name -q '.[].name' | grep -qx release; then
+            GH_TOKEN="$RELEASE_TOKEN" gh label create release --description "Release PR; the tag job of release.yml fires on merge" --color FFD966
           fi
 
       - name: Guards and next version
@@ -116,6 +118,10 @@ jobs:
         if: steps.compute.outputs.next_version != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # owner PAT for the PR creation: the repo keeps "Allow GitHub Actions to create
+          # and approve pull requests" OFF (least privilege), so GITHUB_TOKEN cannot
+          # create PRs (GraphQL createPullRequest is rejected for the Actions integration)
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           NEXT_VERSION: ${{ steps.compute.outputs.next_version }}
           LAST_TAG: ${{ steps.compute.outputs.last_tag }}
         run: |
@@ -133,6 +139,8 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # idempotent re-runs: a previously failed run may have left the branch behind
+          git push origin --delete "refs/heads/release/v$NEXT_VERSION" 2>/dev/null || true
           git checkout -b "release/v$NEXT_VERSION"
           git add -A
           git commit -m "chore: release v$NEXT_VERSION"
@@ -148,8 +156,11 @@ jobs:
             echo "## Changelog section"
             awk -v v="## [$NEXT_VERSION]" '$0 == v {p=1; print; next} p && /^## \[/ {exit} p {print}' CHANGELOG.md
           } > /tmp/release-body.md
-          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "release/v$NEXT_VERSION" \
-            --title "chore: release v$NEXT_VERSION" --label release --body-file /tmp/release-body.md
+          GH_TOKEN="$RELEASE_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "release/v$NEXT_VERSION" \
+            --title "chore: release v$NEXT_VERSION" --label release --body-file /tmp/release-body.md || {
+            echo "::error::gh pr create failed - RELEASE_TOKEN must be a fine-grained PAT of the repo owner with scopes Metadata:read, Contents:write, Pull requests:write, Issues:write (see OPERATIONS.md). Alternative: enable Settings > Actions > 'Allow GitHub Actions to create and approve pull requests' and create the PR with GITHUB_TOKEN."
+            exit 1
+          }
           echo "opened release PR for v$NEXT_VERSION - approve it; the tag job fires on merge"
 
   tag:
@@ -200,5 +211,8 @@ jobs:
           # a URL-embedded credential is visible in the runner's process list and can
           # leak into git error output
           auth_header="Authorization: Basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')"
-          git -c "http.extraHeader=$auth_header" push origin "refs/tags/$tag"
+          if ! git -c "http.extraHeader=$auth_header" push origin "refs/tags/$tag"; then
+            echo "::error::tag push rejected - the tag ruleset (refs/tags/v*.*.*) allows creation only via admin bypass, so RELEASE_TOKEN must be a fine-grained PAT owned by the repo admin with Contents:write (see OPERATIONS.md)"
+            exit 1
+          fi
           echo "tagged $tag on $merge_sha - post_release.yaml now creates the release + SBOM and pushes the bump commit"
