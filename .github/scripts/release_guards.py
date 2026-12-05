@@ -2,9 +2,12 @@
 
 Every check fails closed: on any violation the script prints the reasons as JSON
 on stdout and exits 1, so the workflow step aborts with a clear message. The
-checks are pure functions where possible, so they can be unit-tested with fakes
-(scripts under .github/scripts are not covered by the pytest gates, but they are
-ruff-checked and exercised locally before pushing).
+main-CI check is the one exception to "fail immediately": a still-running main
+CI run is waited on (up to MAX_CI_WAIT_S, default 600 s) so dispatching right
+after a merge works; only a red/timed-out main CI blocks. The checks are pure
+functions where possible, so they can be unit-tested with fakes (scripts under
+.github/scripts are not covered by the pytest gates, but they are ruff-checked
+and exercised locally before pushing).
 
 Emits one JSON object on stdout, e.g.:
     {"ok": true, "checks": {...}, "open_release_pr": 96, "reasons": []}
@@ -17,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from typing import Any
 
 # changelog entries are list items ("- ...") directly under a category heading
@@ -123,31 +127,50 @@ def gh_json(repo: str, *args: str) -> Any:
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
-def main_ci_conclusion(repo: str) -> str:
-    """Returns the conclusion of the latest ci.yml run on main ("success", ...).
+# run statuses that mean "not finished yet" - the guard waits for those
+CI_WAIT_STATES = {"queued", "waiting", "requested", "pending", "in_progress"}
+
+
+def main_ci_conclusion(repo: str, max_wait_s: int = 600) -> str:
+    """Conclusion of the latest ci.yml run on main; waits while it is still running.
+
+    Releases must only start from a healthy main. When the newest run is still in
+    progress (typical right after a merge, when the dispatch is clicked at once),
+    poll it until it completes instead of failing immediately; the wait is
+    bounded by max_wait_s.
 
     Args:
         repo: Repository in owner/name form.
+        max_wait_s: Maximum seconds to wait for a running main CI (0 = no wait).
 
     Returns:
-        The conclusion string, or "none" when no run exists yet.
+        The conclusion ("success", "failure", ...), the status on timeout
+        (e.g. "in_progress"), or "none" when no run exists yet.
     """
-    runs = gh_json(
-        repo,
-        "run",
-        "list",
-        "--branch",
-        "main",
-        "--workflow",
-        "ci.yml",
-        "--limit",
-        "1",
-        "--json",
-        "conclusion,status",
-    )
-    if not runs:
-        return "none"
-    return str(runs[0].get("conclusion") or runs[0].get("status") or "none")
+    deadline = time.monotonic() + max_wait_s
+    while True:
+        runs = gh_json(
+            repo,
+            "run",
+            "list",
+            "--branch",
+            "main",
+            "--workflow",
+            "ci.yml",
+            "--limit",
+            "1",
+            "--json",
+            "conclusion,status",
+        )
+        if not runs:
+            return "none"
+        run = runs[0]
+        status = str(run.get("status") or "")
+        if status == "completed":
+            return str(run.get("conclusion") or "none")
+        if status not in CI_WAIT_STATES or time.monotonic() >= deadline:
+            return status or "none"
+        time.sleep(30)
 
 
 def open_release_pr(repo: str) -> int | None:
@@ -274,7 +297,9 @@ def main() -> None:
         min_age_days=int(os.environ.get("MIN_AGE_DAYS", "30")),
         version=os.environ["NEXT_VERSION"],
         tags=[t for t in os.environ.get("EXISTING_TAGS", "").split() if t],
-        ci_conclusion=main_ci_conclusion(repo),
+        ci_conclusion=main_ci_conclusion(
+            repo, max_wait_s=int(os.environ.get("MAX_CI_WAIT_S", "600"))
+        ),
         release_token_present=bool(os.environ.get("RELEASE_TOKEN")),
     )
     print(json.dumps(result))
