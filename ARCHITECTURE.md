@@ -36,17 +36,14 @@ workflows with deterministic execution IDs.
 
 ## Storage and naming conventions
 
-- The orchestrator (pdf-scanner-processor) names deterministically and never
-  uses an LLM for names: original name + " processed" suffix
-  (`Scan.pdf` -> `Scan processed.pdf`, merged pair -> `<stem> Merged processed.pdf`,
-  split parts -> `<stem> processed.pdf`, `_2`, ...). The folder's AGENTS.md is
-  never loaded into an orchestrator prompt (prompt-injection hardening, #88).
-- The standalone naming steps (pdf-alternating-merge without an explicit title,
-  pdf-split with name_parts) still use AI naming: the nearest AGENTS.md (the
-  folder itself or a parent folder) defines the conventions and takes precedence
-  over the base prompt; without an AGENTS.md the LLM picks a suitable name
-  itself. The project only sanitizes file names technically (ASCII, umlauts
-  transliterated, max. 80 characters) and never overwrites (counter suffixes).
+- The orchestrator (pdf-scanner-processor) names deterministically: original
+  name + " processed" suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair
+  -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `_2`, ...).
+- The standalone merge step (pdf-alternating-merge) also names deterministically:
+  an explicit `title` becomes `<title>.pdf`, otherwise the merged file is
+  `<front stem>_merged.pdf`. The project only sanitizes names technically
+  (ASCII, umlauts transliterated, max. 80 characters) and never overwrites
+  (counter suffixes).
 - A merged front/back pair first gets the intermediate name
   ScanMerged<N>.pdf (N = larger scan number of the pair); the orchestrator
   renames it to the final title in the naming step. ScanMerged*.pdf does not
@@ -55,8 +52,9 @@ workflows with deterministic execution IDs.
   under .originals/pdf-alternating-merge/<target name>/ (as FrontPages.pdf /
   BackPages_reversed.pdf); by default (keep_original=false) the sources stay
   in place - see Backup strategy below.
-- Uncertain naming (confidence < 0.7 in the orchestrator) is left untouched;
-  the merge step then requires an explicit title.
+- The merge step checks that front and back have the same page count; a
+  mismatch reports the pair as `error` and nothing is written. Merging needs
+  no text layer.
 - Scanned is the scanner inbox (start parameter folder_path; default from
   the environment variable SCAN_INBOX_FOLDER, bound as a workspace secret
   in the deployment), never subfolders.
@@ -87,10 +85,11 @@ per entry):
 
 Rules:
 
-- front/back: absolute Nextcloud paths, both PDFs, same page count.
-- title: optional. Without a title the LLM names from the combined OCR
-  text; if the result is uncertain, the entry is reported with an error and
-  the title must be supplied.
+- front/back: absolute Nextcloud paths, both PDFs, same page count (a
+  mismatch is a per-entry error).
+- title: optional. With a title the merged file is `<title>.pdf` (sanitized);
+  without one it is `<front stem>_merged.pdf`, with `_2`, `_3`, ... on
+  collisions.
 - Results and errors appear in the run result; nothing is written back to
   any file.
 - apply_changes=false (dry run): plans targets, writes nothing.
@@ -102,14 +101,9 @@ pdf-split has two AI steps, both individually switchable:
 - Split-point planning (plan_splits, default true): without split_at the
   LLM proposes split points; a given split_at always wins. plan_splits
   false without split_at is an error (not: silently no split).
-- Part naming is deterministic (issue #99): without explicit titles a part is
+- Part naming is deterministic: without explicit titles a part is
   called `<stem>_pages_<start>-<end>.pdf` (page numbers zero-padded to 2 digits,
-  3 digits for >= 100 pages). Explicit titles still win (`<title>.pdf`). No AI
-  naming, no folder AGENTS.md.
-- Folder-specific naming rules (AGENTS.md) currently apply only to the
-  standalone pdf-alternating-merge without an explicit `title` (issue #100
-  removes that last AI-naming path as well); the orchestrator and pdf-split
-  never load a folder AGENTS.md (issues #88/#97/#99).
+  3 digits for >= 100 pages). Explicit titles still win (`<title>.pdf`).
 
 ## Code conventions
 
@@ -118,11 +112,10 @@ pdf-split has two AI steps, both individually switchable:
   apps/worker/tests/ (file names mirror the workflow name). The worker
   discovers the package recursively (discover_all_workflows_in_package), so
   the steps subpackage needs no entrypoint change.
-- Shared logic (naming rules, duplex interleaving, front/back detection,
-  scan-name handling, Nextcloud transfer, the name-document, front-back-check
-  and load-naming-rules activities) lives in worker/pdf_ops.py and is
-  imported, never duplicated. The constants MAX_CONCURRENT_OCR and
-  NAMING_RULES_MAX_CHARS also live only there.
+- Shared logic (file-name sanitizing, duplex interleaving, front/back detection,
+  scan-name handling, Nextcloud transfer, the front-back-check and plan-split
+  activities) lives in worker/pdf_ops.py and is imported, never duplicated.
+  The constant MAX_CONCURRENT_OCR also lives only there.
 - The OCR pipeline (OCRmyPDF call, page rotation, deskew, text-layer
   check) lives in worker/ocr.py and is imported, never duplicated.
   Rotate and deskew are options of a single ocrmypdf call; separate passes

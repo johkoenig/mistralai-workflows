@@ -504,7 +504,7 @@ class PdfSplitWorkflow:
         if split_at is None:
             # AI mode: let the LLM plan split points (no titles, no folder rules -
             # part names are deterministic, issue #99/#88).
-            plan = await plan_split(loaded["pages"], page_count, None, input.model, "")
+            plan = await plan_split(loaded["pages"], page_count, None, input.model)
             kind, details = resolve_plan(plan)
             if kind != "split":
                 return {

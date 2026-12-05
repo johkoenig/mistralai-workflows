@@ -9,8 +9,6 @@ import pytest
 from worker import pdf_ops
 from worker.compress import read_vision_flag
 from worker.pdf_ops import (
-    agents_md_candidates,
-    build_filename,
     detect_front_back,
     extract_texts,
     interleave_order,
@@ -19,12 +17,12 @@ from worker.pdf_ops import (
     merge_texts,
     ocr_quality_metrics,
     part_ranges,
+    pdf_page_count,
+    pdf_page_count_bounded,
     pick_url,
-    read_rules_text,
     sanitize_title,
     unique_filename,
     unwrap_tool_result,
-    valid_date,
 )
 
 
@@ -53,35 +51,7 @@ class TestSanitizeTitle:
         assert len(sanitize_title("x" * 200)) == pdf_ops.NAME_MAX_CHARS
 
 
-class TestValidDate:
-    def test_accepts_wellformed_date(self):
-        assert valid_date("2026-12-01") == "2026-12-01"
-
-    @pytest.mark.parametrize(
-        "bad",
-        [
-            None,
-            "",
-            "2026-1-1",
-            "abc",
-            "2026-13-01",
-            "2026-00-10",
-            "1899-12-31",
-            "2101-01-01",
-            "2026-12-32",
-        ],
-    )
-    def test_rejects_implausible_or_malformed(self, bad):
-        assert valid_date(bad) is None
-
-
-class TestBuildAndUniqueFilename:
-    def test_with_date(self):
-        assert build_filename("2026-12-01", "Müller.pdf") == "2026-12-01 Mueller.pdf"
-
-    def test_without_date(self):
-        assert build_filename(None, "Vertrag") == "Vertrag.pdf"
-
+class TestUniqueFilename:
     def test_unique_filename_free_base(self):
         assert unique_filename("a.pdf", set()) == "a.pdf"
 
@@ -209,26 +179,46 @@ class TestPartRanges:
             part_ranges(8, split_at)
 
 
-class TestRulesFiles:
-    def test_read_rules_text_capped(self, tmp_path):
-        rules = tmp_path / "AGENTS.md"
-        rules.write_text("x" * (pdf_ops.NAMING_RULES_MAX_CHARS + 100), encoding="utf-8")
-        assert len(read_rules_text(str(rules))) == pdf_ops.NAMING_RULES_MAX_CHARS
+class TestNoAiNamingMachineryLeft:
+    def test_agents_md_and_llm_naming_symbols_are_gone(self):
+        # tripwire (issue #88): no folder AGENTS.md may ever reach a prompt
+        for name in (
+            "name_document",
+            "load_naming_rules",
+            "agents_md_candidates",
+            "read_rules_text",
+            "_read_rules_file",
+            "build_filename",
+            "valid_date",
+            "SYSTEM_PROMPT",
+            "NAMING_RULES_MAX_CHARS",
+            "DATE_RE",
+        ):
+            assert not hasattr(pdf_ops, name), name
 
-    def test_agents_md_candidates_from_rooted_folder(self):
-        assert agents_md_candidates("/a/b") == [
-            "/a/b/AGENTS.md",
-            "/a/AGENTS.md",
-            "/AGENTS.md",
-        ]
-        assert agents_md_candidates("/") == ["/AGENTS.md"]
 
-    def test_agents_md_candidates_relative(self):
-        assert agents_md_candidates("a/b") == [
-            "a/b/AGENTS.md",
-            "a/AGENTS.md",
-            "AGENTS.md",
-        ]
+class TestPdfPageCount:
+    def test_counts_pages_of_blank_pdf(self, tmp_path):
+        pdf = tmp_path / "blank.pdf"
+        _make_pdf(pdf, pages=3)
+        assert pdf_page_count(str(pdf)) == 3
+
+    def test_encrypted_raises(self, tmp_path):
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=100, height=100)
+        writer.encrypt("pw")
+        pdf = tmp_path / "enc.pdf"
+        with open(pdf, "wb") as handle:
+            writer.write(handle)
+        with pytest.raises(ValueError, match="encrypted"):
+            pdf_page_count(str(pdf))
+
+    async def test_bounded_wrapper_returns_count(self, tmp_path):
+        pdf = tmp_path / "blank.pdf"
+        _make_pdf(pdf, pages=2)
+        assert await pdf_page_count_bounded(str(pdf)) == 2
 
 
 class TestOcrQualityMetrics:
@@ -340,30 +330,6 @@ class TestHttpIo:
         assert captured["data"] == b"up-content"
         assert captured["method"] == "PUT"
         assert captured["content_type"] == "application/octet-stream"
-
-
-class TestReadRulesFile:
-    async def test_downloads_checkout_url_and_reads_content(self, monkeypatch):
-        nc = _FakeNC({"downloadUrl": "https://x/AGENTS.md"})
-        seen: dict[str, str] = {}
-
-        def fake_http_get(url, dest):
-            seen["url"] = url
-            with open(dest, "w", encoding="utf-8") as handle:
-                handle.write("# naming rules")
-
-        monkeypatch.setattr(pdf_ops, "http_get", fake_http_get)
-        text = await pdf_ops._read_rules_file(nc, "/a/AGENTS.md")
-        assert text == "# naming rules"
-        assert nc.calls[0][0] == "files_checkout"
-        assert seen["url"] == "https://x/AGENTS.md"
-
-    async def test_any_failure_returns_none(self, monkeypatch):
-        class _FailNC:
-            async def call_tool(self, tool_name, arguments):
-                raise RuntimeError("connector down")
-
-        assert await pdf_ops._read_rules_file(_FailNC(), "/x/AGENTS.md") is None
 
 
 class _FakeNC:

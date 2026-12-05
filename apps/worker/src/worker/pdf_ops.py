@@ -1,8 +1,9 @@
 """Shared building blocks of all workflows of this app.
 
-Pure logic (naming rules, duplex interleaving, front/back detection) and the
-shared LLM activities (name-document, front-back-check, plan-split) live here,
-so naming behavior and the merge algorithm exist exactly once.
+Pure logic (file-name sanitizing, duplex interleaving, front/back detection)
+and the shared LLM activities (front-back-check, plan-split) live here, so the
+merge algorithm and the content checks exist exactly once. File naming itself
+is deterministic everywhere (issue #88).
 """
 
 from __future__ import annotations
@@ -13,8 +14,6 @@ import json
 import logging
 import os
 import re
-import shutil
-import tempfile
 import unicodedata
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
@@ -79,8 +78,6 @@ def file_client(connector: str = "") -> ConnectorClient:
 logger = logging.getLogger("worker.pdf_ops")
 
 
-# ISO date in a document title, e.g. "2026-11-28"
-DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 # max chars of the combined text snippet in result actions (keeps folder-run results small)
 TEXT_SNIPPET_CHARS = 6000
 # Structural prefilter for front/back candidates (size ratio of the two scans).
@@ -91,7 +88,7 @@ FRONT_BACK_SIZE_RATIO_MAX = 2.0
 FRONT_BACK_MIN_CONFIDENCE = 0.7
 # technical file-name cap after sanitizing (keeps names portable)
 NAME_MAX_CHARS = 80
-# below this LLM confidence a unit is left unchanged instead of renamed
+# below this LLM confidence a split plan counts as needing input (resolve_plan)
 MIN_NAMING_CONFIDENCE = 0.7
 # Memory guard: parallel OCR with -j 1 per file, uniform across all workflows.
 # Configurable via environment (same pattern as SCAN_INBOX_FOLDER), e.g. 3-4 on
@@ -116,8 +113,6 @@ MAX_VISION_PAGES = int(os.environ.get("MAX_VISION_PAGES", "8"))
 VISION_MAX_IMAGES_PER_REQUEST = 8
 # page render edge cap in px for vision input (~3025 tokens per image at 1540 px)
 VISION_MAX_RENDER_PX = 1540
-# Folder-specific naming rules (AGENTS.md): maximum number of characters loaded.
-NAMING_RULES_MAX_CHARS = 4000
 # max bytes streamed from one connector download URL (env knob); bounds disk use of the worker on untrusted input
 MAX_DOWNLOAD_BYTES = int(os.environ.get("MAX_DOWNLOAD_BYTES", str(500 * 1024 * 1024)))
 # max pages parsed per untrusted PDF (env knob); bounds pypdf CPU/memory on crafted files
@@ -142,22 +137,6 @@ UMLAUT_MAP = {
     "Ü": "Ue",
     "ß": "ss",
 }
-# base prompt for LLM naming (AGENTS.md rules take precedence over it)
-SYSTEM_PROMPT = (
-    "You receive the OCR text of a scanned document. Derive a suitable file name "
-    "for it (without the .pdf extension). Naming conventions are NOT defined here: "
-    "they come from the AGENTS.md rules appended below when present; without such "
-    "rules, simply choose a fitting name yourself. Rules: "
-    '1) "title" is a short, meaningful file name in the language of the document, '
-    "with document type and, where evident, sender, organization or subject "
-    "(max 80 characters). "
-    '2) "date" is the document date as YYYY-MM-DD, but only when the naming rules '
-    "require a date in the file name; otherwise null. "
-    '3) "confidence" (0.0 to 1.0) rates how certain you are about the name overall; '
-    "use a low value when unsure. "
-    'Answer with JSON only: {"date": "YYYY-MM-DD" or null, "title": "...", '
-    '"confidence": 0.0 to 1.0}.'
-)
 
 
 def sanitize_title(title: str) -> str:
@@ -184,41 +163,6 @@ def sanitize_title(title: str) -> str:
     if len(title) > NAME_MAX_CHARS:
         title = title[:NAME_MAX_CHARS].strip(" .")
     return title or "Document"
-
-
-def valid_date(date: str | None) -> str | None:
-    """Validates a candidate date (typically from the LLM).
-
-    Args:
-        date: Candidate value; may be None or any string.
-
-    Returns:
-        The date as YYYY-MM-DD when well-formed and plausible (year 1900-2100,
-        month 1-12, day 1-31); otherwise None.
-    """
-    if not date:
-        return None
-    match = DATE_RE.match(date)
-    if not match:
-        return None
-    year, month, day = (int(part) for part in match.groups())
-    if not (1900 <= year <= 2100 and 1 <= month <= 12 and 1 <= day <= 31):
-        return None
-    return date
-
-
-def build_filename(date: str | None, title: str) -> str:
-    """Builds the target file name from date and title.
-
-    Args:
-        date: Validated date (YYYY-MM-DD) or None (see valid_date).
-        title: Raw title; sanitized via sanitize_title.
-
-    Returns:
-        "<date> <title>.pdf", or "<title>.pdf" when there is no date.
-    """
-    cleaned = sanitize_title(title)
-    return f"{date} {cleaned}.pdf" if date else f"{cleaned}.pdf"
 
 
 def unique_filename(base: str, taken: set[str]) -> str:
@@ -336,17 +280,19 @@ def detect_front_back(
 
 
 def merge_texts(front_text: str, back_text: str) -> str:
-    """Combines front and back page text for joint naming.
+    """Combines front and back page text into the unit's joint text.
 
     In a duplex scan the back pages are in reverse page order; their lines are
-    inverted before concatenation. Empty halves drop out.
+    inverted before concatenation. Empty halves drop out. Used by the
+    orchestrator for the merged unit's downstream text (split planning,
+    vision fallback) - never for naming.
 
     Args:
         front_text: Combined text of the front pages (in scan order).
         back_text: Combined text of the back pages (in reverse order).
 
     Returns:
-        The merged text handed to the name-document activity.
+        The combined text (front block, then reversed back block).
     """
     back_lines = back_text.strip().splitlines()[::-1]
     parts = [front_text.strip(), "\n".join(back_lines)]
@@ -587,6 +533,55 @@ async def extract_texts_bounded(pdf_path: str) -> tuple[list[str], int]:
     )
 
 
+def pdf_page_count(pdf_path: str) -> int:
+    """Page count of a local PDF, capped at MAX_PAGES.
+
+    Cheaper than extract_texts: only the page tree is parsed, no per-page text
+    extraction - used where only the count matters (e.g. merge pair checks).
+
+    Args:
+        pdf_path: Local path of the PDF.
+
+    Returns:
+        The page count.
+
+    Raises:
+        ValueError: When the PDF is encrypted or has more than MAX_PAGES pages.
+    """
+    from pypdf import PdfReader
+
+    reader = PdfReader(pdf_path)
+    if reader.is_encrypted:
+        raise ValueError("PDF is encrypted")
+    page_count = len(reader.pages)
+    if page_count > MAX_PAGES:
+        raise ValueError(
+            f"PDF has too many pages: {page_count} > MAX_PAGES={MAX_PAGES}"
+        )
+    return page_count
+
+
+async def pdf_page_count_bounded(pdf_path: str) -> int:
+    """pdf_page_count in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
+
+    Keeps the event loop (and the activity heartbeats) responsive while an
+    untrusted PDF is parsed.
+
+    Args:
+        pdf_path: Local path of the PDF.
+
+    Returns:
+        The pdf_page_count result.
+
+    Raises:
+        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
+        ValueError: From pdf_page_count (encrypted or over the cap).
+    """
+    return await asyncio.wait_for(
+        asyncio.to_thread(pdf_page_count, pdf_path), timeout=PDF_PARSE_TIMEOUT_S
+    )
+
+
 def merge_pdf_files(front_path: str, back_path: str, out_path: str) -> int:
     """Interleaves front and back pages into one PDF.
 
@@ -818,57 +813,6 @@ def split_pdf_into_ranges(
             writer.write(handle)
 
 
-@workflows.activity(
-    name="name-document",
-    start_to_close_timeout=timedelta(minutes=5),
-    retry_policy_max_attempts=2,
-)
-async def name_document(
-    text: str, model: str, naming_rules: str = ""
-) -> dict[str, Any]:
-    """Names a document via LLM (activity name-document).
-
-    Args:
-        text: Document text (OCR); truncated to TEXT_SNIPPET_CHARS.
-        model: Mistral chat model.
-        naming_rules: Content of the nearest AGENTS.md; empty when none exists.
-            The rules take precedence over the base prompt.
-
-    Returns:
-        Dict with date (YYYY-MM-DD or None), title (sanitized) and confidence
-        (0.0-1.0, clamped); an unparseable model answer yields
-        {"date": None, "title": "", "confidence": 0.0}.
-    """
-    system = SYSTEM_PROMPT
-    if naming_rules and naming_rules.strip():
-        system += (
-            "\n\nNaming rules from the nearest AGENTS.md (the folder itself or a "
-            "parent folder); they take precedence over this base prompt, including "
-            "any file name schema:\n---\n" + naming_rules.strip() + "\n---"
-        )
-    client = get_mistral_client()
-    messages: list[ChatCompletionRequestMessageTypedDict] = [
-        {"role": "system", "content": system},
-        {"role": "user", "content": f"Document text:\n{text[:TEXT_SNIPPET_CHARS]}"},
-    ]
-    response = client.chat.complete(
-        model=model,
-        messages=messages,
-        response_format={"type": "json_object"},
-        temperature=0.0,
-        top_p=1,
-    )
-    content = cast("AssistantMessage", response.choices[0].message).content
-    try:
-        data: Any = json.loads(content) if isinstance(content, str) else content
-        date = valid_date(data.get("date"))
-        title = sanitize_title(str(data.get("title") or ""))
-        confidence = float(data.get("confidence") or 0.0)
-    except (json.JSONDecodeError, TypeError, ValueError, AttributeError):
-        date, title, confidence = None, "", 0.0
-    return {"date": date, "title": title, "confidence": max(0.0, min(1.0, confidence))}
-
-
 # prompt for the name-independent front/back content check
 FRONT_BACK_SYSTEM_PROMPT = (
     "You receive the OCR texts of two scans A and B that were scanned one after "
@@ -1069,17 +1013,18 @@ async def plan_split(
     page_count: int,
     fixed_split_at: list[int] | None,
     model: str,
-    naming_rules: str,
 ) -> dict[str, Any]:
-    """Lets the LLM propose split points and part titles (activity plan-split).
+    """Lets the LLM propose split points (activity plan-split).
+
+    The prompt is only the fixed base prompt; the planned titles are discarded
+    by the callers - part names are deterministic.
 
     Args:
         page_texts: Per-page OCR texts; the list order is the 1-based page order.
         page_count: Total page count of the PDF.
         fixed_split_at: Explicitly given split points; with None, split points
-            and titles are planned by the model.
+            are planned by the model.
         model: Mistral chat model.
-        naming_rules: Content of the nearest AGENTS.md; empty when none exists.
 
     Returns:
         The evaluated plan (see parse_split_plan).
@@ -1088,17 +1033,9 @@ async def plan_split(
         f"=== page {number} ===\n{(text or '')[:SPLIT_TEXT_PER_PAGE]}"
         for number, text in enumerate(page_texts, start=1)
     )
-    system = SPLIT_SYSTEM_PROMPT
-    if naming_rules and naming_rules.strip():
-        system += (
-            "\n\nNaming rules from the nearest AGENTS.md (the folder itself or a "
-            "parent folder); they take precedence over this base prompt:\n---\n"
-            + naming_rules.strip()
-            + "\n---"
-        )
     client = get_mistral_client()
     messages: list[ChatCompletionRequestMessageTypedDict] = [
-        {"role": "system", "content": system},
+        {"role": "system", "content": SPLIT_SYSTEM_PROMPT},
         {
             "role": "user",
             "content": (
@@ -1119,103 +1056,6 @@ async def plan_split(
         page_count,
         fixed_split_at,
     )
-
-
-def read_rules_text(path: str) -> str:
-    """Reads a local rules file synchronously, capped at NAMING_RULES_MAX_CHARS.
-
-    Args:
-        path: Local path of the AGENTS.md.
-
-    Returns:
-        The file content (at most NAMING_RULES_MAX_CHARS characters).
-    """
-    with open(path, "r", encoding="utf-8", errors="replace") as handle:
-        return handle.read(NAMING_RULES_MAX_CHARS)
-
-
-def agents_md_candidates(folder: str) -> list[str]:
-    """Lists AGENTS.md candidate paths from a folder up to the storage root.
-
-    Args:
-        folder: Starting folder (Nextcloud path).
-
-    Returns:
-        Candidate paths nearest first, e.g. ["/a/b/AGENTS.md", "/a/AGENTS.md",
-        "/AGENTS.md"]; the first existing one wins in load_naming_rules.
-    """
-    current = folder.rstrip("/")
-    if not current and folder.startswith("/"):
-        current = "/"
-    candidates: list[str] = []
-    while True:
-        if current.strip("/"):
-            candidates.append(f"{current}/AGENTS.md")
-        elif current.startswith("/"):
-            candidates.append("/AGENTS.md")
-        else:
-            candidates.append("AGENTS.md")
-        if not current or not current.strip("/"):
-            break
-        parent = current.rsplit("/", 1)[0] if "/" in current else ""
-        current = parent if parent else ("/" if current.startswith("/") else "")
-    return candidates
-
-
-async def _read_rules_file(nc: ConnectorClient, path: str) -> str | None:
-    """Downloads and reads one AGENTS.md from Nextcloud.
-
-    Args:
-        nc: ConnectorClient of the file connector.
-        path: Path of the AGENTS.md candidate.
-
-    Returns:
-        The file content, or None when it does not exist or is unreadable.
-    """
-    workdir = tempfile.mkdtemp(prefix="rules-")
-    try:
-        checkout = await nc_call(
-            nc,
-            "files_checkout",
-            {"path": path, "confirm": True, "confirm_shared": True},
-        )
-        local = os.path.join(workdir, "AGENTS.md")
-        http_get(pick_url(checkout, "download_url", "downloadUrl"), local)
-        return await asyncio.to_thread(read_rules_text, local)
-    except Exception:
-        return None
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
-
-
-@workflows.activity(
-    name="load-naming-rules",
-    start_to_close_timeout=timedelta(minutes=5),
-    retry_policy_max_attempts=2,
-)
-async def load_naming_rules(folder: str, connector: str = "") -> dict[str, Any]:
-    """Reads naming rules from the nearest AGENTS.md (activity load-naming-rules).
-
-    Naming conventions (file name schema, exceptions, qualifiers) are not part
-    of the project: they live per folder tree as AGENTS.md and take precedence
-    over the base prompt of all AI naming steps. Without an AGENTS.md the AI
-    picks a suitable name itself.
-
-    Args:
-        folder: Folder of the target file; parent folders are searched upwards.
-        connector: File connector name (empty = default).
-
-    Returns:
-        Dict with rules (AGENTS.md content, empty when none found) and source
-        (path of the used AGENTS.md, or None).
-    """
-    nc = file_client(connector)
-    for path in agents_md_candidates(folder):
-        rules = await _read_rules_file(nc, path)
-        if rules is not None:
-            logger.info("naming rules loaded: %s (%d chars)", path, len(rules))
-            return {"rules": rules, "source": path}
-    return {"rules": "", "source": None}
 
 
 def ocr_quality_metrics(pages: list[str]) -> dict[str, Any]:

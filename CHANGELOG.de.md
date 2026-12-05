@@ -21,7 +21,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Removed
 
 - `pdf-split` benennt Teile nicht mehr per LLM oder Ordner-`AGENTS.md`: Teile heissen deterministisch `<Stamm>_pages_<Start>-<Ende>.pdf` (null-gepadded auf 2 Stellen, 3 ab 100 Seiten); explizite `titles` gewinnen weiterhin. ([#99](https://github.com/johkoenig/mistralai-workflows/issues/99))
-- `pdf-scanner-processor` benennt nicht mehr per LLM oder Ordner-`AGENTS.md`: Die Benennung ist deterministisch (Originalname + Suffix ` processed`; gemischte Paare `<Stamm> Merged processed.pdf`; Split-Teile `<Stamm> processed.pdf`, `_2`, ...), damit gelangt AGENTS.md-Inhalt des Ordners nie mehr in einen Orchestrator-Prompt. Die standalone-Schritte `pdf-split`/`pdf-alternating-merge` behalten ihre KI-Benennung. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
+- `pdf-alternating-merge` benennt nicht mehr per LLM oder Ordner-`AGENTS.md`: ein expliziter `title` wird zu `<Titel>.pdf`, sonst heisst die gemischte Datei `<Stamm-der-Vorderseite>_merged.pdf` (Kollisions-Suffix `_2`, ...); die Seitenzahl-Prüfung ist jetzt ein reines Seiten-Parsen ohne Textextraktion. Damit liest kein Workflow mehr eine Ordner-AGENTS.md in einen Prompt - der letzte KI-Benennungspfad ist entfallen. Die Activities `name-document`/`load-naming-rules` und die Merge-Inputs `model`/`naming_rules` wurden entfernt. ([#100](https://github.com/johkoenig/mistralai-workflows/issues/100))
+- `pdf-scanner-processor` benennt nicht mehr per LLM oder Ordner-`AGENTS.md`: Die Benennung ist deterministisch (Originalname + Suffix ` processed`; gemischte Paare `<Stamm> Merged processed.pdf`; Split-Teile `<Stamm> processed.pdf`, `_2`, ...), damit gelangt AGENTS.md-Inhalt des Ordners nie mehr in einen Orchestrator-Prompt. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
 
 ### Fixed
 

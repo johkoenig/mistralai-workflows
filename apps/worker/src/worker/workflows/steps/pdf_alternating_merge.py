@@ -11,16 +11,19 @@ Example:
     }
 
 Results and errors appear in the run result; no file is read or written
-back. "title" is optional, otherwise LLM naming (in the document's language).
+back. "title" is optional; without it the merged file is named after the
+front file: "<front stem>_merged.pdf".
 
-For each entry: load both PDFs, check the page count, interleave front pages
-in scan order with back pages in reverse order, name the target file
-(explicit title or LLM from the combined OCR text) and upload it next to the
-sources. With keep_original=true (opt-in) the source files are additionally
-archived under .originals/pdf-alternating-merge/<target name>/; with the
-default false they simply remain in place (Nextcloud file versioning covers
-intermediate states) and are never deleted. The workflow is started directly
-(Studio or chat) or called by pdf-scanner-processor as a child workflow.
+For each entry: load both PDFs, check that the page counts match, interleave
+front pages in scan order with back pages in reverse order and upload the
+result next to the sources under a deterministic name (explicit title ->
+"<title>.pdf", otherwise "<front stem>_merged.pdf"; collisions get _2, _3,
+...). With keep_original=true (opt-in) the source files
+are additionally archived under .originals/pdf-alternating-merge/<target
+name>/; with the default false they simply remain in place (Nextcloud file
+versioning covers intermediate states) and are never deleted. The workflow
+is started directly (Studio or chat) or called by pdf-scanner-processor as a
+child workflow.
 
 Long activities (reading, merging, uploading) send activity heartbeats
 and are retried automatically on worker restart.
@@ -48,28 +51,23 @@ from worker.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
     FRONT_FILE_NAME,
-    build_filename,
     ensure_folder,
-    extract_texts_bounded,
     file_client,
     file_connectors,
     http_get,
     http_put,
-    load_naming_rules,
     merge_pdf_files,
-    merge_texts,
-    name_document,
     nc_call,
     originals_dir,
+    pdf_page_count_bounded,
     pick_url,
+    sanitize_title,
     unique_filename,
 )
 
 logger = logging.getLogger("worker.pdf_alternating_merge")
 
 
-# below this LLM title confidence the pair entry is an error and needs an explicit title
-MIN_TITLE_CONFIDENCE = 0.5
 # activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
@@ -79,16 +77,13 @@ class PdfAlternatingMergeInput(pydantic.BaseModel):
 
     Attributes:
         pairs: The pairs to merge; each entry needs "front" and "back" (PDF
-            paths in Nextcloud) and may carry an explicit "title".
+            paths in Nextcloud) and may carry an explicit "title" for the
+            merged file (otherwise "<front stem>_merged.pdf").
         apply_changes: False = dry run (plan only, write nothing).
         keep_original: Opt-in backup (default false): false leaves the sources
             in place; true archives them under
             .originals/pdf-alternating-merge/<target name>/.
-        model: Mistral chat model for title suggestions.
         connector: File connector name (empty = default).
-        naming_rules: Naming rules passed by a caller (e.g. the orchestrator,
-            which already loaded the nearest AGENTS.md); when empty the workflow
-            loads the nearest AGENTS.md itself (standalone use).
     """
 
     pairs: list[dict[str, Any]]
@@ -98,12 +93,7 @@ class PdfAlternatingMergeInput(pydantic.BaseModel):
     next to the sources, which stay in place (never deleted, no .originals
     copy); with true the sources are archived under
     .originals/pdf-alternating-merge/<target name>/."""
-    model: str = "mistral-small-latest"
     connector: str = ""
-    naming_rules: str = ""
-    """Naming rules passed by a caller (e.g. the pdf-scanner-processor
-    orchestrator, which already loaded the nearest AGENTS.md). When empty, the
-    workflow loads the nearest AGENTS.md itself as before (standalone use)."""
 
 
 def entry_error(entry: Any) -> str | None:
@@ -158,15 +148,16 @@ async def list_folder_names(folder_path: str, connector: str = "") -> list[str]:
 
 
 @workflows.activity(
-    name="merge-read-pair-texts",
+    name="merge-check-pair-pages",
     start_to_close_timeout=timedelta(minutes=15),
     heartbeat_timeout=HEARTBEAT_TIMEOUT,
     retry_policy_max_attempts=2,
 )
-async def read_pair_texts(
-    front_path: str, back_path: str, connector: str = ""
-) -> dict[str, Any]:
-    """Loads both halves of a pair and returns combined text and page count.
+async def check_pair_pages(front_path: str, back_path: str, connector: str = "") -> int:
+    """Loads both halves of a pair and checks that their page counts match.
+
+    Page-count parse only (pdf_page_count_bounded) - no text extraction:
+    merging needs no text layer, and no text ever reaches an LLM here.
 
     Args:
         front_path: Front PDF in Nextcloud.
@@ -174,8 +165,7 @@ async def read_pair_texts(
         connector: File connector name (empty = default).
 
     Returns:
-        Dict with combined_text (back lines reversed, see merge_texts),
-        has_text and pages.
+        The page count per side (front and back are equal).
 
     Raises:
         ValueError: When the page counts of front and back differ.
@@ -183,7 +173,6 @@ async def read_pair_texts(
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="pair-")
     try:
-        texts = []
         pages = []
         for path in (front_path, back_path):
             checkout = await nc_call(
@@ -198,9 +187,7 @@ async def read_pair_texts(
                 local,
                 detail={"phase": "download", "file": os.path.basename(path)},
             )
-            page_texts, page_count = await extract_texts_bounded(local)
-            texts.append("\n".join(page_texts))
-            pages.append(page_count)
+            pages.append(await pdf_page_count_bounded(local))
         if pages[0] != pages[1]:
             raise ValueError(
                 "page count mismatch: front "
@@ -208,12 +195,7 @@ async def read_pair_texts(
                 + ", back "
                 + str(pages[1])
             )
-        combined = merge_texts(texts[0], texts[1])
-        return {
-            "combined_text": combined,
-            "has_text": bool(combined.strip()),
-            "pages": pages[0],
-        }
+        return pages[0]
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
@@ -335,11 +317,11 @@ class PdfAlternatingMergeWorkflow:
         """Merges all pairs of the start input.
 
         Args:
-            input: The start input (pairs, switches, model, connector).
+            input: The start input (pairs, switches, connector).
 
         Returns:
-            The run report dict with applied, actions (per pair: target, pages,
-            title source) and error when the run aborted early.
+            The run report dict with applied and actions (per pair: target,
+            pages) and error when the run aborted early.
         """
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
@@ -365,36 +347,23 @@ class PdfAlternatingMergeWorkflow:
                 # (Nextcloud paths always use "/")
                 folder = front_str.rsplit("/", 1)[0] if "/" in front_str else ""
                 existing = set(await list_folder_names(folder, connector))
-                infos = await read_pair_texts(front_str, back_str, connector)
+                # page-count check only; a merger needs no text layer (no AI
+                # naming anymore, issue #100)
+                await check_pair_pages(front_str, back_str, connector)
 
                 title = entry.get("title")
-                naming: dict[str, Any]
                 if isinstance(title, str) and title.strip():
-                    naming = {"date": None, "title": title.strip(), "confidence": 1.0}
-                elif infos["has_text"]:
-                    if input.naming_rules.strip():
-                        rules = input.naming_rules
-                    else:
-                        rules = (await load_naming_rules(folder, connector))["rules"]
-                    naming = await name_document(
-                        infos["combined_text"], input.model, rules
-                    )
-                    if (
-                        naming["confidence"] < MIN_TITLE_CONFIDENCE
-                        or not naming["title"]
-                    ):
-                        raise ValueError(
-                            "naming insecure; please provide 'title' in the pairs entry"
-                        )
+                    # sanitize_title never returns an empty string (fallback "Document")
+                    base_name = f"{sanitize_title(title.strip())}.pdf"
                 else:
-                    raise ValueError(
-                        "no text layer; please run pdf-ocr first "
-                        "or provide 'title' in the pairs entry"
+                    front_name = front_str.rsplit("/", 1)[-1]
+                    stem = (
+                        front_name[: -len(".pdf")]
+                        if front_name.lower().endswith(".pdf")
+                        else front_name
                     )
-
-                target_name = unique_filename(
-                    build_filename(naming["date"], naming["title"]), existing
-                )
+                    base_name = f"{stem}_merged.pdf"
+                target_name = unique_filename(base_name, existing)
                 target_path = folder + "/" + target_name
 
                 if not input.apply_changes:
