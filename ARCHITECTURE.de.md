@@ -10,18 +10,18 @@ OPERATIONS.md. Hier sind Konventionen und Arbeitsteilung festgehalten.
 
 ## Arbeitsteilung
 
-Zwei Ebenen: sechs spezialisierte Step-Workflows in `workflows/steps/` und ein
-Orchestrator in `workflows/`, der fünf davon als Child-Workflows aufruft.
+Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/<Area>/`; Workflow-Namen tragen das Area-Praefix, z. B. `pdf-*`, `odf-*`). Heute: **PDF** und **Open Document**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; der Bereich Open Document aktuell einen Step und noch keinen Orchestrator.
 
-| Workflow | Aufgabe | Trigger |
-|---|---|---|
-| pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split ueber den Scanner-Eingang | manuell |
-| pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
-| pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
-| pdf-merge | geordnete Liste von PDFs zu einer neuen PDF konkatenieren (Eingaben read-only) | manuell |
-| pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage); `keep_original: true` parkt das Original unter .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
-| pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.6) |
-| pdf-compress | gescannte PDFs komprimieren (Ghostscript, 300-dpi-Downsampling-Grenze, optional PDF/A); `keep_original: true` parkt das Original unter .originals/pdf-compress/ | manuell oder Child des pdf-scanner-processor (Schritt 2.5) |
+| Area | Workflow | Aufgabe | Trigger |
+|---|---|---|---|
+| PDF | pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split ueber den Scanner-Eingang | manuell |
+| PDF | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
+| PDF | pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
+| PDF | pdf-merge | geordnete Liste von PDFs zu einer neuen PDF konkatenieren (Eingaben read-only) | manuell |
+| PDF | pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage); `keep_original: true` parkt das Original unter .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
+| PDF | pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.6) |
+| PDF | PDF | pdf-compress | gescannte PDFs komprimieren (Ghostscript, 300-dpi-Downsampling-Grenze, optional PDF/A); `keep_original: true` parkt das Original unter .originals/pdf-compress/ | manuell oder Child des pdf-scanner-processor (Schritt 2.5) |
+| Open Document | odf-text-to-pdf | ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF konvertieren; Quellen read-only, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher | manuell |
 
 ## Trigger-Philosophie
 
@@ -149,7 +149,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 ## Backup-Strategie
 
 1. **Backup-Verantwortung liegt einmal beim Orchestrator.** pdf-scanner-processor parkt jeden Roh-Scan vor allem anderen unter `.originals/pdf-scanner-processor/` (unveraendert). Das ist das einzige automatische Backup im Scanner-Eingangs-Flow; es bewahrt den unbearbeiteten Ausgangszustand jeder Eingabe.
-2. **Step-Workflows sichern nur auf explizites Opt-in.** Alle Step-Workflows haben standardmaessig `keep_original: false`: Sie ersetzen oder mischen an Ort und Stelle, und Zwischenstaende sind ueber die Nextcloud-Dateiversionierung abgedeckt. `keep_original: true` parkt das Original wie bisher unter `.originals/<Workflow>/`.
+2. **Steps sichern nur auf explizites Opt-in.** Alle Steps haben standardmaessig `keep_original: false`: Sie ersetzen oder mischen an Ort und Stelle, und Zwischenstaende sind ueber die Nextcloud-Dateiversionierung abgedeckt. `keep_original: true` parkt das Original wie bisher unter `.originals/<Workflow>/`.
 3. **Explizit gestartete Steps sind Experten-Aufrufe.** Ausserhalb des Orchestrators laufen Steps nur bei bewusstem Start (Studio, Chat, MCP); der Aufrufer entscheidet also selbst, ob er ein Backup moechte; der Default ist nein.
 4. **`.originals` wird nie durchsucht, erneut verarbeitet oder komprimiert.**
 5. **pdf-vision und pdf-merge haben konstruktionsbedingt kein Backup:** pdf-vision ersetzt die PDF nie (nur Sidecar-Txt + Metadaten-Flag), und pdf-merge behandelt seine Eingaben read-only (es legt eine neue Datei an) — es gibt also nichts zu sichern.
