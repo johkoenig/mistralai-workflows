@@ -85,7 +85,7 @@ Owner instructions apply **repo-wide and generally** — when a rule is stated, 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
 - Branch names: `<area>/<topic>` (`ci/`, `docs/`, `feat/`, `fix/`, `quality/`).
 - PR titles: `<area>: <summary>` (`ci:`, `docs:`, `feat:`, `fix:`, `quality:`).
-- Worker source is organized in feature areas under `apps/worker/src/worker/` (`pdf/` today, `mail/` with mail-send): each area holds its ops modules plus a `workflows/` package (orchestrator + `steps/`), registered via one `WORKFLOW_PACKAGES` entry per area in `worker/entrypoints/worker.py`. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`pdf-ocr`, `pdf-split`, `mail-send`, ...).
+- Worker source is organized in feature areas under `apps/worker/src/worker/` (`pdf/` and `odf/` today, `mail/` with mail-send): each area holds its ops modules plus a `workflows/` package (orchestrator + `steps/`), registered via one `WORKFLOW_PACKAGES` entry per area in `worker/entrypoints/worker.py`. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`pdf-ocr`, `pdf-split`, `odf-text-to-pdf`, `mail-send`, ...).
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with "require code owner review" in the main ruleset (owner setting, issue #70).
 - The CI quality report lands as one comment per PR (replaced on every push). If a report-only step shows findings, the next commit addresses them; do not wave them through.
 

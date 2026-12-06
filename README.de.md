@@ -11,9 +11,9 @@
 [![Letzter Commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top-Sprache](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace. Ein **Orchestrator** fährt den kompletten Scanner-Eingangs-Prozess von vorne bis hinten und ruft die spezialisierten **Step-Workflows** als Child-Workflows auf — jeder Step ist auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
+Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche): **PDF** (Scan-Automatisierung) und **Open Document** (ODF-Konvertierung). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
 
-## 🛰 Die Workflows
+## 📄 PDF-Workflows (`pdf-*`)
 
 **Orchestrator** — fährt den kompletten Scanner-Eingangsprozess von vorne bis hinten; der einzige Workflow, der einen Ordnerpfad braucht (`folder_path` / `SCAN_INBOX_FOLDER`):
 
@@ -21,9 +21,9 @@ Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral
 |---|---|
 | 🚜 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split |
 
-**Step-Workflows** — jeder läuft auch eigenständig auf einer einzelnen PDF (oder einem beliebigen Ordner) in deinem Speicher:
+**Steps** — jeder läuft auch eigenständig auf einer einzelnen PDF (oder einem beliebigen Ordner) in deinem Speicher:
 
-| Step-Workflow | Was er tut |
+| Step | Was er tut |
 |---|---|
 | 🔍 `pdf-ocr` | Legt eine durchsuchbare Textebene in PDFs an |
 | 🗜️ `pdf-compress` | Komprimiert Scans (300-dpi-Grenze, optional PDF/A) |
@@ -31,6 +31,14 @@ Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral
 | 🔄 `pdf-alternating-merge` | Mischt Duplex-Vorder-/Rückseiten zu einer PDF |
 | ✂️ `pdf-split` | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen) |
 | ➕ `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF |
+
+## 📝 Open-Document-Workflows (`odf-*`)
+
+Aktuell ein **Step** — noch kein Orchestrator:
+
+| Step | Was er tut |
+|---|---|
+| 🔄 `odf-text-to-pdf` | Konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF |
 
 Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kompletten **Dry-Run** (`apply_changes: false`).
 
@@ -45,7 +53,7 @@ Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder M
 | Datei | Inhalt |
 |---|---|
 | [WORKFLOWS.de.md](WORKFLOWS.de.md) | Referenz aller Workflows: Inputs, Ergebnisse, Pipeline-Diagramm, Backup-Strategie |
-| [ARCHITECTURE.de.md](ARCHITECTURE.de.md) | Wie das zweistufige System aufgebaut ist und warum |
+| [ARCHITECTURE.de.md](ARCHITECTURE.de.md) | Wie die Areas, Orchestratoren und Steps aufgebaut sind und warum |
 | [OPERATIONS.de.md](OPERATIONS.de.md) | Deployment, Secrets, laufender Betrieb, Limits |
 | [SECURITY.md](SECURITY.md) | Sicherheitsmodell und Meldung von Schwachstellen |
 | [CHANGELOG.de.md](CHANGELOG.de.md) | Änderungshistorie |
