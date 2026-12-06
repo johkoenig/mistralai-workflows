@@ -1,120 +1,239 @@
 # Release-Prozess (Release-Flow v2)
 
-Finales Konzept zu Issue #95, am 2026-12-07 im Chat abgestimmt. Normativ ist diese Datei;
-die Pipelines sind `.github/workflows/release-invoke.yml` (manueller Start) und
-`.github/workflows/release-finalize.yml` (Push-Events auf `release/*`).
+Dieses Dokument beschreibt, wie Releases dieses Repos gemacht werden. Lies es, wenn du zum
+ersten Mal ein Release auslöst oder verstehen willst, was die Workflows `release-invoke`
+/ `release-finalize` tun. Es ist die normative Beschreibung zu Issue #95; die Implementierung
+liegt in `.github/workflows/release-invoke.yml`, `.github/workflows/release-finalize.yml`
+und `.github/scripts/`.
 
-## Invarianten
+## Die Idee
+
+Ein Release ist **kein** Commit auf `main`. Stattdessen:
 
 1. **main trägt immer nur eine Entwicklungsversion** (`X.Y.(Z+1).dev0` in allen fünf
    `pyproject.toml` + frischer leerer `## Unreleased` in beiden Changelogs). Eine finale
    oder RC-Version landet nie auf main.
-2. **Ein fertiges Release hängt ausschließlich an seinem Release-Branch `release/vX.Y.Z`**:
-   Die pyprojects tragen die finale Version `X.Y.Z`, der Branch ist per Ruleset dauerhaft
-   gelockt, der annotierte Tag `vX.Y.Z` zeigt auf seinen finalen Commit, und das GitHub
-   Release (mit `sbom.spdx.json`) ist daran verlinkt. Release-Branches bleiben für immer
-   bestehen - sie sind der einzige Ort mit einer finalen Version.
-3. **Jedes ausgelöste Release erzeugt zwei parallele PRs**: #A `release-flow/finalize-vX.Y.Z`
-   → `release/vX.Y.Z` und #B `release-flow/bump-to-vX.Y.Z` → main (nächste Dev-Version).
-   #B wird üblicherweise schnell genehmigt.
-4. **RC-Phase**: ab der Initiierung ist das Release für neue direkte Commits gesperrt (das
-   `release/*`-Ruleset verbietet direkte Pushes ohnehin). Fixes laufen als PR gegen
-   `release/vX.Y.Z`; die Rebase-Kette unten trägt sie in beide Flow-PRs, sodass main sie
-   über PR #B bekommt - solange #B noch nicht gemerged ist, ist kein separater Cherry-pick
-   nötig. Ist #B bereits gemerged, muss der Fix manuell auf main gecherry-pickt werden.
-5. **Kein Rollback**: ein initiiertes Release kann nie zurückgenommen werden. Wird es nie
-   finalisiert, wird der Release-Branch verworfen; falls der Bump-PR bereits gemerged
-   wurde, endet diese Version als Geisterversion und wird nie released.
+2. **Ein fertiges Release hängt an seinem eigenen Branch `release/vX.Y.Z`** (bleibt für
+   immer bestehen): Dort tragen die pyprojects die finale Version `X.Y.Z`, der Branch ist
+   per Ruleset gelockt, der annotierte Tag `vX.Y.Z` zeigt auf seinen finalen Commit, und das
+   GitHub-Release (mit `sbom.spdx.json`-SBOM-Asset) ist am Tag verlinkt.
+3. **Das Starten eines Releases öffnet zwei parallele PRs**: PR #A finalisiert den
+   Release-Branch, PR #B bumpt main auf die nächste Dev-Version. Du genehmigst beide, alles
+   andere läuft automatisch.
+4. **In der RC-Phase** (pyproject-Version `X.Y.ZrcN`) nimmt der Release-Branch keine direkten
+   Commits an. Fixes gehen als PR gegen `release/vX.Y.Z` und werden automatisch in beide PRs
+   gerebased (siehe unten) - main bekommt sie so über PR #B, ohne separaten Cherry-pick.
+5. **Es gibt kein Rollback.** Ein initiiertes Release kann nie zurückgenommen werden. Wird
+   es nie finalisiert, wird der Release-Branch einfach verworfen; falls der Bump-PR bereits
+   gemerged wurde, wird diese Version zur „Geisterversion" und nie released. Rollback ist
+   immer ein neues Patch-Release; Tags werden nie umgeschrieben oder gelöscht.
 
-## Der Ablauf
+## Der Ablauf auf einen Blick
+
+Farben/Formen im Diagramm: **blaues Stadium = Pipeline-Schritt**, **grün = Branch**,
+**gelbes Stadium = Pull Request**, **rot = automatische Folgeaktion**, **lila = Ergebnis**.
 
 ```mermaid
 flowchart TD
-    D["dispatch release-invoke (bump=auto)"] --> G["Guards: Unreleased nicht leer, main-CI gruen (wartet while running), Tag vX.Y.Z fehlt, RELEASE_TOKEN vorhanden, kein offener Release-PR/Branch"]
-    G --> V["Version vX.Y.Z aus gemergten PR-Titeln seit letztem Tag"]
-    V --> R["Branch release/vX.Y.Z - Commit 1: Changelog auf [X.Y.Z], 5 pyprojects auf X.Y.Zrc1"]
-    R --> F["Branch release-flow/finalize-vX.Y.Z - Commit 2: pyprojects rc1 auf X.Y.Z"]
-    F --> PRA["PR #A: finalize nach release/vX.Y.Z (approven; Auto-Merge queued)"]
-    F --> B["Branch release-flow/bump-to-vX.Y.Z - Commit 3: pyprojects auf X.Y.(Z+1).dev0, frischer Unreleased"]
-    B --> PRB["PR #B: bump nach main (approven; Auto-Merge; Head-Branch auto-geloescht)"]
-    R -->|"Push in RC-Phase: RC-Fix per PR gemerged"| REB["release-finalize / rebase-chain: finalize auf Release-Tip gerebased, bump auf neuen Finalize-Tip (nur solange PR #B offen; sonst Cherry-pick nach main manuell)"]
-    PRA -->|"Merge pusht den Commit mit finaler Version"| FIN["release-finalize / finalize: annotierter Tag vX.Y.Z + GitHub Release mit sbom.spdx.json in einem Aufruf + Milestone + Health"]
-    PRB -->|"Merge"| MAIN["main: X.Y.(Z+1).dev0 + leerer Unreleased"]
+    classDef pipeline fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a8a
+    classDef branch fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef pr fill:#fef9c3,stroke:#ca8a04,color:#713f12
+    classDef action fill:#ffe4e6,stroke:#e11d48,color:#881337
+    classDef result fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+
+    D(["release-invoke: manueller Dispatch (bump=auto)"]):::pipeline --> G{"Guards ok? Unreleased nicht leer, main-CI gruen, Tag fehlt, RELEASE_TOKEN vorhanden, kein offener Release-PR/Branch"}:::pipeline
+    G -->|ja| V["Version vX.Y.Z aus gemergten PR-Titeln seit letztem Tag berechnen"]:::pipeline
+    G -->|nein| STOP(["Abbruch mit Begruendung - es passiert nichts"]:::pipeline
+    V --> R["Branch release/vX.Y.Z - Commit 1: Changelog auf [X.Y.Z], 5 pyprojects auf X.Y.Zrc1"]:::branch
+    R --> F["Branch release-flow/finalize-vX.Y.Z - Commit 2: pyprojects rc1 auf X.Y.Z"]:::branch
+    F --> PRA(["PR #A: finalize -> release/vX.Y.Z (du genehmigst; Auto-Merge queued)"]):::pr
+    F --> B["Branch release-flow/bump-to-vX.Y.Z - Commit 3: pyprojects auf X.Y.(Z+1).dev0, frischer Unreleased"]:::branch
+    B --> PRB(["PR #B: bump -> main (du genehmigst; Auto-Merge queued; Head-Branch auto-geloescht)"]):::pr
+    R -->|"Push in RC-Phase: RC-Fix per PR gemerged"| REB["release-finalize / rebase-chain: finalize auf Release-Tip gerebased, bump auf neuen Finalize-Tip (nur solange PR #B offen; sonst Cherry-pick nach main manuell)"]:::action
+    REB --> PRA
+    REB --> PRB
+    PRA -->|"Merge pusht den Commit mit finaler Version"| FIN["release-finalize / finalize: annotierter Tag vX.Y.Z + GitHub Release MIT sbom.spdx.json im selben Create-Aufruf + Milestone + Health"]:::action
+    PRB -->|"Merge"| MAIN(["main: X.Y.(Z+1).dev0 + leerer Unreleased"]):::result
 ```
 
-PR #A und #B durchlaufen das volle CI-Quality-Gate (`ci.yml` feuert auf `pull_request`).
-Auto-Merge wird von `pr-enable-autocomplete.yaml` automatisch eingereiht (Bases main und
-`release/*`); der Owner genehmigt jeden PR weiterhin selbst - Auto-Merge kann nie selbst
-approven („Allow GitHub Actions to create and approve pull requests" bleibt AUS).
+## Die beiden Pipelines
 
-## Manuelle Schritte pro Release
+### `release-invoke` — der manuelle Start
 
-1. Workflow **release-invoke** starten (bump default `auto`).
-2. **PR #A** und **PR #B** approven (Auto-Merge feuert, sobald die CI grün ist).
+Workflow `.github/workflows/release-invoke.yml`, nur per **workflow_dispatch** auslösbar
+(Run workflow). Ein kurzer Job (kein Polling, kein Warten): Guards, Version berechnen, drei
+Branches mit ihren Commits anlegen, zwei PRs öffnen - dann endet der Job. Details:
 
-Das ist alles. Tag/Release/SBOM/Milestone starten über das Commit-Event auf dem
-Release-Branch - kein Polling, keine Warte-Jobs.
+- **Guards** (`.github/scripts/release_guards.py`, fail-closed, jeweils mit klarer Begründung):
+  - `## Unreleased` in `CHANGELOG.md` hat mindestens einen Eintrag (sonst gibt es nichts zu releasen)
+  - der neueste `ci.yml`-Lauf auf `main` ist grün - läuft er noch, wartet der Guard begrenzt
+    (`MAX_CI_WAIT_S` = 600 s); direkt nach einem Merge dispatchen ist also ok
+  - Tag `v<berechnet>` existiert noch nicht
+  - Repo-Secret `RELEASE_TOKEN` ist gesetzt (nur Anwesenheit wird geprüft, nie ausgegeben)
+  - es gibt keinen offenen PR mit Label `release` und keinen Branch `release/v<berechnet>`
+    (idempotent: erneutes Dispatchen meldet nur, was zu genehmigen ist)
+- **Version**: aus dem letzten Tag plus den seitdem gemergten PR-Titeln berechnet
+  (`feat:` → minor, `breaking` → major, sonst patch); der Input `bump` überschreibt das.
+  Niemals aus einem pyproject gelesen (main trägt ja eine Dev-Version).
+- **Branches + Commits**, jeder mit Diff-Whitelist, damit ein Pipeline-Bug keinen Code in ein
+  Release schmuggeln kann:
+  - `release/vX.Y.Z` — Commit 1 `chore: prepare release vX.Y.Z (rc1)`:
+    `prepare_release.py X.Y.Z --rc 1` → Changelog `## Unreleased` wird in beiden Changelogs zu
+    `## [X.Y.Z] - <Datum>` (leere Kategorien gestrichen, Link-Definition ergänzt), alle
+    5 pyprojects → `X.Y.Zrc1`. Erlaubte Dateien: 5 pyprojects + 2 Changelogs.
+  - `release-flow/finalize-vX.Y.Z` — Commit 2 `chore: finalize release vX.Y.Z`:
+    `finalize_release.py X.Y.Z` → pyprojects rc1 → `X.Y.Z`. Erlaubt: nur die 5 pyprojects.
+    Öffnet **PR #A** (Base `release/vX.Y.Z`, Label `release`).
+  - `release-flow/bump-to-vX.Y.Z` (vom Finalize-Tip) — Commit 3
+    `chore: bump to vX.Y.(Z+1).dev0`: `bump_unreleased.py` → pyprojects auf nächste
+    Dev-Version, frischer leerer `## Unreleased` (alle sechs Kategorien) in beiden
+    Changelogs. Erlaubt: 5 pyprojects + 2 Changelogs. Öffnet **PR #B** (Base `main`, Label `release`).
+- Alle git-Pushes und beide PR-Erstellungen authentifizieren mit `RELEASE_TOKEN` per
+  `http.extraHeader` (`Authorization: Basic …`) - das Token steht nie in einer URL und wird
+  nie ausgegeben.
 
-## Rulesets und Repo-Settings (Owner, einmalig)
+### `release-finalize` — die automatische Folgekette
 
-- `refs/tags/v*.*.*`: gelockt, nur Admin-Bypass (existiert bereits). RELEASE_TOKEN muss ein
-  Fine-Grained-PAT **des Repo-Owners** sein mit `Contents: write`, `Pull requests: write`,
-  `Issues: write`, `Metadata: read` **und `Workflows: read and write`** (GH013: Tag-Pushes
-  referenzieren Workflow-Dateien).
-- `release/*`: derselbe Schutz wie main - keine direkten Pushes, kein Löschen, kein
-  Force-Push, PR-Pflicht mit 1 Genehmigung + Code-Owner-Review + required checks (CI +
-  CodeQL). Bypass: RepositoryRole Admin (damit die Pipeline mit RELEASE_TOKEN den Branch
-  anlegen und pushen kann; Menschen arbeiten per PR). Dauerhaft gelockt.
-- `release-flow/*`: technische Branches - keine menschlichen Pushes/PRs; Direkt-Push
-  gesperrt, Admin-Bypass für das Pipeline-Token.
-- Repo-Setting **„Automatically delete head branches"** AN: löscht `release-flow/*` nach
-  dem Merge ihrer PRs. `release/*` sind Base-Branches und werden nie auto-gelöscht.
-- Secret `RELEASE_TOKEN` (siehe oben). Wird nie ausgegeben; Übergabe per
-  `http.extraHeader`, nie in einer Push-URL eingebettet.
+Workflow `.github/workflows/release-finalize.yml`, ausgelöst durch **jeden Push auf
+`release/*`**. Kein Polling; das Push-Event ist der Trigger.
+
+- Job `detect` liest die Projektversion aus dem Root-`pyproject.toml` des gepushten Commits
+  und klassifiziert die Phase: `X.Y.ZrcN` → **rc**, plain `X.Y.Z` → **final**.
+- Job `rebase-chain` (RC-Phase): Ein RC-Fix wurde per PR auf `release/vX.Y.Z` gemerged.
+  `release_rebase.py` rebased `release-flow/finalize-vX.Y.Z` auf den neuen Release-Tip und
+  pusht mit `--force-with-lease` (PR #A aktualisiert sich von allein), danach
+  `release-flow/bump-to-vX.Y.Z` auf den neuen Finalize-Tip - **aber nur, solange PR #B noch
+  offen ist**; ist #B bereits gemerged, loggt das Skript, dass der Fix manuell auf main
+  gecherry-pickt werden muss. Rebase-Konflikte brechen sauber mit Fehler ab (RC-Fixes
+  dürfen die Versionszeilen der pyprojects nicht anfassen).
+- Job `finalize` (Final-Phase - kommt durch den Merge von PR #A): idempotent.
+  1. Annotierten Tag `vX.Y.Z` pushen (`git tag -a`, git-Identität gesetzt, `RELEASE_TOKEN`
+     per `http.extraHeader`; wird übersprungen, falls der Tag schon existiert). Das
+     Tag-Ruleset erlaubt das nur über den Admin-Bypass - deshalb muss das Token dem
+     Repo-Owner gehören.
+  2. SPDX-SBOM mit gepinntem, sha256-verifiziertem `syft`-Binary erzeugen.
+  3. Release-Notes aus dem Changelog-Abschnitt `## [X.Y.Z]` extrahieren.
+  4. GitHub-Release **mit dem `sbom.spdx.json`-Asset im selben `gh release create`-Aufruf**
+     anlegen - immutable Releases verweigern spätere Asset-Uploads, deshalb muss das Asset
+     beim Anlegen mitgegeben werden.
+  5. Milestone `X.Y.Z` schließen.
+  6. Health-Check: Tag vorhanden, Release hat SBOM-Asset, Milestone geschlossen; schlägt bei
+     jeder Lücke laut fehl (`::error::` + Exit non-zero), ein Re-Run ist sichtbar und sicher.
+
+Beide PRs (#A und #B) durchlaufen das volle CI-Quality-Gate (`ci.yml` feuert auf jedem
+`pull_request`), und `pr-enable-autocomplete.yaml` reiht Auto-Merge automatisch ein für die
+Bases `main` und `release/*`. Auto-Merge ist nur eine Warteschlange: Sie kann nicht selbst
+approven - **du genehmigst jeden PR weiterhin selbst**; diese Genehmigung plus grüne CI ist
+das eigentliche Gate.
+
+## Branches und PRs
+
+| Name | Zweck | Lebenszyklus |
+|---|---|---|
+| `main` | Entwicklung; immer eine `.dev0`-Version | durch das main-Ruleset geschützt (PR-Pflicht) |
+| `release/vX.Y.Z` | das Release: rc1 nach Commit 1, final `X.Y.Z` nach Merge von PR #A; Tag + GitHub-Release hängen daran | bleibt für immer, per `release/*`-Ruleset gelockt |
+| `release-flow/finalize-vX.Y.Z` | technischer Branch für Commit 2 / PR #A | nach Merge von PR #A automatisch gelöscht (Repo-Setting) |
+| `release-flow/bump-to-vX.Y.Z` | technischer Branch für Commit 3 / PR #B | nach Merge von PR #B automatisch gelöscht (Repo-Setting) |
+
+## Ein Release Schritt für Schritt (der manuelle Teil)
+
+1. main ist grün und `## Unreleased` hat Einträge.
+2. Workflow **release-invoke** starten (Actions → release-invoke → Run workflow; `bump`
+   default `auto`).
+3. Der Lauf legt die drei Branches an und öffnet **PR #A** und **PR #B**. Review sie (die
+   Diffs sind auf Versions-/Changelog-Dateien whitelisted).
+4. **PR #A** und **PR #B** approven. Auto-Merge (automatisch queued) mergt sie, sobald die
+   CI grün ist.
+5. Der Merge von PR #A triggert `release-finalize`: Tag, GitHub-Release + SBOM, Milestone,
+   Health. Der Merge von PR #B setzt die nächste `.dev0`-Version auf main.
+
+Das ist alles. Schlägt ein Workflow-Run fehl, im Actions-UI erneut laufen lassen - jede
+Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erkannt und
+übersprungen).
+
+## RC-Fixes, Hotfixes, Geisterversionen
+
+- **RC-Fix** (Release gestartet, noch nicht finalisiert): PR gegen `release/vX.Y.Z` öffnen.
+  Sein Merge triggert die Rebase-Kette, die den Fix in PR #A und (while offen) PR #B trägt -
+  main bekommt ihn über PR #B, kein manueller Cherry-pick. Ist PR #B bereits gemerged,
+  cherry-picke den Fix selbst auf main.
+- **Hotfix nach einem Release**: Branch `hotfix/X.Y.(Z+1)` vom Tag `vX.Y.Z`, Fix, PR nach
+  main; oder neues Release via release-invoke mit `bump=patch`.
+- **Geisterversion**: ein initiiertes, aber nie finalisiertes Release - Release-Branch
+  verwerfen; die Version bleibt unreleased, weil main sie bereits übersprungen hat.
+
+## Einmalige Einrichtung (diese Liste einmal durcharbeiten)
+
+### 1. Repo-Einstellungen (Settings → General → Pull requests)
+
+- [ ] **Allow auto-merge** — AN (darauf queued der Workflow `pr-enable-autocomplete.yaml`).
+- [ ] **Automatically delete head branches** — AN (löscht `release-flow/*` nach dem Merge
+      ihrer PRs; `release/*` sind Base-Branches und werden nie auto-gelöscht).
+- [ ] Erlaubte Merge-Methoden — mindestens **Merge-Commit** erlauben (der Autocomplete-
+      Workflow nutzt `--merge`).
+- [ ] Settings → Actions → General → „Allow GitHub Actions to create and approve pull
+      requests" — **AUS** (Least Privilege; PRs und Tags werden mit `RELEASE_TOKEN` erstellt).
+
+### 2. Secret `RELEASE_TOKEN` (Settings → Secrets and variables → Actions)
+
+- [ ] **Fine-Grained-PAT** für dein User-Konto erstellen, auf dieses Repo beschränkt, mit
+      Berechtigungen: `Metadata: read`, `Contents: read and write`,
+      `Pull requests: read and write`, `Issues: read and write`,
+      **`Workflows: read and write`** (Pflicht: Tag-Pushes, die auf Commits mit
+      `.github/workflows/`-Dateien zeigen, werden sonst mit GH013 abgelehnt).
+- [ ] Als **Repository-Secret** namens `RELEASE_TOKEN` hinterlegen.
+- [ ] Das Token gehört dem Repo-Owner und greift damit in den Admin-Bypass der Rulesets unten.
+
+### 3. Rulesets (Settings → Branches / Tags → „New ruleset")
+
+- [ ] **Main branch** (gilt für `main`; existiert bereits — diese Einstellungen prüfen):
+  - [ ] **Deletion** und **Non-fast-forward**-Pushes blockieren (direkte Pushes auf main
+        werden abgelehnt: „Changes must be made through a pull request")
+  - [ ] **Pull Requests verlangen**: mindestens 1 Genehmigung, **Require code owner review**
+        AN (`CODEOWNERS` = Repo-Owner), required status checks = `tests, lint, type-check,
+        coverage` (ci.yml) und `Analyze (python)` (codeql.yml)
+- [ ] **Release tags** (gilt für `refs/tags/v*.*.*`; existiert bereits — prüfen):
+  - [ ] Creation, Update, Deletion, Non-fast-forward blockieren
+  - [ ] Bypass-Liste: nur **RepositoryRole: Admin** (damit `RELEASE_TOKEN` Tags anlegen kann,
+        `GITHUB_TOKEN` nicht)
+- [ ] **Release branches** (neu anlegen; gilt für `refs/heads/release/*`):
+  - [ ] direkte Pushes, Deletion, Non-fast-forward blockieren (RC-Fixes und die Pipeline-
+        Commits: Pipeline über Admin-Bypass, Menschen über PRs)
+  - [ ] Pull Requests verlangen: 1 Genehmigung + Code-Owner-Review + dieselben required
+        checks wie main (damit PR #A und RC-Fix-PRs das volle Quality-Gate durchlaufen)
+  - [ ] Bypass-Liste: **RepositoryRole: Admin** (damit die Pipeline den Branch anlegen und
+        Commits pushen kann)
+- [ ] **Release-flow branches** (neu anlegen; gilt für `refs/heads/release-flow/*`):
+  - [ ] direkte Pushes, Deletion, Non-fast-forward für Menschen blockieren
+  - [ ] Bypass-Liste: **RepositoryRole: Admin** (die Pipeline pusht/force-pusht diese Branches)
+
+### 4. Label
+
+- [ ] `release` — optional; die Pipeline legt es beim ersten Lauf an, falls es fehlt.
+
+### 5. CI-Verkabelung
+
+- [ ] `ci.yml` muss auf `pull_request` (alle Bases) und auf Pushes nach `main` feuern — tut es.
+- [ ] Die in den Rulesets genannten required checks müssen als Check-Namen existieren
+      (`tests, lint, type-check, coverage` aus ci.yml; `Analyze (python)` aus codeql.yml).
 
 ## Skripte (`.github/scripts/`)
 
-- `release_guards.py` - Preflight-Guards (wo möglich reine Funktionen): Unreleased nicht
-  leer, main-CI grün (wartet bis `MAX_CI_WAIT_S`), Tag fehlt, Token vorhanden, offener
-  Release-PR wird wiederverwendet. Der alte 30-Tage-Cadence-Guard ist entfallen.
-- `prepare_release.py X.Y.Z --rc N` - Commit 1: Changelog-Rollover auf die finale
-  Überschrift + pyprojects auf `X.Y.ZrcN` (ohne `--rc`: finale Version).
-- `finalize_release.py X.Y.Z` - Commit 2: pyprojects rc → final (idempotent).
-- `bump_unreleased.py` - Commit 3: nächste Dev-Version + frischer Unreleased (idempotent).
-- `release_finalize.py` - `detect` (rc vs final aus dem Root-pyproject), `notes`
-  (Changelog-Abschnitt → Release-Notes-Datei), `milestone` (schließen), `health` (Tag +
-  Release + SBOM-Asset + Milestone; schlägt bei Lücken laut fehl).
-- `release_rebase.py` - die Rebase-Kette für RC-Fixes (force-with-lease, überspringt den
-  Bump-Branch, sobald dessen PR gemerged ist).
+| Skript | Genutzt von | Zweck |
+|---|---|---|
+| `release_guards.py` | release-invoke | Preflight-Guards (wo möglich reine Funktionen) |
+| `prepare_release.py X.Y.Z --rc N` | release-invoke, Commit 1 | Changelog-Rollover auf finale Überschrift + pyprojects auf `X.Y.ZrcN` |
+| `finalize_release.py X.Y.Z` | release-invoke, Commit 2 | pyprojects rc → final (idempotent) |
+| `bump_unreleased.py` | release-invoke, Commit 3 | nächste Dev-Version + frischer Unreleased (idempotent) |
+| `release_finalize.py` | release-finalize | `detect` (rc/final), `notes` (Changelog-Abschnitt), `milestone`, `health` |
+| `release_rebase.py` | release-finalize (rebase-chain) | rebase der Flow-Branches auf RC-Fixes |
 
-## Fehler der alten Pipeline, die dieses Design vermeidet
+## Versionierungsregeln
 
-- **Polling-Job vom Runner-Timeout gekillt → Tag-Push verloren** → kein Polling; alles
-  event-getrieben (`workflow_dispatch`, Push-Events), kurze Jobs.
-- **SBOM-Upload 422 bei immutable Releases** → das SBOM-Asset wird im einen
-  `gh release create`-Aufruf mitgegeben; spätere Uploads werden nie versucht.
-- **Bump als Direkt-Push auf main (GH013 / „changes must be made through a PR")** → der Bump
-  ist PR #B, nie ein Direkt-Push.
-- **Tag-Push mit GITHUB_TOKEN vom Tag-Ruleset abgelehnt** → RELEASE_TOKEN (Owner-PAT,
-  Admin-Bypass) mit `Workflows: read and write`; Token per `http.extraHeader`, nie in der
-  URL (Sichtbarkeit in Prozessliste / git-Fehlerausgabe).
-- **`git tag -a` ohne Committer-Identität** → der Job setzt `user.name`/`user.email`.
-- **PR-Erstellung mit GITHUB_TOKEN abgelehnt („Actions may create/approve PRs" aus)** → PRs
-  werden mit RELEASE_TOKEN erstellt.
-- **Nicht-idempotente Re-Runs** → Guards erkennen existierenden Release-Branch, offenen
-  Release-PR oder existierenden Tag und springen mit Hinweis; `finalize` überspringt
-  vorhandene Tag/Release.
-- **Pipeline-Bug schmuggelt Code in ein Release** → Diff-Whitelist pro Commit (Commit 1/3:
-  5 pyprojects + 2 Changelogs; Commit 2: 5 pyprojects).
-- **Release von rotem main** → main-CI-Guard wartet auf laufende CI (begrenzt) und verlangt grün.
-- **RC-Fixes gehen verloren** → Rebase-Kette bei jedem RC-Push auf `release/*`.
-
-## Hotfixes und RC-Fixes
-
-- RC-Fix (Release initiiert, noch nicht finalisiert): PR gegen `release/vX.Y.Z`; der Push
-  triggert automatisch die Rebase-Kette.
-- Hotfix nach einem Release: Branch vom Tag `vX.Y.Z`, Fix, PR auf main (normaler Flow) -
-  oder neues Release via release-invoke mit `bump=patch`. Rollback ist immer ein neues
-  Patch-Release; Tags werden nie umgeschrieben oder gelöscht (Tag-Ruleset).
-- Geisterversion (initiiert, nie finalisiert): Release-Branch verwerfen; die Version bleibt
-  unreleased, weil der Bump-PR main bereits weitergetragen hat.
+- Eine Projekt-Version überall: Root-`pyproject.toml` + die vier Member-pyprojects werden
+  nur zusammen geändert.
+- Zwischen Releases trägt main `X.Y.(Z+1).dev0` (PEP 440).
+- Der Release-Branch geht `X.Y.Zrc1` (Commit 1) → `X.Y.Z` (Commit 2, via PR #A); main bleibt
+  durch PR #B auf `.dev0`.
+- Die nächste Release-Version wird immer aus letztem Tag + gemergten PR-Titeln berechnet,
+  nie aus einem pyproject gelesen.
