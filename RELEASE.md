@@ -166,15 +166,17 @@ idempotent (existing branch / open PR / tag / release are detected and skipped).
 
 ## One-time setup (work through this list once)
 
-### 1. Repository settings (Settings → General → Pull requests)
+### 1. Repository settings
 
-- [ ] **Allow auto-merge** — ON (the `pr-enable-autocomplete.yaml` workflow queues it).
-- [ ] **Automatically delete head branches** — ON (deletes `release-flow/*` after their
-      PRs merge; `release/*` branches are base branches and are never auto-deleted).
-- [ ] Allowed merge methods — allow at least **merge commits** (the autocomplete workflow
-      uses `--merge`).
-- [ ] Settings → Actions → General → "Allow GitHub Actions to create and approve pull
-      requests" — **OFF** (least privilege; PRs and tags are created with `RELEASE_TOKEN`).
+- [ ] **Settings → General → Pull requests**:
+  - [ ] **Allow merge commits** — ON (exact wording; the `pr-enable-autocomplete.yaml`
+        workflow merges with `--merge`)
+  - [ ] **Allow auto-merge** — ON (the `pr-enable-autocomplete.yaml` workflow queues it)
+  - [ ] **Automatically delete head branches** — ON (deletes `release-flow/*` after their
+        PRs merge; `release/*` branches are base branches and are never auto-deleted)
+- [ ] **Settings → Actions → General**:
+  - [ ] "Allow GitHub Actions to create and approve pull requests" — **OFF** (least
+        privilege; PRs and tags are created with `RELEASE_TOKEN`)
 
 ### 2. Secret `RELEASE_TOKEN` (Settings → Secrets and variables → Actions)
 
@@ -190,47 +192,57 @@ idempotent (existing branch / open PR / tag / release are detected and skipped).
 - [ ] The token belongs to the repo owner, so it matches the **admin bypass** of the
       tag/branch rulesets below.
 
-### 3. Rulesets (Settings → Branches / Tags — "New ruleset"; rule names and order as listed in the backend)
+### 3. Rule sets (Settings → Rules → Rule sets — "New ruleset"; rule names and order as listed in the backend)
 
-- [ ] **Main branch** (targets `main`):
+- [ ] **Main branch**:
+  - [ ] bypass list: **Repository admin**, "Always allow"
+  - [ ] target branches: `main`
   - [ ] **Restrict deletions** — ON
+  - [ ] **Require a pull request before merging** — ON:
+    - [ ] **Required approvals**: 1
+    - [ ] **Require review from Code Owners** — ON (`CODEOWNERS` = repo owner; direct
+          pushes to main are rejected: "Changes must be made through a pull request")
+  - [ ] **Require status checks to pass before merging** — ON:
+    - [ ] **Require branches to be up to date before merging** — ON
+    - [ ] required checks: `tests, lint, type-check, coverage` (ci.yml) and
+          `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — ON
-  - [ ] **Require a pull request before merging** — ON: required approvals = 1,
-        **Require review from Code Owners** ON (`CODEOWNERS` = repo owner; direct pushes
-        to main are rejected: "Changes must be made through a pull request")
-  - [ ] **Require status checks to pass before merging** — ON: `tests, lint, type-check,
-        coverage` (ci.yml) and `Analyze (python)` (codeql.yml)
-- [ ] **Release tags** (targets `refs/tags/v*.*.*`):
+- [ ] **Release tags**:
+  - [ ] bypass list: **Repository admin**, "Always allow" (so `RELEASE_TOKEN` can create
+        tags, `GITHUB_TOKEN` cannot)
+  - [ ] target tags: `v*` (without the `refs/tags/` prefix)
   - [ ] **Restrict creations** — ON
   - [ ] **Restrict updates** — ON
   - [ ] **Restrict deletions** — ON
   - [ ] **Block force pushes** — ON
-  - [ ] bypass list: **Admin** only, "Always allow" (so `RELEASE_TOKEN` can create tags,
-        `GITHUB_TOKEN` cannot)
-- [ ] **Release branches** (targets `refs/heads/release/*`):
+- [ ] **Release branches**:
+  - [ ] bypass list: **Repository admin**, "Always allow" (lets the pipeline create the
+        branch and push commit 1 and the RC fixes' merge commits)
+  - [ ] target branches: `release/*` (without the `refs/heads/` prefix)
   - [ ] **Restrict updates** — ON (pipeline via admin bypass, humans via PRs)
   - [ ] **Restrict deletions** — ON
+  - [ ] **Require a pull request before merging** — ON:
+    - [ ] **Required approvals**: 1
+    - [ ] **Require review from Code Owners** — ON
+    - [ ] **Allowed merge methods**: only **Allow merge commits** (the autocomplete
+          workflow merges with `--merge`)
+  - [ ] **Require status checks to pass before merging** — ON, both pipelines explicitly:
+    - [ ] `tests, lint, type-check, coverage` (ci.yml)
+    - [ ] `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — ON
-  - [ ] **Require a pull request before merging** — ON: 1 approval + code owner review
-  - [ ] **Require status checks to pass before merging** — same checks as main (so PR #A
-        and RC-fix PRs run the full quality gate)
-  - [ ] bypass list: **Admin**, "Always allow" (lets the pipeline create the branch and
-        push commit 1 and the RC fixes' merge commits)
-- [ ] **Release-flow branches** (targets `refs/heads/release-flow/*`):
+- [ ] **Release-flow branches**:
+  - [ ] bypass list: **Repository admin**, "Always allow" (the pipeline pushes/force-pushes these)
+  - [ ] target branches: `release-flow/*` (without the `refs/heads/` prefix)
   - [ ] **Restrict updates** — ON
   - [ ] **Restrict deletions** — ON
   - [ ] **Block force pushes** — ON
-  - [ ] bypass list: **Admin**, "Always allow" (the pipeline pushes/force-pushes these)
 
-### 4. Label
+### 4. CI wiring
 
-- [ ] `release` label — optional; the pipeline creates it on first use if missing.
-
-### 5. CI wiring
-
-- [ ] `ci.yml` must trigger on `pull_request` (all bases) and on pushes to `main` — it does.
-- [ ] The required status checks named in the rulesets above must exist as check names
-      (`tests, lint, type-check, coverage` from ci.yml; `Analyze (python)` from codeql.yml).
+- [ ] `ci.yml` triggers on `pull_request` (all bases) and on pushes to `main`
+- [ ] the required status checks named in the rule sets above exist as check names:
+  - [ ] `tests, lint, type-check, coverage` (ci.yml)
+  - [ ] `Analyze (python)` (codeql.yml)
 
 ## Scripts (`.github/scripts/`)
 

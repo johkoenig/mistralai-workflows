@@ -167,15 +167,17 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
 
 ## Einmalige Einrichtung (diese Liste einmal durcharbeiten)
 
-### 1. Repo-Einstellungen (Settings → General → Pull requests)
+### 1. Repo-Einstellungen
 
-- [ ] **Allow auto-merge** — AN (darauf queued der Workflow `pr-enable-autocomplete.yaml`).
-- [ ] **Automatically delete head branches** — AN (löscht `release-flow/*` nach dem Merge
-      ihrer PRs; `release/*` sind Base-Branches und werden nie auto-gelöscht).
-- [ ] Erlaubte Merge-Methoden — mindestens **Merge-Commit** erlauben (der Autocomplete-
-      Workflow nutzt `--merge`).
-- [ ] Settings → Actions → General → „Allow GitHub Actions to create and approve pull
-      requests" — **AUS** (Least Privilege; PRs und Tags werden mit `RELEASE_TOKEN` erstellt).
+- [ ] **Settings → General → Pull requests**:
+  - [ ] **Allow merge commits** — AN (exaktes Wording; der Workflow `pr-enable-autocomplete.yaml`
+        merged mit `--merge`)
+  - [ ] **Allow auto-merge** — AN (darauf queued der Workflow `pr-enable-autocomplete.yaml`)
+  - [ ] **Automatically delete head branches** — AN (löscht `release-flow/*` nach dem Merge
+        ihrer PRs; `release/*` sind Base-Branches und werden nie auto-gelöscht)
+- [ ] **Settings → Actions → General**:
+  - [ ] „Allow GitHub Actions to create and approve pull requests" — **AUS** (Least
+        Privilege; PRs und Tags werden mit `RELEASE_TOKEN` erstellt)
 
 ### 2. Secret `RELEASE_TOKEN` (Settings → Secrets and variables → Actions)
 
@@ -190,47 +192,58 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
 - [ ] Als **Repository-Secret** namens `RELEASE_TOKEN` hinterlegen.
 - [ ] Das Token gehört dem Repo-Owner und greift damit in den Admin-Bypass der Rulesets unten.
 
-### 3. Rulesets (Settings → Branches / Tags → „New ruleset"; Regel-Namen und Reihenfolge wie im Backend gelistet)
+### 3. Rule sets (Settings → Rules → Rule sets → „New ruleset"; Regel-Namen und Reihenfolge wie im Backend gelistet)
 
-- [ ] **Main branch** (gilt für `main`):
+- [ ] **Main branch**:
+  - [ ] Bypass-Liste: **Repository admin**, „Always allow"
+  - [ ] Target-Branches: `main`
   - [ ] **Restrict deletions** — AN
+  - [ ] **Require a pull request before merging** — AN:
+    - [ ] **Required approvals**: 1
+    - [ ] **Require review from Code Owners** — AN (`CODEOWNERS` = Repo-Owner; direkte
+          Pushes auf main werden abgelehnt: „Changes must be made through a pull request")
+  - [ ] **Require status checks to pass before merging** — AN:
+    - [ ] **Require branches to be up to date before merging** — AN
+    - [ ] required checks: `tests, lint, type-check, coverage` (ci.yml) und
+          `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
-  - [ ] **Require a pull request before merging** — AN: required approvals = 1,
-        **Require review from Code Owners** AN (`CODEOWNERS` = Repo-Owner; direkte Pushes
-        auf main werden abgelehnt: „Changes must be made through a pull request")
-  - [ ] **Require status checks to pass before merging** — AN: `tests, lint, type-check,
-        coverage` (ci.yml) und `Analyze (python)` (codeql.yml)
-- [ ] **Release tags** (gilt für `refs/tags/v*.*.*`):
+- [ ] **Release tags**:
+  - [ ] Bypass-Liste: **Repository admin**, „Always allow" (damit `RELEASE_TOKEN` Tags
+        anlegen kann, `GITHUB_TOKEN` nicht)
+  - [ ] Target-Tags: `v*` (ohne `refs/tags/`-Präfix)
   - [ ] **Restrict creations** — AN
   - [ ] **Restrict updates** — AN
   - [ ] **Restrict deletions** — AN
   - [ ] **Block force pushes** — AN
-  - [ ] Bypass-Liste: nur **Admin**, „Always allow" (damit `RELEASE_TOKEN` Tags anlegen
-        kann, `GITHUB_TOKEN` nicht)
-- [ ] **Release branches** (gilt für `refs/heads/release/*`):
+- [ ] **Release branches**:
+  - [ ] Bypass-Liste: **Repository admin**, „Always allow" (damit die Pipeline den Branch
+        anlegen und Commit 1 sowie die Merge-Commits der RC-Fixes pushen kann)
+  - [ ] Target-Branches: `release/*` (ohne `refs/heads/`-Präfix)
   - [ ] **Restrict updates** — AN (Pipeline über Admin-Bypass, Menschen über PRs)
   - [ ] **Restrict deletions** — AN
+  - [ ] **Require a pull request before merging** — AN:
+    - [ ] **Required approvals**: 1
+    - [ ] **Require review from Code Owners** — AN
+    - [ ] **Allowed merge methods**: nur **Allow merge commits** (der Autocomplete-Workflow
+          merged mit `--merge`)
+  - [ ] **Require status checks to pass before merging** — AN, beide Pipelines explizit:
+    - [ ] `tests, lint, type-check, coverage` (ci.yml)
+    - [ ] `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
-  - [ ] **Require a pull request before merging** — AN: 1 Genehmigung + Code-Owner-Review
-  - [ ] **Require status checks to pass before merging** — dieselben Checks wie main (damit
-        PR #A und RC-Fix-PRs das volle Quality-Gate durchlaufen)
-  - [ ] Bypass-Liste: **Admin**, „Always allow" (damit die Pipeline den Branch anlegen und
-        Commit 1 sowie die Merge-Commits der RC-Fixes pushen kann)
-- [ ] **Release-flow branches** (gilt für `refs/heads/release-flow/*`):
+- [ ] **Release-flow branches**:
+  - [ ] Bypass-Liste: **Repository admin**, „Always allow" (die Pipeline pusht/force-pusht
+        diese Branches)
+  - [ ] Target-Branches: `release-flow/*` (ohne `refs/heads/`-Präfix)
   - [ ] **Restrict updates** — AN
   - [ ] **Restrict deletions** — AN
   - [ ] **Block force pushes** — AN
-  - [ ] Bypass-Liste: **Admin**, „Always allow" (die Pipeline pusht/force-pusht diese Branches)
 
-### 4. Label
+### 4. CI-Verkabelung
 
-- [ ] `release` — optional; die Pipeline legt es beim ersten Lauf an, falls es fehlt.
-
-### 5. CI-Verkabelung
-
-- [ ] `ci.yml` muss auf `pull_request` (alle Bases) und auf Pushes nach `main` feuern — tut es.
-- [ ] Die in den Rulesets genannten required checks müssen als Check-Namen existieren
-      (`tests, lint, type-check, coverage` aus ci.yml; `Analyze (python)` aus codeql.yml).
+- [ ] `ci.yml` feuert auf `pull_request` (alle Bases) und auf Pushes nach `main`
+- [ ] die in den Rule sets genannten required checks existieren als Check-Namen:
+  - [ ] `tests, lint, type-check, coverage` (ci.yml)
+  - [ ] `Analyze (python)` (codeql.yml)
 
 ## Skripte (`.github/scripts/`)
 
