@@ -85,8 +85,9 @@ def rebase_onto(branch: str, onto: str) -> None:
     if result.returncode != 0:
         run("git", "rebase", "--abort", check=False)
         raise RuntimeError(
-            f"rebase of {branch} onto {onto} conflicted - resolve manually "
-            f"(RC fixes must not touch the pyproject version lines)"
+            f"rebase of {branch} onto {onto} failed (conflict or environment, e.g. "
+            f"missing git identity - see the git output above); RC fixes must not "
+            f"touch the pyproject version lines"
         )
     git("push", "--force-with-lease", "origin", f"{branch}:{branch}")
     print(f"rebased {branch} onto {onto} and pushed")
