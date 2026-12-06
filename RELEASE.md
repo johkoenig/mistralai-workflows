@@ -28,27 +28,18 @@ description; the pipelines are `.github/workflows/release-invoke.yml` (manual st
 
 ## The flow
 
-```
-dispatch release-invoke (bump=auto)
-  │ guards: Unreleased non-empty, main CI green (waits while running),
-  │         tag v<next> absent, RELEASE_TOKEN present, no open release PR/branch
-  │ version vX.Y.Z from merged PR titles since the last tag (feat: -> minor, ...)
-  ├─ release/vX.Y.Z                 commit 1: changelog Unreleased -> [X.Y.Z] - <date>,
-  │                                  5 pyprojects -> X.Y.Zrc1        (prepare_release.py --rc 1)
-  │   └─ release-flow/finalize-vX.Y.Z  commit 2: 5 pyprojects rc1 -> X.Y.Z  (finalize_release.py)
-  │        └─ PR #A ──► release/vX.Y.Z     approve + auto-merge queued automatically
-  │             └─ push (final version) ──► release-finalize / finalize job:
-  │                  annotated tag vX.Y.Z (RELEASE_TOKEN, http.extraHeader)
-  │                  + GitHub release WITH sbom.spdx.json in the same gh release create call
-  │                  + milestone X.Y.Z closed + health check
-  │   (RC phase: fix PR merged onto release/vX.Y.Z while version is rcN)
-  │        └─ push (rc) ──► release-finalize / rebase-chain:
-  │             finalize branch rebased onto release tip (PR #A updates itself),
-  │             bump branch rebased onto new finalize tip while PR #B is open
-  └─ release-flow/bump-to-vX.Y.Z     commit 3: 5 pyprojects -> X.Y.(Z+1).dev0,
-  │                                  changelogs get a fresh empty Unreleased (bump_unreleased.py)
-  │        └─ PR #B ──► main            approve + auto-merge queued; head branch auto-deleted
-  └─ main push ──► ci.yml runs as usual (main health: all pyprojects carry .dev0)
+```mermaid
+flowchart TD
+    D["dispatch release-invoke (bump=auto)"] --> G["guards: Unreleased non-empty, main CI green (waits while running), tag vX.Y.Z absent, RELEASE_TOKEN present, no open release PR/branch"]
+    G --> V["version vX.Y.Z from merged PR titles since last tag"]
+    V --> R["branch release/vX.Y.Z - commit 1: changelog to [X.Y.Z], 5 pyprojects to X.Y.Zrc1"]
+    R --> F["branch release-flow/finalize-vX.Y.Z - commit 2: pyprojects rc1 to X.Y.Z"]
+    F --> PRA["PR #A: finalize to release/vX.Y.Z (approve; auto-merge queued)"]
+    F --> B["branch release-flow/bump-to-vX.Y.Z - commit 3: pyprojects to X.Y.(Z+1).dev0, fresh Unreleased"]
+    B --> PRB["PR #B: bump to main (approve; auto-merge; head branch auto-deleted)"]
+    R -->|"push in rc phase: RC fix merged via PR"| REB["release-finalize / rebase-chain: finalize rebased onto release tip, bump onto new finalize tip (only while PR #B is open; otherwise cherry-pick to main manually)"]
+    PRA -->|"merge pushes the final-version commit"| FIN["release-finalize / finalize: annotated tag vX.Y.Z + GitHub release with sbom.spdx.json in one call + milestone close + health check"]
+    PRB -->|"merge"| MAIN["main: X.Y.(Z+1).dev0 + empty Unreleased"]
 ```
 
 PR #A and #B run the full CI quality gate (`ci.yml` fires on `pull_request`). Auto-merge is

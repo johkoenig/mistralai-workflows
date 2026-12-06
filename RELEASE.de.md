@@ -28,27 +28,18 @@ die Pipelines sind `.github/workflows/release-invoke.yml` (manueller Start) und
 
 ## Der Ablauf
 
-```
-dispatch release-invoke (bump=auto)
-  │ Guards: Unreleased nicht leer, main-CI grün (wartet while running),
-  │         Tag v<next> existiert nicht, RELEASE_TOKEN vorhanden, kein offener Release-PR/Branch
-  │ Version vX.Y.Z aus gemergten PR-Titeln seit dem letzten Tag (feat: -> minor, ...)
-  ├─ release/vX.Y.Z                 Commit 1: Changelog Unreleased -> [X.Y.Z] - <Datum>,
-  │                                  5 pyprojects -> X.Y.Zrc1     (prepare_release.py --rc 1)
-  │   └─ release-flow/finalize-vX.Y.Z  Commit 2: 5 pyprojects rc1 -> X.Y.Z  (finalize_release.py)
-  │        └─ PR #A ──► release/vX.Y.Z     approven + Auto-Merge wird automatisch eingereiht
-  │             └─ Push (finale Version) ──► release-finalize / Job finalize:
-  │                  annotierter Tag vX.Y.Z (RELEASE_TOKEN, http.extraHeader)
-  │                  + GitHub Release MIT sbom.spdx.json in demselben gh-release-create-Aufruf
-  │                  + Milestone X.Y.Z schließen + Health-Check
-  │   (RC-Phase: Fix-PR auf release/vX.Y.Z gemerged, solange Version rcN)
-  │        └─ Push (rc) ──► release-finalize / rebase-chain:
-  │             Finalize-Branch wird auf den Release-Tip gerebased (PR #A aktualisiert sich),
-  │             Bump-Branch auf den neuen Finalize-Tip, solange PR #B offen ist
-  └─ release-flow/bump-to-vX.Y.Z     Commit 3: 5 pyprojects -> X.Y.(Z+1).dev0,
-  │                                  Changelogs bekommen frischen leeren Unreleased (bump_unreleased.py)
-  │        └─ PR #B ──► main            approven + Auto-Merge eingereiht; Head-Branch auto-gelöscht
-  └─ main-Push ──► ci.yml läuft wie gewohnt (main-Health: alle pyprojects tragen .dev0)
+```mermaid
+flowchart TD
+    D["dispatch release-invoke (bump=auto)"] --> G["Guards: Unreleased nicht leer, main-CI gruen (wartet while running), Tag vX.Y.Z fehlt, RELEASE_TOKEN vorhanden, kein offener Release-PR/Branch"]
+    G --> V["Version vX.Y.Z aus gemergten PR-Titeln seit letztem Tag"]
+    V --> R["Branch release/vX.Y.Z - Commit 1: Changelog auf [X.Y.Z], 5 pyprojects auf X.Y.Zrc1"]
+    R --> F["Branch release-flow/finalize-vX.Y.Z - Commit 2: pyprojects rc1 auf X.Y.Z"]
+    F --> PRA["PR #A: finalize nach release/vX.Y.Z (approven; Auto-Merge queued)"]
+    F --> B["Branch release-flow/bump-to-vX.Y.Z - Commit 3: pyprojects auf X.Y.(Z+1).dev0, frischer Unreleased"]
+    B --> PRB["PR #B: bump nach main (approven; Auto-Merge; Head-Branch auto-geloescht)"]
+    R -->|"Push in RC-Phase: RC-Fix per PR gemerged"| REB["release-finalize / rebase-chain: finalize auf Release-Tip gerebased, bump auf neuen Finalize-Tip (nur solange PR #B offen; sonst Cherry-pick nach main manuell)"]
+    PRA -->|"Merge pusht den Commit mit finaler Version"| FIN["release-finalize / finalize: annotierter Tag vX.Y.Z + GitHub Release mit sbom.spdx.json in einem Aufruf + Milestone + Health"]
+    PRB -->|"Merge"| MAIN["main: X.Y.(Z+1).dev0 + leerer Unreleased"]
 ```
 
 PR #A und #B durchlaufen das volle CI-Quality-Gate (`ci.yml` feuert auf `pull_request`).
