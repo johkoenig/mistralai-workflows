@@ -79,7 +79,9 @@ jobs:
           last_tag=$(git describe --tags --abbrev=0)
           tag_ts=$(git log -1 --format=%ct "$last_tag")
           age_days=$(( ($(date +%s) - tag_ts) / 86400 ))
-          current=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/worker/pyproject.toml | head -1)
+          # base the next version on the last tag, not on the pyproject: main carries a
+          # PEP 440 dev version (X.Y.(Z+1).dev0) between releases
+          current=${last_tag#v}
 
           git rev-list "$last_tag..HEAD" | sort > /tmp/merged_shas.txt
           gh pr list --repo "$GITHUB_REPOSITORY" --state merged --limit 200 \
@@ -134,9 +136,9 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/prepare_release.py "$NEXT_VERSION"
 
-          # diff whitelist: a release commit may only touch the 6 expected files,
+          # diff whitelist: a release commit may only touch the 7 expected files,
           # so a pipeline bug cannot smuggle code into a release
-          allowed="apps/worker/pyproject.toml packages/py/utils/pyproject.toml packages/py/cli/pyproject.toml packages/py/env/pyproject.toml CHANGELOG.md CHANGELOG.de.md"
+          allowed="pyproject.toml apps/worker/pyproject.toml packages/py/utils/pyproject.toml packages/py/cli/pyproject.toml packages/py/env/pyproject.toml CHANGELOG.md CHANGELOG.de.md"
           changed=$(git status --porcelain | awk '{print $2}')
           for f in $changed; do
             case " $allowed " in *" $f "*) ;; *)

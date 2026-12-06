@@ -1,10 +1,12 @@
-"""Turn `## Unreleased` into a released section and bump the member package versions.
+"""Turn `## Unreleased` into a released section and bump the project version.
 
 Run by .github/workflows/release.yml (workflow_dispatch) when preparing the release PR:
-the release branch gets the version bump in all four member pyproject.toml files and the
-`## Unreleased` heading in both changelogs becomes `## [X.Y.Z] - YYYY-MM-DD` with empty
-categories stripped and the version link definition added (newest first), exactly as
-AGENTS.md prescribes for a release PR. Pure stdlib, so it is safe to run in CI.
+the release branch gets the version bump in all five pyproject.toml files (the workspace
+root plus the four members - one project version, updated everywhere at once; a `.devN`
+suffix on main is stripped to the plain release version) and the `## Unreleased` heading
+in both changelogs becomes `## [X.Y.Z] - YYYY-MM-DD` with empty categories stripped and
+the version link definition added (newest first), exactly as AGENTS.md prescribes for a
+release PR. Pure stdlib, so it is safe to run in CI.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import sys
 from datetime import UTC, datetime
 
 PYPROJECTS = [
+    pathlib.Path("pyproject.toml"),
     pathlib.Path("apps/worker/pyproject.toml"),
     pathlib.Path("packages/py/utils/pyproject.toml"),
     pathlib.Path("packages/py/cli/pyproject.toml"),
@@ -30,7 +33,7 @@ VERSION_LINE_RE = re.compile(r'^version = ".*"$', re.MULTILINE)
 
 
 def bump_pyproject(version: str) -> None:
-    """Set `version = "X.Y.Z"` in every member pyproject.toml."""
+    """Set `version = "X.Y.Z"` in every pyproject.toml (root + members), stripping any `.devN`."""
     for path in PYPROJECTS:
         text = path.read_text(encoding="utf-8")
         if not VERSION_LINE_RE.search(text):
@@ -99,7 +102,7 @@ def main() -> None:
     bump_pyproject(version)
     for changelog in CHANGELOGS:
         release_changelog(changelog, version, date)
-    print(f"prepared release v{version} ({date}): 4 pyprojects + 2 changelogs")
+    print(f"prepared release v{version} ({date}): 5 pyprojects + 2 changelogs")
 
 
 if __name__ == "__main__":
