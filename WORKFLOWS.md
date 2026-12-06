@@ -47,7 +47,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 
 ### pdf-scanner-processor
 
-Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + alternating merge, renaming (`... processed.pdf`), and a confidence-checked split per file — end to end, built from the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and `pdf-vision` (called as child workflows with stable execution IDs `{run}-{step}-{item}`).
+Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + alternating merge, and a confidence-checked split per file — end to end, built from the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and `pdf-vision` (called as child workflows with stable execution IDs `{run}-{step}-{item}`).
 
 **Input**
 

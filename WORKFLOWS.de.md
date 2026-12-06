@@ -47,7 +47,7 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 
 ### pdf-scanner-processor
 
-Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen, Benennung (`... processed.pdf`) und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
+Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
 
 **Input**
 

@@ -16,7 +16,7 @@ orchestrator in `workflows/` that calls five of them as child workflows.
 
 | Workflow | Task | Trigger |
 |---|---|---|
-| pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split, renaming over the scanner inbox | manual |
+| pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split over the scanner inbox | manual |
 | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
 | pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
 | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |

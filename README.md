@@ -2,7 +2,7 @@
 
 # ⚙️✨ Workflows for Mistral AI
 
-**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**. Today: PDF scans — OCR, duplex merge, split, compression and renaming, end to end.
+**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**. Today: PDF scans — OCR, duplex merge, split and compression, end to end.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
@@ -19,7 +19,7 @@ One repository, one managed deployment (`mistralai-workflows`) in your Mistral w
 
 | Orchestrator | What it does |
 |---|---|
-| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split, renaming |
+| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split |
 
 **Step workflows** — each also runs standalone on a single PDF (or any folder) in your storage:
 
