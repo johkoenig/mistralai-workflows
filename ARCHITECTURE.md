@@ -21,7 +21,7 @@ The project is organized in **areas** (code: `apps/worker/src/worker/<area>/`; w
 | PDF | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
 | PDF | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
 | PDF | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
-| PDF | PDF | pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
+| PDF | pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
 | Open Document | odf-text-to-pdf | convert ODF text documents (ODT/OTT) to PDF via LibreOffice headless; sources read-only, output `<stem>.pdf` next to the source, collision-safe | manual |
 
 ## Trigger philosophy
