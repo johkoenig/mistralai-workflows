@@ -29,12 +29,18 @@ RELEASED_HEADING_RE = re.compile(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$"
 
 
 def gh(*args: str) -> str:
-    """Run gh with GH_TOKEN from the environment and return stdout; raise on failure."""
+    """Run gh with GH_TOKEN/GH_REPO from the environment and return stdout; raise on failure.
+
+    The repo is passed via the GH_REPO env var, not the --repo flag: `gh api` does not
+    know --repo and would fail with "unknown flag: --repo".
+    """
+    env = {**os.environ, "GH_REPO": os.environ["GITHUB_REPOSITORY"]}
     result = subprocess.run(
-        ["gh", *args, "--repo", os.environ["GITHUB_REPOSITORY"]],
+        ["gh", *args],
         capture_output=True,
         text=True,
         check=False,
+        env=env,
     )
     if result.returncode != 0:
         raise RuntimeError(f"gh {' '.join(args)} failed: {result.stderr.strip()}")
