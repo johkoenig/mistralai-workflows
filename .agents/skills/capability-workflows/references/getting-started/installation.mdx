@@ -20,7 +20,7 @@ Because of that, working in this app:
   cross-capability dependency edges (`@mistralai-capabilities/*`). Re-adding one is redundant when a
   capability is selected and breaks `mistral apps init` when it is not. Declare a new capability
   edge in `capability.json` under `dependencies`, not in a `template/` manifest.
-- **Do not re-run the scaffolder** (`mistral apps init --caps workflows --yes .`) — that generates a fresh app and would
+- **Do not re-run the scaffolder** (`mistral workflows init --yes .`) — that generates a fresh app and would
   overwrite what you are working in.
 - To install after pulling changes, run `uv sync` at the repo root.
 - To add an optional extra, edit the owning package's `pyproject.toml` and re-sync (see below). Note
@@ -62,13 +62,13 @@ This will create a virtual environment (if one doesn't exist) and install Workfl
 ## Scaffold a Project with the CLI
 
 
-Create an app with the Workflows capability in the current directory:
+Create a workflows app in the current directory:
 
 ```bash
-mistral apps init --caps workflows --yes .
+mistral workflows init --yes .
 ```
 
-The generated app includes the worker at `apps/worker/` and this skill at `.agents/skills/capability-workflows/SKILL.md`. Continue with [Your First Workflow](your-first-workflow) to configure the API key and start the worker.
+The generated app includes the worker at `apps/worker/` and this skill at `.agents/skills/capability-workflows/SKILL.md`. Continue with [Your First Workflow](your-first-workflow) to start the worker.
 
 
 ### Installing with Optional Dependencies

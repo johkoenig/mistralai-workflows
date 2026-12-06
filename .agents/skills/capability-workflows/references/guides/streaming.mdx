@@ -10,12 +10,9 @@ Stream events in real-time from your workflows and activities to power live UIs,
 
 ## Quick Start
 
-### 1. Enable NATS
+### 1. Enable Streaming
 
-```bash
-NATS_ENABLED=true
-NATS_HOST="nats://localhost:4222"
-```
+Streaming is enabled server-side on the Workflows platform. Workers need no extra configuration.
 
 ### 2. Publish from an Activity
 
@@ -107,7 +104,7 @@ The `type` parameter is a topic name you define. Best practices:
 
 ## Payload Limits
 
-NATS has a **1MB message limit**. For large data:
+Streaming event messages have a **1MB cap**, separate from the 2MB activity input/output limit. For large data:
 
 ```python
 ## Bad: Don't stream large payloads

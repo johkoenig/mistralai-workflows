@@ -11,7 +11,7 @@ When executing child workflows, providing a deterministic execution ID ensures:
 
 ## SDK Context
 
-The SDK's `execute_workflow` accepts an optional `execution_id` parameter, used only inside a workflow, where it names the child execution; omit it there and a random ID is generated. Outside a workflow the entrypoint runs inline as a plain async call, with no execution and no ID, and `execution_id` is ignored.
+The SDK's `execute_workflow` accepts an optional `execution_id` parameter, used only inside a workflow, where it names the child execution; omit it there and a random ID is generated. Outside a workflow, SDK v4 raises a `WorkflowsException`; SDK v3 runs the entrypoint inline as a plain async call, with no execution and no ID, and ignores `execution_id`.
 
 For child workflows where idempotency matters, always provide a deterministic `execution_id`.
 

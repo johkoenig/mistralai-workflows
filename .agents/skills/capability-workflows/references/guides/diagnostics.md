@@ -28,7 +28,7 @@ uv run --all-packages python -m mistralai.workflows.scripts.diagnose
 kubectl config current-context
 ```
 
-Verify this points to the correct cluster (dev/prod).
+Verify this points to the cluster running your workers.
 
 ### Step 2 — Find Worker Pods
 
@@ -56,12 +56,12 @@ The pod filesystem is typically read-only, so copy to `/tmp`:
 
 ```bash
 kubectl cp \
-  workflow_sdk/mistralai/workflows/scripts/diagnose.py \
+  "$(python -c 'import mistralai.workflows.scripts.diagnose as d; print(d.__file__)')" \
   <namespace>/<pod>:/tmp/diagnose.py \
   -c worker
 ```
 
-Adjust the source path to wherever the `workflow_sdk` checkout lives locally.
+The source path is the `diagnose.py` shipped in your local `mistralai-workflows` install; run the command from an environment where the SDK is installed.
 
 ### Step 5 — Run the Diagnostic
 

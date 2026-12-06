@@ -114,7 +114,7 @@ SECTIONS = [
     ),
     (
         "SKILL_DRIFT",
-        "vendored .agents skill scripts match the pinned capability package (gate)",
+        "vendored .agents skill matches the pinned capability package (gate)",
         "skill-drift.log",
     ),
     ("GITLEAKS", "gitleaks secret scan of the working tree (gate)", "gitleaks.log"),

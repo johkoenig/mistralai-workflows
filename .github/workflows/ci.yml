@@ -173,14 +173,14 @@ jobs:
       - name: Vendored capability skill matches the pinned package (gate)
         # .agents/skills/capability-workflows is vendored from the template of the pinned
         # @mistralai-capabilities/backend-workflows package (provenance in AGENTS.md). The
-        # executable part, scripts/ (the semgrep rules used by the step above plus the
-        # test_workflow.py quick-test runner), must be byte-identical to the installed
-        # template, so a Dependabot bump of the capability package re-syncs scripts/ in the
-        # same PR. SKILL.md and references/ are documentation and may drift until then.
+        # whole skill (SKILL.md, references/, scripts/ incl. the semgrep rules used by the
+        # step above) must be byte-identical to the installed template, so a Dependabot bump
+        # of the capability package re-syncs the entire .agents/skills/capability-workflows/
+        # in the same PR.
         id: skill_drift
         run: |
-          diff -r .agents/skills/capability-workflows/scripts \
-            node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/scripts \
+          diff -r .agents/skills/capability-workflows \
+            node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows \
             2>&1 | tee .ci-reports/skill-drift.log
           test "${PIPESTATUS[0]}" -eq 0
 

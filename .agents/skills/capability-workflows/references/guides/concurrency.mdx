@@ -458,6 +458,8 @@ results = await workflows.execute_activities_in_parallel(
 ### `execute_activities_in_parallel()` Function
 
 ```python
+from datetime import timedelta
+
 async def execute_activities_in_parallel(
     activity: Callable[[T], Awaitable[U]],
     *,
@@ -475,6 +477,7 @@ async def execute_activities_in_parallel(
 
     # Common
     extra_params: Dict[str, Any] | None = None,
+    execution_timeout: timedelta | None = None,
 ) -> None | List[U]
 ```
 
@@ -488,6 +491,9 @@ async def execute_activities_in_parallel(
 - `max_concurrent_scheduled_tasks`: Maximum number of concurrent activity executions that can be scheduled simultaneously. Applies to List Executor and Offset Pagination Executor only.
 - `max_concurrent_executions_per_worker`: **Only for Offset Pagination Executor** - Controls how many items are processed together in a single activity execution.
 - `extra_params`: Extra parameters to pass to activities
+- `execution_timeout`: Maximum duration of each technical child workflow. Defaults to one hour when omitted; for offset pagination, each batch starts a child with this timeout. This does not change individual activity timeouts.
+
+The calling workflow must also have an execution timeout long enough to await the fan-out (for example, set `@workflow.define(..., execution_timeout=timedelta(hours=4))` before requesting a three-hour parallel execution).
 
 **Parameter Usage by Executor**:
 

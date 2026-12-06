@@ -42,6 +42,15 @@ an arbitrary URL/method/headers tool to the model. Use async I/O; an `async def`
 wrapper does not make a synchronous SDK nonblocking. Offload a sync-only SDK with
 bounded concurrency and its own transport timeouts.
 
+**Never send a credential to a URL taken from data.** A URL found in user input, model
+output or content the app reads (a scanned repository's `bun.lock` tarball URL, a
+manifest's download link) can point at any host, so fetching it with the app's token or
+registry credentials hands them to whoever wrote the file. Build the request from the
+configured origin instead (the registry base URL from worker configuration, plus the
+package name and version read from the lockfile), and check the downloaded bytes against
+the lockfile's integrity hash before using them. An entry with no registry origin or no
+integrity hash (a git or tarball dependency) is never fetched with credentials.
+
 ## Encrypt credentials and sensitive data
 
 **Encrypt tokens and sensitive API data in workflow/activity inputs and outputs.** Both

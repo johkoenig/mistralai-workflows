@@ -134,8 +134,9 @@ client = WorkflowsClient(
 
 # ✅ NEW
 from mistralai.workflows.client import get_mistral_client
+from mistralai.workflows.core.auth import RunAs
 
-mistral_client = get_mistral_client()
+mistral_client = get_mistral_client(run_as=RunAs.DEPLOYMENT)
 ```
 
 ### Executing a workflow
@@ -151,7 +152,7 @@ async with WorkflowsClient(base_url=..., api_key=...) as client:
     )
 
 # ✅ NEW
-mistral_client = get_mistral_client()
+mistral_client = get_mistral_client(run_as=RunAs.DEPLOYMENT)
 await mistral_client.workflows.execute_workflow_async(
     workflow_identifier="my-workflow",
     input=params.model_dump(mode="json"),

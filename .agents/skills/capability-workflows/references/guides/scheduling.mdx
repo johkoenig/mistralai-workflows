@@ -15,8 +15,9 @@ Create a schedule with the workflow name (the `name` in `@workflow.define`), the
 ```python
 from mistralai.client import models
 from mistralai.workflows.client import get_mistral_client
+from mistralai.workflows.core.auth import RunAs
 
-client = get_mistral_client()
+client = get_mistral_client(run_as=RunAs.DEPLOYMENT)
 
 response = await client.workflows.schedules.schedule_workflow_async(
     workflow_identifier="report_workflow",

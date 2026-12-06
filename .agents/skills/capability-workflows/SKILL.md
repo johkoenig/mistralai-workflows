@@ -16,14 +16,14 @@ Mistral Workflows is a durable-execution platform: a Python framework (`mistrala
 | `apps/worker/src/worker/entrypoints/` | `worker.py` (discover + serve) and `dev.py` (hot-reload through the toolkit's `dev.serve`). |
 | `apps/worker/{pyproject.toml,project.json}`, `apps/worker/tests/` | Pins `mistralai-workflows`; the `worker:semgrep` target; a graceful-shutdown test. |
 | `mistralai_capabilities.workflows` (installed toolkit) | `client` (`get_client()` gives the configured `Mistral` client, `payload_encryption()` the payload-encryption config); `dev` (`serve()`, the hot-reload loop, which exits when the worker it launched exits). |
-| `packages/py/env/src/env/workflows.py` | `env.workflows` settings: `WORKFLOWS_BASE_URL`, `DEPLOYMENT_NAME`. |
+| `packages/py/env/src/env/workflows.py` | `env.workflows` settings: `WORKFLOWS_BASE_URL`, `DEPLOYMENT_NAME`, `WORKFLOWS_DEPLOYMENT_NAME` (the worker `start_workflow` runs on, set for the app's agent; defaults to `DEPLOYMENT_NAME`; set in `.env` it moves the worker too). |
 | `deploy/docker/Dockerfile.worker` | `workflows`, `workflows-dev` and `default` image stages. |
 | `deploy/docker/worker-packages/` | Debian packages the worker image installs: one `<capability>.txt` per capability (one package per line, `#` comments), read by `install.sh`. |
 | `.agents/skills/capability-workflows/{references,scripts}/` | This skill: the vendored SDK documentation indexed below, the `test_workflow.py` quick-test runner, and the Semgrep rules. |
 
 Run `mistral apps dev --filter worker --json` from the app root. It starts the worker, so do not invoke the worker entrypoint yourself; the dev reloader picks up changes on the next file save. The worker auto-discovers every `@workflows.workflow.define` class in the `worker.workflows` package, so dropping a file in `apps/worker/src/worker/workflows/` is all that is needed — there is no registration list to update.
 
-`MISTRAL_API_KEY`, `WORKFLOWS_BASE_URL`, and `DEPLOYMENT_NAME` live in the app-root `.env`, seeded by the installed capabilities. Set `MISTRAL_API_KEY` there; `DEPLOYMENT_NAME` defaults to `deployment-<app_name>-<user>`. The shared `env` package loads this file with `override=False`, so a value exported in your shell wins over the file. It locates the app root by walking up for a directory holding both `package.json` and `pyproject.toml`.
+`MISTRAL_API_KEY`, `WORKFLOWS_BASE_URL`, and `DEPLOYMENT_NAME` live in the app-root `.env`, seeded by the installed capabilities. `mistral apps dev` needs `MISTRAL_API_KEY` there; if it is missing, ask the user to set it. `DEPLOYMENT_NAME` defaults to `deployment-<app_name>-<user>`. The shared `env` package loads this file with `override=False`, so a value exported in your shell wins over the file. It locates the app root by walking up for a directory holding both `package.json` and `pyproject.toml`.
 
 ## Add a workflow
 
@@ -39,12 +39,13 @@ class MyWorkflow:
         ...
 ```
 
-This skill targets the **`mistralai-workflows` SDK v3.17.1 and higher**, the floor `apps/worker/pyproject.toml` pins. The import style above is canonical; focused snippets may use `from mistralai.workflows import workflow, activity, ...` instead.
+This skill targets the **`mistralai-workflows` SDK v3.17.1 and higher**, the floor `apps/worker/pyproject.toml` pins. Before deploying, make sure the lock file is on a recent SDK too (`uv lock --upgrade-package mistralai-workflows`): an older lock can still pin a version below that floor, and a managed deployment on SDK 3.9 or earlier crashes at worker startup asking for `MISTRAL_API_KEY`. The import style above is canonical; focused snippets may use `from mistralai.workflows import workflow, activity, ...` instead.
 
 - Call activities directly (`await my_activity(args)`); timeouts and retries live on the `@activity(...)` decorator, not at the call site.
 - **All network I/O and SDK calls belong in an activity.** The sandbox enforces determinism inside workflow code. This covers operations that reach outside the sandbox: network, filesystem, and `mistralai` calls. In-workflow helpers such as `workflow.wait_condition()` and `workflow.sleep()` are fine; [Limitations](references/guides/limitations.mdx) lists what else is allowed in workflow code.
 - **Never import `temporalio` directly.** The SDK re-exports everything user code needs, so workflows stay portable and deterministic: `workflow.now()` / `workflow.uuid4()` / `workflow.random()` replace `datetime.now()`, `uuid.uuid4()`, and `random`; `workflow.wait_condition()`, `workflow.continue_as_new()`, and `workflow.execute_workflow()` drive control flow; `activity_heartbeat()` heartbeats from inside an activity; `WorkflowError`, `ActivityError`, and `ParentClosePolicy` come from `mistralai.workflows` too. Escape hatches are `workflow.unsafe.imports_passed_through()` and `workflow.unsafe.skip_determinism_enforcement()`.
 - **Calling Mistral:** use the plugin activities (`mistralai_chat_complete`, `mistralai_ocr`, `mistralai_embeddings`, `chat_parse_to_model`, …) or the plugin's `get_mistral_client()`, which adds completion telemetry, observability headers, and per-request identity that a raw client skips. Construct `mistralai.client.Mistral` only when `get_mistral_client()` cannot supply a configuration you need, and only inside the activity that uses it (a module-level import of the raw client pulls in `httpx2`, which the sandbox rejects at worker startup; see [Limitations](references/guides/limitations.mdx)). Details in [Workflows Plugins](references/guides/workflows-plugins.mdx).
+- **A workflow meant for a person (a report, an assistant task) must be publishable in Vibe:** read [Publish in Vibe](references/guides/assist-workflows-platform.mdx#publish-in-vibe) before you design its output. It has to return `ChatAssistantWorkflowOutput`, and nothing flags a mismatch at deploy: it only shows up when the user clicks **Publish in Vibe**.
 - **Calling an external HTTP API or SDK:** read [External API Integration](references/guides/external-api-integration.mdx) — user token vs fixed service credential vs temporary service token, runtime secrets, encrypted payloads, idempotent writes. Prefer a workspace [connector](references/guides/connectors.mdx) when one can reach the API.
 - **Calling another capability's activity:** import it and its models together from `mistralai_capabilities.<capability>.activities`/`.schemas` under `with workflows.workflow.unsafe.imports_passed_through():`, then await it like your own. Outside the block the worker fails validation (`RestrictedWorkflowAccessError`) or the call fails with `Input should be a valid dictionary or instance of <Model>`.
 - **Driving executions from application code:** `await get_client()` from `mistralai_capabilities.workflows.client` gives the configured `Mistral` client; call `client.workflows.*` on it. Every call targets `WORKFLOWS_BASE_URL`. See [Python SDK](references/getting-started/python-sdk.mdx).
@@ -59,13 +60,19 @@ Every workflow definition needs an identity decision, and every execution needs 
 
 The job references carry the detail when the task needs it: [Identity](references/identity.md), [Deploy and Run](references/deploy.md), [Triggers and Schedules](references/triggers.md), and [Failure Triage](references/triage.md) when something fails.
 
+## Look things up with the Mistral MCP tools
+
+When your session has the Mistral MCP server connected, use its tools for one-off lookups and operations on the platform (connector names and tool schemas, executions, events, deployments) instead of writing `python -c` or `curl` snippets against the API; fall back to the snippets in the guides when a tool is missing. If the tools are available, read [Mistral MCP tools](references/mistral_mcp.md) first: it maps tasks to tools and sets the rules for using them. Tools that change state act on the real workspace, so confirm with the user before using them.
+
 ## Test & lint before done
 
-Run the project's static checks from the app root before reporting a workflow as done. With the Code quality capability installed:
+Run the project's static checks from the app root before reporting a workflow as done. With the Code quality capability installed, first run `bunx nx run quality:fix`: it applies Ruff formatting and lint fixes, import order included. Then run each check:
 
 - `bunx nx run quality:lint` — Ruff lint checks
-- `bunx nx run quality:fmt-check` — Ruff formatting checks (`bunx nx run quality:fix` applies formatting and lint fixes)
+- `bunx nx run quality:fmt-check` — Ruff formatting checks
 - `bunx nx run quality:typecheck` — ty static type checking
+
+Do not pipe their output through `tail`, `head` or `grep`: a pipe hides the exit code and the error lines. A non-zero exit code is a failure; fix it and run the check again.
 
 `bun run check` builds the app and runs the installed capabilities' check targets. Install the Testing capability to include its test suite. Run the advisory workflow rules with:
 
@@ -88,7 +95,8 @@ Keep timeouts tight — a hanging test wastes more time than a false timeout. Th
 
 - The entrypoint's type hints **are** the API schema: the `fastapi-workflows-auth` overlay reflects them to build the HTTP route. Take exactly one parameter typed as a Pydantic model; primitives, unions, and extra parameters are rejected.
 - An activity without retry arguments gets the SDK default: 3 attempts, backoff coefficient 2.0. Pass `retry_policy_max_attempts=1` on `@activity(...)` when a repeat would replay a partially applied write.
-- Payload encryption is off unless you opt in. To encrypt, set `TEMPORAL_PAYLOAD_ENCRYPTION__MODE=full` and `TEMPORAL_PAYLOAD_ENCRYPTION__MAIN_KEY` to a key from `openssl rand -hex 32` for a self-hosted worker and for every process that starts or reads its executions, for example in the app-root `.env`. A caller without the key sends cleartext inputs and reads ciphertext results, with no error. To turn it off, delete every `TEMPORAL_PAYLOAD_ENCRYPTION__*` variable: `off` or a blank value fails the SDK import. A managed worker cannot receive the key. See [Payload Encoding](references/guides/payload-encoding.mdx).
+- Payload encryption is off unless you opt in. To encrypt, set `TEMPORAL_PAYLOAD_ENCRYPTION__MODE=full` and `TEMPORAL_PAYLOAD_ENCRYPTION__MAIN_KEY` to a key from `openssl rand -hex 32` for a self-hosted worker and for every process that starts or reads its executions, for example in the app-root `.env`. A caller without the key sends cleartext inputs and reads ciphertext results, with no error. To turn it off, delete every `TEMPORAL_PAYLOAD_ENCRYPTION__*` variable: `off` or a blank value fails the SDK import. A managed worker must not receive the key: the secrets manager can inject it as a workspace secret, but until per-secret RBAC exists every workspace member can read it. See [Payload Encoding](references/guides/payload-encoding.mdx); for the end-to-end guarantee that no cleartext customer data flows on the platform (key management and rotation, the observability second channel, agent/session gaps, payload offloading, and the limits), see [Secure Workflows](references/guides/secure-workflows.mdx).
+- To restart a self-hosted worker by hand, stop the old process and wait for it to exit before starting the new one. If the new worker starts while the old one is still shutting down, such as a second `mistral apps dev --filter worker` launched before the first has exited, every run fails with `404 WF_1113: Deployment '<name>' not found` until the new worker's next heartbeat re-registers the deployment. `mistral apps dev` already restarts the worker this way on every file save.
 - Deploy the worker with `mistral apps deploy`. It deploys the worker module marked `"platform": "workflows"` as a managed workflow deployment named `<app>-<module>`, at the current commit, on the Mistral Cloud backend, and waits for the rollout. Push the commit first. Start runs on it with `get_client()` and `deployment_name="<app>-<module>"`. See [Managed Deployments](references/guides/managed-deployments.mdx).
 
 ## Reference documentation
@@ -113,11 +121,12 @@ Keep timeouts tight — a hanging test wastes more time than a false timeout. Th
 - **[Scheduling](references/guides/scheduling.mdx)**: Cron expressions, ScheduleDefinition, SchedulePolicy, overlap handling
 - **[Dependency Injection](references/guides/dependency-injection.mdx)**: FastAPI-style Depends() pattern
 - **[Streaming](references/guides/streaming.mdx)**: Task API, token streaming, progress updates
-- **[Streaming Consumption](references/guides/streaming-consumption.mdx)**: `client.workflows.events.get_stream_events_async()`, NATS subjects, SSE API
+- **[Streaming Consumption](references/guides/streaming-consumption.mdx)**: `client.workflows.events.get_stream_events_async()`, filters, SSE API
 - **[Concurrency](references/guides/concurrency.mdx)**: execute_activities_in_parallel() with List/Chain/Offset executors
 - **[Rate Limiting](references/guides/rate-limiting.mdx)**: Distributed rate limiting across workers
 - **[Handling Large Data](references/guides/handling-large-data.mdx)**: OffloadableField, blob storage (S3/Azure/GCS)
 - **[Payload Encoding](references/guides/payload-encoding.mdx)**: Payload offloading, AES-GCM encryption, key rotation
+- **[Secure Workflows](references/guides/secure-workflows.mdx)**: Keep cleartext customer data off the platform — encryption setup, key management and rotation, the observability second channel, agent/session gaps, payload offloading, and the limits
 - **[Observability](references/guides/observability.mdx)**: OpenTelemetry traces, trace sampling
 - **[Durable Agents](references/guides/durable-agents.mdx)**: Agent, Runner, RemoteSession/LocalSession, MCP, multi-agent handoffs
 - **[Connectors](references/guides/connectors.mdx)**: Call third-party tools (GitHub, Notion, Slack, ...) as the triggering user (`on_behalf_of=True`) from a workflow or give them to an agent, without holding the service's credentials
@@ -125,11 +134,11 @@ Keep timeouts tight — a hanging test wastes more time than a false timeout. Th
 - **[Conversational Workflows: Inputs](references/guides/assist-workflows.mdx)**: Getting started, ChatInput/timeout, structured form inputs and field types, confirmation inputs, todo list
 - **[Conversational Workflows: Rich Output & UI](references/guides/assist-workflows-output.mdx)**: Streaming agent responses, rich outputs/canvas, canvas editing HITL, rich UI components, tool UI states
 - **[Conversational Workflows: Platform Integration](references/guides/assist-workflows-platform.mdx)**: Publish in Vibe, tagging input variants, error handling, structured content, complete example
-- **[Local Execution](references/guides/local-execution.mdx)**: No-infra dev mode with Pydantic model params
+- **[Local Execution](references/guides/local-execution.mdx)**: Call activities directly; run workflows on an in-process test worker
 - **[Limitations](references/guides/limitations.mdx)**: System constraints, determinism rules, sandbox import restrictions (module-level non-deterministic imports + `imports_passed_through`), I/O and heavy work belongs in activities, execution-history limits
-- **[Workflows Plugins](references/guides/workflows-plugins.mdx)**: Mistral AI plugin (calling chat / structured-output / embeddings / OCR models), Webhook plugin, Nuage plugin, custom plugins
+- **[Workflows Plugins](references/guides/workflows-plugins.mdx)**: Mistral AI plugin (calling chat / structured-output / embeddings / OCR models), Webhook plugin, custom plugins
 - **[Deployment Patterns](references/guides/_deployment-patterns.mdx)**: Best practices for deploying workflows
-- **[Managed Deployments](references/guides/managed-deployments.mdx)**: `mistral apps deploy` for hosting the worker on the Mistral platform from the repo, deployment names, build secrets for private indexes, dispatching to the deployed worker
+- **[Managed Deployments](references/guides/managed-deployments.mdx)**: `mistral apps deploy` for hosting the worker on the Mistral platform from the repo, deployment names, first-deploy organization and workspace, deploy failure troubleshooting, build secrets for private indexes, dispatching to the deployed worker
 - **[Migration v2 to v3](references/guides/migration-v2-to-v3.mdx)**: Breaking changes and upgrade steps from SDK v2 through v3.4.0
 
 ### Testing & Diagnostics
@@ -144,7 +153,8 @@ Additional patterns and utilities not covered in the official docs:
 - **[Execution IDs](references/execution_ids.md)**: Generate deterministic execution IDs for child workflows
 - **[Pipeline Pattern](references/pipeline_pattern.md)**: Build multi-step workflows with declarative StepSpec definitions
 - **[Workflow Testing](references/workflow_testing.md)**: Ensure workflow classes are properly registered in workers
+- **[Mistral MCP tools](references/mistral_mcp.md)**: Which Mistral MCP tools to use for platform lookups while authoring and debugging, and the rules for using them
 - **[Identity](references/identity.md)**: Worker identity vs on-behalf-of, credential scopes, and why OBO needs no explicit API key
-- **[Deploy and Run](references/deploy.md)**: Revisions, budgets, dry-run discipline, and reading executions after every run
+- **[Deploy and Run](references/deploy.md)**: Revisions, budgets, dry-run discipline, and reading executions after every run, plus the deploy-command preflight (session, GitHub repository, pushed commit)
 - **[Triggers and Schedules](references/triggers.md)**: Webhook sources, idempotent sweeps, and dispatch to the deployment
-- **[Failure Triage](references/triage.md)**: Triage order and gateway failure signatures (401/404, empty logs, stuck builds, budget errors)
+- **[Failure Triage](references/triage.md)**: Triage order and gateway failure signatures (401/404, empty logs, stuck builds, budget errors), plus `mistral apps deploy` failure messages

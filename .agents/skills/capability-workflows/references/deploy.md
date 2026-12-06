@@ -2,7 +2,7 @@
 
 Operational rules for getting a workflow from code to a verified running service.
 
-- Deploy the app's worker with `mistral apps deploy` (see [Managed Deployments](guides/managed-deployments.mdx)); a standalone repository deploys through the managed-deployment API or MCP tools. In both cases push the commit first — deploys build from the pushed commit.
+- Deploy the app's worker with `mistral apps deploy`. Run the preflight checks in [Managed Deployments](guides/managed-deployments.mdx) first: session, GitHub repository, pushed commit. A standalone repository deploys through the managed-deployment API or MCP tools. In both cases push the commit first: deploys build from the pushed commit.
 - Re-deploy an existing deployment with the new revision instead of creating a second one under a new name.
 - Poll long operations across calls. A single call that waits through a build can exceed the platform's per-program time budget; never sleep in a loop, and never trust a wait-style call to survive a long build.
 - Dry-run first — but `dry_run` is a convention the workflow must implement, not a platform-wide switch: no platform option suppresses writes. A mutating workflow implements a `dry_run` input whose activities skip their writes and report what they would do; execute with it on real data, show the result, and wait for the go-ahead before the real run. On a workflow without the input, an execution performs its writes.

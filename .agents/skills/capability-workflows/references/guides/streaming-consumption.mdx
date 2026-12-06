@@ -6,7 +6,9 @@ sidebar_position: 8
 
 # Consuming Streaming Events
 
-Subscribe to real-time events from workflows and activities using the Workflows API client or direct NATS subscriptions.
+Subscribe to real-time events from workflows and activities using the Workflows API client or the SSE API.
+
+To read an execution's events once while developing, use the `read_workflow_execution_events` Mistral MCP tool if your session has it; it pages through the same stream without any client code.
 
 ## Using the Workflows API Client
 
@@ -14,10 +16,12 @@ Subscribe to real-time events from workflows and activities using the Workflows 
 
 ```python
 from mistralai.workflows.client import get_mistral_client
+from mistralai.workflows.core.auth import RunAs
 
 async with get_mistral_client(
     server_url="https://api.mistral.ai",
     api_key=os.environ["MISTRAL_API_KEY"],
+    run_as=RunAs.DEPLOYMENT,
 ) as client:
     # Start a workflow
     execution = await client.workflows.execute_workflow_async(
@@ -109,72 +113,58 @@ while True:
         # Loop will resume from last_seq
 ```
 
-## NATS Subject Structure
+## Event Hierarchy
 
-Understanding the subject hierarchy helps you filter events precisely.
+Every event is addressed by the same hierarchy of fields. Each field is a filter on `get_stream_events_async()` and on the SSE API, so knowing the hierarchy helps you filter events precisely.
 
-### Subject Format
-
-```
-{stream_name}.{workflow_name}.{root_exec_id}.{parent_exec_id}.{exec_id}.{topic}.{scope}
-```
-
-| Segment          | Description                                              | Example                            |
-| ---------------- | -------------------------------------------------------- | ---------------------------------- |
-| `stream_name`    | Stream prefix + namespace (e.g., `workflows_stream_*`)   | `workflows_stream_customer:ws`     |
-| `workflow_name`  | Workflow name                                            | `my-workflow`                      |
-| `root_exec_id`   | Root workflow exec ID (top-level ancestor)               | `root123`                          |
-| `parent_exec_id` | Parent workflow exec ID (direct parent)                  | `parent456`                        |
-| `exec_id`        | Current workflow exec ID                                 | `exec789`                          |
-| `topic`          | Stream name (your choice)                                | `token`                            |
-| `scope`          | `workflow` or `activity.*`                               | `workflow`                         |
+| Field                     | Description                                | Example         |
+| ------------------------- | ------------------------------------------ | --------------- |
+| `workflow_name`           | Workflow name                              | `my-workflow`   |
+| `root_workflow_exec_id`   | Root workflow exec ID (top-level ancestor) | `root123`       |
+| `parent_workflow_exec_id` | Parent workflow exec ID (direct parent)    | `parent456`     |
+| `workflow_exec_id`        | Current workflow exec ID                   | `exec789`       |
+| `stream`                  | Stream name (your choice)                  | `token`         |
+| `scope`                   | `workflow` or `activity`                   | `workflow`      |
+| `activity_name`           | Activity name (activity events only)       | `chat_activity` |
+| `activity_id`             | Activity exec ID (activity events only)    | `1`             |
 
 ### Scope Values
 
-**Workflow events** end with `.workflow`:
+**Workflow events** come from the workflow itself: `scope="workflow"`.
 
-```
-...token.workflow
-```
+**Activity events** come from an activity and also carry `activity_name`, `activity_id`, and the attempt number in `activity_context`: `scope="activity"`.
 
-**Activity events** end with `.activity.{name}.{id}.{attempt}`:
+## Wildcards
 
-```
-...token.activity.chat_activity.1.1
-```
-
-## NATS Wildcards
-
-NATS supports two wildcards for flexible subscriptions:
-
-| Wildcard | Matches                              | Example                   |
-| -------- | ------------------------------------ | ------------------------- |
-| `*`      | Single token (segment)               | `*.my-workflow.*.*.*.*.*` |
-| `>`      | One or more tokens (rest of subject) | `*.*.*.*.*.token.>`       |
+Every filter defaults to `"*"`, which matches any value. Set only the fields you want to narrow on; filters combine with AND. Each request must name an execution through `workflow_exec_id`, `root_workflow_exec_id`, or `parent_workflow_exec_id`; the API rejects a request where all three are `"*"` with a 400.
 
 ### Wildcard Examples
 
-```
-## All events for a specific workflow name (any execution)
-*.my-workflow.*.*.*.*.>
+```python
+events = client.workflows.events
 
-## All token events across all workflows
-*.*.*.*.*.token.>
+## Token events for one execution
+await events.get_stream_events_async(workflow_exec_id=exec_id, stream="token")
 
-## All workflow-level events (not activities)
-*.*.*.*.*.*.workflow
+## Workflow-level events (not activities) for one execution
+await events.get_stream_events_async(workflow_exec_id=exec_id, scope="workflow")
 
-## All activity events
-*.*.*.*.*.*.activity.>
+## Activity events for one execution
+await events.get_stream_events_async(workflow_exec_id=exec_id, scope="activity")
 
-## Events for a specific execution
-*.*.*.*.exec123.*.>
+## All events for one execution
+await events.get_stream_events_async(workflow_exec_id=exec_id)
 
-## Events in a workflow tree (by root exec ID)
-*.*.root123.*.*.*.>
+## All events in a workflow tree (by root exec ID)
+await events.get_stream_events_async(root_workflow_exec_id=root_exec_id)
 
-## Specific activity type across all workflows
-*.*.*.*.*.*.activity.chat_activity.*.*
+## Events from one workflow name inside a tree
+await events.get_stream_events_async(root_workflow_exec_id=root_exec_id, workflow_name="my-workflow")
+
+## One activity type inside a tree
+await events.get_stream_events_async(
+    root_workflow_exec_id=root_exec_id, scope="activity", activity_name="chat_activity"
+)
 ```
 
 ## API Routes
@@ -268,11 +258,12 @@ async with event_stream:
 
 ### Filtering by Root ID
 
-Using NATS wildcards to get all events in a workflow tree:
+Use `root_workflow_exec_id` to get all events in a workflow tree:
 
-```
-## All events in a workflow tree by root exec ID
-*.*.{root_exec_id}.*.*.*.>
+```python
+event_stream = await client.workflows.events.get_stream_events_async(
+    root_workflow_exec_id=root_execution_id,
+)
 ```
 
 ## Event Types
