@@ -240,9 +240,7 @@ idempotent (existing branch / open PR / tag / release are detected and skipped).
 ### 4. CI wiring
 
 - [ ] `ci.yml` triggers on `pull_request` (all bases) and on pushes to `main`
-- [ ] `codeql.yml` triggers on `pull_request` for bases `main` **and `release/*`** - the
-      release-branch rule set requires `Analyze (python)`, so without the `release/*`
-      base filter the finalize PR's CodeQL check stays queued forever and never merges
+- [ ] `codeql.yml` triggers on `pull_request` for bases `main` and `release/*` and on pushes to `main`
 - [ ] the required status checks named in the rule sets above exist as check names:
   - [ ] `tests, lint, type-check, coverage` (ci.yml)
   - [ ] `Analyze (python)` (codeql.yml)

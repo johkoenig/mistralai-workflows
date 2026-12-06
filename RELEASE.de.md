@@ -241,9 +241,7 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
 ### 4. CI-Verkabelung
 
 - [ ] `ci.yml` feuert auf `pull_request` (alle Bases) und auf Pushes nach `main`
-- [ ] `codeql.yml` feuert auf `pull_request` für die Bases `main` **und `release/*`** - das
-      Release-branch-Ruleset verlangt `Analyze (python)`; ohne den `release/*`-Base-Filter
-      bleibt der CodeQL-Check im Finalize-PR ewig queued und kann nie mergen
+- [ ] `codeql.yml` feuert auf `pull_request` für die Bases `main` und `release/*` sowie auf Pushes nach `main`
 - [ ] die in den Rule sets genannten required checks existieren als Check-Namen:
   - [ ] `tests, lint, type-check, coverage` (ci.yml)
   - [ ] `Analyze (python)` (codeql.yml)
