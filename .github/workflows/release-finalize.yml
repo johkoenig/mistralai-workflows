@@ -72,6 +72,8 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           RELEASE_BRANCH: ${{ github.ref_name }}
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           version="${GITHUB_REF_NAME#release/}"
           FINALIZE_BRANCH="release-flow/finalize-$version" BUMP_BRANCH="release-flow/bump-to-$version" \
             python3 .github/scripts/release_rebase.py
