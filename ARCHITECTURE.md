@@ -16,7 +16,7 @@ orchestrator in `workflows/` that calls five of them as child workflows.
 
 | Workflow | Task | Trigger |
 |---|---|---|
-| pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split, naming over the scanner inbox | manual |
+| pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split, deterministic naming over the scanner inbox | manual |
 | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
 | pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
 | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
@@ -46,7 +46,7 @@ workflows with deterministic execution IDs.
   (counter suffixes).
 - A merged front/back pair first gets the intermediate name
   ScanMerged<N>.pdf (N = larger scan number of the pair); the orchestrator
-  renames it to the final title in the naming step. ScanMerged*.pdf does not
+  renames it to the final name (`<stem> Merged processed.pdf`) in the naming step. ScanMerged*.pdf does not
   match the scan name pattern, so later runs do not pick it up as a new scan.
 - With keep_original=true the merge step backs up the source files of a pair
   under .originals/pdf-alternating-merge/<target name>/ (as FrontPages.pdf /

@@ -2,7 +2,7 @@
 
 # ⚙️✨ Workflows for Mistral AI
 
-**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**. Today: PDF scans — OCR, duplex merge, split, compression and naming, end to end.
+**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**. Today: PDF scans — OCR, duplex merge, split, compression and deterministic naming, end to end.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
@@ -11,7 +11,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top language](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace. A single **orchestrator** drives the whole scanner-inbox process end to end and calls the single-purpose **step workflows** as children — every step can also be started on its own. Nothing leaves your connected storage except the OCR/naming prompts sent to the Mistral API.
+One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace. A single **orchestrator** drives the whole scanner-inbox process end to end and calls the single-purpose **step workflows** as children — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
 
 ## 🛰 The workflows
 
@@ -19,7 +19,7 @@ One repository, one managed deployment (`mistralai-workflows`) in your Mistral w
 
 | Orchestrator | What it does |
 |---|---|
-| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split, naming |
+| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split, deterministic naming |
 
 **Step workflows** — each also runs standalone on a single PDF (or any folder) in your storage:
 
@@ -38,7 +38,7 @@ All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`)
 
 1. **Deploy** the managed workflow deployment from this repository (Dockerfile `deploy/docker/Dockerfile.worker`, `hardened=true`) — details and required workspace secrets in [OPERATIONS.md](OPERATIONS.md).
 2. **Point it at your storage**: your file connector plus the scanner-inbox folder, configured via workspace secrets.
-3. **Run a workflow** in Studio/chat or via MCP — the complete reference with all start inputs, JSON examples and result shapes is in [WORKFLOWS.md](WORKFLOWS.md) (including the backup strategy and naming rules via your folder's `AGENTS.md`).
+3. **Run a workflow** in Studio/chat or via MCP — the complete reference with all start inputs, JSON examples and result shapes is in [WORKFLOWS.md](WORKFLOWS.md) (including the backup strategy and the deterministic naming conventions).
 
 ## 📚 Documentation
 
@@ -52,7 +52,7 @@ All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`)
 
 ## 🔒 Privacy
 
-All file operations run through your workspace's file connector **on behalf of you** (`on_behalf_of=True`). Documents are read and written only in your own storage; the only external calls are Mistral API calls for OCR text extraction and LLM naming. Secrets live as workspace secrets, never in the repository or the image.
+All file operations run through your workspace's file connector **on behalf of you** (`on_behalf_of=True`). Documents are read and written only in your own storage; the only external calls are Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning. Secrets live as workspace secrets, never in the repository or the image.
 
 ## 🛡️ Security
 

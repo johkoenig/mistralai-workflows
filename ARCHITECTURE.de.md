@@ -15,7 +15,7 @@ Orchestrator in `workflows/`, der fünf davon als Child-Workflows aufruft.
 
 | Workflow | Aufgabe | Trigger |
 |---|---|---|
-| pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split, Benennung ueber den Scanner-Eingang | manuell |
+| pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split, deterministische Benennung ueber den Scanner-Eingang | manuell |
 | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
 | pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
 | pdf-merge | geordnete Liste von PDFs zu einer neuen PDF konkatenieren (Eingaben read-only) | manuell |
@@ -46,7 +46,7 @@ deterministischen Ausfuehrungs-IDs.
   nie (Zaehler-Suffixe).
 - Ein gemischtes Vorder-/Rueckseiten-Paar bekommt zunaechst den Zwischennamen
   ScanMerged<N>.pdf (N = groessere Scan-Nummer des Paares); der Orchestrator
-  benennt ihn im Benennungsschritt in den endgueltigen Titel um. ScanMerged*.pdf
+  benennt ihn im Benennungsschritt in den endgueltigen Namen (`<stem> Merged processed.pdf`) um. ScanMerged*.pdf
   passt nicht auf das Scan-Namensmuster, spaetere Laeufe nehmen es also nicht
   als neuen Scan auf.
 - Mit keep_original=true sichert der Merge-Step die Quelldateien eines Paares
