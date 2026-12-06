@@ -49,7 +49,7 @@ import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
-from worker.compress import (
+from worker.pdf.compress import (
     DEFAULT_PROFILE,
     build_gs_command,
     looks_like_pdf,
@@ -58,8 +58,8 @@ from worker.compress import (
     run_gs,
     should_replace,
 )
-from worker.ocr import read_text_info_bounded, run_with_heartbeat
-from worker.pdf_ops import (
+from worker.pdf.ocr import read_text_info_bounded, run_with_heartbeat
+from worker.pdf.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
     MAX_CONCURRENT_COMPRESS,
@@ -74,7 +74,7 @@ from worker.pdf_ops import (
     pick_url,
     unique_filename,
 )
-from worker.workflows.steps.pdf_ocr import MAX_FILES_PER_RUN, list_targets
+from worker.pdf.workflows.steps.pdf_ocr import MAX_FILES_PER_RUN, list_targets
 
 logger = logging.getLogger("worker.pdf_compress")
 

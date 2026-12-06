@@ -160,7 +160,7 @@ jobs:
           ulimit -Hs 2929688 &&
           bash tools/uv.sh tool run semgrep@1.176.0
           --config .agents/skills/capability-workflows/scripts/linting/rules
-          --metrics=off apps/worker/src/worker/workflows 2>&1 | tee .ci-reports/semgrep.log;
+          --metrics=off apps/worker/src/worker/*/workflows 2>&1 | tee .ci-reports/semgrep.log;
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Semgrep repo-wide secrets/security/owasp rules (gate)
@@ -170,7 +170,7 @@ jobs:
         # - logger-credential-leak: fires on log TEXT containing the word "secret"
         #   (env package logs about unreadable workspace secrets, never their values)
         # - dynamic-urllib-use-detected: the only urlopen calls are http_get/http_put in
-        #   worker/pdf_ops.py - URLs come from the file connector's checkout/upload
+        #   worker/pdf/pdf_ops.py - URLs come from the file connector's checkout/upload
         #   responses and every call sets an explicit timeout
         run: >
           ulimit -Hs 2929688 &&

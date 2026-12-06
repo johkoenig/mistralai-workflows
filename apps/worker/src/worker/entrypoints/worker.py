@@ -1,7 +1,9 @@
-"""Discover every workflow class in the `worker.workflows` package and serve them.
+"""Discover every workflow class in the feature-area packages and serve them.
 
-Registers no schedules: those are declared in the ``schedules`` command and applied by that
-deployment init step, so a cadence change needs no worker restart and replicas cannot register
+One entry per area in WORKFLOW_PACKAGES below (today: `worker.pdf.workflows`; a new area
+like mail/ adds its own `worker.<area>.workflows` entry here). Registers no schedules:
+those are declared in the ``schedules`` command and applied by that deployment init
+step, so a cadence change needs no worker restart and replicas cannot register
 conflicting copies.
 """
 
@@ -16,11 +18,18 @@ from utils.logging import configure_logging
 
 logger = structlog.get_logger("workflows")
 
+# one entry per feature area under worker/ (pdf today; mail lands with mail-send, #81)
+WORKFLOW_PACKAGES = ("worker.pdf.workflows",)
+
 
 async def main() -> None:
     """Serve every discovered workflow until SIGTERM/SIGINT cancels the task."""
     configure_logging(log_level=env.log_level, log_format=env.log_format)
-    workflow_classes = workflows.discover_all_workflows_in_package("worker.workflows")
+    workflow_classes = [
+        cls
+        for package in WORKFLOW_PACKAGES
+        for cls in workflows.discover_all_workflows_in_package(package)
+    ]
     names = [workflows.get_workflow_definition(c).name for c in workflow_classes]
     logger.info("workflow discovery complete", total=len(names), workflows=names)
 

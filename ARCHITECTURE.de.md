@@ -112,17 +112,18 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 
 ## Code-Konventionen
 
-- Ein Workflow = ein Modul in apps/worker/src/worker/workflows/ (Orchestrator)
-  oder apps/worker/src/worker/workflows/steps/ (Step-Workflows), plus Tests in
-  apps/worker/tests/ (Dateinamen spiegeln den Workflow-Namen). Der Worker
-  entdeckt das Package rekursiv (discover_all_workflows_in_package), das
+- Ein Workflow = ein Modul im Area-Package apps/worker/src/worker/pdf/workflows/
+  (Orchestrator) oder apps/worker/src/worker/pdf/workflows/steps/ (Step-Workflows), plus
+  Tests in apps/worker/tests/pdf/ (Dateinamen spiegeln den Workflow-Namen). Der Worker
+  entdeckt das jeweilige Area-Package rekursiv (discover_all_workflows_in_package;
+  ein WORKFLOW_PACKAGES-Eintrag pro Area in worker/entrypoints/worker.py), das
   Steps-Unterpackage braucht also keine Entrypoint-Aenderung.
 - Gemeinsame Logik (Dateinamen-Bereinigung, Duplex-Interleaving, Vorder-/Rueckseiten-
   Erkennung, Scan-Namen-Behandlung, Nextcloud-Transfer, die Activities
-  front-back-check und plan-split) liegt in worker/pdf_ops.py und wird
+  front-back-check und plan-split) liegt in worker/pdf/pdf_ops.py und wird
   importiert, nie dupliziert. Auch die Konstante MAX_CONCURRENT_OCR liegt nur dort.
 - Die OCR-Pipeline (OCRmyPDF-Aufruf, Seitenrotation, Deskew, Pruefung der
-  Textebene) liegt in worker/ocr.py und wird importiert, nie dupliziert.
+  Textebene) liegt in worker/pdf/ocr.py und wird importiert, nie dupliziert.
   Rotate und Deskew sind Optionen eines einzigen ocrmypdf-Aufrufs; separate
   Durchlaeufe waeren Qualitaetsverlust ohne Nutzen.
 - Repositorium heisst `mistralai-workflows`, Deployment `mistralai-workflows`; Workflow-Namen
@@ -142,7 +143,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 ## Robustheit
 
 - Lange Aktivitaeten (OCR, Download, Upload) senden alle 30 s einen Aktivitaets-Heartbeat (heartbeat_timeout 120 s) und haben retry_policy_max_attempts=2. Ein Worker-Neustart waehrend eines Laufs (Rollout, Crash) wird dadurch in unter zwei Minuten erkannt und die Aktivitaet neu versucht; ohne Heartbeat wuerde Temporal den Aufgabenverlust erst nach start_to_close_timeout (bis zu 45 min) bemerken und der Lauf stuende stumm still.
-- worker/ocr.py loggt Start, Ende, Dauer und Fehler jedes OCR-Laufs in die Runtime-Logs; Fortschritt ist damit sichtbar, auch in Dry-Runs.
+- worker/pdf/ocr.py loggt Start, Ende, Dauer und Fehler jedes OCR-Laufs in die Runtime-Logs; Fortschritt ist damit sichtbar, auch in Dry-Runs.
 - keep_original=true-Versuche sind fortsetzbar: Existiert das Backup in .originals/pdf-ocr schon, aber die Zieldatei fehlt, wird ein frueher unterbrochener Lauf beim naechsten Start fortgesetzt, statt doppelt anzulegen (Resume greift nur, wenn keep_original explizit true war).
 
 ## Backup-Strategie

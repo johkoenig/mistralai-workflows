@@ -56,8 +56,8 @@ import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
-from worker.ocr import run_with_heartbeat
-from worker.pdf_ops import (
+from worker.pdf.ocr import run_with_heartbeat
+from worker.pdf.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
     concat_pdf_files,
@@ -71,7 +71,7 @@ from worker.pdf_ops import (
     pick_url,
     unique_filename,
 )
-from worker.workflows.steps.pdf_ocr import is_pdf_name
+from worker.pdf.workflows.steps.pdf_ocr import is_pdf_name
 
 logger = logging.getLogger("worker.pdf_merge")
 

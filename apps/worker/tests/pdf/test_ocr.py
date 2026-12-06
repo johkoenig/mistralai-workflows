@@ -1,4 +1,4 @@
-"""Behavior tests for worker.ocr: command building, PDF inspection/rendering,
+"""Behavior tests for worker.pdf.ocr: command building, PDF inspection/rendering,
 heartbeat wrapper and the ocrmypdf subprocess runner (faked process, no binary)."""
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ import asyncio
 import pathlib
 
 import pytest
-from worker import ocr
+from worker.pdf import ocr
 
 
 def _make_pdf(path, pages: int = 1) -> None:

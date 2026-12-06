@@ -32,7 +32,7 @@ from typing import Any, cast
 
 from mistralai.workflows import activity_heartbeat
 
-from worker.pdf_ops import PDF_PARSE_TIMEOUT_S, extract_texts
+from worker.pdf.pdf_ops import PDF_PARSE_TIMEOUT_S, extract_texts
 
 # default Tesseract languages for OCR (env-overridable via the workflow input)
 OCR_LANGUAGES = "deu+eng"
@@ -46,7 +46,7 @@ OCR_ERROR_CHARS = 500
 # heartbeat cadence during long subprocesses; crash detection within heartbeat_timeout (120 s)
 HEARTBEAT_INTERVAL_S = 30
 
-logger = logging.getLogger("worker.ocr")
+logger = logging.getLogger("worker.pdf.ocr")
 
 
 def read_text_info(pdf_path: str) -> dict[str, Any]:

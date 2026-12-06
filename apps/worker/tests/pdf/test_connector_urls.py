@@ -5,7 +5,7 @@ when FILE_CONNECTOR_URL_HOSTS is set, hosts outside the allowlist.
 """
 
 import pytest
-from worker.pdf_ops import check_connector_url, http_get, http_put
+from worker.pdf.pdf_ops import check_connector_url, http_get, http_put
 
 
 def test_check_connector_url_rejects_non_https():

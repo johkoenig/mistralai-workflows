@@ -64,7 +64,7 @@ exclude = ["apps/web"]
 
 # Central tool policy (AGENTS.md): rule exemptions live here, never as per-line noqa in code.
 [tool.mypy]
-# pypdfium2 ships no py.typed marker; its use is confined to render_pdf_pages (worker/ocr.py),
+# pypdfium2 ships no py.typed marker; its use is confined to render_pdf_pages (worker/pdf/ocr.py),
 # which keeps the returned values narrowly typed itself.
 [[tool.mypy.overrides]]
 module = "pypdfium2"
