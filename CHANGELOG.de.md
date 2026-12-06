@@ -8,24 +8,16 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und d
 
 Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`.../issues/NN`) — der Pull-Request (`.../pull/NN`) nur, wenn es kein Ticket gibt. `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende auf Tag oder PR.
 
-## Unreleased
+## [0.6.0] - 2026-12-06
 
 ### Added
 
 - Dokumentation: README/WORKFLOWS/ARCHITECTURE strukturieren das Projekt jetzt konsistent nach Areas (PDF, Open Document) und Rollen (Orchestrator, Steps), EN+DE. ([#122](https://github.com/johkoenig/mistralai-workflows/pull/122))
 - Neuer Step-Workflow `odf-text-to-pdf` (neue Area `odf`, standalone - wird nicht vom Orchestrator aufgerufen): konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless im Worker-Image nach PDF; Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher (`_2`, ...), Quellen read-only, Dry-Run über `apply_changes=false`. ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
 
-### Changed
-
-### Deprecated
-
-### Removed
-
 ### Fixed
 
 - Dokumentation: README/WORKFLOWS/ARCHITECTURE beschreiben Dateibenennung und externe Mistral-API-Calls jetzt konsistent zum implementierten Verhalten (keine LLM-/Ordner-AGENTS.md-Benennungsansprüche mehr). ([#117](https://github.com/johkoenig/mistralai-workflows/pull/117))
-
-### Security
 
 ## [0.5.1] - 2026-12-06
 
@@ -143,6 +135,7 @@ Erstes öffentliches Release von `mistralai-workflows` — Mistral-Workflows fü
 
 Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffentlichung auf einen Commit squasht; frühere PR-Referenzen lösen nicht mehr auf.
 
+[0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
 [0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
 [0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
