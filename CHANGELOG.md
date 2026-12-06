@@ -20,6 +20,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Fixed
 
+- Documentation: README/WORKFLOWS/ARCHITECTURE now describe the deterministic file naming consistently (no more LLM/folder-AGENTS.md naming claims) and name the actual external Mistral API calls (vision reading, LLM pair detection, split planning). ([#117](https://github.com/johkoenig/mistralai-workflows/pull/117))
+
 ### Security
 
 ## [0.5.1] - 2026-12-06
