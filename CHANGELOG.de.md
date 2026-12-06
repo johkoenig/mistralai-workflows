@@ -12,6 +12,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
+- Dokumentation: README/WORKFLOWS/ARCHITECTURE strukturieren das Projekt jetzt konsistent nach Areas (PDF, Open Document) und Rollen (Orchestrator, Steps), EN+DE. ([#123](https://github.com/johkoenig/mistralai-workflows/pull/123))
+
 - Neuer Step-Workflow `odf-text-to-pdf` (neue Area `odf`, standalone - wird nicht vom Orchestrator aufgerufen): konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless im Worker-Image nach PDF; Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher (`_2`, ...), Quellen read-only, Dry-Run über `apply_changes=false`. ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
 
 ### Changed
