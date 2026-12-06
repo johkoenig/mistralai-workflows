@@ -2,7 +2,7 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der sieben Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Deployment ist ein zweistufiges System: `pdf-scanner-processor` (Orchestrator) steuert die Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows an; `pdf-merge` ist ein eigenstaendiger manueller Step — jeder Step ist auch einzeln startbar. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der acht Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Deployment ist ein zweistufiges System: `pdf-scanner-processor` (Orchestrator) steuert die Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows an; `pdf-merge` ist ein eigenstaendiger manueller Step, und `odf-text-to-pdf` konvertiert ODF-Textdateien — jeder Step ist auch einzeln startbar. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Rollen auf einen Blick — Orchestrator vs. Step-Workflows:
 
@@ -41,6 +41,7 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 | `split` | PDF wurde aufgeteilt | split |
 | `no_split` | alles ein zusammenhängendes Dokument, kein Split | split |
 | `clarification` | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben | split |
+| `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
 | `error` | Fehler mit `error`-Meldung | alle |
 
 ## Orchestrator
@@ -95,7 +96,7 @@ Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text
 
 ## Step-Workflows
 
-Jeder Step läuft auch eigenständig auf einer einzelnen PDF oder einem Ordner irgendwo in deinem Speicher — der Orchestrator ruft sie nur als Child-Workflows auf.
+Jeder Step läuft auch eigenständig auf einer einzelnen Datei oder einem Ordner irgendwo in deinem Speicher (PDFs für die `pdf-*`-Steps, ODF-Textdateien für `odf-text-to-pdf`) — der Orchestrator ruft nur die `pdf-*`-Steps als Child-Workflows auf.
 
 ### pdf-alternating-merge
 
@@ -253,3 +254,20 @@ Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursi
 - `pdfa`: PDF/A-3-Konvertierung zusaetzlich zur Komprimierung.
 
 **Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `replaced` / `skipped` / `planned` / `error`, mit `pages`, `has_text`, `size_before`, `size_after`, `saved_pct`, `profile`, `pdfa` (und `original` bei `keep_original=true`).
+
+### odf-text-to-pdf
+
+Konvertiert ODF-Textdokumente (`.odt`/`.ott`, Groß-/Kleinschreibung egal) per LibreOffice headless (`soffice --headless --convert-to pdf`) im Worker-Image nach PDF. `target_path` ist eine einzelne ODF-Textdatei oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`); höchstens 200 Dateien pro Lauf. Pro Datei wird die PDF neben die Quelle als `<Stamm>.pdf` geschrieben; vorhandene Dateien werden nie überschrieben (Kollisions-Suffix `_2`, `_3`, ...). Die Quellen sind read-only: der Step legt eine neue Datei an und verändert, verschiebt oder löscht die Quellen nie. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+
+**Input**
+
+```json
+{
+  "target_path": "/Ordner/Brief.odt",
+  "recursive": false,
+  "apply_changes": true,
+  "connector": ""
+}
+```
+
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`.

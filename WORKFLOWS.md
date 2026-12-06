@@ -2,7 +2,7 @@
 
 # Workflow Reference
 
-Complete reference of the seven workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The deployment is a two-level system: `pdf-scanner-processor` (orchestrator) drives the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step — each step can also be started on its own. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
+Complete reference of the eight workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The deployment is a two-level system: `pdf-scanner-processor` (orchestrator) drives the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step, and `odf-text-to-pdf` converts ODF text files — each step can also be started on its own. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
 
 Roles at a glance — orchestrator vs. step workflows:
 
@@ -41,6 +41,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 | `split` | PDF was split | split |
 | `no_split` | everything is one coherent document, no split | split |
 | `clarification` | uncertain, follow-up question with `question` and `proposal`, nothing written | split |
+| `converted` | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf |
 | `error` | failure with `error` message | all |
 
 ## Orchestrator
@@ -92,7 +93,7 @@ Key details per step: the pdf-ocr result carries per-file page count, `has_text`
 
 ## Step workflows
 
-Every step also runs standalone on a single PDF or a folder anywhere in your storage — the orchestrator only calls them as children.
+Every step also runs standalone on a single file or a folder anywhere in your storage (PDFs for the `pdf-*` steps, ODF text files for `odf-text-to-pdf`) — the orchestrator only calls the `pdf-*` steps as children.
 
 ### pdf-alternating-merge
 
@@ -251,3 +252,20 @@ Compresses scanned PDFs with Ghostscript (single file or folder, `recursive` opt
 - `pdfa`: PDF/A-3 conversion on top of compression.
 
 **Result**: `{target, kind, applied, actions[]}`; `action` per file from `replaced` / `skipped` / `planned` / `error`, with `pages`, `has_text`, `size_before`, `size_after`, `saved_pct`, `profile`, `pdfa` (and `original` when `keep_original=true`).
+
+### odf-text-to-pdf
+
+Converts ODF text documents (`.odt`/`.ott`, case insensitive) to PDF with LibreOffice headless (`soffice --headless --convert-to pdf`) in the worker image. `target_path` is a single ODF text file or a folder (with `recursive: true` also subfolders, never `.originals`); at most 200 files per run. Per file the PDF is written next to the source as `<stem>.pdf`; existing files are never overwritten (collision suffix `_2`, `_3`, ...). The sources are read-only: the step creates a new file and never modifies, moves or deletes them. Not called by the orchestrator; started manually (Studio, chat, MCP).
+
+**Input**
+
+```json
+{
+  "target_path": "/folder/Letter.odt",
+  "recursive": false,
+  "apply_changes": true,
+  "connector": ""
+}
+```
+
+**Result**: `{target, kind, applied, actions[]}`; `action` per file from `converted` / `planned` / `error`, with `to` (target path) and `size_after`.

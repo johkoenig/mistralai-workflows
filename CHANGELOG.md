@@ -12,6 +12,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
+- New step workflow `odf-text-to-pdf` (new `odf` area, standalone - not called by the orchestrator): converts ODF text documents (ODT/OTT) to PDF with LibreOffice headless in the worker image; output `<stem>.pdf` next to the source, collision-safe (`_2`, ...), sources read-only, dry run via `apply_changes=false`. ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
+
 ### Changed
 
 ### Deprecated

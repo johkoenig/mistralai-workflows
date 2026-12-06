@@ -1,4 +1,4 @@
-# System toolchain for the scanner-sort workflow: OCRmyPDF (pip) drives these.
+# System toolchain for the worker workflows: OCRmyPDF (pip) drives these.
 # Tesseract ships only the default OCR languages deu+eng plus osd (page orientation);
 # when a deployment needs more languages, add their packs here (e.g. tesseract-ocr-fra).
 ghostscript
@@ -7,3 +7,6 @@ tesseract-ocr-deu
 tesseract-ocr-eng
 tesseract-ocr-osd
 jbig2dec
+# LibreOffice Writer converts ODF text documents (odt/ott) to PDF for odf-text-to-pdf (#94);
+# the calc/impress components stay out until a spreadsheet/presentation step exists.
+libreoffice-writer
