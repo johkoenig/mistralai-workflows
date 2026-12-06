@@ -11,18 +11,18 @@ This file records conventions and the division of work.
 
 ## Division of work
 
-Two levels: six single-purpose step workflows in `workflows/steps/` and one
-orchestrator in `workflows/` that calls five of them as child workflows.
+The project is organized in **areas** (code: `apps/worker/src/worker/<area>/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`). Today: **PDF** and **Open Document**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has one step and no orchestrator yet.
 
-| Workflow | Task | Trigger |
-|---|---|---|
-| pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split over the scanner inbox | manual |
-| pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
-| pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
-| pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
-| pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
-| pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
-| pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
+| Area | Workflow | Task | Trigger |
+|---|---|---|---|
+| PDF | pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split over the scanner inbox | manual |
+| PDF | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
+| PDF | pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
+| PDF | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
+| PDF | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
+| PDF | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
+| PDF | PDF | pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
+| Open Document | odf-text-to-pdf | convert ODF text documents (ODT/OTT) to PDF via LibreOffice headless; sources read-only, output `<stem>.pdf` next to the source, collision-safe | manual |
 
 ## Trigger philosophy
 
@@ -144,7 +144,7 @@ pdf-split has two AI steps, both individually switchable:
 ## Backup strategy
 
 1. **Backup responsibility lies once, with the orchestrator.** pdf-scanner-processor parks every raw scan under `.originals/pdf-scanner-processor/` before anything else (unchanged). That is the only automatic backup in the scanner-inbox flow; it preserves the pristine pre-processing state of every input.
-2. **Step workflows back up only on explicit opt-in.** All step workflows default to `keep_original: false`: they replace or merge in place, and intermediate states are covered by Nextcloud file versioning. `keep_original: true` parks the original under `.originals/<workflow>/` as before.
+2. **Steps back up only on explicit opt-in.** All steps default to `keep_original: false`: they replace or merge in place, and intermediate states are covered by Nextcloud file versioning. `keep_original: true` parks the original under `.originals/<workflow>/` as before.
 3. **Explicitly started steps are expert calls.** Outside the orchestrator, steps run only when deliberately started (Studio, chat, MCP), so the caller decides whether they want a backup; the default is no.
 4. **`.originals` is never scanned, reprocessed or compressed.**
 5. **pdf-vision and pdf-merge keep no backup routine by design:** pdf-vision never replaces the PDF (sidecar txt + metadata flag only), and pdf-merge treats its inputs as read-only (it creates a new file) — so there is nothing to secure in either.

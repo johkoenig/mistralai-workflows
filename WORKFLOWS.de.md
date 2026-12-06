@@ -2,14 +2,15 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der acht Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Deployment ist ein zweistufiges System: `pdf-scanner-processor` (Orchestrator) steuert die Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows an; `pdf-merge` ist ein eigenstaendiger manueller Step, und `odf-text-to-pdf` konvertiert ODF-Textdateien — jeder Step ist auch einzeln startbar. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der acht Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert: **PDF** (`pdf-*`) und **Open Document** (`odf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenstaendiger manueller Step. Der Bereich Open Document hat aktuell den einen Step `odf-text-to-pdf` — noch keinen Orchestrator. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
-Rollen auf einen Blick — Orchestrator vs. Step-Workflows:
+Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
-| Rolle | Workflows | Typischer Input |
-|---|---|---|
-| Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
-| Step-Workflows | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-alternating-merge`, `pdf-split` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
+| Area | Rolle | Workflows | Typischer Input |
+|---|---|---|---|
+| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
+| PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-alternating-merge`, `pdf-split` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
+| Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
 
 Gemeinsame Konventionen aller Workflows:
 
@@ -44,11 +45,11 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 | `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
 | `error` | Fehler mit `error`-Meldung | alle |
 
-## Orchestrator
+## Bereich PDF (`pdf-*`): Orchestrator
 
 ### pdf-scanner-processor
 
-Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
+Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
 
 **Input**
 
@@ -94,7 +95,7 @@ Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text
 
 **Ergebnis**: `{folder, applied, actions[]}`; jeder Eintrag trägt `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`) plus die step-spezifischen Felder (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
-## Step-Workflows
+## Bereich PDF (`pdf-*`): Steps
 
 Jeder Step läuft auch eigenständig auf einer einzelnen Datei oder einem Ordner irgendwo in deinem Speicher (PDFs für die `pdf-*`-Steps, ODF-Textdateien für `odf-text-to-pdf`) — der Orchestrator ruft nur die `pdf-*`-Steps als Child-Workflows auf.
 
@@ -254,6 +255,8 @@ Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursi
 - `pdfa`: PDF/A-3-Konvertierung zusaetzlich zur Komprimierung.
 
 **Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `replaced` / `skipped` / `planned` / `error`, mit `pages`, `has_text`, `size_before`, `size_after`, `saved_pct`, `profile`, `pdfa` (und `original` bei `keep_original=true`).
+
+## Bereich Open Document (`odf-*`): Step
 
 ### odf-text-to-pdf
 
