@@ -45,8 +45,8 @@ import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
-from worker.pdf.ocr import run_with_heartbeat
-from worker.pdf.pdf_ops import (
+from worker.workflows.util.ocr import run_with_heartbeat
+from worker.workflows.util.pdf_ops import (
     BACK_FILE_NAME,
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,

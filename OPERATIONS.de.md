@@ -19,7 +19,7 @@ Ein Repository, ein Managed Deployment. Konkret gerundete Parameter des Deployme
 
 Das Worker-Image installiert systemseitig `ghostscript`, `tesseract-ocr` mit den Sprachpaketen `deu` und `eng` sowie `osd`, `jbig2dec` und `libreoffice-writer` für die ODF-zu-PDF-Konvertierung (Paketliste: `deploy/docker/worker-packages/workflows.txt`). Basis-Images und Build-Frontend sind im Dockerfile digest-gepinnt; Dependabot hält die Digests aktuell.
 
-Erkennung nach jedem Start: der Worker registriert automatisch alle Workflow-Module aus `apps/worker/src/worker/workflows/` (rekursiv, inklusive der Area-Unterpackages `pdf/`, `odf/` und deren `steps/`) per `discover_all_workflows_in_package("worker.workflows")`. Im Normalbetrieb müssen alle Workflows aus der [WORKFLOWS.md](WORKFLOWS.de.md) (`pdf-scanner-processor`, die `pdf-*`-Steps, `odf-text-to-pdf`) und alle Activities in den Logs auftauchen, ohne OOM- oder Importfehler.
+Erkennung nach jedem Start: der Worker registriert automatisch alle Workflow-Module aus `apps/worker/src/worker/workflows/` (rekursiv, inklusive der Area-Unterpackages `pdf/`, `odf/`, deren `steps/` und des gemeinsamen `util/`) per `discover_all_workflows_in_package("worker.workflows")`. Im Normalbetrieb müssen alle Workflows aus der [WORKFLOWS.md](WORKFLOWS.de.md) (`pdf-scanner-processor`, die `pdf-*`-Steps, `odf-text-to-pdf`) und alle Activities in den Logs auftauchen, ohne OOM- oder Importfehler.
 
 ## Qualitaets-Gates (CI)
 
@@ -48,7 +48,7 @@ Manuelle Schritte pro Release: Pipeline starten, Release-PR approven — sonst n
 ## Logs
 
 - Runtime-Logs im Studio (Deployment → Logs) bzw. per MCP `get_workflow_deployment_logs`.
-- `worker/pdf/ocr.py` protokolliert Start, Ende, Dauer und Fehler jedes OCR-Laufs; Fortschritt langer Läufe ist dort sichtbar.
+- `worker/workflows/util/ocr.py` protokolliert Start, Ende, Dauer und Fehler jedes OCR-Laufs; Fortschritt langer Läufe ist dort sichtbar.
 - Heartbeats (alle 30 s bei OCR/Download/Upload) erkennen Worker-Abstürze binnen 2 Minuten und lösen Activity-Wiederholungen aus (je Activity 2 Versuche).
 
 ## Konventionen im Betrieb

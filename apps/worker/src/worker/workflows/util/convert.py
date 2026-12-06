@@ -10,7 +10,7 @@ from typing import Any, cast
 
 from mistralai.workflows import activity_heartbeat
 
-logger = logging.getLogger("worker.odf.convert")
+logger = logging.getLogger("worker.workflows.util.convert")
 
 # ODF text documents and templates covered by odf-text-to-pdf (step 1 of #94)
 ODF_TEXT_EXTENSIONS = (".odt", ".ott")

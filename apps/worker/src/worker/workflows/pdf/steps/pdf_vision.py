@@ -37,8 +37,13 @@ from mistralai.workflows.plugins.mistralai.connectors import (
     uses_connectors,
 )
 
-from worker.pdf.ocr import OCR_LANGUAGES, read_text_info_bounded, run_with_heartbeat
-from worker.pdf.pdf_ops import (
+from worker.workflows.pdf.steps.pdf_ocr import list_targets
+from worker.workflows.util.ocr import (
+    OCR_LANGUAGES,
+    read_text_info_bounded,
+    run_with_heartbeat,
+)
+from worker.workflows.util.pdf_ops import (
     MAX_CONCURRENT_OCR,
     file_client,
     file_connectors,
@@ -51,7 +56,6 @@ from worker.pdf.pdf_ops import (
     unique_filename,
     vision_ocr_pass,
 )
-from worker.workflows.pdf.steps.pdf_ocr import list_targets
 
 # activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)

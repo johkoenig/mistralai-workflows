@@ -9,17 +9,17 @@ from typing import Any
 
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.odf.convert import (
+from worker.workflows.odf.steps.odf_text_to_pdf import (
+    OdfTextToPdfInput,
+    OdfTextToPdfWorkflow,
+    split_entries,
+)
+from worker.workflows.util.convert import (
     build_soffice_command,
     is_odf_text_name,
     looks_like_pdf,
     pdf_target_name,
     run_soffice,
-)
-from worker.workflows.odf.steps.odf_text_to_pdf import (
-    OdfTextToPdfInput,
-    OdfTextToPdfWorkflow,
-    split_entries,
 )
 
 LISTING = {
@@ -185,7 +185,7 @@ class TestRunSofficeWithFakedProcess:
     """run_soffice subprocess handling without a real libreoffice binary."""
 
     def _install(self, monkeypatch, proc=None, exc=None, write_output: bool = False):
-        from worker.odf import convert
+        from worker.workflows.util import convert
 
         monkeypatch.setattr(convert, "activity_heartbeat", lambda payload: None)
         monkeypatch.setattr(convert, "HEARTBEAT_INTERVAL_S", 0.01)

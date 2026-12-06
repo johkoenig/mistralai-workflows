@@ -25,13 +25,6 @@ from mistralai.workflows.plugins.mistralai.connectors import (
     connector,
 )
 
-if TYPE_CHECKING:
-    from mistralai.client.models import (
-        AssistantMessage,
-        ChatCompletionRequestMessageTypedDict,
-        ContentChunkTypedDict,
-    )
-
 
 def _file_connector_names() -> list[str]:
     """Parses the FILE_CONNECTOR_NAMES env var into a connector list.
@@ -75,7 +68,7 @@ def file_client(connector: str = "") -> ConnectorClient:
     return ConnectorClient(name)
 
 
-logger = logging.getLogger("worker.pdf.pdf_ops")
+logger = logging.getLogger("worker.workflows.util.pdf_ops")
 
 
 # max chars of the combined text snippet in result actions (keeps folder-run results small)
@@ -850,6 +843,13 @@ async def front_back_check(
         reason (short justification); an unparseable answer yields
         is_front_back=False and confidence 0.0.
     """
+    if TYPE_CHECKING:
+        # Types only; the vendored semgrep import rules exempt function bodies.
+        from mistralai.client.models import (
+            AssistantMessage,
+            ChatCompletionRequestMessageTypedDict,
+        )
+
     client = get_mistral_client()
     messages: list[ChatCompletionRequestMessageTypedDict] = [
         {"role": "system", "content": FRONT_BACK_SYSTEM_PROMPT},
@@ -1029,6 +1029,13 @@ async def plan_split(
     Returns:
         The evaluated plan (see parse_split_plan).
     """
+    if TYPE_CHECKING:
+        # Types only; the vendored semgrep import rules exempt function bodies.
+        from mistralai.client.models import (
+            AssistantMessage,
+            ChatCompletionRequestMessageTypedDict,
+        )
+
     pages = "\n\n".join(
         f"=== page {number} ===\n{(text or '')[:SPLIT_TEXT_PER_PAGE]}"
         for number, text in enumerate(page_texts, start=1)
@@ -1172,7 +1179,15 @@ async def vision_ocr_pass(
         confidence and low_confidence (quality of the vision text, threshold
         PDF_VISION_THRESHOLD) and pages; on failure an additional error key.
     """
-    from worker.pdf.ocr import render_pdf_pages
+    if TYPE_CHECKING:
+        # Types only; the vendored semgrep import rules exempt function bodies.
+        from mistralai.client.models import (
+            AssistantMessage,
+            ChatCompletionRequestMessageTypedDict,
+            ContentChunkTypedDict,
+        )
+
+    from worker.workflows.util.ocr import render_pdf_pages
 
     model = model or PDF_VISION_MODEL
     pages = [p for p in pages if p >= 1][:MAX_VISION_PAGES]

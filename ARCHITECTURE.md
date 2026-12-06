@@ -11,7 +11,7 @@ This file records conventions and the division of work.
 
 ## Division of work
 
-The project is organized in **areas** (code: ops modules in `apps/worker/src/worker/<area>/`, workflows in `apps/worker/src/worker/workflows/<area>/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`). Today: **PDF** and **Open Document**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has one step and no orchestrator yet.
+The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`). Today: **PDF** and **Open Document**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has one step and no orchestrator yet.
 
 | Area | Workflow | Task | Trigger |
 |---|---|---|---|
@@ -115,10 +115,10 @@ pdf-split has two AI steps, both individually switchable:
   entrypoint change.
 - Shared logic (file-name sanitizing, duplex interleaving, front/back detection,
   scan-name handling, Nextcloud transfer, the front-back-check and plan-split
-  activities) lives in worker/pdf/pdf_ops.py and is imported, never duplicated.
+  activities) lives in worker/workflows/util/pdf_ops.py and is imported, never duplicated.
   The constant MAX_CONCURRENT_OCR also lives only there.
 - The OCR pipeline (OCRmyPDF call, page rotation, deskew, text-layer
-  check) lives in worker/pdf/ocr.py and is imported, never duplicated.
+  check) lives in worker/workflows/util/ocr.py and is imported, never duplicated.
   Rotate and deskew are options of a single ocrmypdf call; separate passes
   would be a quality loss without benefit.
 - Repository is `mistralai-workflows`, deployment is `mistralai-workflows`; workflow names
@@ -138,7 +138,7 @@ pdf-split has two AI steps, both individually switchable:
 ## Robustness
 
 - Long activities (OCR, download, upload) send an activity heartbeat every 30 s (heartbeat_timeout 120 s) and have retry_policy_max_attempts=2. A worker restart during a run (rollout, crash) is detected in under two minutes and the activity retried; without a heartbeat Temporal would notice the task loss only after start_to_close_timeout (up to 45 min) and the run would sit silently.
-- worker/pdf/ocr.py logs start, end, duration and errors of every OCR run to the runtime logs; progress is visible, also in dry runs.
+- worker/workflows/util/ocr.py logs start, end, duration and errors of every OCR run to the runtime logs; progress is visible, also in dry runs.
 - keep_original=true attempts are resumable: if the backup in .originals/pdf-ocr already exists but the target file is missing, a previously interrupted run is resumed at the next start instead of duplicating (resume applies only when keep_original was explicitly true).
 
 ## Backup strategy

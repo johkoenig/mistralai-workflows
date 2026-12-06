@@ -6,11 +6,11 @@ User-facing documentation lives in [README.md](README.md) / [WORKFLOWS.md](WORKF
 
 ## Repository structure
 
-The worker source is organized in feature areas under `apps/worker/src/worker/` - today `pdf/` (PDF ops + workflows) and `odf/` (OpenDocument ops + workflows), later `mail/` lands with mail-send (#81). Each area holds its ops modules in `worker/<area>/`; its workflows live as modules in `apps/worker/src/worker/workflows/<area>/` (orchestrator) and its subpackage `steps/` (single-purpose step workflows). The worker discovers and registers them automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package`) - no registration list. Shared logic lives in `apps/worker/src/worker/pdf/pdf_ops.py` (file-name sanitizing, duplex interleaving, front/back detection, file-connector transfer), the OCR pipeline in `apps/worker/src/worker/pdf/ocr.py`. A new workflow is a new module file plus a test file in `apps/worker/tests/<area>/`:
+The worker source is organized in feature areas under `apps/worker/src/worker/` - today `pdf/` and `odf/`, later `mail/` lands with mail-send (#81). Area workflows live as modules in `apps/worker/src/worker/workflows/<area>/` (orchestrator) and its subpackage `steps/` (single-purpose step workflows); the shared ops modules (pdf_ops, ocr, compress, convert) live in `apps/worker/src/worker/workflows/util/`. The worker discovers and registers them automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package`) - no registration list. Shared logic lives in `apps/worker/src/worker/workflows/util/pdf_ops.py` (file-name sanitizing, duplex interleaving, front/back detection, file-connector transfer), the OCR pipeline in `apps/worker/src/worker/workflows/util/ocr.py`. A new workflow is a new module file plus a test file in `apps/worker/tests/<area>/`:
 
 ~~~
-apps/worker/src/worker/pdf/pdf_ops.py                          # shared logic (sanitizing, interleaving, front/back detection, transfer)
-apps/worker/src/worker/pdf/ocr.py                              # reusable OCR pipeline (OCRmyPDF, rotate, deskew)
+apps/worker/src/worker/workflows/util/pdf_ops.py                          # shared logic (sanitizing, interleaving, front/back detection, transfer)
+apps/worker/src/worker/workflows/util/ocr.py                              # reusable OCR pipeline (OCRmyPDF, rotate, deskew)
 apps/worker/src/worker/workflows/pdf/pdf_scanner_processor.py  # orchestrator + activities
 apps/worker/src/worker/workflows/pdf/steps/pdf_ocr.py          # step: workflow + activities
 apps/worker/src/worker/workflows/pdf/steps/pdf_alternating_merge.py # step: workflow + activities

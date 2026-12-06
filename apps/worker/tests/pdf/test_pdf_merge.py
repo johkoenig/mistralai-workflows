@@ -7,13 +7,13 @@ from typing import Any
 
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.pdf.pdf_ops import concat_pdf_files
 from worker.workflows.pdf.steps.pdf_merge import (
     PdfMergeInput,
     PdfMergeWorkflow,
     default_output_path,
     validate_target_paths,
 )
+from worker.workflows.util.pdf_ops import concat_pdf_files
 
 
 def _write_calls(record_path, entry):

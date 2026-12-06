@@ -1,4 +1,4 @@
-"""Behavior tests for the pure helpers and real-PDF operations in worker.pdf.pdf_ops."""
+"""Behavior tests for the pure helpers and real-PDF operations in worker.workflows.util.pdf_ops."""
 
 from __future__ import annotations
 
@@ -6,9 +6,9 @@ import json
 from typing import Any
 
 import pytest
-from worker.pdf import pdf_ops
-from worker.pdf.compress import read_vision_flag
-from worker.pdf.pdf_ops import (
+from worker.workflows.util import pdf_ops
+from worker.workflows.util.compress import read_vision_flag
+from worker.workflows.util.pdf_ops import (
     detect_front_back,
     extract_texts,
     interleave_order,
@@ -274,7 +274,7 @@ class TestRealPdfOps:
 
     def test_vision_flag_malformed_raw(self, tmp_path):
         import pikepdf
-        from worker.pdf.compress import VISION_FLAG_KEY
+        from worker.workflows.util.compress import VISION_FLAG_KEY
 
         pdf = tmp_path / "src.pdf"
         out = tmp_path / "flagged.pdf"

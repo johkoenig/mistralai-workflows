@@ -74,9 +74,29 @@ import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
-from worker.pdf.compress import DEFAULT_PROFILE
-from worker.pdf.ocr import OCR_LANGUAGES, read_text_info_bounded, run_with_heartbeat
-from worker.pdf.pdf_ops import (
+from worker.workflows.pdf.steps.pdf_alternating_merge import (
+    PdfAlternatingMergeInput,
+    PdfAlternatingMergeWorkflow,
+)
+from worker.workflows.pdf.steps.pdf_compress import (
+    PdfCompressInput,
+    PdfCompressWorkflow,
+)
+from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
+from worker.workflows.pdf.steps.pdf_split import (
+    PdfSplitInput,
+    PdfSplitWorkflow,
+    pages_part_name,
+    resolve_plan,
+)
+from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
+from worker.workflows.util.compress import DEFAULT_PROFILE
+from worker.workflows.util.ocr import (
+    OCR_LANGUAGES,
+    read_text_info_bounded,
+    run_with_heartbeat,
+)
+from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
     FRONT_BACK_MIN_CONFIDENCE,
@@ -99,22 +119,6 @@ from worker.pdf.pdf_ops import (
     scan_order,
     unique_filename,
 )
-from worker.workflows.pdf.steps.pdf_alternating_merge import (
-    PdfAlternatingMergeInput,
-    PdfAlternatingMergeWorkflow,
-)
-from worker.workflows.pdf.steps.pdf_compress import (
-    PdfCompressInput,
-    PdfCompressWorkflow,
-)
-from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
-from worker.workflows.pdf.steps.pdf_split import (
-    PdfSplitInput,
-    PdfSplitWorkflow,
-    pages_part_name,
-    resolve_plan,
-)
-from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
 
 # Default folder from the deployment (workspace secret, environment variable);
 # a folder_path given at start always takes precedence.

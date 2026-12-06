@@ -20,7 +20,6 @@ from typing import Any
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.pdf import pdf_ops
 from worker.workflows.pdf import pdf_scanner_processor
 from worker.workflows.pdf.pdf_scanner_processor import (
     PdfScannerProcessorInput,
@@ -32,6 +31,7 @@ from worker.workflows.pdf.steps.pdf_compress import PdfCompressInput
 from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput
 from worker.workflows.pdf.steps.pdf_split import PdfSplitInput
 from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput
+from worker.workflows.util import pdf_ops
 
 
 @workflows.workflow.define(name="pdf-ocr")

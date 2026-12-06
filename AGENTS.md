@@ -46,7 +46,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - `mypy --strict` passes with **no `# type: ignore` in repository code**. A genuinely unavoidable ignore carries the error code (`# type: ignore[code]`) and one comment line naming the reason; any such occurrence is a reviewed exception, not a habit.
 - Third-party stub gaps are solved centrally in the `[tool.mypy]` overrides of the root `pyproject.toml`, never by sprinkling ignores through the code.
-- Workflow start inputs are Pydantic models; LLM JSON responses are parsed and validated before they flow on (`worker/pdf/pdf_ops.py` sets the pattern).
+- Workflow start inputs are Pydantic models; LLM JSON responses are parsed and validated before they flow on (`worker/workflows/util/pdf_ops.py` sets the pattern).
 
 
 ## Lint policy
@@ -87,7 +87,7 @@ Owner instructions apply **repo-wide and generally** — when a rule is stated, 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
 - Branch names: `<area>/<topic>` (`ci/`, `docs/`, `feat/`, `fix/`, `quality/`).
 - PR titles: `<area>: <summary>` (`ci:`, `docs:`, `feat:`, `fix:`, `quality:`).
-- Worker source is organized in feature areas under `apps/worker/src/worker/` (`pdf/` and `odf/` today, `mail/` with mail-send): each area holds its ops modules in `worker/<area>/`, and its workflows in `worker/workflows/<area>/` (orchestrator + `steps/`), discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in `worker/entrypoints/worker.py`) - no registration list to update. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`pdf-ocr`, `pdf-split`, `odf-text-to-pdf`, `mail-send`, ...).
+- Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (`pdf/` and `odf/` today, `mail/` with mail-send) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert) in `util/`. Workflows are discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in `worker/entrypoints/worker.py`) - no registration list to update. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`pdf-ocr`, `pdf-split`, `odf-text-to-pdf`, `mail-send`, ...).
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with "require code owner review" in the main ruleset (owner setting, issue #70).
 - The CI quality report lands as one comment per PR (replaced on every push). If a report-only step shows findings, the next commit addresses them; do not wave them through.
 

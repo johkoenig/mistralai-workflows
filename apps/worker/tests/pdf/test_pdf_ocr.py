@@ -10,9 +10,9 @@ from unittest.mock import AsyncMock
 from fpdf import FPDF
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.pdf import ocr, pdf_ops
 from worker.workflows.pdf.steps import pdf_ocr
 from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
+from worker.workflows.util import ocr, pdf_ops
 
 
 def _entry(name: str, size: int = 1000, is_dir: bool = False) -> dict:

@@ -191,7 +191,7 @@ jobs:
         # - logger-credential-leak: fires on log TEXT containing the word "secret"
         #   (env package logs about unreadable workspace secrets, never their values)
         # - dynamic-urllib-use-detected: the only urlopen calls are http_get/http_put in
-        #   worker/pdf/pdf_ops.py - URLs come from the file connector's checkout/upload
+        #   worker/workflows/util/pdf_ops.py - URLs come from the file connector's checkout/upload
         #   responses and every call sets an explicit timeout
         run: >
           ulimit -Hs 2929688 &&

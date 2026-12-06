@@ -9,7 +9,6 @@ import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from pypdf import PdfReader, PdfWriter
-from worker.pdf import pdf_ops
 from worker.workflows.pdf.steps import pdf_split
 from worker.workflows.pdf.steps.pdf_split import (
     PdfSplitInput,
@@ -17,6 +16,7 @@ from worker.workflows.pdf.steps.pdf_split import (
     part_filename,
     resolve_plan,
 )
+from worker.workflows.util import pdf_ops
 
 
 class TestPartRanges:
