@@ -1,0 +1,257 @@
+name: release-invoke
+
+# Stage 1 of the release flow v2 (issue #95, final concept in RELEASE.md). Manual start
+# only: run this workflow via workflow_dispatch. The job is short and never polls - it
+# creates the three branches + commits and opens the two PRs, then exits:
+#
+#   release/vX.Y.Z                    commit 1: CHANGELOG Unreleased -> [X.Y.Z],
+#                                     5 pyprojects -> X.Y.Zrc1      (prepare_release.py --rc 1)
+#     └─ release-flow/finalize-vX.Y.Z  commit 2: 5 pyprojects rc1 -> X.Y.Z (finalize_release.py)
+#          └─ PR #A  finalize -> release/vX.Y.Z     (approve; auto-merge is queued by
+#                                                     pr-enable-autocomplete.yaml for release/* bases)
+#     └─ release-flow/bump-to-vX.Y.Z    commit 3: 5 pyprojects -> X.Y.(Z+1).dev0,
+#                                     CHANGELOG gets a fresh empty Unreleased (bump_unreleased.py)
+#          └─ PR #B  bump -> main                  (approve; auto-merge queued; head branch
+#                                                     auto-deleted after merge)
+#
+# PR #A merging pushes a final-version commit onto release/vX.Y.Z, which triggers
+# release-finalize.yml (tag + GitHub release + SBOM + milestone + health). PR #B merging
+# puts the next dev version on main. Both PRs run the full CI quality gate (ci.yml fires
+# on pull_request). All pushes/PR creations use the RELEASE_TOKEN PAT (the repo keeps
+# "Allow GitHub Actions to create and approve pull requests" OFF) via an Authorization
+# header - never embedded in a URL.
+#
+# Guards (fail-closed, in .github/scripts/release_guards.py): Unreleased non-empty,
+# latest ci.yml run on main green (waits while running), tag v<next> absent, RELEASE_TOKEN
+# present, no open release PR and no existing release/v<next> branch (idempotent re-run).
+# The old monthly-cadence guard is intentionally gone. See RELEASE.md.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump type; auto detects it from the merged PR titles since the last tag
+        required: false
+        default: "auto"
+        type: choice
+        options: [auto, patch, minor, major]
+
+permissions: {}
+
+concurrency:
+  group: release-invoke
+  cancel-in-progress: false
+
+jobs:
+  invoke:
+    name: Guards, compute version, create branches + PRs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false # pushes authenticate with RELEASE_TOKEN via header
+
+      - name: Ensure the `release` label exists
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if ! GH_TOKEN="$RELEASE_TOKEN" gh label list --json name -q '.[].name' | grep -qx release; then
+            GH_TOKEN="$RELEASE_TOKEN" gh label create release --description "Release-flow PR (finalize or bump); see RELEASE.md" --color FFD966
+          fi
+
+      - name: Guards and next version
+        id: compute
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+          last_tag=$(git describe --tags --abbrev=0)
+          # base the next version on the last tag, not on the pyproject: main carries a
+          # PEP 440 dev version (X.Y.(Z+1).dev0) between releases
+          current=${last_tag#v}
+
+          git rev-list "$last_tag..HEAD" | sort > /tmp/merged_shas.txt
+          gh pr list --repo "$GITHUB_REPOSITORY" --state merged --limit 200 \
+            --json title,mergeCommit -q '.[] | select(.mergeCommit) | "\(.mergeCommit.oid)\t\(.title)"' \
+            > /tmp/merged_prs.tsv
+          : > /tmp/merged_titles.txt
+          while IFS=$'\t' read -r sha title; do
+            if grep -qx "$sha" /tmp/merged_shas.txt; then printf '%s\n' "$title" >> /tmp/merged_titles.txt; fi
+          done < /tmp/merged_prs.tsv
+          if [ ! -s /tmp/merged_titles.txt ]; then
+            echo "nothing merged since $last_tag - nothing to release"
+            exit 0
+          fi
+
+          next=$(BUMP="$BUMP" CURRENT="$current" python3 -c '
+          import os, sys
+          sys.path.insert(0, ".github/scripts")
+          from release_guards import detect_bump_from_titles, parse_next_version
+          titles = open("/tmp/merged_titles.txt").read().splitlines()
+          bump = detect_bump_from_titles(titles, os.environ["BUMP"])
+          print(parse_next_version(os.environ["CURRENT"], bump))
+          ')
+          echo "next version: v$next (last tag $last_tag)"
+
+          if git ls-remote --heads origin "refs/heads/release/v$next" | grep -q .; then
+            echo "branch release/v$next already exists - approve the open release PRs instead of re-dispatching"
+            exit 0
+          fi
+
+          guard_json=$(NEXT_VERSION="$next" FORCE=false \
+            EXISTING_TAGS="$(git tag -l 'v*.*.*' | tr '\n' ' ')" \
+            python3 .github/scripts/release_guards.py CHANGELOG.md) || {
+            echo "$guard_json"
+            echo "::error::release guards failed - see reasons above"
+            exit 1
+          }
+          echo "$guard_json"
+          reuse=$(printf '%s' "$guard_json" | jq -r '.open_release_pr // empty')
+          if [ -n "$reuse" ]; then
+            echo "release PR #$reuse is already open - approve it; the flow continues by itself. Nothing to do."
+            exit 0
+          fi
+          echo "next_version=$next" >> "$GITHUB_OUTPUT"
+          echo "last_tag=$last_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Commit 1 on release/vX.Y.Z (changelog + rc1)
+        if: steps.compute.outputs.next_version != ''
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          NEXT_VERSION: ${{ steps.compute.outputs.next_version }}
+          LAST_TAG: ${{ steps.compute.outputs.last_tag }}
+        run: |
+          set -euo pipefail
+          next=$NEXT_VERSION
+          auth="Authorization: Basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -b "release/v$next" origin/main
+          python3 .github/scripts/prepare_release.py "$next" --rc 1
+          # diff whitelist: commit 1 may only touch the 7 expected files
+          allowed="pyproject.toml apps/worker/pyproject.toml packages/py/utils/pyproject.toml packages/py/cli/pyproject.toml packages/py/env/pyproject.toml CHANGELOG.md CHANGELOG.de.md"
+          changed=$(git status --porcelain | awk '{print $2}')
+          for f in $changed; do
+            case " $allowed " in *" $f "*) ;; *)
+              echo "::error::release commit touches unexpected file $f (allowed: $allowed)"; exit 1;; esac
+          done
+          git add -A
+          git commit -m "chore: prepare release v$next (rc1)"
+          git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release/v$next"
+          echo "pushed release/v$next (commit 1: changelog [v$next] + pyprojects ${next}rc1)"
+
+      - name: Commit 2 on release-flow/finalize + PR #A
+        if: steps.compute.outputs.next_version != ''
+        id: pr_a
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          NEXT_VERSION: ${{ steps.compute.outputs.next_version }}
+          LAST_TAG: ${{ steps.compute.outputs.last_tag }}
+        run: |
+          set -euo pipefail
+          next=$NEXT_VERSION
+          auth="Authorization: Basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')"
+          git checkout -b "release-flow/finalize-v$next" "release/v$next"
+          python3 .github/scripts/finalize_release.py "$next"
+          # diff whitelist: commit 2 only touches the 5 pyprojects
+          allowed="pyproject.toml apps/worker/pyproject.toml packages/py/utils/pyproject.toml packages/py/cli/pyproject.toml packages/py/env/pyproject.toml"
+          changed=$(git status --porcelain | awk '{print $2}')
+          for f in $changed; do
+            case " $allowed " in *" $f "*) ;; *)
+              echo "::error::finalize commit touches unexpected file $f (allowed: $allowed)"; exit 1;; esac
+          done
+          git add -A
+          git commit -m "chore: finalize release v$next"
+          git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release-flow/finalize-v$next"
+
+          cat > /tmp/pr-a-body.md <<EOF
+          Finalize PR of the release flow v2 (see RELEASE.md, issue #95).
+
+          Merging this PR puts the final version v$next (pyprojects only; the changelog
+          heading was already written by commit 1) onto \`release/v$next\`. The push then
+          triggers the \`release-finalize\` workflow: annotated tag v$next + GitHub release
+          with sbom.spdx.json + milestone close + health check.
+
+          Approve and let auto-merge do the rest (queued automatically for release/* bases).
+
+          ## Merged PRs since $LAST_TAG
+          EOF
+          sed 's/^/- /' /tmp/merged_titles.txt >> /tmp/pr-a-body.md
+          {
+            echo
+            echo "## Changelog section"
+            awk -v v="## [$next]" '$0 == v {p=1; print; next} p && /^## \[/ {exit} p {print}' CHANGELOG.md
+          } >> /tmp/pr-a-body.md
+          pr_url=$(GH_TOKEN="$RELEASE_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" \
+            --base "release/v$next" --head "release-flow/finalize-v$next" \
+            --title "release: finalize v$next" --label release --body-file /tmp/pr-a-body.md)
+          echo "pr_a=$pr_url" >> "$GITHUB_OUTPUT"
+          echo "opened PR #A: $pr_url"
+
+      - name: Commit 3 on release-flow/bump + PR #B
+        if: steps.compute.outputs.next_version != ''
+        id: pr_b
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          NEXT_VERSION: ${{ steps.compute.outputs.next_version }}
+        run: |
+          set -euo pipefail
+          next=$NEXT_VERSION
+          auth="Authorization: Basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')"
+          next_dev=$(python3 -c '
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          from bump_unreleased import dev_version
+          print(dev_version("'"$next"'"))
+          ')
+          git checkout -b "release-flow/bump-to-v$next" "release-flow/finalize-v$next"
+          RELEASE_VERSION="$next" python3 .github/scripts/bump_unreleased.py
+          # diff whitelist: commit 3 may only touch the 7 expected files
+          allowed="pyproject.toml apps/worker/pyproject.toml packages/py/utils/pyproject.toml packages/py/cli/pyproject.toml packages/py/env/pyproject.toml CHANGELOG.md CHANGELOG.de.md"
+          changed=$(git status --porcelain | awk '{print $2}')
+          for f in $changed; do
+            case " $allowed " in *" $f "*) ;; *)
+              echo "::error::bump commit touches unexpected file $f (allowed: $allowed)"; exit 1;; esac
+          done
+          git add -A
+          git commit -m "chore: bump to v${next_dev}"
+          git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release-flow/bump-to-v$next"
+
+          cat > /tmp/pr-b-body.md <<EOF
+          Bump PR of the release flow v2 (see RELEASE.md, issue #95): after the release
+          v$next is finalized, main moves to the next development version v$next_dev
+          (all 5 pyprojects) and both changelogs get a fresh empty \`## Unreleased\`
+          section. This PR also carries the finalize commit, so main never holds a
+          non-dev version.
+
+          Approve and let auto-merge do the rest; the head branch is auto-deleted after
+          the merge (repo setting).
+          EOF
+          pr_url=$(GH_TOKEN="$RELEASE_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" \
+            --base main --head "release-flow/bump-to-v$next" \
+            --title "chore: bump to v$next_dev" --label release --body-file /tmp/pr-b-body.md)
+          echo "pr_b=$pr_url" >> "$GITHUB_OUTPUT"
+          echo "opened PR #B: $pr_url"
+
+      - name: Summary
+        if: always()
+        env:
+          PR_A: ${{ steps.pr_a.outputs.pr_a }}
+          PR_B: ${{ steps.pr_b.outputs.pr_b }}
+          NEXT_VERSION: ${{ steps.compute.outputs.next_version }}
+        run: |
+          echo "release v$NEXT_VERSION invoked:"
+          echo "  PR #A (finalize -> release/v$NEXT_VERSION): ${PR_A:-<not created - see earlier steps>}"
+          echo "  PR #B (bump -> main):                         ${PR_B:-<not created - see earlier steps>}"
+          echo "Approve both PRs; auto-merge is queued automatically. Merging #A triggers"
+          echo "the release-finalize workflow (tag + release + SBOM + milestone + health)."

@@ -1,11 +1,13 @@
-"""Preflight guards for the release pipeline (issue #95, stage 0).
+"""Preflight guards for the release-invoke pipeline (issue #95, release flow v2).
 
 Every check fails closed: on any violation the script prints the reasons as JSON
 on stdout and exits 1, so the workflow step aborts with a clear message. The
 main-CI check is the one exception to "fail immediately": a still-running main
 CI run is waited on (up to MAX_CI_WAIT_S, default 600 s) so dispatching right
-after a merge works; only a red/timed-out main CI blocks. The checks are pure
-functions where possible, so they can be unit-tested with fakes (scripts under
+after a merge works; only a red/timed-out main CI blocks. The former monthly
+cadence guard (last tag >= 30 days old) was dropped in the v2 flow: releases are
+initiated manually, whenever there is content. The checks are pure functions
+where possible, so they can be unit-tested with fakes (scripts under
 .github/scripts are not covered by the pytest gates, but they are ruff-checked
 and exercised locally before pushing).
 
@@ -225,8 +227,6 @@ def run_guards(
     repo: str,
     changelog_md: str,
     force: bool,
-    last_tag_age_days: int,
-    min_age_days: int,
     version: str,
     tags: list[str],
     ci_conclusion: str,
@@ -237,9 +237,7 @@ def run_guards(
     Args:
         repo: Repository in owner/name form (used for the open-release-PR check).
         changelog_md: Path to CHANGELOG.md.
-        force: Whether the monthly cadence guard is overridden.
-        last_tag_age_days: Age of the last tag in days.
-        min_age_days: Minimum age in days (monthly cadence).
+        force: Unused since the v2 flow dropped the cadence guard; kept for CLI compat.
         version: Computed next version (without v).
         tags: Existing tag names.
         ci_conclusion: Conclusion of the latest ci.yml run on main.
@@ -249,16 +247,12 @@ def run_guards(
         Dict with "ok", per-check results, "open_release_pr" and "reasons".
     """
     checks: dict[str, Any] = {
-        "cadence_ok": force or last_tag_age_days >= min_age_days,
         "unreleased_nonempty": unreleased_nonempty(changelog_md),
         "main_ci_green": ci_conclusion == "success",
         "tag_absent": not tag_exists(version, tags),
         "release_token_present": release_token_present,
     }
     reasons = [
-        f"cadence: last tag is {last_tag_age_days}d old (< {min_age_days}d; use force=true)"
-        if not checks["cadence_ok"]
-        else "",
         "Unreleased section of CHANGELOG.md is empty - nothing to release"
         if not checks["unreleased_nonempty"]
         else "",
@@ -293,8 +287,6 @@ def main() -> None:
         repo=repo,
         changelog_md=sys.argv[1] if len(sys.argv) > 1 else "CHANGELOG.md",
         force=os.environ.get("FORCE", "false") == "true",
-        last_tag_age_days=int(os.environ.get("LAST_TAG_AGE_DAYS", "0")),
-        min_age_days=int(os.environ.get("MIN_AGE_DAYS", "30")),
         version=os.environ["NEXT_VERSION"],
         tags=[t for t in os.environ.get("EXISTING_TAGS", "").split() if t],
         ci_conclusion=main_ci_conclusion(

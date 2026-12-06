@@ -1,11 +1,15 @@
 name: PR enable auto-merge (autocomplete)
 
-# Queues auto-merge on EVERY pull request targeting main (opened/reopened/
-# ready_for_review/synchronize), so a PR merges by itself once the ruleset's
-# requirements are met: required status checks green + the human approval +
-# branch up to date. Auto-merge is only a queue - it cannot approve and cannot
-# merge on its own, so the "at least 1 human review" rule in the main ruleset
-# stays the effective gate. The synchronize trigger re-queues after every push.
+# Queues auto-merge on EVERY pull request targeting main or a release branch
+# (release/*, opened/reopened/ready_for_review/synchronize), so a PR merges by
+# itself once the ruleset's requirements are met: required status checks green +
+# the human approval + branch up to date. This covers the release flow's PRs:
+# the finalize PR (release-flow/finalize-vX.Y.Z -> release/vX.Y.Z) and the bump
+# PR (release-flow/bump-to-vX.Y.Z -> main), see RELEASE.md. Auto-merge is only a
+# queue - it cannot approve and cannot merge on its own, so the "at least 1
+# human review" rule in the ruleset stays the effective gate. The synchronize
+# trigger re-queues after every push (e.g. after the rebase-chain of
+# release-finalize.yml force-pushed an RC fix into the flow branches).
 #
 # Security: pull_request (NOT pull_request_target) - fork PRs run with a read-only
 # GITHUB_TOKEN, so the queue step just fails gracefully there (continue-on-error).
@@ -27,7 +31,7 @@ concurrency:
 
 jobs:
   autocomplete:
-    if: github.event.pull_request.base.ref == 'main'
+    if: github.event.pull_request.base.ref == 'main' || startsWith(github.event.pull_request.base.ref, 'release/')
     continue-on-error: true
     permissions:
       contents: write
