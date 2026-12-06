@@ -20,18 +20,18 @@ from typing import Any
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.pdf import pdf_ops
-from worker.pdf.workflows import pdf_scanner_processor
-from worker.pdf.workflows.pdf_scanner_processor import (
+from worker.workflows.pdf import pdf_scanner_processor
+from worker.workflows.pdf.pdf_scanner_processor import (
     PdfScannerProcessorInput,
     PdfScannerProcessorWorkflow,
     list_scan_files,
 )
-from worker.pdf.workflows.steps.pdf_alternating_merge import PdfAlternatingMergeInput
-from worker.pdf.workflows.steps.pdf_compress import PdfCompressInput
-from worker.pdf.workflows.steps.pdf_ocr import PdfOcrInput
-from worker.pdf.workflows.steps.pdf_split import PdfSplitInput
-from worker.pdf.workflows.steps.pdf_vision import PdfVisionInput
+from worker.workflows.pdf.steps.pdf_alternating_merge import PdfAlternatingMergeInput
+from worker.workflows.pdf.steps.pdf_compress import PdfCompressInput
+from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput
+from worker.workflows.pdf.steps.pdf_split import PdfSplitInput
+from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput
+from worker.workflows.util import pdf_ops
 
 
 @workflows.workflow.define(name="pdf-ocr")
@@ -640,7 +640,7 @@ async def test_no_scans_reports_note(temporal_env, tmp_path):
 
 
 def test_all_seven_workflows_are_discovered():
-    classes = workflows.discover_all_workflows_in_package("worker.pdf.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = {workflows.get_workflow_definition(c).name for c in classes}
     assert names == {
         "pdf-ocr",

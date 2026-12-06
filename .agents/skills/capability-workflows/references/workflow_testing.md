@@ -4,17 +4,13 @@ Ensure the worker discovers every workflow class you define. A common issue is c
 
 ## How Discovery Works
 
-
 The worker calls `mistralai.workflows.discover_all_workflows_in_package("worker.workflows")`. That scans modules and subpackages under `worker.workflows`, which maps to `apps/worker/src/worker/workflows/`, for `@workflows.workflow.define` classes.
-
 
 Check these cases if a workflow is missing:
 
 1. The file is not in `apps/worker/src/worker/workflows/` (e.g. created at the project root).
-
 2. The module raises on import. SDK discovery logs the error and skips that module.
 3. Another class already registered the same `@workflows.workflow.define(name=...)`. SDK discovery keeps the first and logs `Skipping duplicate workflow` for the rest.
-
 
 ## Verify Discovery
 
@@ -24,9 +20,7 @@ Run the worker and check the startup log:
 mistral apps dev --filter worker --json
 ```
 
-
 The worker logs `workflow discovery complete` with the workflow names in the `workflows` field.
-
 If your workflow is missing, confirm the file is under `apps/worker/src/worker/workflows/` and that it imports cleanly:
 
 ```bash
@@ -43,7 +37,6 @@ import ast
 from pathlib import Path
 
 import mistralai.workflows as workflows
-
 
 WORKFLOWS_DIR = Path(__file__).parent.parent / "src/worker/workflows/"
 
@@ -91,7 +84,6 @@ def _find_workflow_decorated_classes() -> set[str]:
 def test_all_workflow_classes_are_discovered() -> None:
     decorated = _find_workflow_decorated_classes()
     discovered = workflows.discover_all_workflows_in_package("worker.workflows")
-
 
     missing = decorated - {cls.__name__ for cls in discovered}
     assert not missing, (

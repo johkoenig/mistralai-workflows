@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from worker.pdf import pdf_ops
+from worker.workflows.util import pdf_ops
 
 
 class _FakeChat:
@@ -104,7 +104,9 @@ def test_max_concurrent_ocr_env_override():
     import subprocess
     import sys
 
-    code = "from worker.pdf import pdf_ops; print(pdf_ops.MAX_CONCURRENT_OCR)"
+    code = (
+        "from worker.workflows.util import pdf_ops; print(pdf_ops.MAX_CONCURRENT_OCR)"
+    )
     env = dict(os.environ)
     env["MAX_CONCURRENT_OCR"] = "4"
     out = subprocess.run(

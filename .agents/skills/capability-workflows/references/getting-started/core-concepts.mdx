@@ -80,7 +80,6 @@ async def main():
 
 When you need more throughput or want to test different code simultaneously, you can run multiple workers. Here are the common patterns:
 
-
 > **What is a task queue?** A task queue is a lightweight routing mechanism that determines which workers can execute which workflows and activities. Workers poll specific task queues for work, and workflows/activities are assigned to task queues when executed. A worker's task queue is its `DEPLOYMENT_NAME`.
 
 ```mermaid
@@ -190,6 +189,5 @@ A **Run** is a single attempt within an execution. When a workflow is reset or r
 ### API Endpoints
 
 - `GET /v1/workflows/runs` - List all workflow runs (preferred)
-- `GET /v1/workflows/executions` - **Deprecated** - Legacy alias for `/runs`
 - `GET /v1/workflows/executions/{id}` - Get execution details (targets latest run)
 - Action endpoints (`/terminate`, `/signals`, `/queries`, etc.) - Target latest run

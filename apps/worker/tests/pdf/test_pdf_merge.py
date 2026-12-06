@@ -7,13 +7,13 @@ from typing import Any
 
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.pdf.pdf_ops import concat_pdf_files
-from worker.pdf.workflows.steps.pdf_merge import (
+from worker.workflows.pdf.steps.pdf_merge import (
     PdfMergeInput,
     PdfMergeWorkflow,
     default_output_path,
     validate_target_paths,
 )
+from worker.workflows.util.pdf_ops import concat_pdf_files
 
 
 def _write_calls(record_path, entry):
@@ -280,6 +280,6 @@ async def test_missing_parent_folder_is_an_error(temporal_env, tmp_path, monkeyp
 
 
 def test_workflow_is_discovered():
-    classes = workflows.discover_all_workflows_in_package("worker.pdf.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-merge" in names

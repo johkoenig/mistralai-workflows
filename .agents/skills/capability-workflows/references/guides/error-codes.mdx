@@ -28,16 +28,18 @@ For `422` errors, `detail` is a list in FastAPI's validation error format (`loc`
 | [WF_1100](#wf_1100) | Workflow Not Found | 404 | Workflow |
 | [WF_1101](#wf_1101) | Workflow Already Started | 409 | Workflow |
 | [WF_1102](#wf_1102) | Workflow Not Running | 409 | Workflow |
-| [WF_1103](#wf_1103) | Temporal Request Failed | 500 / 504 | Workflow |
+| [WF_1103](#wf_1103) | Platform Request Failed | 500 / 504 | Workflow |
 | [WF_1104](#wf_1104) | Workflow Registration Failed | 500 | Workflow |
 | [WF_1105](#wf_1105) | Execution Not Found | 500 | Workflow |
 | [WF_1113](#wf_1113) | No Active Deployment | 404 | Workflow |
+| [WF_1114](#wf_1114) | Workflow Execution Not Completed | 409 / 599 | Workflow |
+| [WF_1115](#wf_1115) | Workflow Execution Still Running | 599 | Workflow |
 | [WF_1200](#wf_1200) | Schedule Failed | 422 / 500 / 503 | Schedule |
 | [WF_1201](#wf_1201) | Schedule Not Found | 404 | Schedule |
-| [WF_1300](#wf_1300) | Temporal Client Creation Failed | 500 | Temporal |
-| [WF_1301](#wf_1301) | Temporal Initialization Failed | 500 | Temporal |
-| [WF_1302](#wf_1302) | Temporal Payload Encoding Required | 500 | Temporal |
-| [WF_1400](#wf_1400) | NATS Error | 500 | Streaming |
+| [WF_1300](#wf_1300) | Platform Client Creation Failed | 500 | Infrastructure |
+| [WF_1301](#wf_1301) | Platform Initialization Failed | 500 | Infrastructure |
+| [WF_1302](#wf_1302) | Payload Encoding Required | 500 | Infrastructure |
+| [WF_1400](#wf_1400) | Streaming Error | 500 | Streaming |
 | [WF_1500](#wf_1500) | Trace Error | 500 | Tracing |
 | [WF_1600](#wf_1600) | Event Store Error | 500 | Event Store |
 
@@ -103,11 +105,11 @@ You attempted an action (signal, query, update, or terminate) on a workflow that
 
 ### WF_1103
 
-**Temporal Request Failed** · `500 Internal Server Error` or `504 Gateway Timeout`
+**Platform Request Failed** · `500 Internal Server Error` or `504 Gateway Timeout`
 
-The underlying Temporal RPC call failed. This covers connection issues, timeouts, and unexpected Temporal errors. A `504` specifically indicates a deadline exceeded (the operation took too long).
+The underlying platform RPC call failed. This covers connection issues, timeouts, and unexpected errors. A `504` specifically indicates a deadline exceeded (the operation took too long).
 
-**Resolution:** Retry the request. If the issue persists, check Temporal cluster health.
+**Resolution:** Retry the request. If the issue persists, contact the platform team.
 
 ### WF_1104
 
@@ -132,6 +134,22 @@ An execution that was expected to exist could not be found. Unlike `WF_1100` (wh
 The workflow is registered, but no worker is currently serving it (or not the requested deployment or task queue).
 
 **Resolution:** Start a worker for the workflow, or target a deployment that is running, then retry.
+
+### WF_1114
+
+**Workflow Execution Not Completed** · `409 Conflict` / `599`
+
+A waited execute (`wait_for_result: true`) whose execution ended without completing: `409` when it was cancelled or terminated, `599` when it hit its own execution timeout. The response carries the `execution_id`.
+
+**Resolution:** Inspect the execution by its `execution_id` to see why it ended.
+
+### WF_1115
+
+**Workflow Execution Still Running** · `599`
+
+A waited execute (`wait_for_result: true`) stopped waiting after `timeout_seconds` (290 s by default, at most 600 s), but the execution is still running. The response carries the `execution_id`. Like other `599` responses, this is the caller's outcome, not an API fault.
+
+**Resolution:** Follow the execution by its `execution_id` until it ends, or wait with a longer `timeout_seconds`.
 
 ---
 
@@ -161,27 +179,27 @@ The schedule ID does not exist. It may have already been deleted or never create
 
 ---
 
-## Temporal Errors (1300–1399)
+## Infrastructure Errors (1300–1399)
 
 ### WF_1300
 
-**Temporal Client Creation Failed** · `500 Internal Server Error`
+**Platform Client Creation Failed** · `500 Internal Server Error`
 
-The system failed to construct a Temporal client, usually due to configuration issues (bad address, invalid credentials).
+The system failed to construct a platform client, usually due to configuration issues (bad address, invalid credentials).
 
-**Resolution:** Check Temporal connection configuration (host, port, TLS settings, namespace).
+**Resolution:** Check connection configuration (host, port, TLS settings).
 
 ### WF_1301
 
-**Temporal Initialization Failed** · `500 Internal Server Error`
+**Platform Initialization Failed** · `500 Internal Server Error`
 
-Namespace creation or search attribute registration failed during Temporal initialization. This happens during system startup.
+Search attribute registration failed during platform initialization. This happens during system startup.
 
-**Resolution:** Verify Temporal cluster health and that the namespace configuration is valid.
+**Resolution:** Contact the platform team if this persists.
 
 ### WF_1302
 
-**Temporal Payload Encoding Required** · `500 Internal Server Error`
+**Payload Encoding Required** · `500 Internal Server Error`
 
 Payload encoding is enforced but the input data was not encoded. This occurs in deployments where payload encoding is enforced (typically hybrid deployments where data must stay encrypted).
 
@@ -193,11 +211,11 @@ Payload encoding is enforced but the input data was not encoded. This occurs in 
 
 ### WF_1400
 
-**NATS Error** · `500 Internal Server Error`
+**Streaming Error** · `500 Internal Server Error`
 
-A NATS operation failed — connection, publishing, or reading from a stream.
+A streaming operation failed — connection, publishing, or reading from a stream.
 
-**Resolution:** Check NATS connectivity and that `NATS_ENABLED=true` and `NATS_HOST` are set correctly. See [Streaming](streaming) for configuration details.
+**Resolution:** Check streaming connectivity.
 
 ---
 

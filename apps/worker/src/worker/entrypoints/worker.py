@@ -1,10 +1,11 @@
-"""Discover every workflow class in the feature-area packages and serve them.
+"""Discover every workflow class in the ``worker.workflows`` package and serve them.
 
-One entry per area in WORKFLOW_PACKAGES below (today: `worker.pdf.workflows`; a new area
-like mail/ adds its own `worker.<area>.workflows` entry here). Registers no schedules:
-those are declared in the ``schedules`` command and applied by that deployment init
-step, so a cadence change needs no worker restart and replicas cannot register
-conflicting copies.
+Workflows live in ``worker/workflows/<area>/`` (today ``pdf/`` and ``odf/``; a new area
+like mail/ adds its own subpackage there). The SDK discovers every workflow class in the
+package recursively, so dropping a module file in is all a new workflow needs - there
+is no registration list to update. Registers no schedules: those are declared in the
+``schedules`` command and applied by that deployment init step, so a cadence change
+needs no worker restart and replicas cannot register conflicting copies.
 """
 
 import asyncio
@@ -18,18 +19,11 @@ from utils.logging import configure_logging
 
 logger = structlog.get_logger("workflows")
 
-# one entry per feature area under worker/ (pdf, odf today; mail lands with mail-send, #81)
-WORKFLOW_PACKAGES = ("worker.pdf.workflows", "worker.odf.workflows")
-
 
 async def main() -> None:
     """Serve every discovered workflow until SIGTERM/SIGINT cancels the task."""
     configure_logging(log_level=env.log_level, log_format=env.log_format)
-    workflow_classes = [
-        cls
-        for package in WORKFLOW_PACKAGES
-        for cls in workflows.discover_all_workflows_in_package(package)
-    ]
+    workflow_classes = workflows.discover_all_workflows_in_package("worker.workflows")
     names = [workflows.get_workflow_definition(c).name for c in workflow_classes]
     logger.info("workflow discovery complete", total=len(names), workflows=names)
 

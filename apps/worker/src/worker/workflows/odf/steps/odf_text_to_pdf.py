@@ -35,15 +35,15 @@ import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
-from worker.odf.convert import (
+from worker.workflows.util.convert import (
     build_soffice_command,
     is_odf_text_name,
     looks_like_pdf,
     pdf_target_name,
     run_soffice,
 )
-from worker.pdf.ocr import run_with_heartbeat
-from worker.pdf.pdf_ops import (
+from worker.workflows.util.ocr import run_with_heartbeat
+from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
     ORIGINALS_DIR_NAME,
@@ -58,7 +58,7 @@ from worker.pdf.pdf_ops import (
     unique_filename,
 )
 
-logger = logging.getLogger("worker.odf.odf_text_to_pdf")
+logger = logging.getLogger("worker.odf_text_to_pdf")
 
 MAX_FILES_PER_RUN = 200
 MAX_CONCURRENT_CONVERT = int(os.environ.get("MAX_CONCURRENT_CONVERT", "2"))

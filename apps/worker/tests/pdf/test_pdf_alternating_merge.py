@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.pdf.workflows.steps.pdf_alternating_merge import (
+from worker.workflows.pdf.steps.pdf_alternating_merge import (
     PdfAlternatingMergeInput,
     PdfAlternatingMergeWorkflow,
     entry_error,
@@ -322,6 +322,6 @@ async def test_dry_run_plans_deterministic_name(temporal_env, tmp_path, monkeypa
 
 
 def test_workflow_is_discovered():
-    classes = workflows.discover_all_workflows_in_package("worker.pdf.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-alternating-merge" in names

@@ -9,14 +9,14 @@ import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from pypdf import PdfReader, PdfWriter
-from worker.pdf import pdf_ops
-from worker.pdf.workflows.steps import pdf_split
-from worker.pdf.workflows.steps.pdf_split import (
+from worker.workflows.pdf.steps import pdf_split
+from worker.workflows.pdf.steps.pdf_split import (
     PdfSplitInput,
     PdfSplitWorkflow,
     part_filename,
     resolve_plan,
 )
+from worker.workflows.util import pdf_ops
 
 
 class TestPartRanges:
@@ -670,7 +670,7 @@ async def test_default_keeps_original_in_place(temporal_env, tmp_path, monkeypat
 
 
 def test_workflow_is_discovered():
-    classes = workflows.discover_all_workflows_in_package("worker.pdf.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-split" in names
 

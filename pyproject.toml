@@ -72,9 +72,9 @@ ignore_missing_imports = true
 
 [tool.ruff]
 # The capability scaffold under .agents is vendored from the @mistralai-capabilities/backend-workflows
-# npm package template (pinned in package.json/bun.lock) and maintained outside this repo (scripts,
-# semgrep rules); the repo's own lint rules do not apply to it. CI keeps scripts/ byte-identical to the
-# installed template (skill_drift gate in .github/workflows/ci.yml).
+# npm package template (pinned in package.json/bun.lock) and maintained outside this repo; the repo's
+# own lint rules do not apply to it. CI keeps the whole skill byte-identical to the installed template
+# (skill_drift gate in .github/workflows/ci.yml).
 extend-exclude = [".agents"]
 
 [tool.ruff.lint]

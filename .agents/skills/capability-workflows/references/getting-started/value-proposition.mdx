@@ -16,7 +16,7 @@ A single platform that combines reliable, durable execution with AI-native capab
 
 - **Simpler DX**: direct activity calls, configuration on decorators, auto-generated schemas
 - **Native Mistral AI plugin**: Agents, Tools, Sessions, MCP
-- **Real-time streaming**: NATS-backed event/token streaming (token-by-token LLM output, progress updates)
+- **Real-time streaming**: event/token streaming over SSE (token-by-token LLM output, progress updates)
 - **AI Studio + Vibe integration**: timeline UI, input forms, callable assistants
 - **Interactive primitives**: HITL (Human-in-the-Loop) workflows with `wait_for_input()`
 - **Pre-configured observability**: OpenTelemetry traces and dashboards out of the box
@@ -91,7 +91,7 @@ Stream intermediate output instead of waiting for the workflow to complete:
 - Token-by-token LLM output in AI Studio and Vibe
 - Progress updates via observable tasks
 - Short-lived message persistence with replay
-- NATS JetStream → SSE → Client
+- Server-Sent Events (SSE) to clients
 
 📖 **Docs:** [Streaming Guide](../guides/streaming) | [Streaming Consumption](../guides/streaming-consumption)
 
@@ -172,10 +172,10 @@ Interactive workflow primitives for pausing a workflow and collecting human inpu
 
 ### 10. Local Execution Mode
 
-Run workflows/activities as plain Python functions — no server required:
-- Automatic retries via tenacity
+Call activities as plain Python functions, with no server:
 - Dependency injection works locally
-- **Limitations**: No durability, streaming, or human-in-the-loop
+- **Limitations**: No durability, streaming, or human-in-the-loop. Standalone activity calls keep their client-side retries in SDK v4
+- Workflows run on an in-process test worker. SDK v3 can also run them as plain Python functions; SDK v4 removes that
 
 📖 **Docs:** [Local Execution Guide](../guides/local-execution)
 
@@ -183,7 +183,7 @@ Run workflows/activities as plain Python functions — no server required:
 
 - Auto-registration as the current version on startup
 - No manual version management required
-- Worker Controller integration for Kubernetes
+- Temporal Worker Controller integration for Kubernetes
 
 ### 12. Simplified Sticky Sessions
 
@@ -282,7 +282,7 @@ Native integration with Vibe (Mistral's chat interface):
         ▼                  ▼                  ▼                   ▼
 ┌───────────────┐  ┌───────────────┐  ┌───────────────┐  ┌────────────┐
 │ Durable       │  │ State Store   │  │ Event Stream  │  │ Trace      │
-│ Execution     │  │ (PostgreSQL)  │  │ (NATS)        │  │ Backend    │
+│ Execution     │  │ (PostgreSQL)  │  │ (SSE)         │  │ Backend    │
 │ Engine        │  │               │  │               │  │            │
 └───────────────┘  └───────────────┘  └───────────────┘  └────────────┘
         ▲

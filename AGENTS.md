@@ -23,14 +23,14 @@ Every change must pass (CI runs exactly these):
 | Lock integrity | `sync --all-packages --frozen` |
 | Dependency audit (Python) | `audit --preview-features audit` against the committed `uv.lock` — fails on any known vulnerability (uv binary pinned via the `setup-uv` `version` input) *(blocking)* |
 | Dependency audit (JS/TS) | `bun audit` against the committed `bun.lock` — fails on any known vulnerability (bun pinned via `setup-bun` `bun-version`) *(blocking)* |
-| Vendored skill drift | `bun install --frozen`, then `diff -r .agents/skills/capability-workflows/scripts node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/scripts` must print nothing *(blocking)* — re-sync `scripts/` from the installed package template when the capability package is bumped (provenance note below) |
+| Vendored skill drift | `bun install --frozen`, then `diff -r .agents/skills/capability-workflows node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows` must print nothing *(blocking)* — re-sync the whole vendored skill when the capability package is bumped (provenance note below) |
 | Workflow lint | `actionlint` (pinned release binary) and `tool run zizmor==<pin> --no-online-audits .github/workflows` on `.github/workflows/*` *(blocking)* |
 | Docker base image | `run --frozen python .github/scripts/check_docker_base.py` (Dockerfile `FROM python:X.Y` must satisfy `requires-python` and match `.python-version`) |
 | Dockerfile lint | `hadolint --failure-threshold warning deploy/docker/Dockerfile.worker` (pinned release binary) *(blocking)* |
 | Worker image scan | `docker build --target workflows ...` then `trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore` (pinned release binary, trivy-action deliberately not used; OS layer excluded, fixed via base bumps) *(blocking)*; accepted library CVEs live in `.trivyignore` with reasons |
 | Lint | `tool run ruff check .` |
 | Formatting | `tool run ruff@0.17.6 format --check .` *(blocking)* |
-| Workflow-specific lint | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/*/workflows` (glob over the area packages; the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979) |
+| Workflow-specific lint | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (the workflows package tree, areas as subpackages; the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979) |
 | Repo-wide semgrep | same semgrep + ulimit guard with `--config p/secrets --config p/security-audit --config p/owasp-top-ten` on `apps/worker/src packages/py`, excluding the two documented FP rules (logger-credential-leak, dynamic-urllib-use-detected — reasons in ci.yml) *(blocking)* |
 | Secret scan | pinned gitleaks release binary (sha256-verified): `gitleaks detect --source . --no-git --redact --exit-code 1` *(blocking)*; git history is covered by GitHub secret scanning/push protection (issue #70) |
 | Dockerfile config scan | `trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker` (reuses the pinned trivy binary from the image scan) *(blocking)* |
@@ -46,7 +46,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - `mypy --strict` passes with **no `# type: ignore` in repository code**. A genuinely unavoidable ignore carries the error code (`# type: ignore[code]`) and one comment line naming the reason; any such occurrence is a reviewed exception, not a habit.
 - Third-party stub gaps are solved centrally in the `[tool.mypy]` overrides of the root `pyproject.toml`, never by sprinkling ignores through the code.
-- Workflow start inputs are Pydantic models; LLM JSON responses are parsed and validated before they flow on (`worker/pdf/pdf_ops.py` sets the pattern).
+- Workflow start inputs are Pydantic models; LLM JSON responses are parsed and validated before they flow on (`worker/workflows/util/pdf_ops.py` sets the pattern).
 
 
 ## Lint policy
@@ -56,11 +56,12 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 - Ruff runs with its default rule set. Exemptions are config, not code: the central `tool.ruff` section of the root `pyproject.toml` documents every exemption with its reason. Per-line `noqa` in code is out of style for the same reason as `# type: ignore`.
 - `B008` (call in argument default) is exempt repo-wide: the workflows SDK injects tool clients through `Depends(...)` defaults, the established FastAPI idiom.
 - `BLE001` (blind exception catch) is exempt for workflow activities, which must not raise: opaque SDK failures flow on as structured error results. A broad catch still binds and logs or reports the exception; `S110` stays active, so nothing is swallowed silently.
-- The Mistral capability scaffold under `.agents` is vendored from the template of the pinned npm package `@mistralai-capabilities/backend-workflows` (`template/.agents/skills/capability-workflows` inside the package; version pinned in `package.json`/`bun.lock`) and excluded from repo linting. The executable part, `.agents/skills/capability-workflows/scripts/` (the semgrep rules the workflow lint uses plus the `test_workflow.py` quick-test runner), must stay byte-identical to the installed package's template — CI gates this (the `skill_drift` step in `ci.yml`), so a Dependabot bump of the capability package re-syncs `scripts/` in the same PR: `cp -r node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/scripts/. .agents/skills/capability-workflows/scripts/`. `SKILL.md` and `references/` are documentation and may drift between bumps; re-sync them together with `scripts/` when the capability package is bumped.
+- The Mistral capability scaffold under `.agents` is vendored from the template of the pinned npm package `@mistralai-capabilities/backend-workflows` (`template/.agents/skills/capability-workflows` inside the package; version pinned in `package.json`/`bun.lock`) and excluded from repo linting. The whole vendored skill must stay byte-identical to the installed package's template — CI gates this (the `skill_drift` step in `ci.yml`), so a Dependabot bump of the capability package re-syncs the entire skill in the same PR: `cp -r node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/. .agents/skills/capability-workflows/`. The skill's SDK floor note ("v3.17.1 and higher") covers our `mistralai-workflows >=4.0.0` pin; the v3-only API names were migrated in #77.
 ## Testing rules
 
 - Every bug fix and every behavior change ships its test in the same PR. A deliberate exception is stated and justified in the PR description.
 - Tests fake I/O (connector calls, subprocesses, HTTP); no workflow test touches Nextcloud or the internet.
+- For a quick manual run of a single workflow against a deployment, the skill's quick-test runner is vendored at `.agents/skills/capability-workflows/scripts/test_workflow.py`: `cd apps/worker && uv run --all-packages python ../../.agents/skills/capability-workflows/scripts/test_workflow.py <workflow_file> --input '{"target_path": "/x.pdf"}'` (needs the app-root env with `MISTRAL_API_KEY` / `WORKFLOWS_BASE_URL`; CI stays on pytest).
 
 ## Documentation duties (doc drift is a defect)
 
@@ -86,7 +87,7 @@ Owner instructions apply **repo-wide and generally** — when a rule is stated, 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
 - Branch names: `<area>/<topic>` (`ci/`, `docs/`, `feat/`, `fix/`, `quality/`).
 - PR titles: `<area>: <summary>` (`ci:`, `docs:`, `feat:`, `fix:`, `quality:`).
-- Worker source is organized in feature areas under `apps/worker/src/worker/` (`pdf/` and `odf/` today, `mail/` with mail-send): each area holds its ops modules plus a `workflows/` package (orchestrator + `steps/`), registered via one `WORKFLOW_PACKAGES` entry per area in `worker/entrypoints/worker.py`. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`pdf-ocr`, `pdf-split`, `odf-text-to-pdf`, `mail-send`, ...).
+- Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (`pdf/` and `odf/` today, `mail/` with mail-send) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert) in `util/`. Workflows are discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in `worker/entrypoints/worker.py`) - no registration list to update. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`pdf-ocr`, `pdf-split`, `odf-text-to-pdf`, `mail-send`, ...).
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with "require code owner review" in the main ruleset (owner setting, issue #70).
 - The CI quality report lands as one comment per PR (replaced on every push). If a report-only step shows findings, the next commit addresses them; do not wave them through.
 

@@ -129,7 +129,7 @@ async def extract_text(document_url: str) -> list[str]:
     return [page.markdown for page in result.pages]
 ```
 
-**Direct client (when a plugin activity isn't enough):** when no plugin activity fits, call the Mistral API through the client returned by `get_mistral_client()`. A raw client you construct yourself sends no completion telemetry and no observability headers, and it always uses the worker's own credentials, so an on-behalf-of execution loses the user's identity. `get_mistral_client()` reads the worker's configured API key and server, and (from SDK 3.15.0) resolves the identity per request: the default `run_as=ConnectorRunAs.AUTO` follows the execution's `on_behalf_of` flag (the executing user's credentials for OBO executions, the deployment's service credentials otherwise), and `run_as=ConnectorRunAs.DEPLOYMENT` pins the deployment identity. An `AUTO` request made outside a workflow execution fails; pass `DEPLOYMENT` for calls from application code. Like the plugin activities, it is sandbox-safe at module level. Call it inside an activity, or reuse one client across activities with `Depends(get_mistral_client)`. `Depends` shares the client object; any rate limit comes from `@activity(rate_limit=...)` on the activities that use it, with a shared `key` when several activities must share one limit (see [Rate Limiting](./rate-limiting)):
+**Direct client (when a plugin activity isn't enough):** when no plugin activity fits, call the Mistral API through the client returned by `get_mistral_client()`. A raw client you construct yourself sends no completion telemetry and no observability headers, and it always uses the worker's own credentials, so an on-behalf-of execution loses the user's identity. The plugin's `get_mistral_client()` (from `mistralai.workflows.plugins.mistralai`, as below) reads the worker's configured API key and server, and resolves the identity per request: its default `run_as=RunAs.AUTO` follows the execution's `on_behalf_of` flag (the executing user's credentials for OBO executions, the deployment's service credentials otherwise), and `run_as=RunAs.DEPLOYMENT` pins the deployment identity (`RunAs` is in `mistralai.workflows.core.auth`). The core `mistralai.workflows.client.get_mistral_client()` is a separate function: pass `run_as` to it explicitly. An `AUTO` request made outside a workflow execution fails; pass `DEPLOYMENT` for calls from application code. Like the plugin activities, it is sandbox-safe at module level. Call it inside an activity, or reuse one client across activities with `Depends(get_mistral_client)`. `Depends` shares the client object; any rate limit comes from `@activity(rate_limit=...)` on the activities that use it, with a shared `key` when several activities must share one limit (see [Rate Limiting](./rate-limiting)):
 
 ```python
 from mistralai.workflows import activity
@@ -151,62 +151,12 @@ Model calls and other I/O must run inside an activity, never in the workflow bod
 
 For full documentation on `Agent`, `Runner`, sessions, MCP, and multi-agent handoffs, see the [Durable Agents guide](./durable-agents).
 
-### Webhook Plugin
-
-**Package:** `mistralai-workflows-plugins-webhook`
-
-Provides HTTP/webhook routing and fan-out for building event-driven workflows. Use it to receive webhooks from external services (GitHub, Slack, Linear, etc.) and route them to running workflow instances.
-
-**Key components:**
-
-| Component | Description |
-|-----------|-------------|
-| `HTTPRouterWorkflow` | Base class for webhook router workflows |
-| `RouteDispatcher` | Dispatches incoming HTTP requests to handler methods |
-| `SearchableWorkflow` | Mixin to expose search attributes for workflow targeting |
-| `post` | Decorator to register a method as an HTTP POST handler |
-| `SearchAttribute` | Key/value pair used to target running workflow instances |
-| `search_workflow_execution_ids` | Find running workflow instance IDs matching search attributes |
-| `send_signal` | Fan out a signal to multiple workflow instances |
-| `WebhookFanOutResult` | Result of `send_signal` (list of target IDs and dispatched count) |
-| `HTTPRequest` / `HTTPResponse` | Request and response types |
-
-Provider-specific helpers (experimental) are available under `webhook.github`, `webhook.slack`, and `webhook.linear`.
-
-**Example:**
-
-```python
-from mistralai.workflows import workflow
-from mistralai.workflows.plugins.webhook import (
-    HTTPRouterWorkflow,
-    HTTPRequest,
-    HTTPResponse,
-    post,
-)
-
-@workflow.define(name="my-webhook-router")
-class MyWebhookRouter(HTTPRouterWorkflow):
-    @post("/")
-    async def handle(self, request: HTTPRequest) -> HTTPResponse:
-        # process the webhook payload
-        return HTTPResponse(status_code=200, body={"ok": True})
-```
-
-### Nuage Plugin
-
-**Package:** `mistralai-workflows-plugins-nuage`
-
-Orchestrates AI coding agents inside sandboxed containers. Powers Vibe's coding feature — running an agentic loop where an LLM reasons, invokes tools, and executes code in isolation.
-
-Key capabilities: sandboxed code execution, GitHub integration, and Vibe streaming.
-
 ## Installation
 
 Install the plugins you need alongside the main SDK:
 
 ```bash
 uv add "mistralai-workflows[mistralai]"   # Mistral AI plugin (agents, tools, sessions, MCP)
-uv add "mistralai-workflows[webhook]"     # Webhook / HTTP plugin
 ```
 
 ## Creating Your Own Reusable Libraries
@@ -263,7 +213,7 @@ To contribute:
 
 1. **Open an issue first** — Before investing time in a pull request, file an issue describing your plugin and its use case. This helps determine whether Mistral would be willing to accept and maintain your contribution.
 
-2. **Open a pull request** — If the issue is positively received, submit a PR to the Mistral workflows repository following the plugin structure documented in `workflow_sdk/plugins/CONTRIBUTING.md`.
+2. **Open a pull request** — If the issue is positively received, submit a PR following the plugin structure the maintainers point you to on the issue.
 
 Contributed plugins become part of the official Mistral-supported plugin ecosystem and will be maintained alongside other official plugins.
 

@@ -7,7 +7,7 @@ from typing import Any
 
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.pdf.workflows.steps.pdf_compress import (
+from worker.workflows.pdf.steps.pdf_compress import (
     PdfCompressInput,
     PdfCompressWorkflow,
 )
@@ -259,7 +259,7 @@ async def test_unknown_profile_is_an_error_without_activities(
 
 
 def test_workflow_is_discovered():
-    classes = workflows.discover_all_workflows_in_package("worker.pdf.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-compress" in names
 

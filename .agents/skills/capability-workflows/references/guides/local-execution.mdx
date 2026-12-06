@@ -6,96 +6,21 @@ sidebar_position: 10
 
 # Local Execution
 
-Run workflows and activities directly without infrastructure. Useful for quick iteration during development.
+Call activities directly, without infrastructure, to iterate on their logic. Workflows run on a worker: during development, an in-process test worker.
 
-## Why Use Local Execution
-
-Local execution enables running workflow code without deploying infrastructure:
-
-- **Rapid prototyping** - Iterate on activity/workflow logic before infrastructure is ready
-- **Pure logic validation** - Verify business logic in isolation
-- **CI checks** - Run lightweight tests that don't need durability guarantees
-
-:::warning
-Local execution is limited to prototyping. It cannot replicate distributed capabilities like durability, streaming, or human-in-the-loop patterns. Move to full deployment as soon as possible.
+:::warning Changed in SDK v4
+SDK v3 runs a workflow inline when `execute_workflow()` is called outside workflow code. SDK v4 rejects that call with a `WorkflowsException` with code `child_workflow_outside_workflow`. Direct activity calls remain supported with their existing client-side retries.
 :::
 
-## Executing Workflows Locally
+## Calling Activities Directly
 
-Use `workflows.execute_workflow()` to run workflows locally. `workflows.workflow.execute_workflow()` delegates to the same function, which calls the entrypoint directly outside a workflow and starts a child workflow inside one.
+An activity called outside a workflow runs in-process, as a plain function call:
 
-```python
-import mistralai.workflows as workflows
-from pydantic import BaseModel
-
-@workflows.activity()
-async def validate_data(data_id: str) -> bool:
-    return True
-
-@workflows.activity()
-async def process_data(data_id: str) -> dict:
-    return {"processed_id": data_id, "status": "done"}
-
-class DataProcessingParams(BaseModel):
-    data_id: str
-    validate_first: bool = True
-
-@workflows.workflow.define(name="data-processing")
-class DataProcessingWorkflow:
-    @workflows.workflow.entrypoint
-    async def run(self, params: DataProcessingParams) -> dict:
-        if params.validate_first and not await validate_data(params.data_id):
-            raise ValueError("Validation failed")
-        return await process_data(params.data_id)
-
-## Local execution — params must be a Pydantic model, not a dict
-result = await workflows.execute_workflow(
-    DataProcessingWorkflow,
-    params=DataProcessingParams(data_id="item-123", validate_first=True)
-)
-```
-
-### Nested Workflows
-
-Child workflows via `workflows.execute_workflow()` execute directly in local mode:
-
-```python
-import mistralai.workflows as workflows
-from pydantic import BaseModel
-
-class ChildParams(BaseModel):
-    value: str
-
-class ParentParams(BaseModel):
-    data: str
-
-@workflows.workflow.define(name="child")
-class ChildWorkflow:
-    @workflows.workflow.entrypoint
-    async def run(self, params: ChildParams) -> str:
-        return f"Child: {params.value}"
-
-@workflows.workflow.define(name="parent")
-class ParentWorkflow:
-    @workflows.workflow.entrypoint
-    async def run(self, params: ParentParams) -> str:
-        child_result = await workflows.execute_workflow(
-            ChildWorkflow, params=ChildParams(value=params.data)
-        )
-        return f"Parent got: {child_result}"
-
-## Full chain executes locally
-result = await workflows.execute_workflow(ParentWorkflow, params=ParentParams(data="test"))
-```
-
-## Executing Activities Locally
-
-Activities called outside workflows execute directly with:
-
-- **Automatic retries** via tenacity (respects `retry_policy_max_attempts`, `retry_policy_backoff_coefficient`)
-- **Dependency injection** - `Depends()` resolved automatically
-- **Type validation** - Input/output types are validated
-- **Nested calls** - Only outermost activity applies retry logic
+- **Dependency injection**: `Depends()` is resolved as on a worker
+- **Validation**: the call's arguments and return value are checked against the signature
+- **Retries**: Tenacity retries standalone calls according to the activity's retry policy
+- **Nested calls**: activities called from this activity also run in-process, without an additional retry loop
+- **No Temporal features**: no Temporal timeouts, heartbeats, task events or durability
 
 ```python
 import mistralai.workflows as workflows
@@ -118,51 +43,37 @@ async def fetch_user(
 ) -> dict:
     return await client.get(f"/users/{user_id}")
 
-## Retries and DI work locally
+# Runs in-process with DI and up to three attempts for retryable failures.
 user = await fetch_user("123")
 ```
 
-## Tradeoffs: What You Lose
+## Running Workflows Locally
 
-Local execution cannot replicate distributed capabilities:
+Run workflows on an in-process worker with `create_test_worker`, over the Temporal test server that the SDK's pytest fixtures start. Install `pytest` and `pytest-asyncio` in your SDK environment:
 
-| Feature                      | Local            | Full Deployment     | Impact                                 |
-| ---------------------------- | ---------------- | ------------------- | -------------------------------------- |
-| **Durability**               | ❌ None          | ✅ Full history     | Crash = lost state, no replay          |
-| **Streaming**                | ❌ No events     | ✅ Real-time events | No `Task` events, no progress tracking |
-| **HITL (Human-in-the-Loop)** | ❌ Not supported | ✅ Signals/Updates  | Cannot pause for human input           |
-| **Signals**                  | ❌               | ✅                  | No external event injection            |
-| **Queries**                  | ❌               | ✅                  | Cannot inspect running state           |
-| **Updates**                  | ❌               | ✅                  | No synchronous state mutations         |
-| **Scheduling**               | ❌               | ✅                  | No cron/interval triggers              |
-| **`wait_condition`**         | ❌ Throws        | ✅ Works            | Workflow primitives fail locally       |
-| **Failure Recovery**         | ❌               | ✅                  | No automatic checkpoint resume         |
-| **Event History**            | ❌               | ✅                  | No UI debugging                        |
-| **Rate Limiting**            | ⚠️ Local only    | ✅ Distributed      | No cross-worker coordination           |
-| **Worker Stickiness**        | ⚠️ No-op         | ✅ Works            | Always same "worker"                   |
+```bash
+pip install pytest pytest-asyncio
+```
 
-### Critical Limitations
-
-**No Streaming/Observability**: The `Task` system emits events to the Workflows API. Locally, `should_publish_event()` returns false—no events are published. Progress tracking, custom task states, and real-time updates don't work.
-
-**No Human-in-the-Loop**: Patterns relying on signals (`workflow.signal`), updates (`workflow.update`), or external triggers cannot run locally. The workflow runs to completion without pause points.
-
-**No Timeout Enforcement**: `start_to_close_timeout` is respected but not enforced at system level. Runaway activities won't be killed.
-
-## How It Works
-
-The SDK automatically detects whether code is running inside a workflow context. Outside a workflow context, activities and workflows execute as regular Python async functions with retry wrappers.
+Mark async tests explicitly so they run with pytest-asyncio's default strict mode, without any `asyncio_mode` configuration:
 
 ```python
-import mistralai.workflows as workflows
+import pytest
 
-@workflows.activity()
-async def send_email(to: str, subject: str, body: str) -> dict:
-    return {"message_id": "msg-123"}
+from mistralai.workflows.testing import create_test_worker
 
-## Direct call - executes locally with retry logic
-result = await send_email("user@example.com", "Hello", "Test message")
+
+@pytest.mark.asyncio
+async def test_greet_user(temporal_env) -> None:
+    async with create_test_worker(temporal_env, workflows=[GreetUserWorkflow], activities=[fetch_user]):
+        result = await temporal_env.client.execute_workflow(
+            "greet-user", {"user_id": "123"}, id="test-greet-user", task_queue="test-task-queue"
+        )
+
+    assert result == {"result": "Hello, user-123"}
 ```
+
+Workflows run this way go through the same code paths as on a deployed worker. The "Migrating from v3 to v4" section of the SDK migration guide covers the pytest fixtures to load, breakpoint debugging, and one-off scripts that run several workflows.
 
 ## Next Steps
 

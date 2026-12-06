@@ -13,6 +13,14 @@ Shipping a conversational workflow: publishing in Vibe, tagging input variants, 
 To publish a conversational workflow as an assistant in Vibe (Mistral's chat interface), your workflow must return a `ChatAssistantWorkflowOutput`.
 The output will not be displayed in Vibe, but we enforce a common interface for inter-operability.
 
+Vibe checks this from the workflow's output schema. Nothing flags a mismatch at deploy: an incompatible workflow only shows up when the user clicks **Publish in Vibe**. So decide where the workflow runs before you design its output:
+
+- **Meant for a person** (a report, an assistant task): return `ChatAssistantWorkflowOutput`. Put the report as markdown in a `TextOutput` in `content`, and any machine-readable data in [`structuredContent`](#structured-content).
+- **A batch job, or run from the API or a schedule:** any output model works.
+- **Unclear:** ask the user where they want to run it (Vibe chat, or the API or a schedule) before you design the output.
+
+To take the input in the chat instead of the start payload, extend `workflows.InteractiveWorkflow` and `await self.wait_for_input(workflows_mistralai.ChatInput())` (see [Inputs](assist-workflows)).
+
 ```python
 import mistralai.workflows as workflows
 import mistralai.workflows.plugins.mistralai as workflows_mistralai
