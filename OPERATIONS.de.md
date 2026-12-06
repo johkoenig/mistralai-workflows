@@ -39,7 +39,7 @@ Der Release-Flow v2 (Issue #95) ist vollständig automatisiert und event-getrieb
 normative Beschreibung ist [RELEASE.md](RELEASE.md) (deutsch: [RELEASE.de.md](RELEASE.de.md)).
 
 Kurzfassung: Workflow **release-invoke** starten (`workflow_dispatch`; `bump` default `auto`).
-Er prüft die Guards (Unreleased nicht leer, neueste main-CI grün - wartet, solange sie läuft,
+Er prüft die Guards (Commits auf main seit dem letzten Bump, neueste main-CI grün - wartet, solange sie läuft,
 berechneter Tag existiert noch nicht, `RELEASE_TOKEN` vorhanden), ermittelt vX.Y.Z aus den
 gemergten PR-Titeln seit dem letzten Tag und legt an: `release/vX.Y.Z` (Commit 1: Changelog
 `[X.Y.Z]` + 5 pyprojects `X.Y.Zrc1`), `release-flow/finalize-vX.Y.Z` (Commit 2: finale

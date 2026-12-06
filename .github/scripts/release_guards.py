@@ -6,10 +6,12 @@ main-CI check is the one exception to "fail immediately": a still-running main
 CI run is waited on (up to MAX_CI_WAIT_S, default 600 s) so dispatching right
 after a merge works; only a red/timed-out main CI blocks. The former monthly
 cadence guard (last tag >= 30 days old) was dropped in the v2 flow: releases are
-initiated manually, whenever there is content. The checks are pure functions
-where possible, so they can be unit-tested with fakes (scripts under
-.github/scripts are not covered by the pytest gates, but they are ruff-checked
-and exercised locally before pushing).
+initiated manually, whenever there is content. Content is measured as commits on
+main since the last bump commit, not via the Unreleased changelog section - a
+release may also consist only of dependency updates, which never land in the
+changelog. The checks are pure functions where possible, so they can be
+unit-tested with fakes (scripts under .github/scripts are not covered by the
+pytest gates, but they are ruff-checked and exercised locally before pushing).
 
 Emits one JSON object on stdout, e.g.:
     {"ok": true, "checks": {...}, "open_release_pr": 96, "reasons": []}
@@ -25,35 +27,52 @@ import sys
 import time
 from typing import Any
 
-# changelog entries are list items ("- ...") directly under a category heading
-_ENTRY_RE = re.compile(r"^- ", re.MULTILINE)
-# a released section heading, e.g. "## [0.5.0] - 2026-12-01"
-_RELEASED_RE = re.compile(r"^## \[", re.MULTILINE)
 # minimal semver tag shape used by this repo
 _TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 
 
-def unreleased_nonempty(changelog_md: str) -> bool:
-    """Checks whether the `## Unreleased` section of a changelog carries any entry.
+def commits_since_last_bump(repo_dir: str) -> int:
+    """Counts the commits on the checked-out ref since the last bump commit.
+
+    The bump commit is the `chore: bump to vX.Y.(Z+1).dev0` commit that the bump
+    PR (PR #B) leaves on main; everything after it is new, unreleased work. When
+    no bump commit exists yet (before the first v2 release), all commits count.
 
     Args:
-        changelog_md: Path to CHANGELOG.md.
+        repo_dir: Path to the repository working tree (the `git -C` target).
 
     Returns:
-        True when at least one "- " entry exists between `## Unreleased` and the
-        next released section (or EOF); False when the section is missing or empty.
+        Number of commits in `<last bump>..HEAD` (all of HEAD when no bump exists).
+
+    Raises:
+        RuntimeError: When the underlying git call fails.
     """
-    with open(changelog_md, encoding="utf-8") as handle:
-        lines = handle.read().splitlines()
-    start = next((i for i, line in enumerate(lines) if line == "## Unreleased"), None)
-    if start is None:
-        return False
-    for line in lines[start + 1 :]:
-        if _RELEASED_RE.match(line):
-            break
-        if _ENTRY_RE.match(line):
-            return True
-    return False
+    bump = subprocess.run(
+        [
+            "git",
+            "-C",
+            repo_dir,
+            "log",
+            "-1",
+            "--format=%H",
+            "--grep=^chore: bump to ",
+            "HEAD",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    bump_sha = bump.stdout.strip()
+    range_spec = f"{bump_sha}..HEAD" if bump.returncode == 0 and bump_sha else "HEAD"
+    count = subprocess.run(
+        ["git", "-C", repo_dir, "rev-list", "--count", range_spec],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if count.returncode != 0:
+        raise RuntimeError(f"git rev-list failed: {count.stderr.strip()}")
+    return int(count.stdout.strip())
 
 
 def parse_next_version(current: str, bump: str) -> str:
@@ -225,7 +244,7 @@ def is_valid_tag(tag: str) -> bool:
 
 def run_guards(
     repo: str,
-    changelog_md: str,
+    repo_dir: str,
     force: bool,
     version: str,
     tags: list[str],
@@ -236,7 +255,7 @@ def run_guards(
 
     Args:
         repo: Repository in owner/name form (used for the open-release-PR check).
-        changelog_md: Path to CHANGELOG.md.
+        repo_dir: Path to the repository working tree (commits-since-last-bump check).
         force: Unused since the v2 flow dropped the cadence guard; kept for CLI compat.
         version: Computed next version (without v).
         tags: Existing tag names.
@@ -247,14 +266,14 @@ def run_guards(
         Dict with "ok", per-check results, "open_release_pr" and "reasons".
     """
     checks: dict[str, Any] = {
-        "unreleased_nonempty": unreleased_nonempty(changelog_md),
+        "commits_since_last_bump": commits_since_last_bump(repo_dir) > 0,
         "main_ci_green": ci_conclusion == "success",
         "tag_absent": not tag_exists(version, tags),
         "release_token_present": release_token_present,
     }
     reasons = [
-        "Unreleased section of CHANGELOG.md is empty - nothing to release"
-        if not checks["unreleased_nonempty"]
+        "no commits on main since the last bump - nothing to release"
+        if not checks["commits_since_last_bump"]
         else "",
         (
             f"latest ci.yml run on main is {ci_conclusion!r}, not 'success'"
@@ -285,7 +304,7 @@ def main() -> None:
     repo = os.environ["GITHUB_REPOSITORY"]
     result = run_guards(
         repo=repo,
-        changelog_md=sys.argv[1] if len(sys.argv) > 1 else "CHANGELOG.md",
+        repo_dir=sys.argv[1] if len(sys.argv) > 1 else ".",
         force=os.environ.get("FORCE", "false") == "true",
         version=os.environ["NEXT_VERSION"],
         tags=[t for t in os.environ.get("EXISTING_TAGS", "").split() if t],

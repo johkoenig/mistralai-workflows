@@ -21,9 +21,10 @@ name: release-invoke
 # "Allow GitHub Actions to create and approve pull requests" OFF) via an Authorization
 # header - never embedded in a URL.
 #
-# Guards (fail-closed, in .github/scripts/release_guards.py): Unreleased non-empty,
-# latest ci.yml run on main green (waits while running), tag v<next> absent, RELEASE_TOKEN
-# present, no open release PR and no existing release/v<next> branch (idempotent re-run).
+# Guards (fail-closed, in .github/scripts/release_guards.py): commits on main since the
+# last bump, latest ci.yml run on main green (waits while running), tag v<next> absent,
+# RELEASE_TOKEN present, no open release PR and no existing release/v<next> branch
+# (idempotent re-run).
 # The old monthly-cadence guard is intentionally gone. See RELEASE.md.
 on:
   workflow_dispatch:
@@ -109,7 +110,7 @@ jobs:
 
           guard_json=$(NEXT_VERSION="$next" FORCE=false \
             EXISTING_TAGS="$(git tag -l 'v*.*.*' | tr '\n' ' ')" \
-            python3 .github/scripts/release_guards.py CHANGELOG.md) || {
+            python3 .github/scripts/release_guards.py) || {
             echo "$guard_json"
             echo "::error::release guards failed - see reasons above"
             exit 1

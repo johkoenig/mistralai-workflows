@@ -39,8 +39,8 @@ The release flow v2 (issue #95) is fully automated and event-driven; the normati
 description is [RELEASE.md](RELEASE.md) (German: [RELEASE.de.md](RELEASE.de.md)).
 
 In short: run workflow **release-invoke** (`workflow_dispatch`; `bump` defaults to `auto`).
-It guards (Unreleased non-empty, latest main CI green - waits while running, computed tag
-absent, `RELEASE_TOKEN` present), computes vX.Y.Z from the merged PR titles since the last
+It guards (commits on main since the last bump, latest main CI green - waits while running,
+computed tag absent, `RELEASE_TOKEN` present), computes vX.Y.Z from the merged PR titles since the last
 tag, and creates `release/vX.Y.Z` (commit 1: changelog `[X.Y.Z]` + 5 pyprojects `X.Y.Zrc1`),
 `release-flow/finalize-vX.Y.Z` (commit 2: final version) with PR #A into the release branch,
 and `release-flow/bump-to-vX.Y.Z` (commit 3: next `.dev0` + fresh Unreleased) with PR #B

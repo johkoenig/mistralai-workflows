@@ -11,8 +11,10 @@ issue #95; the implementation lives in `.github/workflows/release-invoke.yml`,
 A release is **not** a commit on `main`. Instead:
 
 1. **main always carries only a development version** (`X.Y.(Z+1).dev0` in all five
-   `pyproject.toml` files, plus a fresh empty `## Unreleased` section in both
-   changelogs). A final or release-candidate version never lands on main.
+   `pyproject.toml` files). The `## Unreleased` section in both changelogs is empty
+   only right after the bump to the next dev version; afterwards it collects the
+   entries until the next release. A final or release-candidate version never lands
+   on main.
 2. **A finished release lives on its own branch `release/vX.Y.Z`** (kept forever): the
    pyprojects there carry the final version `X.Y.Z`, the branch is locked by a ruleset, the
    annotated tag `vX.Y.Z` points at its final commit, and the GitHub release (with the
@@ -41,9 +43,9 @@ flowchart TD
     classDef action fill:#ffe4e6,stroke:#e11d48,color:#881337
     classDef result fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
 
-    D(["release-invoke: manual dispatch (bump=auto)"]):::pipeline --> G{"guards pass? Unreleased non-empty, main CI green, tag absent, RELEASE_TOKEN present, no open release PR/branch"}:::pipeline
+    D(["release-invoke: manual dispatch (bump=auto)"]):::pipeline --> G{"guards pass? commits on main since last bump, main CI green, tag absent, RELEASE_TOKEN present, no open release PR/branch"}:::pipeline
     G -->|yes| V["compute vX.Y.Z from merged PR titles since last tag"]:::pipeline
-    G -->|no| STOP(["abort with reasons - nothing happens"]:::pipeline
+    G -->|no| STOP(["abort with reasons - nothing happens"]):::pipeline
     V --> R["branch release/vX.Y.Z - commit 1: changelog to [X.Y.Z], 5 pyprojects to X.Y.Zrc1"]:::branch
     R --> F["branch release-flow/finalize-vX.Y.Z - commit 2: pyprojects rc1 to X.Y.Z"]:::branch
     F --> PRA(["PR #A: finalize -> release/vX.Y.Z (you approve; auto-merge queued)"]):::pr
@@ -66,7 +68,9 @@ version, creates the three branches with their commits, and opens the two PRs. T
 exits. Details:
 
 - **Guards** (`.github/scripts/release_guards.py`, fail-closed, each with a clear reason):
-  - `## Unreleased` in `CHANGELOG.md` has at least one entry (nothing to release otherwise)
+  - there are commits on `main` since the last bump (nothing to release otherwise; the
+    `## Unreleased` section is deliberately not the criterion - a release can also consist
+    only of dependency updates, which never land in the changelog)
   - the latest `ci.yml` run on `main` is green - if it is still running, the guard waits
     (bounded, `MAX_CI_WAIT_S` = 600 s), so dispatching right after a merge is fine
   - tag `v<computed>` does not exist yet
@@ -136,7 +140,7 @@ PR** - that approval plus green CI is the effective gate.
 
 ## A release, step by step (the human part)
 
-1. Make sure main is green and `## Unreleased` has entries.
+1. Make sure main is green and has commits since the last bump.
 2. Run workflow **release-invoke** (Actions → release-invoke → Run workflow; `bump` defaults
    to `auto`).
 3. The run creates the three branches and opens **PR #A** and **PR #B**. Review them (the
@@ -174,37 +178,49 @@ idempotent (existing branch / open PR / tag / release are detected and skipped).
 
 ### 2. Secret `RELEASE_TOKEN` (Settings → Secrets and variables → Actions)
 
-- [ ] Create a **fine-grained PAT** for your user account, restricted to this repository,
-      with permissions: `Metadata: read`, `Contents: read and write`,
-      `Pull requests: read and write`, `Issues: read and write`,
-      **`Workflows: read and write`** (mandatory: tag pushes reference commits containing
-      `.github/workflows/` files and are otherwise rejected with GH013).
+- [ ] Create a **fine-grained PAT** for your user account, restricted to this repository.
+      Under "Repository permissions" set (order and wording as listed in the backend):
+  - [ ] **Metadata** — Read-only (required, cannot be changed)
+  - [ ] **Contents** — Read and write
+  - [ ] **Issues** — Read and write
+  - [ ] **Pull requests** — Read and write
+  - [ ] **Workflows** — Read and write (mandatory: tag pushes reference commits containing
+        `.github/workflows/` files and are otherwise rejected with GH013)
 - [ ] Add it as a **repository secret** named `RELEASE_TOKEN`.
 - [ ] The token belongs to the repo owner, so it matches the **admin bypass** of the
       tag/branch rulesets below.
 
-### 3. Rulesets (Settings → Branches / Tags — "New ruleset")
+### 3. Rulesets (Settings → Branches / Tags — "New ruleset"; rule names and order as listed in the backend)
 
-- [ ] **Main branch** (applies to `main`; already exists — verify these settings):
-  - [ ] block **deletion** and **non-fast-forward** pushes (direct pushes to main are
-        rejected: "Changes must be made through a pull request")
-  - [ ] require **pull requests**: at least 1 approval, **require code owner review** ON
-        (`CODEOWNERS` = repo owner), required status checks = `tests, lint, type-check,
+- [ ] **Main branch** (targets `main`):
+  - [ ] **Restrict deletions** — ON
+  - [ ] **Block force pushes** — ON
+  - [ ] **Require a pull request before merging** — ON: required approvals = 1,
+        **Require review from Code Owners** ON (`CODEOWNERS` = repo owner; direct pushes
+        to main are rejected: "Changes must be made through a pull request")
+  - [ ] **Require status checks to pass before merging** — ON: `tests, lint, type-check,
         coverage` (ci.yml) and `Analyze (python)` (codeql.yml)
-- [ ] **Release tags** (applies to `refs/tags/v*.*.*`; already exists — verify):
-  - [ ] block creation, update, deletion, non-fast-forward
-  - [ ] bypass list: **RepositoryRole: Admin** only (so `RELEASE_TOKEN` can create tags,
+- [ ] **Release tags** (targets `refs/tags/v*.*.*`):
+  - [ ] **Restrict creations** — ON
+  - [ ] **Restrict updates** — ON
+  - [ ] **Restrict deletions** — ON
+  - [ ] **Block force pushes** — ON
+  - [ ] bypass list: **Admin** only, "Always allow" (so `RELEASE_TOKEN` can create tags,
         `GITHUB_TOKEN` cannot)
-- [ ] **Release branches** (create; applies to `refs/heads/release/*`):
-  - [ ] block direct pushes, deletion, non-fast-forward (RC fixes and the pipeline's
-        commits: pipeline via admin bypass, humans via PRs)
-  - [ ] require pull requests: 1 approval + code owner review + the same required status
-        checks as main (so PR #A and RC-fix PRs run the full quality gate)
-  - [ ] bypass list: **RepositoryRole: Admin** (lets the pipeline create the branch and
-        push commits 1 and the RC fixes' merge commits)
-- [ ] **Release-flow branches** (create; applies to `refs/heads/release-flow/*`):
-  - [ ] block direct pushes, deletion, non-fast-forward for humans
-  - [ ] bypass list: **RepositoryRole: Admin** (the pipeline pushes/force-pushes these)
+- [ ] **Release branches** (targets `refs/heads/release/*`):
+  - [ ] **Restrict updates** — ON (pipeline via admin bypass, humans via PRs)
+  - [ ] **Restrict deletions** — ON
+  - [ ] **Block force pushes** — ON
+  - [ ] **Require a pull request before merging** — ON: 1 approval + code owner review
+  - [ ] **Require status checks to pass before merging** — same checks as main (so PR #A
+        and RC-fix PRs run the full quality gate)
+  - [ ] bypass list: **Admin**, "Always allow" (lets the pipeline create the branch and
+        push commit 1 and the RC fixes' merge commits)
+- [ ] **Release-flow branches** (targets `refs/heads/release-flow/*`):
+  - [ ] **Restrict updates** — ON
+  - [ ] **Restrict deletions** — ON
+  - [ ] **Block force pushes** — ON
+  - [ ] bypass list: **Admin**, "Always allow" (the pipeline pushes/force-pushes these)
 
 ### 4. Label
 

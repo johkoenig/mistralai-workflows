@@ -11,8 +11,9 @@ und `.github/scripts/`.
 Ein Release ist **kein** Commit auf `main`. Stattdessen:
 
 1. **main trägt immer nur eine Entwicklungsversion** (`X.Y.(Z+1).dev0` in allen fünf
-   `pyproject.toml` + frischer leerer `## Unreleased` in beiden Changelogs). Eine finale
-   oder RC-Version landet nie auf main.
+   `pyproject.toml`). Der `## Unreleased` in beiden Changelogs ist nur direkt nach dem
+   Bump auf die nächste Dev-Version leer; danach sammelt er die Einträge bis zum
+   nächsten Release. Eine finale oder RC-Version landet nie auf main.
 2. **Ein fertiges Release hängt an seinem eigenen Branch `release/vX.Y.Z`** (bleibt für
    immer bestehen): Dort tragen die pyprojects die finale Version `X.Y.Z`, der Branch ist
    per Ruleset gelockt, der annotierte Tag `vX.Y.Z` zeigt auf seinen finalen Commit, und das
@@ -41,9 +42,9 @@ flowchart TD
     classDef action fill:#ffe4e6,stroke:#e11d48,color:#881337
     classDef result fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
 
-    D(["release-invoke: manueller Dispatch (bump=auto)"]):::pipeline --> G{"Guards ok? Unreleased nicht leer, main-CI gruen, Tag fehlt, RELEASE_TOKEN vorhanden, kein offener Release-PR/Branch"}:::pipeline
+    D(["release-invoke: manueller Dispatch (bump=auto)"]):::pipeline --> G{"Guards ok? Commits auf main seit letztem Bump, main-CI gruen, Tag fehlt, RELEASE_TOKEN vorhanden, kein offener Release-PR/Branch"}:::pipeline
     G -->|ja| V["Version vX.Y.Z aus gemergten PR-Titeln seit letztem Tag berechnen"]:::pipeline
-    G -->|nein| STOP(["Abbruch mit Begruendung - es passiert nichts"]:::pipeline
+    G -->|nein| STOP(["Abbruch mit Begruendung - es passiert nichts"]):::pipeline
     V --> R["Branch release/vX.Y.Z - Commit 1: Changelog auf [X.Y.Z], 5 pyprojects auf X.Y.Zrc1"]:::branch
     R --> F["Branch release-flow/finalize-vX.Y.Z - Commit 2: pyprojects rc1 auf X.Y.Z"]:::branch
     F --> PRA(["PR #A: finalize -> release/vX.Y.Z (du genehmigst; Auto-Merge queued)"]):::pr
@@ -65,7 +66,9 @@ Workflow `.github/workflows/release-invoke.yml`, nur per **workflow_dispatch** a
 Branches mit ihren Commits anlegen, zwei PRs öffnen - dann endet der Job. Details:
 
 - **Guards** (`.github/scripts/release_guards.py`, fail-closed, jeweils mit klarer Begründung):
-  - `## Unreleased` in `CHANGELOG.md` hat mindestens einen Eintrag (sonst gibt es nichts zu releasen)
+  - auf `main` gibt es Commits seit dem letzten Bump (sonst gibt es nichts zu releasen; der
+    `## Unreleased`-Abschnitt ist bewusst nicht das Kriterium - ein Release kann auch nur
+    aus Dependency-Updates bestehen, die nie im Changelog landen)
   - der neueste `ci.yml`-Lauf auf `main` ist grün - läuft er noch, wartet der Guard begrenzt
     (`MAX_CI_WAIT_S` = 600 s); direkt nach einem Merge dispatchen ist also ok
   - Tag `v<berechnet>` existiert noch nicht
@@ -137,7 +140,7 @@ das eigentliche Gate.
 
 ## Ein Release Schritt für Schritt (der manuelle Teil)
 
-1. main ist grün und `## Unreleased` hat Einträge.
+1. main ist grün und hat Commits seit dem letzten Bump.
 2. Workflow **release-invoke** starten (Actions → release-invoke → Run workflow; `bump`
    default `auto`).
 3. Der Lauf legt die drei Branches an und öffnet **PR #A** und **PR #B**. Review sie (die
@@ -154,7 +157,7 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
 ## RC-Fixes, Hotfixes, Geisterversionen
 
 - **RC-Fix** (Release gestartet, noch nicht finalisiert): PR gegen `release/vX.Y.Z` öffnen.
-  Sein Merge triggert die Rebase-Kette, die den Fix in PR #A und (while offen) PR #B trägt -
+  Sein Merge triggert die Rebase-Kette, die den Fix in PR #A und (solange offen) PR #B trägt -
   main bekommt ihn über PR #B, kein manueller Cherry-pick. Ist PR #B bereits gemerged,
   cherry-picke den Fix selbst auf main.
 - **Hotfix nach einem Release**: Branch `hotfix/X.Y.(Z+1)` vom Tag `vX.Y.Z`, Fix, PR nach
@@ -176,36 +179,48 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
 
 ### 2. Secret `RELEASE_TOKEN` (Settings → Secrets and variables → Actions)
 
-- [ ] **Fine-Grained-PAT** für dein User-Konto erstellen, auf dieses Repo beschränkt, mit
-      Berechtigungen: `Metadata: read`, `Contents: read and write`,
-      `Pull requests: read and write`, `Issues: read and write`,
-      **`Workflows: read and write`** (Pflicht: Tag-Pushes, die auf Commits mit
-      `.github/workflows/`-Dateien zeigen, werden sonst mit GH013 abgelehnt).
+- [ ] **Fine-Grained-PAT** für dein User-Konto erstellen, auf dieses Repo beschränkt. Unter
+      „Repository permissions" setzen (Reihenfolge und Wording wie im Backend gelistet):
+  - [ ] **Metadata** — Read-only (Pflicht, nicht änderbar)
+  - [ ] **Contents** — Read and write
+  - [ ] **Issues** — Read and write
+  - [ ] **Pull requests** — Read and write
+  - [ ] **Workflows** — Read and write (Pflicht: Tag-Pushes, die auf Commits mit
+        `.github/workflows/`-Dateien zeigen, werden sonst mit GH013 abgelehnt)
 - [ ] Als **Repository-Secret** namens `RELEASE_TOKEN` hinterlegen.
 - [ ] Das Token gehört dem Repo-Owner und greift damit in den Admin-Bypass der Rulesets unten.
 
-### 3. Rulesets (Settings → Branches / Tags → „New ruleset")
+### 3. Rulesets (Settings → Branches / Tags → „New ruleset"; Regel-Namen und Reihenfolge wie im Backend gelistet)
 
-- [ ] **Main branch** (gilt für `main`; existiert bereits — diese Einstellungen prüfen):
-  - [ ] **Deletion** und **Non-fast-forward**-Pushes blockieren (direkte Pushes auf main
-        werden abgelehnt: „Changes must be made through a pull request")
-  - [ ] **Pull Requests verlangen**: mindestens 1 Genehmigung, **Require code owner review**
-        AN (`CODEOWNERS` = Repo-Owner), required status checks = `tests, lint, type-check,
+- [ ] **Main branch** (gilt für `main`):
+  - [ ] **Restrict deletions** — AN
+  - [ ] **Block force pushes** — AN
+  - [ ] **Require a pull request before merging** — AN: required approvals = 1,
+        **Require review from Code Owners** AN (`CODEOWNERS` = Repo-Owner; direkte Pushes
+        auf main werden abgelehnt: „Changes must be made through a pull request")
+  - [ ] **Require status checks to pass before merging** — AN: `tests, lint, type-check,
         coverage` (ci.yml) und `Analyze (python)` (codeql.yml)
-- [ ] **Release tags** (gilt für `refs/tags/v*.*.*`; existiert bereits — prüfen):
-  - [ ] Creation, Update, Deletion, Non-fast-forward blockieren
-  - [ ] Bypass-Liste: nur **RepositoryRole: Admin** (damit `RELEASE_TOKEN` Tags anlegen kann,
-        `GITHUB_TOKEN` nicht)
-- [ ] **Release branches** (neu anlegen; gilt für `refs/heads/release/*`):
-  - [ ] direkte Pushes, Deletion, Non-fast-forward blockieren (RC-Fixes und die Pipeline-
-        Commits: Pipeline über Admin-Bypass, Menschen über PRs)
-  - [ ] Pull Requests verlangen: 1 Genehmigung + Code-Owner-Review + dieselben required
-        checks wie main (damit PR #A und RC-Fix-PRs das volle Quality-Gate durchlaufen)
-  - [ ] Bypass-Liste: **RepositoryRole: Admin** (damit die Pipeline den Branch anlegen und
-        Commits pushen kann)
-- [ ] **Release-flow branches** (neu anlegen; gilt für `refs/heads/release-flow/*`):
-  - [ ] direkte Pushes, Deletion, Non-fast-forward für Menschen blockieren
-  - [ ] Bypass-Liste: **RepositoryRole: Admin** (die Pipeline pusht/force-pusht diese Branches)
+- [ ] **Release tags** (gilt für `refs/tags/v*.*.*`):
+  - [ ] **Restrict creations** — AN
+  - [ ] **Restrict updates** — AN
+  - [ ] **Restrict deletions** — AN
+  - [ ] **Block force pushes** — AN
+  - [ ] Bypass-Liste: nur **Admin**, „Always allow" (damit `RELEASE_TOKEN` Tags anlegen
+        kann, `GITHUB_TOKEN` nicht)
+- [ ] **Release branches** (gilt für `refs/heads/release/*`):
+  - [ ] **Restrict updates** — AN (Pipeline über Admin-Bypass, Menschen über PRs)
+  - [ ] **Restrict deletions** — AN
+  - [ ] **Block force pushes** — AN
+  - [ ] **Require a pull request before merging** — AN: 1 Genehmigung + Code-Owner-Review
+  - [ ] **Require status checks to pass before merging** — dieselben Checks wie main (damit
+        PR #A und RC-Fix-PRs das volle Quality-Gate durchlaufen)
+  - [ ] Bypass-Liste: **Admin**, „Always allow" (damit die Pipeline den Branch anlegen und
+        Commit 1 sowie die Merge-Commits der RC-Fixes pushen kann)
+- [ ] **Release-flow branches** (gilt für `refs/heads/release-flow/*`):
+  - [ ] **Restrict updates** — AN
+  - [ ] **Restrict deletions** — AN
+  - [ ] **Block force pushes** — AN
+  - [ ] Bypass-Liste: **Admin**, „Always allow" (die Pipeline pusht/force-pusht diese Branches)
 
 ### 4. Label
 
