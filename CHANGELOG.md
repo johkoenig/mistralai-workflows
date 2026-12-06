@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Entries are one-liners; the ticket is linked manually in parentheses at the end (`.../issues/NN`) — the pull request (`.../pull/NN`) only when there is no ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the bottom.
 
+## Unreleased
+
+### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
 ## [0.6.0] - 2026-12-06
 
 ### Added

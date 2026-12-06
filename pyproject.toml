@@ -4,7 +4,7 @@ name = "github__johkoenig__mistralai-workflows"
 # (apps/worker, packages/py/{utils,cli,env}) always carry the same value, updated in the
 # same commit. On main it is a PEP 440 development version (<next>.dev0, after releasing
 # X.Y.Z that is X.Y.(Z+1).dev0); the release PR strips it to X.Y.Z in all five files.
-version = "0.6.0"
+version = "0.6.1.dev0"
 license = "AGPL-3.0-only"
 requires-python = ">=3.12,<3.16"
 dependencies = [
