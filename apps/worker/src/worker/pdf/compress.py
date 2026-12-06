@@ -31,7 +31,7 @@ from typing import Any, cast
 
 from mistralai.workflows import activity_heartbeat
 
-logger = logging.getLogger("worker.compress")
+logger = logging.getLogger("worker.pdf.compress")
 
 # Hard floor: no profile may downsample below this (see module docstring).
 MIN_DPI_FLOOR = 300

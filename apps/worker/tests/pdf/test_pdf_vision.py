@@ -13,7 +13,7 @@ from typing import Any
 
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.workflows.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
+from worker.pdf.workflows.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
 
 
 def _write_calls(record_path: str, entry: dict) -> None:
@@ -175,7 +175,7 @@ async def test_quality_ok_skips_vision(temporal_env, tmp_path):
 
 
 def test_workflow_is_discovered():
-    classes = workflows.discover_all_workflows_in_package("worker.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.pdf.workflows")
     names = {workflows.get_workflow_definition(c).name for c in classes}
     assert "pdf-vision" in names
 
@@ -184,7 +184,7 @@ def test_all_workflows_run_on_behalf_of_the_triggering_user():
     # on_behalf_of=True is what lets connector calls resolve the triggering
     # user's credentials (hardened deployment); without it the internal
     # connector_resolve activity gets 404 "Connector <name> not found".
-    classes = workflows.discover_all_workflows_in_package("worker.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.pdf.workflows")
     for cls in classes:
         definition = workflows.get_workflow_definition(cls)
         assert definition.on_behalf_of is True, definition.name

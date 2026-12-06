@@ -19,7 +19,7 @@ One repository, one managed deployment. The concrete parameters of the `mistrala
 
 The worker image system-installs `ghostscript`, `tesseract-ocr` with the `deu` and `eng` language packs plus `osd`, and `jbig2dec` (package list: `deploy/docker/worker-packages/workflows.txt`). The base images and the build frontend are digest-pinned in the Dockerfile; Dependabot keeps the digests current.
 
-Discovery after every start: the worker automatically registers all workflow modules from `apps/worker/src/worker/workflows/` (recursively, including `workflows/steps/`) via `discover_all_workflows_in_package`. In normal operation, the four workflows `pdf-scanner-processor`, `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and all activities from [WORKFLOWS.md](WORKFLOWS.md) must appear in the logs, without OOM or import errors.
+Discovery after every start: the worker automatically registers all workflow modules from the area packages `apps/worker/src/worker/*/workflows/` (recursively, including `steps/`; one `WORKFLOW_PACKAGES` entry per area in `worker/entrypoints/worker.py`) via `discover_all_workflows_in_package`. In normal operation, the four workflows `pdf-scanner-processor`, `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and all activities from [WORKFLOWS.md](WORKFLOWS.md) must appear in the logs, without OOM or import errors.
 
 ## Quality gates (CI)
 
@@ -48,7 +48,7 @@ Manual steps per release: start the pipeline, approve the release PR — nothing
 ## Logs
 
 - Runtime logs in the Studio (Deployment → Logs) or via MCP `get_workflow_deployment_logs`.
-- `worker/ocr.py` logs start, end, duration, and errors of every OCR run; progress of long runs is visible there.
+- `worker/pdf/ocr.py` logs start, end, duration, and errors of every OCR run; progress of long runs is visible there.
 - Heartbeats (every 30 s on OCR/download/upload) detect worker crashes within 2 minutes and trigger activity retries (2 attempts per activity).
 
 ## Operating conventions

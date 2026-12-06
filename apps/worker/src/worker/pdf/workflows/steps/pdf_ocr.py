@@ -49,13 +49,13 @@ from mistralai.workflows.plugins.mistralai.connectors import (
     uses_connectors,
 )
 
-from worker.ocr import (
+from worker.pdf.ocr import (
     OCR_LANGUAGES,
     read_text_info_bounded,
     run_ocrmypdf,
     run_with_heartbeat,
 )
-from worker.pdf_ops import (
+from worker.pdf.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTOR_NAMES,
     MAX_CONCURRENT_OCR,

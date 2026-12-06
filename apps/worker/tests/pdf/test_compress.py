@@ -5,7 +5,7 @@ import pathlib
 import shutil
 
 import pytest
-from worker.compress import (
+from worker.pdf.compress import (
     COMPRESS_PROFILES,
     MIN_DPI_FLOOR,
     build_gs_command,
@@ -167,8 +167,8 @@ def test_gs_keeps_text_layer_and_vision_flag(tmp_path):
     # text layer + /VisionOcrPass flag must survive compression
     import asyncio
 
-    from worker.compress import run_gs
-    from worker.ocr import read_text_info
+    from worker.pdf.compress import run_gs
+    from worker.pdf.ocr import read_text_info
 
     src = tmp_path / "text.pdf"
     _make_text_pdf(src)
@@ -195,7 +195,7 @@ def test_gs_never_downsamples_below_300dpi(tmp_path):
     # must still be >= 300 dpi (>= 1200 px on 4 inches)
     import asyncio
 
-    from worker.compress import run_gs
+    from worker.pdf.compress import run_gs
 
     src = tmp_path / "src600.pdf"
     _make_image_pdf(src, img_px=2400, page_pt=288.0)  # 600 dpi
@@ -224,7 +224,7 @@ def test_failed_gs_run_leaves_original_untouched(tmp_path):
     # successful run
     import asyncio
 
-    from worker.compress import run_gs
+    from worker.pdf.compress import run_gs
 
     src = tmp_path / "src.pdf"
     _make_text_pdf(src)
@@ -275,7 +275,7 @@ class TestRunGsWithFakedProcess:
     """run_gs subprocess handling without a real ghostscript binary."""
 
     def _install(self, monkeypatch, proc=None, exc=None, write_output: bool = False):
-        from worker import compress
+        from worker.pdf import compress
 
         monkeypatch.setattr(compress, "activity_heartbeat", lambda payload: None)
         monkeypatch.setattr(compress, "HEARTBEAT_INTERVAL_S", 0.01)
@@ -290,7 +290,7 @@ class TestRunGsWithFakedProcess:
         monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
 
     def test_success(self, monkeypatch, tmp_path):
-        from worker.compress import run_gs
+        from worker.pdf.compress import run_gs
 
         out = tmp_path / "out.pdf"
         self._install(monkeypatch, proc=_FakeProc(0), write_output=True)
@@ -298,7 +298,7 @@ class TestRunGsWithFakedProcess:
         assert run == {"ok": True, "error": None}
 
     def test_nonzero_exit_reports_output(self, monkeypatch, tmp_path):
-        from worker.compress import run_gs
+        from worker.pdf.compress import run_gs
 
         out = tmp_path / "out.pdf"
         self._install(
@@ -309,7 +309,7 @@ class TestRunGsWithFakedProcess:
         assert "gs broke" in run["error"]
 
     def test_missing_binary(self, monkeypatch, tmp_path):
-        from worker.compress import run_gs
+        from worker.pdf.compress import run_gs
 
         self._install(monkeypatch, exc=FileNotFoundError())
         run = asyncio.run(run_gs(["gs"], str(tmp_path / "out.pdf")))
@@ -317,7 +317,7 @@ class TestRunGsWithFakedProcess:
         assert "not installed" in run["error"]
 
     def test_timeout_kills_process(self, monkeypatch, tmp_path):
-        from worker.compress import run_gs
+        from worker.pdf.compress import run_gs
 
         proc = _FakeProc(0, hang=True)
         self._install(monkeypatch, proc=proc)

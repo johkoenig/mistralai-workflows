@@ -10,9 +10,9 @@ import os
 import time
 
 import pytest
-from worker import ocr, pdf_ops
-from worker.ocr import read_text_info_bounded
-from worker.pdf_ops import extract_texts, extract_texts_bounded, http_get
+from worker.pdf import ocr, pdf_ops
+from worker.pdf.ocr import read_text_info_bounded
+from worker.pdf.pdf_ops import extract_texts, extract_texts_bounded, http_get
 
 
 def _make_pdf(path, pages: int = 1, text: str = "Hello") -> None:

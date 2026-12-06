@@ -75,7 +75,7 @@ def file_client(connector: str = "") -> ConnectorClient:
     return ConnectorClient(name)
 
 
-logger = logging.getLogger("worker.pdf_ops")
+logger = logging.getLogger("worker.pdf.pdf_ops")
 
 
 # max chars of the combined text snippet in result actions (keeps folder-run results small)
@@ -1172,7 +1172,7 @@ async def vision_ocr_pass(
         confidence and low_confidence (quality of the vision text, threshold
         PDF_VISION_THRESHOLD) and pages; on failure an additional error key.
     """
-    from worker.ocr import render_pdf_pages
+    from worker.pdf.ocr import render_pdf_pages
 
     model = model or PDF_VISION_MODEL
     pages = [p for p in pages if p >= 1][:MAX_VISION_PAGES]

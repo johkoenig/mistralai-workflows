@@ -10,9 +10,9 @@ from unittest.mock import AsyncMock
 from fpdf import FPDF
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker import ocr, pdf_ops
-from worker.workflows.steps import pdf_ocr
-from worker.workflows.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
+from worker.pdf import ocr, pdf_ops
+from worker.pdf.workflows.steps import pdf_ocr
+from worker.pdf.workflows.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
 
 
 def _entry(name: str, size: int = 1000, is_dir: bool = False) -> dict:
@@ -554,6 +554,6 @@ async def test_skipped_file_without_pipeline_mode_gets_no_quality(
 
 
 def test_workflow_is_discovered():
-    classes = workflows.discover_all_workflows_in_package("worker.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.pdf.workflows")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-ocr" in names

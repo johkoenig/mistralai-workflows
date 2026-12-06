@@ -6,19 +6,19 @@ User-facing documentation lives in [README.md](README.md) / [WORKFLOWS.md](WORKF
 
 ## Repository structure
 
-All workflows live as modules in the package `apps/worker/src/worker/workflows/` (orchestrator) and its subpackage `workflows/steps/` (single-purpose step workflows); the worker discovers and registers them automatically and recursively (`discover_all_workflows_in_package`). Shared logic lives in `apps/worker/src/worker/pdf_ops.py` (naming, duplex interleaving, front/back detection, file-connector transfer), the OCR pipeline in `apps/worker/src/worker/ocr.py`. A new workflow is a new module file plus a test file in `apps/worker/tests/`:
+The worker source is organized in feature areas under `apps/worker/src/worker/`; today that is `pdf/` (all PDF workflows and helpers), later `mail/` lands with mail-send (#81). Workflows live as modules in the area package `apps/worker/src/worker/pdf/workflows/` (orchestrator) and its subpackage `workflows/steps/` (single-purpose step workflows); the worker discovers and registers them automatically and recursively (`discover_all_workflows_in_package`, one `WORKFLOW_PACKAGES` entry per area in `worker/entrypoints/worker.py`). Shared logic lives in `apps/worker/src/worker/pdf/pdf_ops.py` (file-name sanitizing, duplex interleaving, front/back detection, file-connector transfer), the OCR pipeline in `apps/worker/src/worker/pdf/ocr.py`. A new workflow is a new module file plus a test file in `apps/worker/tests/pdf/`:
 
 ~~~
-apps/worker/src/worker/pdf_ops.py                              # shared logic (naming, interleaving, front/back detection, transfer)
-apps/worker/src/worker/ocr.py                                  # reusable OCR pipeline (OCRmyPDF, rotate, deskew)
-apps/worker/src/worker/workflows/pdf_scanner_processor.py      # orchestrator + activities
-apps/worker/src/worker/workflows/steps/pdf_ocr.py              # step: workflow + activities
-apps/worker/src/worker/workflows/steps/pdf_alternating_merge.py # step: workflow + activities
-apps/worker/src/worker/workflows/steps/pdf_split.py            # step: workflow + activities
-apps/worker/tests/test_pdf_scanner_processor.py                # tests
-apps/worker/tests/test_pdf_alternating_merge.py                # tests
-apps/worker/tests/test_pdf_ocr.py                              # tests
-apps/worker/tests/test_pdf_split.py                            # tests
+apps/worker/src/worker/pdf/pdf_ops.py                          # shared logic (sanitizing, interleaving, front/back detection, transfer)
+apps/worker/src/worker/pdf/ocr.py                              # reusable OCR pipeline (OCRmyPDF, rotate, deskew)
+apps/worker/src/worker/pdf/workflows/pdf_scanner_processor.py  # orchestrator + activities
+apps/worker/src/worker/pdf/workflows/steps/pdf_ocr.py          # step: workflow + activities
+apps/worker/src/worker/pdf/workflows/steps/pdf_alternating_merge.py # step: workflow + activities
+apps/worker/src/worker/pdf/workflows/steps/pdf_split.py        # step: workflow + activities
+apps/worker/tests/pdf/test_pdf_scanner_processor.py            # tests
+apps/worker/tests/pdf/test_pdf_alternating_merge.py            # tests
+apps/worker/tests/pdf/test_pdf_ocr.py                          # tests
+apps/worker/tests/pdf/test_pdf_split.py                        # tests
 deploy/docker/worker-packages/workflows.txt                     # apt packages of the worker image
 ~~~
 
@@ -43,7 +43,7 @@ CI (`.github/workflows/ci.yml`) is the gate and runs on every PR and every push 
 | Lock integrity | `sync --all-packages --frozen` |
 | Lint | `tool run ruff check .` |
 | Formatting | `tool run ruff@0.17.6 format --check .` |
-| Workflow lint | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (ulimit cap required on Python 3.15, see AGENTS.md) |
+| Workflow lint | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/*/workflows` (glob over the area packages; ulimit cap required on Python 3.15, see AGENTS.md) |
 | Type-check | `run --all-packages --frozen --with mypy==2.4.1 mypy apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src --strict --namespace-packages --show-error-codes` |
 | Tests | worker: `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=55`, plus the `packages/py/cli` and `packages/py/utils` suites |
 
