@@ -13,7 +13,7 @@ dependencies = [
     "typer>=0.29.3",
     "utils",
     "env",
-    "mistralai>=3.9.0",
+    "mistralai>=3.11.0",
     "structlog>=25.5.0",
 ]
 

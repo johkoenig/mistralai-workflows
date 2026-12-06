@@ -9,7 +9,7 @@ license = "AGPL-3.0-only"
 requires-python = ">=3.12,<3.16"
 dependencies = [
     "mistralai-capabilities-backend-workflows==0.1.85",
-    "mistralai-capabilities-deployment-apps==0.1.85",
+    "mistralai-capabilities-deployment-apps==0.1.88",
 ]
 
 [tool.uv]
