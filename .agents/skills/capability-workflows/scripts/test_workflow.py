@@ -36,13 +36,14 @@ if TYPE_CHECKING:
 # as an untyped boundary, and loaded via importlib so linting sees no unresolved imports.
 workflows: Any = None
 get_mistral_client: Any = None
+RunAs: Any = None
 get_workflow_definition: Any = None
 BaseModel: Any = None
 _sdk_imported = False
 
 
 def _ensure_sdk() -> None:
-    global _sdk_imported, workflows, get_mistral_client, get_workflow_definition, BaseModel
+    global _sdk_imported, workflows, get_mistral_client, RunAs, get_workflow_definition, BaseModel
     if _sdk_imported:
         return
     from pydantic import BaseModel as _BaseModel
@@ -51,6 +52,7 @@ def _ensure_sdk() -> None:
     _client = importlib.import_module("mistralai.workflows.client")
     _defmod = importlib.import_module("mistralai.workflows.core.definition.workflow_definition")
     get_mistral_client = _client.get_mistral_client
+    RunAs = importlib.import_module("mistralai.workflows.core.auth").RunAs
     get_workflow_definition = _defmod.get_workflow_definition
     BaseModel = _BaseModel
     _sdk_imported = True
@@ -81,7 +83,7 @@ async def _create_capability_client() -> tuple[Any, str | None, str | None]:
     sdk_config.worker.deployment_name = workflows_env.deployment_name
     sdk_config.common.mistral_api_key = SecretStr(mistral_env.mistral_api_key) if mistral_env.mistral_api_key else None
     sdk_config.worker.temporal_payload_encryption = encryption
-    client = get_mistral_client(api_key=mistral_env.mistral_api_key)
+    client = get_mistral_client(api_key=mistral_env.mistral_api_key, run_as=RunAs.DEPLOYMENT)
     if encryption is not None:
         encoding_config = importlib.import_module("mistralai.extra.workflows.encoding.config")
         encoding_helpers = importlib.import_module("mistralai.extra.workflows.encoding.helpers")

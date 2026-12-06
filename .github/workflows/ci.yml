@@ -4,7 +4,8 @@ name: CI
 # push to main. A PR may be self-approved (private solo repo), but it is never merged before this
 # run is green. All quality checks are blocking gates (enforcement phase): lock sync, dependency
 # audits (uv.lock via `uv audit`, bun.lock via `bun audit`), docker-base compatibility, ruff lint,
-# ruff format, semgrep, strict mypy, all test suites with a coverage floor. The outcomes are
+# ruff format, semgrep, vendored-skill drift vs the pinned capability package, strict mypy, all
+# test suites with a coverage floor. The outcomes are
 # published as one upserted PR comment. CodeQL runs as a separate workflow (codeql.yml) and its
 # analyze check is required in the main ruleset.
 on:
@@ -78,6 +79,12 @@ jobs:
         # vulnerabilities are present.
         id: bun_audit
         run: bun audit 2>&1 | tee .ci-reports/bun-audit.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Install JS dependencies from the committed lock (gate)
+        # node_modules is required by the skill-drift gate below; --frozen also proves
+        # that bun.lock is in sync with package.json.
+        id: bun_install
+        run: bun install --frozen 2>&1 | tee .ci-reports/bun-install.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: actionlint the workflows (gate)
         # Pinned, sha256-verified release binary (v1.7.12; checksum from the release's checksums asset):
@@ -161,6 +168,20 @@ jobs:
           bash tools/uv.sh tool run semgrep@1.176.0
           --config .agents/skills/capability-workflows/scripts/linting/rules
           --metrics=off apps/worker/src/worker/*/workflows 2>&1 | tee .ci-reports/semgrep.log;
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Vendored capability skill matches the pinned package (gate)
+        # .agents/skills/capability-workflows is vendored from the template of the pinned
+        # @mistralai-capabilities/backend-workflows package (provenance in AGENTS.md). The
+        # executable part, scripts/ (the semgrep rules used by the step above plus the
+        # test_workflow.py quick-test runner), must be byte-identical to the installed
+        # template, so a Dependabot bump of the capability package re-syncs scripts/ in the
+        # same PR. SKILL.md and references/ are documentation and may drift until then.
+        id: skill_drift
+        run: |
+          diff -r .agents/skills/capability-workflows/scripts \
+            node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/scripts \
+            2>&1 | tee .ci-reports/skill-drift.log
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Semgrep repo-wide secrets/security/owasp rules (gate)
@@ -255,6 +276,7 @@ jobs:
           SYNC: ${{ steps.sync.outcome }}
           UV_AUDIT: ${{ steps.uv_audit.outcome }}
           BUN_AUDIT: ${{ steps.bun_audit.outcome }}
+          BUN_INSTALL: ${{ steps.bun_install.outcome }}
           ACTIONLINT: ${{ steps.actionlint.outcome }}
           ZIZMOR: ${{ steps.zizmor.outcome }}
           DOCKER_BASE: ${{ steps.docker_base.outcome }}
@@ -266,6 +288,7 @@ jobs:
           RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
           SEMGREP: ${{ steps.semgrep.outcome }}
           SEMGREP_REPO: ${{ steps.semgrep_repo.outcome }}
+          SKILL_DRIFT: ${{ steps.skill_drift.outcome }}
           GITLEAKS: ${{ steps.gitleaks.outcome }}
           TRIVY_CONFIG: ${{ steps.trivy_config.outcome }}
           MYPY: ${{ steps.mypy.outcome }}
@@ -283,6 +306,7 @@ jobs:
           SYNC: ${{ steps.sync.outcome }}
           UV_AUDIT: ${{ steps.uv_audit.outcome }}
           BUN_AUDIT: ${{ steps.bun_audit.outcome }}
+          BUN_INSTALL: ${{ steps.bun_install.outcome }}
           ACTIONLINT: ${{ steps.actionlint.outcome }}
           ZIZMOR: ${{ steps.zizmor.outcome }}
           DOCKER_BASE: ${{ steps.docker_base.outcome }}
@@ -294,6 +318,7 @@ jobs:
           RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
           SEMGREP: ${{ steps.semgrep.outcome }}
           SEMGREP_REPO: ${{ steps.semgrep_repo.outcome }}
+          SKILL_DRIFT: ${{ steps.skill_drift.outcome }}
           GITLEAKS: ${{ steps.gitleaks.outcome }}
           TRIVY_CONFIG: ${{ steps.trivy_config.outcome }}
           MYPY: ${{ steps.mypy.outcome }}

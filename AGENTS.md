@@ -23,6 +23,7 @@ Every change must pass (CI runs exactly these):
 | Lock integrity | `sync --all-packages --frozen` |
 | Dependency audit (Python) | `audit --preview-features audit` against the committed `uv.lock` — fails on any known vulnerability (uv binary pinned via the `setup-uv` `version` input) *(blocking)* |
 | Dependency audit (JS/TS) | `bun audit` against the committed `bun.lock` — fails on any known vulnerability (bun pinned via `setup-bun` `bun-version`) *(blocking)* |
+| Vendored skill drift | `bun install --frozen`, then `diff -r .agents/skills/capability-workflows/scripts node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/scripts` must print nothing *(blocking)* — re-sync `scripts/` from the installed package template when the capability package is bumped (provenance note below) |
 | Workflow lint | `actionlint` (pinned release binary) and `tool run zizmor==<pin> --no-online-audits .github/workflows` on `.github/workflows/*` *(blocking)* |
 | Docker base image | `run --frozen python .github/scripts/check_docker_base.py` (Dockerfile `FROM python:X.Y` must satisfy `requires-python` and match `.python-version`) |
 | Dockerfile lint | `hadolint --failure-threshold warning deploy/docker/Dockerfile.worker` (pinned release binary) *(blocking)* |
@@ -55,7 +56,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 - Ruff runs with its default rule set. Exemptions are config, not code: the central `tool.ruff` section of the root `pyproject.toml` documents every exemption with its reason. Per-line `noqa` in code is out of style for the same reason as `# type: ignore`.
 - `B008` (call in argument default) is exempt repo-wide: the workflows SDK injects tool clients through `Depends(...)` defaults, the established FastAPI idiom.
 - `BLE001` (blind exception catch) is exempt for workflow activities, which must not raise: opaque SDK failures flow on as structured error results. A broad catch still binds and logs or reports the exception; `S110` stays active, so nothing is swallowed silently.
-- The Mistral capability scaffold under `.agents` is vendored and excluded from repo linting.
+- The Mistral capability scaffold under `.agents` is vendored from the template of the pinned npm package `@mistralai-capabilities/backend-workflows` (`template/.agents/skills/capability-workflows` inside the package; version pinned in `package.json`/`bun.lock`) and excluded from repo linting. The executable part, `.agents/skills/capability-workflows/scripts/` (the semgrep rules the workflow lint uses plus the `test_workflow.py` quick-test runner), must stay byte-identical to the installed package's template — CI gates this (the `skill_drift` step in `ci.yml`), so a Dependabot bump of the capability package re-syncs `scripts/` in the same PR: `cp -r node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/scripts/. .agents/skills/capability-workflows/scripts/`. `SKILL.md` and `references/` are documentation and may drift between bumps; re-sync them together with `scripts/` when the capability package is bumped.
 ## Testing rules
 
 - Every bug fix and every behavior change ships its test in the same PR. A deliberate exception is stated and justified in the PR description.
