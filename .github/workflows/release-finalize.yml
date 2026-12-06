@@ -71,8 +71,8 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           RELEASE_BRANCH: ${{ github.ref_name }}
-          FINALIZE_BRANCH: release-flow/finalize-${{ github.ref_name }}
-          BUMP_BRANCH: release-flow/bump-to-${{ github.ref_name }}
+          FINALIZE_BRANCH: release-flow/finalize-${{ replace(github.ref_name, 'release/', '') }}
+          BUMP_BRANCH: release-flow/bump-to-${{ replace(github.ref_name, 'release/', '') }}
         run: python3 .github/scripts/release_rebase.py
 
   finalize:
