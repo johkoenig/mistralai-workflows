@@ -35,15 +35,41 @@ Discovery after every start: the worker automatically registers all workflow mod
 
 ## Releases and SBOM
 
-Release tagging itself is defined in AGENTS.md (annotated tag `vX.Y.Z` on the merge commit). The release pipeline is fully automated (issue #95) and event-driven in three stages:
+The release flow v2 (issue #95) is fully automated and event-driven; the normative
+description is [RELEASE.md](RELEASE.md) (German: [RELEASE.de.md](RELEASE.de.md)).
 
-1. **Start** `.github/workflows/release.yml` via `workflow_dispatch` (Run workflow; inputs optional: `bump` defaults to `auto`). The `main_ci_green` guard always applies and cannot be overridden: if the latest CI run on `main` is still running, the guard **waits for it** (up to 10 min, `MAX_CI_WAIT_S`) and only releases on green — dispatching right after a merge is fine; a red main CI still blocks. `force=true` overrides only the monthly cadence guard (hotfixes/security releases outside the 30-day cadence). Job `prepare` runs the guards (monthly cadence: last tag >= 30 days old; `Unreleased` section of `CHANGELOG.md` non-empty; latest `ci.yml` run on `main` green; computed tag not yet existing; `RELEASE_TOKEN` secret present), computes the next version from the merged PR titles since the last tag (`feat:*` -> minor, `breaking` -> major, otherwise patch), runs `.github/scripts/prepare_release.py` (version in all 5 pyprojects - root + 4 members - plus changelog rollover), enforces a diff whitelist (only the 6 release files may change), and opens the release PR: branch `release/vX.Y.Z`, live PR labeled `release`, body with the merged PRs and the new changelog section. Auto-merge is queued by `pr-enable-autocomplete.yaml`.
-2. **Approve** the release PR (the only human gate besides starting; the main ruleset additionally requires green CI + CodeQL). Job `tag` fires on the merged PR and pushes the annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret (one-time setup: fine-grained PAT of the repo owner with `Contents: write` and `Workflows: read and write` on this repo (the Workflows permission is required because a tag push that references commits containing `.github/workflows/` files is otherwise rejected with GH013), stored as repo secret `RELEASE_TOKEN`; passed as `http.extraHeader`, never in the URL) because the tag ruleset blocks the default `GITHUB_TOKEN` from creating tags.
-Permission model (deliberately least-privilege): the repo setting Settings → Actions → "Allow GitHub Actions to create and approve pull requests" stays **off**, so workflows can never create or approve PRs. The release PR is therefore created by `RELEASE_TOKEN` (PAT permissions: `Metadata: read`, `Contents: write`, `Workflows: read and write`, `Pull requests: write`, `Issues: write`), and the tag push also uses `RELEASE_TOKEN` because the tag ruleset blocks `GITHUB_TOKEN`. Everything else — release-branch push, GitHub release + SBOM asset, bump commit on `main`, milestone close — uses the ephemeral per-job `GITHUB_TOKEN` (`contents: write` / `issues: write` per job). Alternative, if you prefer the setting over PAT scopes: enable the checkbox and let `prepare` create the PR with `GITHUB_TOKEN` (job permission `pull-requests: write`).
+In short: run workflow **release-invoke** (`workflow_dispatch`; `bump` defaults to `auto`).
+It guards (commits on main since the last bump, latest main CI green - waits while running,
+computed tag absent, `RELEASE_TOKEN` present), computes vX.Y.Z from the merged PR titles since the last
+tag, and creates `release/vX.Y.Z` (commit 1: changelog `[X.Y.Z]` + 5 pyprojects `X.Y.Zrc1`),
+`release-flow/finalize-vX.Y.Z` (commit 2: final version) with PR #A into the release branch,
+and `release-flow/bump-to-vX.Y.Z` (commit 3: next `.dev0` + fresh Unreleased) with PR #B
+into main. Approve both PRs - auto-merge is queued automatically
+(`pr-enable-autocomplete.yaml` covers main and `release/*` bases); the only human steps
+are starting the pipeline and approving the two PRs.
 
-3. `.github/workflows/post_release.yaml` runs on the tag push `v*.*.*`: job `sbom` creates the GitHub release with generated notes and attaches `sbom.spdx.json` (SPDX JSON via pinned, sha256-verified syft; the Python lock `uv.lock` is cataloged by syft's python cataloger, JS deps from `bun.lock` where supported); job `bump` pushes the "Bump to Next Version" commit to `main` (`.github/scripts/bump_unreleased.py`, idempotent); job `milestone` closes the milestone named like the tag without `v` (e.g. `0.5.1`) and appends still-open issues to the release notes; job `health` verifies annotated tag, release + SBOM asset, bump commit on main and closed milestone, and fails loudly on any gap.
+Merging PR #A pushes the final-version commit onto `release/*`, which triggers
+**release-finalize**: annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret (one-time
+setup: fine-grained PAT of the repo owner with `Contents: write`, `Pull requests: write`,
+`Issues: write`, `Metadata: read` and `Workflows: read and write` - the Workflows permission
+is mandatory because tag pushes referencing commits with `.github/workflows/` files are
+otherwise rejected with GH013; passed as `http.extraHeader`, never in the URL; the tag
+ruleset blocks `GITHUB_TOKEN`), GitHub release with the `sbom.spdx.json` asset (pinned,
+sha256-verified syft) in the **same** release-create call - immutable releases reject later
+uploads - plus milestone close and a health check. The repo setting "Allow GitHub Actions
+to create and approve pull requests" stays **off** (least privilege): PRs and the tag are
+created/pushed with `RELEASE_TOKEN`.
 
-Manual steps per release: start the pipeline, approve the release PR — nothing else. If a stage fails, re-run that workflow run (each stage is idempotent: existing tag or open release PR is detected and skipped). If the `tag` job failed after the release PR already merged (and the bug is fixed meanwhile), re-run only the tag job: dispatch "Release pipeline" with `retag_pr=<PR-number>` (e.g. `retag_pr=111`) — `prepare` is skipped, only `tag` runs for that PR, then post-release fires as usual. Hotfix/security release: branch `hotfix/vX.Y.(Z+1)` from the tag, PR labeled `release`, or dispatch with `force=true` + `bump=patch`; rollback is always a new patch release — tags are locked by the tag ruleset and never rewritten. The worker image itself is scanned in CI (trivy gate); an image SBOM attached to releases is a possible follow-up. Signing/provenance attestation of the SBOM is out of scope for now.
+Rulesets (owner, one-time): `release/*` like main (no direct pushes, PR + approval +
+code-owner review + required checks; admin bypass for the token; locked forever) and
+`release-flow/*` (technical, no human pushes). Repo setting "Automatically delete head
+branches" on, so `release-flow/*` is deleted after its PRs merge. Release branches are kept
+forever and are the only branches carrying a final version; main always carries only
+`.dev0`. RC fixes: PR against `release/vX.Y.Z` - the rebase chain in `release-finalize`
+carries them into both flow PRs (no cherry-pick needed while PR #B is open). Rollback is
+always a new patch release; tags are never rewritten (tag ruleset). The worker image is
+scanned in CI (trivy gate); an image SBOM on releases is a possible follow-up; SBOM
+signing/provenance is out of scope for now.
 
 ## Logs
 

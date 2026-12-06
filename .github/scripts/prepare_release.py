@@ -1,12 +1,12 @@
-"""Turn `## Unreleased` into a released section and bump the project version.
+"""Turn `## Unreleased` into a released section and bump the project version (commit 1).
 
-Run by .github/workflows/release.yml (workflow_dispatch) when preparing the release PR:
-the release branch gets the version bump in all five pyproject.toml files (the workspace
-root plus the four members - one project version, updated everywhere at once; a `.devN`
-suffix on main is stripped to the plain release version) and the `## Unreleased` heading
-in both changelogs becomes `## [X.Y.Z] - YYYY-MM-DD` with empty categories stripped and
-the version link definition added (newest first), exactly as AGENTS.md prescribes for a
-release PR. Pure stdlib, so it is safe to run in CI.
+Run by .github/workflows/release-invoke.yml on the new `release/vX.Y.Z` branch: with
+`--rc N` the five pyproject.toml files (workspace root plus the four members - one project
+version everywhere) get the release candidate version `X.Y.ZrcN`, while the changelog
+heading is final directly (`## [X.Y.Z] - YYYY-MM-DD`, empty categories stripped, link
+definition added newest first) - the finalize commit then only changes the pyprojects.
+Without `--rc` the pyprojects get the plain final version (legacy single-commit mode).
+Pure stdlib, so it is safe to run in CI.
 """
 
 from __future__ import annotations
@@ -94,15 +94,25 @@ def release_changelog(path: pathlib.Path, version: str, date: str) -> None:
 
 
 def main() -> None:
-    """Entry point: validate the version argument and run the release preparation."""
-    if len(sys.argv) != 2 or not VERSION_RE.match(sys.argv[1]):
-        raise SystemExit(f"usage: {sys.argv[0]} X.Y.Z")
-    version = sys.argv[1]
+    """Entry point: parse `X.Y.Z [--rc N]`, bump pyprojects (rc or final) + roll the changelogs."""
+    args = sys.argv[1:]
+    rc = 0
+    if "--rc" in args:
+        index = args.index("--rc")
+        if index + 1 >= len(args) or not args[index + 1].isdigit():
+            raise SystemExit(f"usage: {sys.argv[0]} X.Y.Z [--rc N]")
+        rc = int(args[index + 1])
+        del args[index : index + 2]
+    if len(args) != 1 or not VERSION_RE.match(args[0]):
+        raise SystemExit(f"usage: {sys.argv[0]} X.Y.Z [--rc N]")
+    version = args[0]
+    pyproject_version = f"{version}rc{rc}" if rc else version
     date = datetime.now(UTC).date().isoformat()
-    bump_pyproject(version)
+    bump_pyproject(pyproject_version)
     for changelog in CHANGELOGS:
         release_changelog(changelog, version, date)
-    print(f"prepared release v{version} ({date}): 5 pyprojects + 2 changelogs")
+    suffix = f" (rc{rc})" if rc else ""
+    print(f"prepared release v{version}{suffix} ({date}): 5 pyprojects + 2 changelogs")
 
 
 if __name__ == "__main__":

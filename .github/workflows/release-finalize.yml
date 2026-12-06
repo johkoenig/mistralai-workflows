@@ -1,0 +1,163 @@
+name: release-finalize
+
+# Stage 2 of the release flow v2 (issue #95, final concept in RELEASE.md), triggered by
+# every push to a release branch release/vX.Y.Z. The job `detect` reads the project
+# version at the pushed commit and decides the phase:
+#
+# - version X.Y.ZrcN (RC phase): job `rebase-chain` replays the flow branches onto the
+#   new release tip, so an RC fix (merged via PR onto release/*) propagates automatically:
+#   release-flow/finalize-vX.Y.Z is rebased onto release/vX.Y.Z (PR #A updates itself),
+#   and release-flow/bump-to-vX.Y.Z onto the new finalize tip while its PR is still open
+#   (PR #B then carries the fix to main - no cherry-pick needed; if #B is already merged,
+#   the script says so and the fix must be cherry-picked to main manually).
+# - version X.Y.Z (final, no suffix - arrives via the merge of PR #A): job `finalize`
+#   creates the annotated tag vX.Y.Z (RELEASE_TOKEN via http.extraHeader, never in a
+#   URL), generates the SPDX SBOM with a pinned syft binary and creates the GitHub
+#   release WITH the sbom.spdx.json asset in the same `gh release create` call (immutable
+#   releases reject later asset uploads - the v0.5.1 post-release failure), closes the
+#   milestone X.Y.Z and runs the health check. Idempotent: existing tag/release are
+#   detected and skipped, so a re-run is safe.
+#
+# No polling anywhere: everything is driven by this push event. All git pushes use
+# --force-with-lease (rebase-chain) or a fresh branch/tag ref (finalize). Actions are
+# SHA-pinned; permissions are minimal per job; secrets only via env.
+on:
+  push:
+    branches:
+      - "release/*"
+
+permissions: {}
+
+concurrency:
+  group: release-finalize-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detect release phase (rc vs final)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      phase: ${{ steps.detect.outputs.phase }}
+      version: ${{ steps.detect.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Read project version
+        id: detect
+        run: python3 .github/scripts/release_finalize.py detect
+
+  rebase-chain:
+    name: Rebase flow branches onto the RC fix
+    needs: detect
+    if: needs.detect.outputs.phase == 'rc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rebase finalize + bump branches
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          RELEASE_BRANCH: ${{ github.ref_name }}
+          FINALIZE_BRANCH: release-flow/finalize-${{ github.ref_name }}
+          BUMP_BRANCH: release-flow/bump-to-${{ github.ref_name }}
+        run: python3 .github/scripts/release_rebase.py
+
+  finalize:
+    name: Tag, release + SBOM, milestone, health
+    needs: detect
+    if: needs.detect.outputs.phase == 'final'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false # the tag push authenticates with RELEASE_TOKEN
+
+      - name: Push annotated tag vX.Y.Z (idempotent)
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          auth="Authorization: Basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')"
+          if git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "tag $tag already exists - skipping tag creation (release step below is still idempotent)"
+          else
+            git tag -a "$tag" -m "Release ${tag#v}" HEAD
+            if ! git -c "http.extraHeader=$auth" push origin "refs/tags/$tag" 2>/tmp/tag-push.log; then
+              cat /tmp/tag-push.log
+              if grep -q "GH013" /tmp/tag-push.log; then
+                echo "::error::GH013: tag push references workflow files and the PAT lacks 'Workflows: read and write' - add it to RELEASE_TOKEN (see RELEASE.md/OPERATIONS.md), then re-run this job"
+              else
+                echo "::error::tag push rejected - the tag ruleset refs/tags/v*.*.* allows creation only via the admin bypass, so RELEASE_TOKEN must be an owner PAT; re-run this job after fixing"
+              fi
+              exit 1
+            fi
+            echo "pushed annotated tag $tag on $(git rev-parse HEAD)"
+          fi
+
+      - name: Install syft (pinned, sha256-verified release binary)
+        run: |
+          curl -sSfLo /tmp/syft.tar.gz https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz
+          echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  /tmp/syft.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/syft.tar.gz -C /tmp syft
+          /tmp/syft version
+
+      - name: Release notes from the changelog section + SBOM
+        env:
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/release_finalize.py notes "$VERSION" /tmp/release-notes.md
+          /tmp/syft . -o spdx-json=sbom.spdx.json
+
+      - name: Create the GitHub release with the SBOM asset in one call (immutable-safe)
+        env:
+          # owner PAT: the tag ruleset blocks GITHUB_TOKEN; the PAT also creates the
+          # release. Asset is passed at creation - immutable releases reject later uploads.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $tag already exists - checking the SBOM asset via health below"
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+              --title "$tag" --notes-file /tmp/release-notes.md sbom.spdx.json
+            echo "created release $tag with sbom.spdx.json"
+          fi
+
+      - name: Close the milestone
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: python3 .github/scripts/release_finalize.py milestone "$VERSION"
+
+      - name: Health check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: python3 .github/scripts/release_finalize.py health "$VERSION"
