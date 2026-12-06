@@ -221,8 +221,18 @@ jobs:
           # a URL-embedded credential is visible in the runner's process list and can
           # leak into git error output
           auth_header="Authorization: Basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')"
-          if ! git -c "http.extraHeader=$auth_header" push origin "refs/tags/$tag"; then
-            echo "::error::tag push rejected - the tag ruleset (refs/tags/v*.*.*) allows creation only via admin bypass, so RELEASE_TOKEN must be a fine-grained PAT owned by the repo admin with Contents:write (see OPERATIONS.md)"
+          push_log=$(mktemp)
+          if ! git -c "http.extraHeader=$auth_header" push origin "refs/tags/$tag" 2> "$push_log"; then
+            cat "$push_log"
+            if grep -q "GH013" "$push_log"; then
+              echo "::error::GH013: the tag push references commits that contain .github/workflows files, and the PAT lacks the Workflows permission - add 'Workflows: read and write' (fine-grained PAT repository permission; classic PAT: 'workflow' scope) to RELEASE_TOKEN, then re-run this workflow with retag_pr=$PR"
+            elif grep -qi "rule" "$push_log"; then
+              echo "::error::tag push rejected by a repository ruleset - refs/tags/v*.*.* allows tag creation only via the admin bypass, so RELEASE_TOKEN must be a PAT owned by a repo admin (see OPERATIONS.md); re-run with retag_pr=$PR after fixing"
+            else
+              echo "::error::tag push failed - see the git output above; fix the cause and re-run this workflow with retag_pr=$PR"
+            fi
+            rm -f "$push_log"
             exit 1
           fi
+          rm -f "$push_log"
           echo "tagged $tag on $merge_sha - post_release.yaml now creates the release + SBOM and pushes the bump commit"
