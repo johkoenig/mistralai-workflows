@@ -2,7 +2,7 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der sieben Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Deployment ist ein zweistufiges System: `pdf-scanner-processor` (Orchestrator) steuert die Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows an; `pdf-merge` ist ein eigenstaendiger manueller Step — jeder Step ist auch einzeln startbar. KI-generierte Namen, Titel und Rückfragen folgen der Sprache des Dokuments (entsprechende Anweisung in den Prompts). Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der sieben Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Deployment ist ein zweistufiges System: `pdf-scanner-processor` (Orchestrator) steuert die Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows an; `pdf-merge` ist ein eigenstaendiger manueller Step — jeder Step ist auch einzeln startbar. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Rollen auf einen Blick — Orchestrator vs. Step-Workflows:
 
@@ -17,8 +17,8 @@ Gemeinsame Konventionen aller Workflows:
 |---|---|
 | Start | manuell (Studio, Chat oder MCP `execute_workflow`); die Steps werden zusätzlich von `pdf-scanner-processor` als Child-Workflows aufgerufen |
 | Dry-Run | `apply_changes: false` liest, plant und prüft alles, schreibt aber nichts |
-| Dateinamen | deterministisch oder aus einem expliziten `title`; das Projekt bereinigt Titel nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und überschreibt nie (Kollisionen erhalten `_2`, `_3`, ...) |
-| Benennung | überall deterministisch: der Orchestrator benennt Originalname + Suffix ` processed` (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `<Stamm> processed_2.pdf`, ...); das standalone-Merge nutzt einen expliziten `title` (`<Titel>.pdf`) oder `<Stamm-der-Vorderseite>_merged.pdf`; `pdf-split`-Teile heissen `<Stamm>_pages_<Start>-<Ende>.pdf` oder bekommen explizite `titles` |
+| Dateinamen | aus einem expliziten `title` oder nach Konvention; das Projekt bereinigt Titel nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und überschreibt nie (Kollisionen erhalten `_2`, `_3`, ...) |
+| Benennung | der Orchestrator benennt Originalname + Suffix ` processed` (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `<Stamm> processed_2.pdf`, ...); das standalone-Merge nutzt einen expliziten `title` (`<Titel>.pdf`) oder `<Stamm-der-Vorderseite>_merged.pdf`; `pdf-split`-Teile heissen `<Stamm>_pages_<Start>-<Ende>.pdf` oder bekommen explizite `titles` |
 | Backups | nur auf explizites Opt-in (`keep_original: true`) unter `<Ordner>/.originals/<Workflow>/` (`pdf-alternating-merge` legt pro Misch-Ziel einen Unterordner an, die anderen parken die Datei direkt); Default ist kein Backup — die Nextcloud-Dateiversionierung deckt Zwischenstände ab und das Roh-Scan-Backup des Orchestrators unter `.originals/pdf-scanner-processor/` ist das einzige automatische (Backup-Strategie: siehe ARCHITECTURE.md). `.originals` wird nie durchsucht oder erneut verarbeitet |
 | Eingabe-Limits | je Datei: Download gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parse gedeckelt auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` gemeldet, nie unbegrenzt geparst |
 
@@ -47,7 +47,7 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 
 ### pdf-scanner-processor
 
-Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen, deterministische Benennung (`... processed.pdf`) und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit deterministischen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
+Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Step-Workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
 
 **Input**
 
@@ -84,7 +84,7 @@ flowchart TB
         direction LR
         B3["3 · Vorder-/Rückseiten-Kandidaten erkennen + LLM front-back-check (Annahme ab >= 0.7)"] --> B4["4 · Child pdf-alternating-merge pro bestätigtem Paar (ScanMerged<N>.pdf)"]
         B4 --> B5["5 · plan-split inline pro Einheit (vor der Benennung); pdf-split-Child nur bei bestätigtem Split"]
-        B5 --> B6["6 · deterministische Benennung: <Name> processed.pdf (<Name> Merged processed.pdf bei gemischten Paaren; Split-Teile bekommen processed-Namen)"]
+        B5 --> B6["6 · Benennung: <Name> processed.pdf (<Name> Merged processed.pdf bei gemischten Paaren; Split-Teile bekommen processed-Namen)"]
     end
     B26 --> B3
 ```
@@ -99,7 +99,7 @@ Jeder Step läuft auch eigenständig auf einer einzelnen PDF oder einem Ordner i
 
 ### pdf-alternating-merge
 
-Alternierendes Mischen von Duplex-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: prüfen, dass die Seitenzahlen übereinstimmen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), deterministisch benennen und neben den Quellen hochladen; `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter `.originals/pdf-alternating-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
+Alternierendes Mischen von Duplex-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: prüfen, dass die Seitenzahlen übereinstimmen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), den Zielnamen vergeben und neben den Quellen hochladen; `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter `.originals/pdf-alternating-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
 
 Interleaving (Vorderseiten in Scan-Reihenfolge, Rückseiten umgekehrt, sodass auf jede Vorderseite ihre Rückseite folgt):
 
@@ -127,7 +127,7 @@ flowchart LR
 }
 ```
 
-Expliziter `title` gewinnt (`<Titel>.pdf`, bereinigt); ohne ihn heisst die gemischte Datei nach der Vorderseite: `<Stamm-der-Vorderseite>_merged.pdf` (Kollisions-Suffix `_2`, `_3`, ...). Vollständig deterministisch. Bei unterschiedlicher Seitenzahl von Vorder- und Rückseite wird der Eintrag als `error` gemeldet und nichts geschrieben.
+Expliziter `title` gewinnt (`<Titel>.pdf`, bereinigt); ohne ihn heisst die gemischte Datei nach der Vorderseite: `<Stamm-der-Vorderseite>_merged.pdf` (Kollisions-Suffix `_2`, `_3`, ...). Bei unterschiedlicher Seitenzahl von Vorder- und Rückseite wird der Eintrag als `error` gemeldet und nichts geschrieben.
 
 **Ergebnis**: `{applied, actions[]}` mit `action` pro Eintrag aus `planned` / `merged` / `error`.
 
@@ -197,8 +197,7 @@ Teilt eine PDF in Teile und benennt sie; Teile bleiben im Ordner der Originaldat
 
 - `split_at`: Seitenzahlen (1-basiert), NACH denen getrennt wird — die angegebene Seite bleibt im vorherigen Teil; gewinnt immer über die Planung. Beispiel: `[2, 4]` bei 8 Seiten ergibt die Teile 1-2, 3-4, 5-8. Dieselbe Semantik steht in der Input-Schema-Beschreibung des Feldes `split_at` und in der Workflow-Beschreibung. Ein Dry-Run (`apply_changes: false`) liefert `action: "planned"` mit dem genauen `pages`-Bereich jedes Teils, bevor etwas geschrieben wird.
 - `plan_splits` (Standard `true`): AI-Planung der Trennstellen; `false` ohne `split_at` ist ein Fehler.
-- `titles`: explizite Teilnamen (Anzahl muss passen); schalten die AI-Benennung ab.
-- `titles`: explizite Teilnamen (Anzahl muss passen). Ohne titles bekommen die Teile deterministische Namen: `<Stamm>_pages_<Start>-<Ende>.pdf`, Seitenzahlen null-gepadded auf 2 Stellen (3 Stellen ab 100 Seiten), z. B. `Scan_pages_01-05.pdf`.
+- `titles`: explizite Teilnamen (Anzahl muss passen). Ohne `titles` bekommen die Teile Namen nach Schema: `<Stamm>_pages_<Start>-<Ende>.pdf`, Seitenzahlen null-gepadded auf 2 Stellen (3 Stellen ab 100 Seiten), z. B. `Scan_pages_01-05.pdf`.
 
 Heuristiken der AI-Planung (im Split-Prompt): Ein NEUES Dokument wird angenommen, wenn sich das Datum ändert, wenn sich eine (laufende) Seitenzahl ändert (z. B. ein neuer Lauf 'Seite 1 von 2' beginnt) oder wenn oben auf einer Seite ein neuer Firmenname/Briefkopf steht — eine geänderte Firma oder ein geänderter Vertragspartner bedeutet fast immer ein neues Dokument (z. B. Rechnung). Ausnahme: Ein Firmenname, der nur erscheint, weil eine Fremdleistung im Namen von jemandem abgerechnet oder durchgerechnet wurde ('Fremdleistung im Namen von XY' / 'on behalf of XY'), ist KEIN neues Dokument. Das Modell prüft außerdem jede geplante Trennstelle vor dem Finalisieren und entfernt Trennstellen (führt betroffene Teile wieder zusammen), die mitten durch ein kohärentes Dokument schneiden würden.
 
@@ -206,7 +205,7 @@ Heuristiken der AI-Planung (im Split-Prompt): Ein NEUES Dokument wird angenommen
 
 ### pdf-vision
 
-Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, max. Kante 1540 px) und liest sie mit einem vision-fähigen Chat-Modell (base64-PNG-Teile, max. 8 Bilder pro Request). Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Orchestrator ein - die durchsuchbare Textebene der PDF wird nie ersetzt (Benennung ist deterministisch).
+Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, max. Kante 1540 px) und liest sie mit einem vision-fähigen Chat-Modell (base64-PNG-Teile, max. 8 Bilder pro Request). Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Orchestrator ein - die durchsuchbare Textebene der PDF wird nie ersetzt.
 
 **Input**
 

@@ -16,7 +16,7 @@ orchestrator in `workflows/` that calls five of them as child workflows.
 
 | Workflow | Task | Trigger |
 |---|---|---|
-| pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split, naming over the scanner inbox | manual |
+| pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split over the scanner inbox | manual |
 | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
 | pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
 | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
@@ -32,21 +32,21 @@ automatic start in the middle of a scan job would tear apart incomplete
 duplex sets and cause repeated runs on the same files. Heavy processing
 only ever starts after a completed scan. The only "automatic" triggering is
 inside one orchestrator run: pdf-scanner-processor starts the steps as child
-workflows with deterministic execution IDs.
+workflows with stable execution IDs.
 
 ## Storage and naming conventions
 
-- The orchestrator (pdf-scanner-processor) names deterministically: original
+- The orchestrator (pdf-scanner-processor) renames each file: original
   name + " processed" suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair
   -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `_2`, ...).
-- The standalone merge step (pdf-alternating-merge) also names deterministically:
+- The standalone merge step (pdf-alternating-merge) also renames:
   an explicit `title` becomes `<title>.pdf`, otherwise the merged file is
   `<front stem>_merged.pdf`. The project only sanitizes names technically
   (ASCII, umlauts transliterated, max. 80 characters) and never overwrites
   (counter suffixes).
 - A merged front/back pair first gets the intermediate name
   ScanMerged<N>.pdf (N = larger scan number of the pair); the orchestrator
-  renames it to the final title in the naming step. ScanMerged*.pdf does not
+  renames it to the final name (`<stem> Merged processed.pdf`) in the naming step. ScanMerged*.pdf does not
   match the scan name pattern, so later runs do not pick it up as a new scan.
 - With keep_original=true the merge step backs up the source files of a pair
   under .originals/pdf-alternating-merge/<target name>/ (as FrontPages.pdf /
@@ -101,7 +101,7 @@ pdf-split has two AI steps, both individually switchable:
 - Split-point planning (plan_splits, default true): without split_at the
   LLM proposes split points; a given split_at always wins. plan_splits
   false without split_at is an error (not: silently no split).
-- Part naming is deterministic: without explicit titles a part is
+- Without explicit titles a part is
   called `<stem>_pages_<start>-<end>.pdf` (page numbers zero-padded to 2 digits,
   3 digits for >= 100 pages). Explicit titles still win (`<title>.pdf`).
 
@@ -126,7 +126,7 @@ pdf-split has two AI steps, both individually switchable:
   pdf-compress).
 - Orchestrator mechanics: the step classes live in the STEPS registry of
   pdf_scanner_processor.py; child workflows are started by name via
-  workflows.workflow.execute_workflow with deterministic execution IDs
+  workflows.workflow.execute_workflow with stable execution IDs
   ({run}-{step}-{item}, run = uuid4 of the run, stable on replay), per-file
   children in parallel via wait=False + asyncio.Semaphore. Because children
   dispatch by workflow name, tests register fake step classes under the step

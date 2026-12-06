@@ -20,6 +20,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Fixed
 
+- Documentation: README/WORKFLOWS/ARCHITECTURE now describe file naming and the external Mistral API calls consistently with the implemented behavior (no more LLM/folder-AGENTS.md naming claims). ([#117](https://github.com/johkoenig/mistralai-workflows/pull/117))
+
 ### Security
 
 ## [0.5.1] - 2026-12-06

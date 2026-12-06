@@ -2,7 +2,7 @@
 
 # ⚙️✨ Workflows für Mistral AI
 
-**`mistralai-workflows`** — fertige Workflows für Mistral AI, die auf den Dateien in **deinem eigenen Speicher** laufen. Aktuell: PDF-Scans — OCR, Duplex-Mischen, Split, Komprimierung und Benennung, komplett durchgereicht.
+**`mistralai-workflows`** — fertige Workflows für Mistral AI, die auf den Dateien in **deinem eigenen Speicher** laufen. Aktuell: PDF-Scans — OCR, Duplex-Mischen, Split und Komprimierung, komplett durchgereicht.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
@@ -11,7 +11,7 @@
 [![Letzter Commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top-Sprache](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace. Ein **Orchestrator** fährt den kompletten Scanner-Eingangs-Prozess von vorne bis hinten und ruft die spezialisierten **Step-Workflows** als Child-Workflows auf — jeder Step ist auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (OCR-/Benennungs-Prompts).
+Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace. Ein **Orchestrator** fährt den kompletten Scanner-Eingangs-Prozess von vorne bis hinten und ruft die spezialisierten **Step-Workflows** als Child-Workflows auf — jeder Step ist auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
 
 ## 🛰 Die Workflows
 
@@ -19,7 +19,7 @@ Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral
 
 | Orchestrator | Was er tut |
 |---|---|
-| 🚜 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split, Benennung |
+| 🚜 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split |
 
 **Step-Workflows** — jeder läuft auch eigenständig auf einer einzelnen PDF (oder einem beliebigen Ordner) in deinem Speicher:
 
@@ -38,7 +38,7 @@ Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder M
 
 1. **Deployment anlegen**: Managed-Workflow-Deployment aus diesem Repository (Dockerfile `deploy/docker/Dockerfile.worker`, `hardened=true`) — Details und nötige Workspace-Secrets in [OPERATIONS.de.md](OPERATIONS.de.md).
 2. **Auf deinen Speicher zeigen lassen**: deinen Datei-Connector plus den Scanner-Eingangsordner, konfiguriert über Workspace-Secrets.
-3. **Workflow starten** in Studio/Chat oder per MCP — die vollständige Referenz mit allen Start-Inputs, JSON-Beispielen und Ergebnis-Shapes steht in [WORKFLOWS.de.md](WORKFLOWS.de.md) (inklusive Backup-Strategie und Benennungsregeln über die `AGENTS.md` deines Ordners).
+3. **Workflow starten** in Studio/Chat oder per MCP — die vollständige Referenz mit allen Start-Inputs, JSON-Beispielen und Ergebnis-Shapes steht in [WORKFLOWS.de.md](WORKFLOWS.de.md) (inklusive Backup-Strategie und der Benennungskonventionen).
 
 ## 📚 Dokumentation
 
@@ -52,7 +52,7 @@ Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder M
 
 ## 🔒 Datenschutz
 
-Alle Dateioperationen laufen über den Datei-Connector deines Workspace **in deinem Namen** (`on_behalf_of=True`). Dokumente werden nur in deinem eigenen Speicher gelesen und geschrieben; die einzigen externen Aufrufe sind Mistral-API-Calls für OCR-Textextraktion und LLM-Benennung. Secrets liegen als Workspace-Secrets, nie im Repository oder im Image.
+Alle Dateioperationen laufen über den Datei-Connector deines Workspace **in deinem Namen** (`on_behalf_of=True`). Dokumente werden nur in deinem eigenen Speicher gelesen und geschrieben; die einzigen externen Aufrufe sind Mistral-API-Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung. Secrets liegen als Workspace-Secrets, nie im Repository oder im Image.
 
 ## 🛡️ Security
 

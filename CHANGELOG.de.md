@@ -20,6 +20,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Fixed
 
+- Dokumentation: README/WORKFLOWS/ARCHITECTURE beschreiben Dateibenennung und externe Mistral-API-Calls jetzt konsistent zum implementierten Verhalten (keine LLM-/Ordner-AGENTS.md-Benennungsansprüche mehr). ([#117](https://github.com/johkoenig/mistralai-workflows/pull/117))
+
 ### Security
 
 ## [0.5.1] - 2026-12-06
