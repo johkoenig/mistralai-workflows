@@ -12,9 +12,6 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
-- Documentation: README/WORKFLOWS/ARCHITECTURE now structure the project by areas (PDF, Open Document) and roles (orchestrator, steps) consistently, EN+DE. ([#122](https://github.com/johkoenig/mistralai-workflows/pull/122))
-- New step workflow `odf-text-to-pdf` (new `odf` area, standalone - not called by the orchestrator): converts ODF text documents (ODT/OTT) to PDF with LibreOffice headless in the worker image; output `<stem>.pdf` next to the source, collision-safe (`_2`, ...), sources read-only, dry run via `apply_changes=false`. ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
-
 ### Changed
 
 ### Deprecated
@@ -23,9 +20,18 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Fixed
 
-- Documentation: README/WORKFLOWS/ARCHITECTURE now describe file naming and the external Mistral API calls consistently with the implemented behavior (no more LLM/folder-AGENTS.md naming claims). ([#117](https://github.com/johkoenig/mistralai-workflows/pull/117))
-
 ### Security
+
+## [0.6.0] - 2026-12-06
+
+### Added
+
+- Documentation: README/WORKFLOWS/ARCHITECTURE now structure the project by areas (PDF, Open Document) and roles (orchestrator, steps) consistently, EN+DE. ([#122](https://github.com/johkoenig/mistralai-workflows/pull/122))
+- New step workflow `odf-text-to-pdf` (new `odf` area, standalone - not called by the orchestrator): converts ODF text documents (ODT/OTT) to PDF with LibreOffice headless in the worker image; output `<stem>.pdf` next to the source, collision-safe (`_2`, ...), sources read-only, dry run via `apply_changes=false`. ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
+
+### Fixed
+
+- Documentation: README/WORKFLOWS/ARCHITECTURE now describe file naming and the external Mistral API calls consistently with the implemented behavior (no more LLM/folder-AGENTS.md naming claims). ([#117](https://github.com/johkoenig/mistralai-workflows/pull/117))
 
 ## [0.5.1] - 2026-12-06
 
@@ -146,6 +152,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
 [0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
 [0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
