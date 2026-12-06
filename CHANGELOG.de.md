@@ -8,6 +8,20 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und d
 
 Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`.../issues/NN`) — der Pull-Request (`.../pull/NN`) nur, wenn es kein Ticket gibt. `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende auf Tag oder PR.
 
+## Unreleased
+
+### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
 ## [0.5.1] - 2026-12-06
 
 ### Changed
