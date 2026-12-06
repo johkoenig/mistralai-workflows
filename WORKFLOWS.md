@@ -2,7 +2,7 @@
 
 # Workflow Reference
 
-Complete reference of the seven workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The deployment is a two-level system: `pdf-scanner-processor` (orchestrator) drives the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step — each step can also be started on its own. File naming is fully deterministic (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
+Complete reference of the seven workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The deployment is a two-level system: `pdf-scanner-processor` (orchestrator) drives the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step — each step can also be started on its own. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
 
 Roles at a glance — orchestrator vs. step workflows:
 
@@ -17,8 +17,8 @@ Conventions shared by all workflows:
 |---|---|
 | Start | manually (Studio, chat, or MCP `execute_workflow`); the steps are additionally called by `pdf-scanner-processor` as child workflows |
 | Dry run | `apply_changes: false` reads, plans and checks everything, writes nothing |
-| File names | deterministic or from an explicit `title`; the project only sanitizes titles technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (collisions get `_2`, `_3`, ...) |
-| Naming | everywhere deterministic: the orchestrator uses original name + ` processed` suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `<stem> processed_2.pdf`, ...); the standalone merge uses an explicit `title` (`<title>.pdf`) or `<front stem>_merged.pdf`; `pdf-split` parts are `<stem>_pages_<start>-<end>.pdf` or explicit `titles` |
+| File names | from an explicit `title` or by convention; the project only sanitizes titles technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (collisions get `_2`, `_3`, ...) |
+| Naming | the orchestrator uses original name + ` processed` suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `<stem> processed_2.pdf`, ...); the standalone merge uses an explicit `title` (`<title>.pdf`) or `<front stem>_merged.pdf`; `pdf-split` parts are `<stem>_pages_<start>-<end>.pdf` or explicit `titles` |
 | Backups | only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-alternating-merge` uses one subfolder per merge target, the others park the file directly); default is no backup — Nextcloud file versioning covers intermediate states and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic one (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed |
 | Input limits | per file: download capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parse capped at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline; over-limit files are reported as `error`, never parsed unbounded |
 
@@ -47,7 +47,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 
 ### pdf-scanner-processor
 
-Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + alternating merge, deterministic naming (`... processed.pdf`), and a confidence-checked split per file — end to end, built from the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and `pdf-vision` (called as child workflows with deterministic execution IDs `{run}-{step}-{item}`).
+Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + alternating merge, renaming (`... processed.pdf`), and a confidence-checked split per file — end to end, built from the step workflows `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and `pdf-vision` (called as child workflows with stable execution IDs `{run}-{step}-{item}`).
 
 **Input**
 
@@ -81,7 +81,7 @@ flowchart TB
         direction LR
         B3["3 · front/back candidate detection + LLM front-back-check (accept >= 0.7)"] --> B4["4 · child pdf-alternating-merge per confirmed pair (ScanMerged<N>.pdf)"]
         B4 --> B5["5 · plan-split inline per unit (before naming); pdf-split child only when confirmed"]
-        B5 --> B6["6 · deterministic naming: <name> processed.pdf (<name> Merged processed.pdf for merged pairs; split parts get processed names)"]
+        B5 --> B6["6 · renaming: <name> processed.pdf (<name> Merged processed.pdf for merged pairs; split parts get processed names)"]
     end
     B26 --> B3
 ```
@@ -96,7 +96,7 @@ Every step also runs standalone on a single PDF or a folder anywhere in your sto
 
 ### pdf-alternating-merge
 
-Alternating merge of duplex pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check that the page counts match, interleave front/back pages alternately (back pages in reverse order), name deterministically, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
+Alternating merge of duplex pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check that the page counts match, interleave front/back pages alternately (back pages in reverse order), assign the target name, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
 
 Interleaving (front pages in scan order, back pages reversed, so each front page is followed by its back):
 
@@ -195,7 +195,7 @@ Splits a PDF into parts and names them; the parts stay in the folder of the orig
 
 - `split_at`: page numbers (1-based) AFTER which the PDF is cut — the given page stays in the previous part; always wins over planning. Example: `[2, 4]` on 8 pages yields parts 1-2, 3-4, 5-8. The same semantics are stated in the input schema (field description of `split_at`) and in the workflow description. A dry run (`apply_changes: false`) returns `action: "planned"` with the exact `pages` range of every part before anything is written.
 - `plan_splits` (default `true`): AI planning of the split points; `false` without `split_at` is an error.
-- `titles`: explicit part names (count must match). Without titles the parts get deterministic names: `<stem>_pages_<start>-<end>.pdf`, page numbers zero-padded to 2 digits (3 digits for >= 100 pages), e.g. `Scan_pages_01-05.pdf`.
+- `titles`: explicit part names (count must match). Without titles the parts get names by convention: `<stem>_pages_<start>-<end>.pdf`, page numbers zero-padded to 2 digits (3 digits for >= 100 pages), e.g. `Scan_pages_01-05.pdf`.
 
 AI planning heuristics (in the split prompt): a NEW document is assumed when the date changes, when a (running) page number changes (e.g. a new 'Seite 1 von 2' / 'Page 1 of 2' run starts), or when a new company name / letterhead appears at the top of a page — a changed company or contract partner almost always means a new document (e.g. invoice). Exception: a company name that appears only because a third-party service was billed or passed through on someone else's behalf ('Fremdleistung im Namen von XY' / 'on behalf of XY') is NOT a new document. The model also verifies every planned boundary before finalizing and removes (merges back) boundaries that would cut through one coherent document.
 
@@ -203,7 +203,7 @@ AI planning heuristics (in the split prompt): a NEW document is assumed when the
 
 ### pdf-vision
 
-Vision OCR fallback for scanned PDFs: renders pages (pypdfium2, max edge 1540 px) and reads them with a vision-capable chat model (base64 PNG parts, max 8 images per request). The vision text feeds duplex detection and split planning in the orchestrator - it never replaces the PDF's searchable text layer (naming is deterministic).
+Vision OCR fallback for scanned PDFs: renders pages (pypdfium2, max edge 1540 px) and reads them with a vision-capable chat model (base64 PNG parts, max 8 images per request). The vision text feeds duplex detection and split planning in the orchestrator - it never replaces the PDF's searchable text layer.
 
 **Input**
 

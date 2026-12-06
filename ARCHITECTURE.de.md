@@ -15,7 +15,7 @@ Orchestrator in `workflows/`, der fünf davon als Child-Workflows aufruft.
 
 | Workflow | Aufgabe | Trigger |
 |---|---|---|
-| pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split, deterministische Benennung ueber den Scanner-Eingang | manuell |
+| pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split, Benennung ueber den Scanner-Eingang | manuell |
 | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
 | pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
 | pdf-merge | geordnete Liste von PDFs zu einer neuen PDF konkatenieren (Eingaben read-only) | manuell |
@@ -32,14 +32,14 @@ Duplex-Saetze trennen und Mehrfachausfuehrungen an denselben Dateien
 erzeugen. Sperrige Verarbeitung immer erst nach vollstaendigem Scan. Das
 einzige "automatische" Ausloesen liegt innerhalb eines Orchestrator-Laufs:
 pdf-scanner-processor startet die Steps als Child-Workflows mit
-deterministischen Ausfuehrungs-IDs.
+stabilen Ausfuehrungs-IDs.
 
 ## Ablage- und Benennungskonventionen
 
-- Der Orchestrator (pdf-scanner-processor) benennt deterministisch: Originalname
+- Der Orchestrator (pdf-scanner-processor) benennt jede Datei um: Originalname
   + Suffix " processed" (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar ->
   `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `_2`, ...).
-- Auch der standalone-Merge-Step (pdf-alternating-merge) benennt deterministisch:
+- Auch der standalone-Merge-Step (pdf-alternating-merge) benennt um:
   ein expliziter `title` wird zu `<Titel>.pdf`, sonst heisst die gemischte Datei
   `<Stamm-der-Vorderseite>_merged.pdf`. Das Projekt bereinigt Dateinamen nur
   technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und ueberschreibt
@@ -87,7 +87,7 @@ Regeln:
   Abweichung Fehler pro Eintrag).
 - title: optional. Mit Titel heisst die gemischte Datei `<Titel>.pdf`
   (bereinigt); ohne Titel `<Stamm-der-Vorderseite>_merged.pdf`, bei Kollision
-  mit `_2`, `_3`, ... Vollstaendig deterministisch.
+  mit `_2`, `_3`, ...
 - Ergebnisse und Fehler erscheinen im Lauf-Ergebnis; in keine Datei wird
   etwas zurueckgeschrieben.
 - apply_changes=false (Dry-Run): plant Ziele, schreibt nichts.
@@ -99,7 +99,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 - Trennstellen-Planung (plan_splits, Default true): ohne split_at schlaegt das
   LLM Trennstellen vor; ein angegebenes split_at gewinnt immer. plan_splits
   false ohne split_at ist ein Fehler (nicht: stille keine Trennung).
-- Teil-Benennung ist deterministisch: ohne explizite Titel heisst ein Teil
+- Ohne explizite Titel heisst ein Teil
   `<Stamm>_pages_<Start>-<Ende>.pdf` (Seitenzahlen null-gepadded auf 2 Stellen,
   3 Stellen ab 100 Seiten). Explizite Titel gewinnen (`<Titel>.pdf`).
 - Mit keep_original=true bleibt Kontext ueber das Original in .originals/pdf-split/.
@@ -131,7 +131,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
   pdf-compress).
 - Orchestrator-Mechanik: die Step-Klassen liegen in der STEPS-Registry von
   pdf_scanner_processor.py; Child-Workflows werden per Name ueber
-  workflows.workflow.execute_workflow mit deterministischen Ausfuehrungs-IDs
+  workflows.workflow.execute_workflow mit stabilen Ausfuehrungs-IDs
   ({run}-{step}-{item}, run = uuid4 des Laufs, stabil beim Replay) gestartet,
   Datei-pro-Step-Kinder parallel via wait=False + asyncio.Semaphore. Weil
   Kinder per Workflow-Namen dispatchet werden, registrieren Tests Fake-Step-

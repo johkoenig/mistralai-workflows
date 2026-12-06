@@ -2,7 +2,7 @@
 
 # ⚙️✨ Workflows for Mistral AI
 
-**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**. Today: PDF scans — OCR, duplex merge, split, compression and deterministic naming, end to end.
+**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**. Today: PDF scans — OCR, duplex merge, split, compression and renaming, end to end.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
@@ -19,7 +19,7 @@ One repository, one managed deployment (`mistralai-workflows`) in your Mistral w
 
 | Orchestrator | What it does |
 |---|---|
-| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split, deterministic naming |
+| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split, renaming |
 
 **Step workflows** — each also runs standalone on a single PDF (or any folder) in your storage:
 
@@ -38,7 +38,7 @@ All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`)
 
 1. **Deploy** the managed workflow deployment from this repository (Dockerfile `deploy/docker/Dockerfile.worker`, `hardened=true`) — details and required workspace secrets in [OPERATIONS.md](OPERATIONS.md).
 2. **Point it at your storage**: your file connector plus the scanner-inbox folder, configured via workspace secrets.
-3. **Run a workflow** in Studio/chat or via MCP — the complete reference with all start inputs, JSON examples and result shapes is in [WORKFLOWS.md](WORKFLOWS.md) (including the backup strategy and the deterministic naming conventions).
+3. **Run a workflow** in Studio/chat or via MCP — the complete reference with all start inputs, JSON examples and result shapes is in [WORKFLOWS.md](WORKFLOWS.md) (including the backup strategy and the naming conventions).
 
 ## 📚 Documentation
 

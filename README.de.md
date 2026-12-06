@@ -2,7 +2,7 @@
 
 # ⚙️✨ Workflows für Mistral AI
 
-**`mistralai-workflows`** — fertige Workflows für Mistral AI, die auf den Dateien in **deinem eigenen Speicher** laufen. Aktuell: PDF-Scans — OCR, Duplex-Mischen, Split, Komprimierung und deterministische Benennung, komplett durchgereicht.
+**`mistralai-workflows`** — fertige Workflows für Mistral AI, die auf den Dateien in **deinem eigenen Speicher** laufen. Aktuell: PDF-Scans — OCR, Duplex-Mischen, Split, Komprimierung und Benennung, komplett durchgereicht.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
@@ -19,7 +19,7 @@ Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral
 
 | Orchestrator | Was er tut |
 |---|---|
-| 🚜 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split, deterministische Benennung |
+| 🚜 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split, Benennung |
 
 **Step-Workflows** — jeder läuft auch eigenständig auf einer einzelnen PDF (oder einem beliebigen Ordner) in deinem Speicher:
 
@@ -38,7 +38,7 @@ Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder M
 
 1. **Deployment anlegen**: Managed-Workflow-Deployment aus diesem Repository (Dockerfile `deploy/docker/Dockerfile.worker`, `hardened=true`) — Details und nötige Workspace-Secrets in [OPERATIONS.de.md](OPERATIONS.de.md).
 2. **Auf deinen Speicher zeigen lassen**: deinen Datei-Connector plus den Scanner-Eingangsordner, konfiguriert über Workspace-Secrets.
-3. **Workflow starten** in Studio/Chat oder per MCP — die vollständige Referenz mit allen Start-Inputs, JSON-Beispielen und Ergebnis-Shapes steht in [WORKFLOWS.de.md](WORKFLOWS.de.md) (inklusive Backup-Strategie und der deterministischen Benennungskonventionen).
+3. **Workflow starten** in Studio/Chat oder per MCP — die vollständige Referenz mit allen Start-Inputs, JSON-Beispielen und Ergebnis-Shapes steht in [WORKFLOWS.de.md](WORKFLOWS.de.md) (inklusive Backup-Strategie und der Benennungskonventionen).
 
 ## 📚 Dokumentation
 
