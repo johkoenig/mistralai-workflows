@@ -25,6 +25,10 @@ on:
         type: boolean
         required: false
         default: false
+      retag_pr:
+        description: Re-run only the tag job for an already-merged release PR number (e.g. 111 after a tag-job fix); empty = normal prepare flow
+        required: false
+        default: ""
   pull_request:
     types: [closed]
 
@@ -37,7 +41,8 @@ concurrency:
 jobs:
   prepare:
     name: Guards, compute version, open release PR
-    if: github.event_name == 'workflow_dispatch'
+    # skipped when only re-tagging an already-merged release PR (retag_pr set)
+    if: github.event_name == 'workflow_dispatch' && inputs.retag_pr == ''
     runs-on: ubuntu-latest
     # generous: the main-CI guard may wait up to MAX_CI_WAIT_S (10 min) for a running main CI
     timeout-minutes: 25
@@ -166,8 +171,9 @@ jobs:
 
   tag:
     name: Push annotated tag after the release PR merged
-    # only release PRs (label `release`) tag; every other merged PR skips this job
-    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'release')
+    # only release PRs (label `release`) tag; every other merged PR skips this job.
+    # workflow_dispatch with retag_pr=<n> re-runs the tag job for an already-merged release PR.
+    if: (github.event_name == 'pull_request' && github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'release')) || (github.event_name == 'workflow_dispatch' && inputs.retag_pr != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -183,9 +189,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ github.event.pull_request.number || inputs.retag_pr }}
         run: |
           set -euo pipefail
+          # annotated tags need a committer ident; fresh checkouts have none
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           labels=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels -q '.labels | [.[].name] | join(",")')
           case ",$labels," in
             *,release,*) ;;

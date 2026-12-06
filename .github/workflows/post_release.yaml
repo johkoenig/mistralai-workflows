@@ -101,6 +101,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      # issues: write closes the milestone; contents: write reads/edits the release notes
+      contents: write
       issues: write
     steps:
       - name: Close milestone named like the tag (without v)
