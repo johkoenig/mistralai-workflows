@@ -45,7 +45,7 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 | `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
 | `error` | Fehler mit `error`-Meldung | alle |
 
-## Bereich PDF (`pdf-*`): Orchestrator
+## PDF-Workflows (`pdf-*`) — Orchestrator
 
 ### pdf-scanner-processor
 
@@ -95,7 +95,7 @@ Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text
 
 **Ergebnis**: `{folder, applied, actions[]}`; jeder Eintrag trägt `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`) plus die step-spezifischen Felder (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
-## Bereich PDF (`pdf-*`): Steps
+## PDF-Workflows (`pdf-*`) — Steps
 
 Jeder Step läuft auch eigenständig auf einer einzelnen Datei oder einem Ordner irgendwo in deinem Speicher (PDFs für die `pdf-*`-Steps, ODF-Textdateien für `odf-text-to-pdf`) — der Orchestrator ruft nur die `pdf-*`-Steps als Child-Workflows auf.
 
@@ -256,7 +256,7 @@ Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursi
 
 **Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `replaced` / `skipped` / `planned` / `error`, mit `pages`, `has_text`, `size_before`, `size_after`, `saved_pct`, `profile`, `pdfa` (und `original` bei `keep_original=true`).
 
-## Bereich Open Document (`odf-*`): Step
+## Open-Document-Workflows (`odf-*`) — Step
 
 ### odf-text-to-pdf
 

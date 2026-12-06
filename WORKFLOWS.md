@@ -45,7 +45,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 | `converted` | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf |
 | `error` | failure with `error` message | all |
 
-## Area PDF (`pdf-*`): orchestrator
+## PDF Workflows (`pdf-*`) — orchestrator
 
 ### pdf-scanner-processor
 
@@ -92,7 +92,7 @@ Key details per step: the pdf-ocr result carries per-file page count, `has_text`
 
 **Result**: `{folder, applied, actions[]}`; each action carries `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`) plus the step-specific fields (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
-## Area PDF (`pdf-*`): steps
+## PDF Workflows (`pdf-*`) — steps
 
 Every step also runs standalone on a single file or a folder anywhere in your storage (PDFs for the `pdf-*` steps, ODF text files for `odf-text-to-pdf`) — the orchestrator only calls the `pdf-*` steps as children.
 
@@ -254,7 +254,7 @@ Compresses scanned PDFs with Ghostscript (single file or folder, `recursive` opt
 
 **Result**: `{target, kind, applied, actions[]}`; `action` per file from `replaced` / `skipped` / `planned` / `error`, with `pages`, `has_text`, `size_before`, `size_after`, `saved_pct`, `profile`, `pdfa` (and `original` when `keep_original=true`).
 
-## Area Open Document (`odf-*`): step
+## Open Document Workflows (`odf-*`) — step
 
 ### odf-text-to-pdf
 

@@ -13,11 +13,7 @@
 
 One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas**: **PDF** (scan automation) and **Open Document** (ODF conversion). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
 
-## 🛰 The workflows
-
-Areas, workflows, roles: the project has **areas** (PDF, Open Document); each area contains **workflows** in two roles — the big **orchestrator** (drives a process end to end) and small **steps** (single-purpose; the orchestrator calls them as children, each also runs standalone).
-
-### 📄 Area PDF (`pdf-*`)
+## 📄 PDF Workflows (`pdf-*`)
 
 **Orchestrator** — drives the whole scanner-inbox process end to end; the only workflow that needs a folder path (`folder_path` / `SCAN_INBOX_FOLDER`):
 
@@ -36,7 +32,7 @@ Areas, workflows, roles: the project has **areas** (PDF, Open Document); each ar
 | ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
 | ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
 
-### 📝 Area Open Document (`odf-*`)
+## 📝 Open Document Workflows (`odf-*`)
 
 Currently one **step** — no orchestrator yet:
 

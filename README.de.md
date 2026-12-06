@@ -13,11 +13,7 @@
 
 Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche): **PDF** (Scan-Automatisierung) und **Open Document** (ODF-Konvertierung). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
 
-## 🛰 Die Workflows
-
-Areas, Workflows, Rollen: Das Projekt hat **Areas** (Bereiche) — PDF und Open Document; jede Area enthält **Workflows** in zwei Rollen: den großen **Orchestrator** (führt einen Prozess komplett aus) und kleine **Steps** (einzelne Aufgabe; der Orchestrator ruft sie als Children auf, jeder Step läuft auch allein).
-
-### 📄 Bereich PDF (`pdf-*`)
+## 📄 PDF-Workflows (`pdf-*`)
 
 **Orchestrator** — fährt den kompletten Scanner-Eingangsprozess von vorne bis hinten; der einzige Workflow, der einen Ordnerpfad braucht (`folder_path` / `SCAN_INBOX_FOLDER`):
 
@@ -36,7 +32,7 @@ Areas, Workflows, Rollen: Das Projekt hat **Areas** (Bereiche) — PDF und Open 
 | ✂️ `pdf-split` | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen) |
 | ➕ `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF |
 
-### 📝 Bereich Open Document (`odf-*`)
+## 📝 Open-Document-Workflows (`odf-*`)
 
 Aktuell ein **Step** — noch kein Orchestrator:
 
