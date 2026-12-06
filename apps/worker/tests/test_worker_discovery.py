@@ -1,0 +1,22 @@
+"""The worker entrypoint discovers every workflow of every area in ``worker.workflows``."""
+
+from __future__ import annotations
+
+from mistralai import workflows
+
+ALL_WORKFLOW_NAMES = {
+    "odf-text-to-pdf",
+    "pdf-alternating-merge",
+    "pdf-compress",
+    "pdf-merge",
+    "pdf-ocr",
+    "pdf-scanner-processor",
+    "pdf-split",
+    "pdf-vision",
+}
+
+
+def test_worker_workflows_package_discovers_all_areas() -> None:
+    classes = workflows.discover_all_workflows_in_package("worker.workflows")
+    names = {workflows.get_workflow_definition(c).name for c in classes}
+    assert ALL_WORKFLOW_NAMES <= names

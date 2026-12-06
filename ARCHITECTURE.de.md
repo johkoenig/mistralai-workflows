@@ -10,7 +10,7 @@ OPERATIONS.md. Hier sind Konventionen und Arbeitsteilung festgehalten.
 
 ## Arbeitsteilung
 
-Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/<Area>/`; Workflow-Namen tragen das Area-Praefix, z. B. `pdf-*`, `odf-*`). Heute: **PDF** und **Open Document**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; der Bereich Open Document aktuell einen Step und noch keinen Orchestrator.
+Das Projekt ist in **Areas** (Bereiche) organisiert (Code: Ops-Module in `apps/worker/src/worker/<Area>/`, Workflows in `apps/worker/src/worker/workflows/<Area>/`; Workflow-Namen tragen das Area-Praefix, z. B. `pdf-*`, `odf-*`). Heute: **PDF** und **Open Document**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; der Bereich Open Document aktuell einen Step und noch keinen Orchestrator.
 
 | Area | Workflow | Aufgabe | Trigger |
 |---|---|---|---|
@@ -112,12 +112,12 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 
 ## Code-Konventionen
 
-- Ein Workflow = ein Modul im jeweiligen Area-Package apps/worker/src/worker/<Area>/workflows/
-  (heute: pdf/ - Orchestrator plus workflows/steps/; odf/ - workflows/steps/), plus
+- Ein Workflow = ein Modul im jeweiligen Area-Package apps/worker/src/worker/workflows/<Area>/
+  (heute: pdf/ - Orchestrator plus steps/; odf/ - steps/), plus
   Tests in apps/worker/tests/<Area>/ (Dateinamen spiegeln den Workflow-Namen). Der Worker
-  entdeckt das jeweilige Area-Package rekursiv (discover_all_workflows_in_package;
-  ein WORKFLOW_PACKAGES-Eintrag pro Area in worker/entrypoints/worker.py), das
-  Steps-Unterpackage braucht also keine Entrypoint-Aenderung.
+  entdeckt das Workflows-Package rekursiv (discover_all_workflows_in_package auf
+  worker.workflows in worker/entrypoints/worker.py), ein neues Area-Unterpackage braucht
+  also keine Entrypoint-Aenderung.
 - Gemeinsame Logik (Dateinamen-Bereinigung, Duplex-Interleaving, Vorder-/Rueckseiten-
   Erkennung, Scan-Namen-Behandlung, Nextcloud-Transfer, die Activities
   front-back-check und plan-split) liegt in worker/pdf/pdf_ops.py und wird

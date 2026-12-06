@@ -19,7 +19,7 @@ Ein Repository, ein Managed Deployment. Konkret gerundete Parameter des Deployme
 
 Das Worker-Image installiert systemseitig `ghostscript`, `tesseract-ocr` mit den Sprachpaketen `deu` und `eng` sowie `osd`, `jbig2dec` und `libreoffice-writer` für die ODF-zu-PDF-Konvertierung (Paketliste: `deploy/docker/worker-packages/workflows.txt`). Basis-Images und Build-Frontend sind im Dockerfile digest-gepinnt; Dependabot hält die Digests aktuell.
 
-Erkennung nach jedem Start: der Worker registriert automatisch alle Workflow-Module aus `apps/worker/src/worker/*/workflows/` (rekursiv, inklusive `steps/`; ein `WORKFLOW_PACKAGES`-Eintrag pro Area in `worker/entrypoints/worker.py`) per `discover_all_workflows_in_package`. Im Normalbetrieb müssen alle Workflows aus der [WORKFLOWS.md](WORKFLOWS.de.md) (`pdf-scanner-processor`, die `pdf-*`-Steps, `odf-text-to-pdf`) und alle Activities in den Logs auftauchen, ohne OOM- oder Importfehler.
+Erkennung nach jedem Start: der Worker registriert automatisch alle Workflow-Module aus `apps/worker/src/worker/workflows/` (rekursiv, inklusive der Area-Unterpackages `pdf/`, `odf/` und deren `steps/`) per `discover_all_workflows_in_package("worker.workflows")`. Im Normalbetrieb müssen alle Workflows aus der [WORKFLOWS.md](WORKFLOWS.de.md) (`pdf-scanner-processor`, die `pdf-*`-Steps, `odf-text-to-pdf`) und alle Activities in den Logs auftauchen, ohne OOM- oder Importfehler.
 
 ## Qualitaets-Gates (CI)
 

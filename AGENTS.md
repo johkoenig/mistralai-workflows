@@ -30,7 +30,7 @@ Every change must pass (CI runs exactly these):
 | Worker image scan | `docker build --target workflows ...` then `trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore` (pinned release binary, trivy-action deliberately not used; OS layer excluded, fixed via base bumps) *(blocking)*; accepted library CVEs live in `.trivyignore` with reasons |
 | Lint | `tool run ruff check .` |
 | Formatting | `tool run ruff@0.17.6 format --check .` *(blocking)* |
-| Workflow-specific lint | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/*/workflows` (glob over the area packages; the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979) |
+| Workflow-specific lint | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (the workflows package tree, areas as subpackages; the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979) |
 | Repo-wide semgrep | same semgrep + ulimit guard with `--config p/secrets --config p/security-audit --config p/owasp-top-ten` on `apps/worker/src packages/py`, excluding the two documented FP rules (logger-credential-leak, dynamic-urllib-use-detected — reasons in ci.yml) *(blocking)* |
 | Secret scan | pinned gitleaks release binary (sha256-verified): `gitleaks detect --source . --no-git --redact --exit-code 1` *(blocking)*; git history is covered by GitHub secret scanning/push protection (issue #70) |
 | Dockerfile config scan | `trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker` (reuses the pinned trivy binary from the image scan) *(blocking)* |
@@ -61,6 +61,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - Every bug fix and every behavior change ships its test in the same PR. A deliberate exception is stated and justified in the PR description.
 - Tests fake I/O (connector calls, subprocesses, HTTP); no workflow test touches Nextcloud or the internet.
+- For a quick manual run of a single workflow against a deployment, the skill's quick-test runner is vendored at `.agents/skills/capability-workflows/scripts/test_workflow.py`: `cd apps/worker && uv run --all-packages python ../../.agents/skills/capability-workflows/scripts/test_workflow.py <workflow_file> --input '{"target_path": "/x.pdf"}'` (needs the app-root env with `MISTRAL_API_KEY` / `WORKFLOWS_BASE_URL`; CI stays on pytest).
 
 ## Documentation duties (doc drift is a defect)
 
@@ -86,7 +87,7 @@ Owner instructions apply **repo-wide and generally** — when a rule is stated, 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
 - Branch names: `<area>/<topic>` (`ci/`, `docs/`, `feat/`, `fix/`, `quality/`).
 - PR titles: `<area>: <summary>` (`ci:`, `docs:`, `feat:`, `fix:`, `quality:`).
-- Worker source is organized in feature areas under `apps/worker/src/worker/` (`pdf/` and `odf/` today, `mail/` with mail-send): each area holds its ops modules plus a `workflows/` package (orchestrator + `steps/`), registered via one `WORKFLOW_PACKAGES` entry per area in `worker/entrypoints/worker.py`. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`pdf-ocr`, `pdf-split`, `odf-text-to-pdf`, `mail-send`, ...).
+- Worker source is organized in feature areas under `apps/worker/src/worker/` (`pdf/` and `odf/` today, `mail/` with mail-send): each area holds its ops modules in `worker/<area>/`, and its workflows in `worker/workflows/<area>/` (orchestrator + `steps/`), discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in `worker/entrypoints/worker.py`) - no registration list to update. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`pdf-ocr`, `pdf-split`, `odf-text-to-pdf`, `mail-send`, ...).
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with "require code owner review" in the main ruleset (owner setting, issue #70).
 - The CI quality report lands as one comment per PR (replaced on every push). If a report-only step shows findings, the next commit addresses them; do not wave them through.
 

@@ -11,7 +11,7 @@ This file records conventions and the division of work.
 
 ## Division of work
 
-The project is organized in **areas** (code: `apps/worker/src/worker/<area>/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`). Today: **PDF** and **Open Document**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has one step and no orchestrator yet.
+The project is organized in **areas** (code: ops modules in `apps/worker/src/worker/<area>/`, workflows in `apps/worker/src/worker/workflows/<area>/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`). Today: **PDF** and **Open Document**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has one step and no orchestrator yet.
 
 | Area | Workflow | Task | Trigger |
 |---|---|---|---|
@@ -107,12 +107,12 @@ pdf-split has two AI steps, both individually switchable:
 
 ## Code conventions
 
-- One workflow = one module in its area package apps/worker/src/worker/<area>/workflows/
-  (today: pdf/ - orchestrator plus workflows/steps/; odf/ - workflows/steps/), plus
+- One workflow = one module in its area package apps/worker/src/worker/workflows/<area>/
+  (today: pdf/ - orchestrator plus steps/; odf/ - steps/), plus
   tests in apps/worker/tests/<area>/ (file names mirror the workflow name). The worker
-  discovers each area's workflows package recursively (discover_all_workflows_in_package;
-  one WORKFLOW_PACKAGES entry per area in worker/entrypoints/worker.py), so the steps
-  subpackage needs no entrypoint change.
+  discovers the workflows package recursively (discover_all_workflows_in_package on
+  worker.workflows in worker/entrypoints/worker.py), so a new area subpackage needs no
+  entrypoint change.
 - Shared logic (file-name sanitizing, duplex interleaving, front/back detection,
   scan-name handling, Nextcloud transfer, the front-back-check and plan-split
   activities) lives in worker/pdf/pdf_ops.py and is imported, never duplicated.

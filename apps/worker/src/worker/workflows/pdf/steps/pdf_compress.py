@@ -74,7 +74,7 @@ from worker.pdf.pdf_ops import (
     pick_url,
     unique_filename,
 )
-from worker.pdf.workflows.steps.pdf_ocr import MAX_FILES_PER_RUN, list_targets
+from worker.workflows.pdf.steps.pdf_ocr import MAX_FILES_PER_RUN, list_targets
 
 logger = logging.getLogger("worker.pdf_compress")
 

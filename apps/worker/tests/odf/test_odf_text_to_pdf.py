@@ -16,7 +16,7 @@ from worker.odf.convert import (
     pdf_target_name,
     run_soffice,
 )
-from worker.odf.workflows.steps.odf_text_to_pdf import (
+from worker.workflows.odf.steps.odf_text_to_pdf import (
     OdfTextToPdfInput,
     OdfTextToPdfWorkflow,
     split_entries,
@@ -305,7 +305,7 @@ async def test_empty_folder_reports_no_files(temporal_env, tmp_path, monkeypatch
 
 
 def test_workflow_is_discovered_in_odf_area():
-    classes = workflows.discover_all_workflows_in_package("worker.odf.workflows")
+    classes = workflows.discover_all_workflows_in_package("worker.workflows.odf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert names == ["odf-text-to-pdf"]
 

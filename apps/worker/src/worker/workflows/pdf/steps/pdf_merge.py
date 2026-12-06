@@ -71,7 +71,7 @@ from worker.pdf.pdf_ops import (
     pick_url,
     unique_filename,
 )
-from worker.pdf.workflows.steps.pdf_ocr import is_pdf_name
+from worker.workflows.pdf.steps.pdf_ocr import is_pdf_name
 
 logger = logging.getLogger("worker.pdf_merge")
 

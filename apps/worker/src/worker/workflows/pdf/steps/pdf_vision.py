@@ -51,7 +51,7 @@ from worker.pdf.pdf_ops import (
     unique_filename,
     vision_ocr_pass,
 )
-from worker.pdf.workflows.steps.pdf_ocr import list_targets
+from worker.workflows.pdf.steps.pdf_ocr import list_targets
 
 # activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)

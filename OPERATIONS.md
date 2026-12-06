@@ -19,7 +19,7 @@ One repository, one managed deployment. The concrete parameters of the `mistrala
 
 The worker image system-installs `ghostscript`, `tesseract-ocr` with the `deu` and `eng` language packs plus `osd`, `jbig2dec`, and `libreoffice-writer` for ODF-to-PDF conversion (package list: `deploy/docker/worker-packages/workflows.txt`). The base images and the build frontend are digest-pinned in the Dockerfile; Dependabot keeps the digests current.
 
-Discovery after every start: the worker automatically registers all workflow modules from the area packages `apps/worker/src/worker/*/workflows/` (recursively, including `steps/`; one `WORKFLOW_PACKAGES` entry per area in `worker/entrypoints/worker.py`) via `discover_all_workflows_in_package`. In normal operation, all workflows from [WORKFLOWS.md](WORKFLOWS.md) (`pdf-scanner-processor`, the `pdf-*` steps, `odf-text-to-pdf`) and all activities must appear in the logs, without OOM or import errors.
+Discovery after every start: the worker automatically registers all workflow modules from `apps/worker/src/worker/workflows/` (recursively, including the area subpackages `pdf/`, `odf/` and their `steps/`) via `discover_all_workflows_in_package("worker.workflows")`. In normal operation, all workflows from [WORKFLOWS.md](WORKFLOWS.md) (`pdf-scanner-processor`, the `pdf-*` steps, `odf-text-to-pdf`) and all activities must appear in the logs, without OOM or import errors.
 
 ## Quality gates (CI)
 

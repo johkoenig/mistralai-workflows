@@ -167,7 +167,7 @@ jobs:
           ulimit -Hs 2929688 &&
           bash tools/uv.sh tool run semgrep@1.176.0
           --config .agents/skills/capability-workflows/scripts/linting/rules
-          --metrics=off apps/worker/src/worker/*/workflows 2>&1 | tee .ci-reports/semgrep.log;
+          --metrics=off apps/worker/src/worker/workflows 2>&1 | tee .ci-reports/semgrep.log;
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Vendored capability skill matches the pinned package (gate)

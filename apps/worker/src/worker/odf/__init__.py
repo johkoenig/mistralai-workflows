@@ -1,1 +1,1 @@
-"""ODF feature area: ops modules (convert) and the workflows package."""
+"""ODF feature area: ops module (convert); its workflows live in `worker.workflows.odf`."""
