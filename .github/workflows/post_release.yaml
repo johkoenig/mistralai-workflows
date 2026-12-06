@@ -90,7 +90,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add CHANGELOG.md CHANGELOG.de.md
+          git add CHANGELOG.md CHANGELOG.de.md pyproject.toml apps/worker/pyproject.toml packages/py/utils/pyproject.toml packages/py/cli/pyproject.toml packages/py/env/pyproject.toml
           git commit -m "Bump to Next Version"
           # retry once with a rebase when main moved between the release merge and this run
           git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
@@ -183,6 +183,10 @@ jobs:
           git fetch origin main
           if ! git show origin/main:CHANGELOG.md | grep -q '^## Unreleased$'; then
             echo "::error::bump commit missing on main (CHANGELOG.md has no empty Unreleased)"
+            failed=1
+          fi
+          if ! git show origin/main:apps/worker/pyproject.toml | grep -qE '^version = "[0-9]+\.[0-9]+\.[0-9]+\.dev[0-9]+"$'; then
+            echo "::error::bump commit missing on main (pyproject.toml carries no PEP 440 .devN version)"
             failed=1
           fi
           ms="${RELEASE_TAG#v}"

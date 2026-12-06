@@ -1,14 +1,18 @@
-"""Re-create the empty `## Unreleased` section in both changelogs after a release.
+"""Re-create the empty `## Unreleased` section and set the dev version after a release.
 
 Run by .github/workflows/post_release.yaml on every tag push `vX.Y.Z` (job `bump`), after the
 release PR has merged and the tag was pushed on its merge commit. Idempotent: when an
-Unreleased section already exists, nothing is changed and the script exits 0, so a
-re-run of the workflow or a hotfix tag on an already-bumped main is a no-op.
+Unreleased section already exists and the pyprojects already carry the dev version, nothing
+is changed and the script exits 0, so a re-run of the workflow or a hotfix tag on an
+already-bumped main is a no-op.
 
 The released section `## [X.Y.Z] - YYYY-MM-DD` must already exist (the release PR
 created it); the script inserts the empty Unreleased block with all six Keep a
-Changelog categories directly above it. The version is taken from RELEASE_VERSION
-(falls back to the first `## [x.y.z]` heading in CHANGELOG.md).
+Changelog categories directly above it. It also sets the PEP 440 development version
+`X.Y.(Z+1).dev0` in all five pyproject.toml files (workspace root + four members - one
+project version everywhere, see AGENTS.md), so main sorts between the last tag and the
+next patch release. The released version is taken from RELEASE_VERSION (falls back to
+the first `## [x.y.z]` heading in CHANGELOG.md).
 
 Pure stdlib, no shell, so it is safe to run in CI and is covered by ruff/CodeQL.
 """
@@ -21,6 +25,15 @@ import re
 import sys
 
 CHANGELOGS = [pathlib.Path("CHANGELOG.md"), pathlib.Path("CHANGELOG.de.md")]
+PYPROJECTS = [
+    pathlib.Path("pyproject.toml"),
+    pathlib.Path("apps/worker/pyproject.toml"),
+    pathlib.Path("packages/py/utils/pyproject.toml"),
+    pathlib.Path("packages/py/cli/pyproject.toml"),
+    pathlib.Path("packages/py/env/pyproject.toml"),
+]
+VERSION_LINE_RE = re.compile(r'^version = ".*"$', re.MULTILINE)
+DEV_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
 UNRELEASED_BLOCK = (
     "## Unreleased\n\n"
@@ -63,16 +76,40 @@ def bump_file(path: pathlib.Path, version: str) -> bool:
     return True
 
 
+def dev_version(released: str) -> str:
+    """The PEP 440 development version that follows a release: X.Y.(Z+1).dev0."""
+    match = DEV_VERSION_RE.match(released)
+    if not match:
+        raise SystemExit(f"malformed released version {released!r}")
+    major, minor, patch = (int(g) for g in match.groups())
+    return f"{major}.{minor}.{patch + 1}.dev0"
+
+
+def bump_pyprojects(version: str) -> list[str]:
+    """Set `version = "<dev>"` in every pyproject.toml; returns the changed paths."""
+    changed = []
+    for path in PYPROJECTS:
+        text = path.read_text(encoding="utf-8")
+        if not VERSION_LINE_RE.search(text):
+            raise SystemExit(f"{path}: no version line found")
+        new = VERSION_LINE_RE.sub(f'version = "{version}"', text, count=1)
+        if new != text:
+            path.write_text(new, encoding="utf-8")
+            changed.append(str(path))
+    return changed
+
+
 def main() -> int:
-    """Bump both changelogs; print what happened. Exit 0 always unless the repo state is odd."""
+    """Bump changelogs + pyprojects; print what happened. Exit 0 unless the repo state is odd."""
     version = release_version()
     changed = [str(p) for p in CHANGELOGS if bump_file(p, version)]
+    changed += bump_pyprojects(dev_version(version))
     if changed:
         print(
-            f"Unreleased section re-created in: {', '.join(changed)} (after v{version})"
+            f"bump after v{version} -> {dev_version(version)}; changed: {', '.join(changed)}"
         )
     else:
-        print("Unreleased section already present; nothing to bump")
+        print("Unreleased section and dev version already present; nothing to bump")
     return 0
 
 
