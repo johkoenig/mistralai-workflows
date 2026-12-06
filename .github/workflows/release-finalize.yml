@@ -71,9 +71,10 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           RELEASE_BRANCH: ${{ github.ref_name }}
-          FINALIZE_BRANCH: release-flow/finalize-${{ github.ref_name }}
-          BUMP_BRANCH: release-flow/bump-to-${{ github.ref_name }}
-        run: python3 .github/scripts/release_rebase.py
+        run: |
+          version="${GITHUB_REF_NAME#release/}"
+          FINALIZE_BRANCH="release-flow/finalize-$version" BUMP_BRANCH="release-flow/bump-to-$version" \
+            python3 .github/scripts/release_rebase.py
 
   finalize:
     name: Tag, release + SBOM, milestone, health
