@@ -21,7 +21,7 @@ One repository, one managed deployment (`mistralai-workflows`) in your Mistral w
 |---|---|
 | 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split |
 
-**Step workflows** — each also runs standalone on a single PDF (or any folder) in your storage:
+**Step workflows** — each also runs standalone on a single file or any folder in your storage (PDFs for the `pdf-*` steps, ODF text documents for `odf-text-to-pdf`):
 
 | Step workflow | What it does |
 |---|---|
@@ -31,6 +31,7 @@ One repository, one managed deployment (`mistralai-workflows`) in your Mistral w
 | 🔄 `pdf-alternating-merge` | Interleaves duplex front/back pairs into one PDF |
 | ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
 | ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
+| 🔄 `odf-text-to-pdf` | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
 
 All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`) — never by schedule or webhook, so a run never tears apart an incomplete scan job. Every workflow supports a full **dry run** (`apply_changes: false`).
 

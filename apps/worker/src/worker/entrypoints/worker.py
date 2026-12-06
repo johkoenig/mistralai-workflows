@@ -18,8 +18,8 @@ from utils.logging import configure_logging
 
 logger = structlog.get_logger("workflows")
 
-# one entry per feature area under worker/ (pdf today; mail lands with mail-send, #81)
-WORKFLOW_PACKAGES = ("worker.pdf.workflows",)
+# one entry per feature area under worker/ (pdf, odf today; mail lands with mail-send, #81)
+WORKFLOW_PACKAGES = ("worker.pdf.workflows", "worker.odf.workflows")
 
 
 async def main() -> None:

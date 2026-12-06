@@ -112,9 +112,9 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 
 ## Code-Konventionen
 
-- Ein Workflow = ein Modul im Area-Package apps/worker/src/worker/pdf/workflows/
-  (Orchestrator) oder apps/worker/src/worker/pdf/workflows/steps/ (Step-Workflows), plus
-  Tests in apps/worker/tests/pdf/ (Dateinamen spiegeln den Workflow-Namen). Der Worker
+- Ein Workflow = ein Modul im jeweiligen Area-Package apps/worker/src/worker/<Area>/workflows/
+  (heute: pdf/ - Orchestrator plus workflows/steps/; odf/ - workflows/steps/), plus
+  Tests in apps/worker/tests/<Area>/ (Dateinamen spiegeln den Workflow-Namen). Der Worker
   entdeckt das jeweilige Area-Package rekursiv (discover_all_workflows_in_package;
   ein WORKFLOW_PACKAGES-Eintrag pro Area in worker/entrypoints/worker.py), das
   Steps-Unterpackage braucht also keine Entrypoint-Aenderung.

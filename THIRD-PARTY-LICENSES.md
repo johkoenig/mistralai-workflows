@@ -54,6 +54,7 @@ Transitive dependencies by license group:
 - `ghostscript` — **AGPL-3.0-or-later**
 - `tesseract-ocr`, `tesseract-ocr-deu`, `tesseract-ocr-eng`, `tesseract-ocr-osd` — Apache-2.0
 - `jbig2dec` — **AGPL-3.0-or-later**
+- `libreoffice-writer` (pulls in `libreoffice-core`) — **MPL-2.0**
 
 These run as separate processes invoked by OCRmyPDF; they are not linked into the Python code.
 The AGPL-3.0 obligations therefore attach to the image/service, which is why the repository
