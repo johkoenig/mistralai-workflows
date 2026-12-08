@@ -17,6 +17,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Changed
 
+- CI und Tests strukturiert nach #140 umgebaut: `ci.yml` führt pro Gate einen benannten parallelen Job aus (gemeinsames Setup in einer Composite Action), die Worker-Suite läuft als getrennte `unit`-/`integration`-Marker-Läufe mit JUnit-PR-Annotationen und Coverage-Artefakten (Floor 75 % unverändert), die CLI-/Utils-Suiten erhielten gemessene Coverage-Floors (70 %/55 %), die Test-Map folgt `test_<step-name>.py` / `test_<module>_helpers.py`, und neue inhaltliche Tests laufen mit echten CC0-lizenzierten PDF-Fixtures; siehe `TESTING.de.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
+
 ### Deprecated
 
 ### Removed

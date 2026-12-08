@@ -3,8 +3,9 @@
 On a pull request: creates or updates exactly one PR comment carrying the marker
 `<!--ci-quality-report-->` (GITHUB_TOKEN, `pull-requests: write`), so the report of the
 newest commit replaces the previous one instead of stacking comments. On a push to main: appends the
-same report to the job step summary. The log files under `.ci-reports/` are written by the CI
-steps; the step outcomes arrive as environment variables. The GitHub API is reached with `urllib`
+same report to the job step summary. The log files under `.ci-reports/` are written by the gate
+jobs and collected by the `quality-report` job via artifacts; the per-job outcomes arrive as
+environment variables (needs.<job>.result). The GitHub API is reached with `urllib`
 so the script needs only the runner's stock python3. Publishing must never be the reason a run
 looks red: any problem while publishing is printed to the job log and swallowed.
 """
@@ -86,56 +87,46 @@ def worker_floor() -> str:
     return match.group(1) if match else "?"
 
 
-# (outcome env var, section title, log file name)
+# (outcome env var, section title, log file name); one section per gate job of ci.yml
 SECTIONS = [
-    ("APT", "system tools for OCRmyPDF", "apt.log"),
-    ("SYNC", "uv sync from the committed lock", "sync.log"),
-    ("UV_AUDIT", "uv audit vs uv.lock, known vulnerabilities (gate)", "uv-audit.log"),
     (
-        "BUN_AUDIT",
-        "bun audit vs bun.lock, known vulnerabilities (gate)",
-        "bun-audit.log",
+        "DEPENDENCIES",
+        "dependencies: lock sync + uv/bun audits (gate)",
+        "dependencies.log",
     ),
-    ("BUN_INSTALL", "bun install from the committed lock", "bun-install.log"),
-    ("ACTIONLINT", "actionlint on .github/workflows (gate)", "actionlint.log"),
-    ("ZIZMOR", "zizmor security audit on .github/workflows (gate)", "zizmor.log"),
-    ("DOCKER_BASE", "docker base image vs requires-python (gate)", "docker-base.log"),
-    ("HADOLINT", "hadolint on deploy/docker/Dockerfile.worker (gate)", "hadolint.log"),
-    ("DOCKER_BUILD", "docker build of the workflows stage", "docker-build.log"),
-    ("TRIVY", "trivy image scan, HIGH/CRITICAL fail (gate)", "trivy.log"),
-    ("RUFF", "ruff lint (gate)", "ruff.log"),
-    ("RUFF_FIXDIFF", "ruff autofix diff (onboarding helper)", "ruff-fixdiff.log"),
-    ("RUFF_FORMAT", "ruff formatting (gate)", "ruff-format.log"),
-    ("SEMGREP", "semgrep workflow rules (gate)", "semgrep.log"),
+    ("LINT", "lint: ruff check + ruff format (gate)", "lint.log"),
+    ("TYPE_CHECK", "type-check: mypy strict (gate)", "type-check.log"),
     (
-        "SEMGREP_REPO",
-        "semgrep repo-wide secrets/security/owasp (gate)",
-        "semgrep-repo.log",
+        "WORKFLOW_LINTS",
+        "workflow-lints: actionlint + zizmor (gate)",
+        "workflow-lints.log",
     ),
     (
-        "SKILL_DRIFT",
-        "vendored .agents skill matches the pinned capability package (gate)",
-        "skill-drift.log",
+        "STATIC_SECURITY",
+        "static-security: semgrep, gitleaks, skill drift, CodeQL alerts (gate)",
+        "static-security.log",
     ),
-    ("GITLEAKS", "gitleaks secret scan of the working tree (gate)", "gitleaks.log"),
-    ("TRIVY_CONFIG", "trivy config scan of the Dockerfile (gate)", "trivy-config.log"),
-    ("MYPY", "mypy strict (gate)", "mypy.log"),
     (
-        "WORKER_TESTS",
-        f"worker tests + coverage, floor {worker_floor()}% (gate)",
-        "worker-tests.log",
+        "DOCKER",
+        "docker: base check, hadolint, build, trivy image + config (gate)",
+        "docker.log",
     ),
-    ("CLI_TESTS", "cli tests (gate)", "cli-tests.log"),
-    ("UTILS_TESTS", "utils tests (gate)", "utils-tests.log"),
     (
-        "CODEQL_ALERTS",
-        "codeql alerts on the PR head, high/critical open (gate)",
-        "codeql-alerts.log",
+        "TEST_WORKER",
+        f"test-worker: unit + integration runs, coverage floor {worker_floor()}% (gate)",
+        "test-worker.log",
     ),
+    ("TEST_CLI", "test-cli: cli tests + coverage floor (gate)", "test-cli.log"),
+    ("TEST_UTILS", "test-utils: utils tests + coverage floor (gate)", "test-utils.log"),
 ]
 
-ICONS = {"success": "✅", "failure": "❌", "skipped": "⏭️"}
-STATUSES = {"success": "passed", "failure": "FAILED", "skipped": "skipped"}
+ICONS = {"success": "✅", "failure": "❌", "skipped": "⏭️", "cancelled": "⏹️"}
+STATUSES = {
+    "success": "passed",
+    "failure": "FAILED",
+    "skipped": "skipped",
+    "cancelled": "cancelled",
+}
 
 
 def read_tail(name: str, max_lines: int = MAX_LOG_LINES) -> str:

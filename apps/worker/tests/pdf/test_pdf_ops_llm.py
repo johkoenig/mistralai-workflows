@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 from worker.workflows.util import pdf_ops
 
+pytestmark = pytest.mark.unit
+
 
 class _FakeChat:
     def __init__(self, content: str) -> None:

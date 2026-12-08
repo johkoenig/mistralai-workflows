@@ -5,12 +5,15 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from worker.workflows.pdf.steps.pdf_compress import (
     PdfCompressInput,
     PdfCompressWorkflow,
 )
+
+pytestmark = pytest.mark.integration
 
 
 def _write_calls(record_path, entry):

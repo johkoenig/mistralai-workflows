@@ -25,6 +25,8 @@ from worker.workflows.util.pdf_ops import (
     unwrap_tool_result,
 )
 
+pytestmark = pytest.mark.unit
+
 
 def _make_pdf(path, pages: int = 1) -> None:
     from pypdf import PdfWriter

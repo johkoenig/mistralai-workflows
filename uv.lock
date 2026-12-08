@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12, <3.16"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -15,8 +15,8 @@ required-markers = [
 [options]
 
 [options.exclude-newer-package]
-mistralai-capabilities-backend-workflows = false
 mistralai-capabilities-deployment-apps = false
+mistralai-capabilities-backend-workflows = false
 
 [manifest]
 members = [
@@ -326,7 +326,7 @@ wheels = [
 
 [[package]]
 name = "cli"
-version = "0.5.2.dev0"
+version = "0.6.1.dev0"
 source = { editable = "packages/py/cli" }
 dependencies = [
     { name = "env" },
@@ -428,7 +428,7 @@ wheels = [
 
 [[package]]
 name = "env"
-version = "0.5.2.dev0"
+version = "0.6.1.dev0"
 source = { editable = "packages/py/env" }
 dependencies = [
     { name = "pydantic-settings" },
@@ -528,7 +528,7 @@ wheels = [
 
 [[package]]
 name = "github-johkoenig-mistralai-workflows"
-version = "0.5.2.dev0"
+version = "0.6.1.dev0"
 source = { virtual = "." }
 dependencies = [
     { name = "mistralai-capabilities-backend-workflows" },
@@ -1747,6 +1747,18 @@ wheels = [
 ]
 
 [[package]]
+name = "pytest-github-actions-annotate-failures"
+version = "0.4.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/20/3b/6e2d0ecc1d8bde46a6c5d264b9c39d4795164bfa6cb7782d9b86c9f0c2d8/pytest_github_actions_annotate_failures-0.4.3.tar.gz", hash = "sha256:f928cb11af8272ec3eadd51bba8e6395cc3d7f54cf2652b73127b2394f055854", size = 14065, upload-time = "2026-12-06T21:26:16.587Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/8e/026f853a991aeffc9cc3434b2146aa68e71c7159e6de92df20009bbfc798/pytest_github_actions_annotate_failures-0.4.3-py3-none-any.whl", hash = "sha256:6a9cb6ba8e437f9933d007334824d561bf9f452b05823cefd456b7f8dc240eeb", size = 6256, upload-time = "2026-12-06T21:26:15.735Z" },
+]
+
+[[package]]
 name = "python-dateutil"
 version = "4.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2186,7 +2198,7 @@ wheels = [
 
 [[package]]
 name = "utils"
-version = "0.5.2.dev0"
+version = "0.6.1.dev0"
 source = { editable = "packages/py/utils" }
 dependencies = [
     { name = "env" },
@@ -2261,7 +2273,7 @@ wheels = [
 
 [[package]]
 name = "workflows-app"
-version = "0.5.2.dev0"
+version = "0.6.1.dev0"
 source = { editable = "apps/worker" }
 dependencies = [
     { name = "env" },
@@ -2282,6 +2294,7 @@ dependencies = [
 dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pytest-github-actions-annotate-failures" },
 ]
 
 [package.metadata]
@@ -2304,6 +2317,7 @@ requires-dist = [
 dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
+    { name = "pytest-github-actions-annotate-failures", specifier = ">=0.4.3" },
 ]
 
 [[package]]

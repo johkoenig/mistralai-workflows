@@ -7,6 +7,8 @@ import os
 import pytest
 from worker.entrypoints import dev
 
+pytestmark = pytest.mark.unit
+
 
 def test_main_chdirs_to_repo_root_and_exits_with_serve_code(monkeypatch):
     calls: dict = {}

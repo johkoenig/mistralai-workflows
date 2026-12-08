@@ -204,8 +204,9 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
           Pushes auf main werden abgelehnt: „Changes must be made through a pull request")
   - [ ] **Require status checks to pass before merging** — AN:
     - [ ] **Require branches to be up to date before merging** — AN
-    - [ ] required checks: `tests, lint, type-check, coverage` (ci.yml) und
-          `Analyze (python)` (codeql.yml)
+    - [ ] required checks: `dependencies`, `lint`, `type-check`, `workflow-lints`,
+          `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`,
+          `quality-report` (ci.yml) und `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
 - [ ] **Release tags**:
   - [ ] Bypass-Liste: **Repository admin**, „Always allow" (damit `RELEASE_TOKEN` Tags
@@ -227,7 +228,8 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
     - [ ] **Allowed merge methods**: nur **Allow merge commits** (der Autocomplete-Workflow
           merged mit `--merge`)
   - [ ] **Require status checks to pass before merging** — AN, beide Pipelines explizit:
-    - [ ] `tests, lint, type-check, coverage` (ci.yml)
+    - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`,
+          `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report` (ci.yml)
     - [ ] `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
 - [ ] **Release-flow branches**:
@@ -243,7 +245,8 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
 - [ ] `ci.yml` feuert auf `pull_request` (alle Bases) und auf Pushes nach `main`
 - [ ] `codeql.yml` feuert auf `pull_request` für die Bases `main` und `release/*` sowie auf Pushes nach `main`
 - [ ] die in den Rule sets genannten required checks existieren als Check-Namen:
-  - [ ] `tests, lint, type-check, coverage` (ci.yml)
+  - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`,
+        `test-worker`, `test-cli`, `test-utils`, `quality-report` (ci.yml)
   - [ ] `Analyze (python)` (codeql.yml)
 
 ## Skripte (`.github/scripts/`)

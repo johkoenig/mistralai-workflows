@@ -23,10 +23,13 @@ from worker.workflows.odf.steps.common import convert_file_inner
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("soffice") is None,
-    reason="libreoffice (soffice) is not installed on this runner",
-)
+pytestmark = [
+    pytest.mark.skipif(
+        shutil.which("soffice") is None,
+        reason="libreoffice (soffice) is not installed on this runner",
+    ),
+    pytest.mark.integration,
+]
 
 ALL_FIXTURES = [
     "text-document.odt",

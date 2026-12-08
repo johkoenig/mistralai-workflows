@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from worker.workflows.pdf.steps.pdf_merge import (
@@ -14,6 +15,8 @@ from worker.workflows.pdf.steps.pdf_merge import (
     validate_target_paths,
 )
 from worker.workflows.util.pdf_ops import concat_pdf_files
+
+pytestmark = pytest.mark.integration
 
 
 def _write_calls(record_path, entry):

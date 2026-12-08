@@ -7,6 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from worker.workflows.odf.steps.common import split_entries
@@ -23,6 +24,8 @@ from worker.workflows.util.convert import (
     pdf_target_name,
     run_soffice,
 )
+
+pytestmark = pytest.mark.integration
 
 LISTING = {
     "kind": "folder",

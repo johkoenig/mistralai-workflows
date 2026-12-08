@@ -33,6 +33,8 @@ from worker.workflows.pdf.steps.pdf_split import PdfSplitInput
 from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput
 from worker.workflows.util import pdf_ops
 
+pytestmark = pytest.mark.integration
+
 
 @workflows.workflow.define(name="pdf-ocr")
 class FakeOcrStep:

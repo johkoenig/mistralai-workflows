@@ -24,6 +24,8 @@ from worker.workflows.http.http_fetch import (
     validate_url,
 )
 
+pytestmark = pytest.mark.integration
+
 DUMMY_MAPPING = """
 origins:
   - alias: origin-a

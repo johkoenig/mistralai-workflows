@@ -16,6 +16,8 @@ from worker.workflows.util.compress import (
     write_vision_flag,
 )
 
+pytestmark = pytest.mark.unit
+
 HAS_GS = shutil.which("gs") is not None
 needs_gs = pytest.mark.skipif(not HAS_GS, reason="ghostscript not installed locally")
 

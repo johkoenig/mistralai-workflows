@@ -18,6 +18,8 @@ from worker.workflows.pdf.steps.pdf_split import (
 )
 from worker.workflows.util import pdf_ops
 
+pytestmark = pytest.mark.integration
+
 
 class TestPartRanges:
     def test_basic_splits(self):

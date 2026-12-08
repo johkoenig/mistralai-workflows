@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from worker.workflows.odf.steps.common import split_entries
@@ -13,6 +14,9 @@ from worker.workflows.odf.steps.odf_spreadsheet_to_pdf import (
     OdfSpreadsheetToPdfWorkflow,
 )
 from worker.workflows.util.convert import is_odf_spreadsheet_name
+
+pytestmark = pytest.mark.integration
+
 
 LISTING = {
     "kind": "folder",

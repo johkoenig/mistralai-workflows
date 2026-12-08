@@ -9,6 +9,8 @@ import pathlib
 import pytest
 from worker.workflows.util import ocr
 
+pytestmark = pytest.mark.unit
+
 
 def _make_pdf(path, pages: int = 1) -> None:
     from pypdf import PdfWriter
