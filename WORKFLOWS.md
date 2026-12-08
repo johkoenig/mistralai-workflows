@@ -2,7 +2,7 @@
 
 # Workflow Reference
 
-Complete reference of the nine workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`) and **HTTP** (`http-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the single step `odf-text-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
+Complete reference of the eleven workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`) and **HTTP** (`http-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the three steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
 
 Areas and roles at a glance — each area has workflows in the roles orchestrator / steps:
 
@@ -10,6 +10,7 @@ Areas and roles at a glance — each area has workflows in the roles orchestrato
 |---|---|---|---|
 | PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | a whole scanner-inbox folder (`folder_path`, default `SCAN_INBOX_FOLDER`) — the only workflow that needs a folder path |
 | PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-alternating-merge`, `pdf-split` (called by the orchestrator as children) and `pdf-merge` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
+| Open Document (`odf-*`) | Steps | `odf-text-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-presentation-to-pdf` (no orchestrator in this area yet) | a single ODF file or a folder |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODT/OTT file or a folder |
 | HTTP (`http-*`) | Step | `http-fetch` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
 
@@ -43,6 +44,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 | `split` | PDF was split | split |
 | `no_split` | everything is one coherent document, no split | split |
 | `clarification` | uncertain, follow-up question with `question` and `proposal`, nothing written | split |
+| `converted` | ODF file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf, odf-spreadsheet-to-pdf, odf-presentation-to-pdf |
 | `converted` | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf |
 | `fetched` | URL retrieved server-side, body returned inline exactly as delivered (UTF-8 text or base64) | http-fetch |
 | `written` | URL retrieved server-side, body written to a Nextcloud file path (text and binary) | http-fetch |
@@ -97,7 +99,7 @@ Key details per step: the pdf-ocr result carries per-file page count, `has_text`
 
 ## PDF Workflows (`pdf-*`) — steps
 
-Every step also runs standalone on a single file or a folder anywhere in your storage (PDFs for the `pdf-*` steps, ODF text files for `odf-text-to-pdf`) — the orchestrator only calls the `pdf-*` steps as children.
+Every step also runs standalone on a single file or a folder anywhere in your storage (PDFs for the `pdf-*` steps, ODF files for the `odf-*-to-pdf` steps) — the orchestrator only calls the `pdf-*` steps as children.
 
 ### pdf-alternating-merge
 
@@ -276,6 +278,21 @@ Converts ODF text documents (`.odt`/`.ott`, case insensitive) to PDF with LibreO
 
 **Result**: `{target, kind, applied, actions[]}`; `action` per file from `converted` / `planned` / `error`, with `to` (target path) and `size_after`.
 
+### odf-spreadsheet-to-pdf
+
+Same flow as `odf-text-to-pdf` for ODF spreadsheets (`.ods`/`.ots`, case insensitive): converts them to PDF with LibreOffice headless in the worker image, `target_path` a single spreadsheet file or a folder (with `recursive: true` also subfolders, never `.originals`), at most 200 files per run, output `<stem>.pdf` next to the source, collision-safe, sources read-only, dry run via `apply_changes: false`. Not called by the orchestrator; started manually (Studio, chat, MCP).
+
+**Input**: identical to `odf-text-to-pdf` (`target_path`, `recursive`, `apply_changes`, `connector`).
+
+**Result**: identical to `odf-text-to-pdf`.
+
+### odf-presentation-to-pdf
+
+Same flow as `odf-text-to-pdf` for ODF presentations (`.odp`/`.otp`, case insensitive): converts them to PDF with LibreOffice headless in the worker image, `target_path` a single presentation file or a folder (with `recursive: true` also subfolders, never `.originals`), at most 200 files per run, output `<stem>.pdf` next to the source, collision-safe, sources read-only, dry run via `apply_changes: false`. Not called by the orchestrator; started manually (Studio, chat, MCP).
+
+**Input**: identical to `odf-text-to-pdf` (`target_path`, `recursive`, `apply_changes`, `connector`).
+
+**Result**: identical to `odf-text-to-pdf`.
 ## HTTP Workflows (`http-*`) — step
 
 ### http-fetch

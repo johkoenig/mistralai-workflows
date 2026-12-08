@@ -9,13 +9,15 @@ from typing import Any
 
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
+from worker.workflows.odf.steps.common import split_entries
 from worker.workflows.odf.steps.odf_text_to_pdf import (
     OdfTextToPdfInput,
     OdfTextToPdfWorkflow,
-    split_entries,
 )
 from worker.workflows.util.convert import (
     build_soffice_command,
+    is_odf_presentation_name,
+    is_odf_spreadsheet_name,
     is_odf_text_name,
     looks_like_pdf,
     pdf_target_name,
@@ -50,11 +52,16 @@ def _read_calls(record_path):
 def _make_fakes(record_path, listing, processed):
     @workflows.activity(name="odf-list-targets")
     async def fake_list(
-        target_path: str, recursive: bool, connector: str = ""
+        target_path: str, recursive: bool, connector: str = "", format: str = "text"
     ) -> dict[str, Any]:
         _write_calls(
             record_path,
-            {"activity": "list", "target": target_path, "recursive": recursive},
+            {
+                "activity": "list",
+                "target": target_path,
+                "recursive": recursive,
+                "format": format,
+            },
         )
         return listing
 
@@ -88,8 +95,8 @@ def _make_fakes(record_path, listing, processed):
     return [fake_list, fake_convert]
 
 
-async def _run(temporal_env, record_path, wf_input, processed=None):
-    fakes = _make_fakes(record_path, LISTING, processed or {})
+async def _run(temporal_env, record_path, wf_input, processed=None, listing=None):
+    fakes = _make_fakes(record_path, listing or LISTING, processed or {})
     async with create_test_worker(
         temporal_env, [OdfTextToPdfWorkflow], activities=fakes
     ):
@@ -107,8 +114,23 @@ def test_is_odf_text_name():
     assert is_odf_text_name("Letter.odt")
     assert is_odf_text_name("Template.OTT")
     assert not is_odf_text_name("Sheet.ods")
+    assert not is_odf_text_name("Slides.odp")
     assert not is_odf_text_name("Scan.pdf")
     assert not is_odf_text_name("notes.txt")
+
+
+def test_is_odf_spreadsheet_name():
+    assert is_odf_spreadsheet_name("Sheet.ods")
+    assert is_odf_spreadsheet_name("Template.OTS")
+    assert not is_odf_spreadsheet_name("Letter.odt")
+    assert not is_odf_spreadsheet_name("Slides.odp")
+
+
+def test_is_odf_presentation_name():
+    assert is_odf_presentation_name("Slides.odp")
+    assert is_odf_presentation_name("Template.OTP")
+    assert not is_odf_presentation_name("Letter.odt")
+    assert not is_odf_presentation_name("Sheet.ods")
 
 
 def test_pdf_target_name():
@@ -143,7 +165,7 @@ def test_split_entries_skips_originals_and_non_odf():
         {"name": "sub", "isDir": True},
         {"name": "C.ott", "size": 30},
     ]
-    files, subfolders = split_entries("/D", entries)
+    files, subfolders = split_entries("/D", entries, is_odf_text_name)
     assert [f["name"] for f in files] == ["A.odt", "C.ott"]
     assert files[0]["path"] == "/D/A.odt"
     assert subfolders == ["/D/sub"]
@@ -243,6 +265,7 @@ async def test_default_converts_all_targets(temporal_env, tmp_path, monkeypatch)
     assert [a["action"] for a in result["actions"]] == ["converted", "converted"]
     calls = _read_calls(record_path)
     assert calls[0]["activity"] == "list"
+    assert calls[0]["format"] == "text"
     assert {c["path"] for c in calls if c["activity"] == "convert"} == {
         "/D/Letter.odt",
         "/D/Template.OTT",
@@ -288,26 +311,24 @@ async def test_unknown_connector_is_an_error_without_activities(
 async def test_empty_folder_reports_no_files(temporal_env, tmp_path, monkeypatch):
     record_path = str(tmp_path / "calls.jsonl")
     empty = {"kind": "folder", "files": [], "total": 0, "truncated": False}
-    fakes = _make_fakes(record_path, empty, {})
-    async with create_test_worker(
-        temporal_env, [OdfTextToPdfWorkflow], activities=fakes
-    ):
-        raw = await temporal_env.client.execute_workflow(
-            OdfTextToPdfWorkflow.run,
-            OdfTextToPdfInput(target_path="/D"),
-            id="test-odf-empty",
-            task_queue="test-task-queue",
-            execution_timeout=timedelta(seconds=60),
-        )
-        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+    result = await _run(
+        temporal_env,
+        record_path,
+        OdfTextToPdfInput(target_path="/D"),
+        listing=empty,
+    )
     assert result["actions"] == []
     assert "no ODF text files" in result["note"]
 
 
-def test_workflow_is_discovered_in_odf_area():
+def test_workflows_are_discovered_in_odf_area():
     classes = workflows.discover_all_workflows_in_package("worker.workflows.odf")
-    names = [workflows.get_workflow_definition(c).name for c in classes]
-    assert names == ["odf-text-to-pdf"]
+    names = sorted(workflows.get_workflow_definition(c).name for c in classes)
+    assert names == [
+        "odf-presentation-to-pdf",
+        "odf-spreadsheet-to-pdf",
+        "odf-text-to-pdf",
+    ]
 
 
 def test_input_schema_documents_defaults():

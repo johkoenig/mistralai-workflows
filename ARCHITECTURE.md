@@ -11,7 +11,7 @@ This file records conventions and the division of work.
 
 ## Division of work
 
-The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`, `http-*`). Today: **PDF**, **Open Document** and **HTTP**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document and HTTP areas currently have one step each and no orchestrator yet.
+The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`, `http-*`). Today: **PDF**, **Open Document** and **HTTP**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has three steps and the HTTP area one step — neither has an orchestrator yet.
 
 | Area | Workflow | Task | Trigger |
 |---|---|---|---|
@@ -23,6 +23,8 @@ The project is organized in **areas** (code: `apps/worker/src/worker/workflows/`
 | PDF | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
 | PDF | pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
 | Open Document | odf-text-to-pdf | convert ODF text documents (ODT/OTT) to PDF via LibreOffice headless; sources read-only, output `<stem>.pdf` next to the source, collision-safe | manual |
+| Open Document | odf-spreadsheet-to-pdf | convert ODF spreadsheets (ODS/OTS) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
+| Open Document | odf-presentation-to-pdf | convert ODF presentations (ODP/OTP) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
 | HTTP | http-fetch | Stateless Fetch: one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, client identity (explicit or honest library default) and Basic/form-login auth via host env vars + `deploy/http-origins.yaml`; body returned inline exactly as delivered or written to a Nextcloud file path | manual |
 
 ## Trigger philosophy

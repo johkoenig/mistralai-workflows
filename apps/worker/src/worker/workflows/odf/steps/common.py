@@ -1,0 +1,384 @@
+"""Shared machinery for the odf-*-to-pdf step workflows (text/spreadsheet/presentation).
+
+All three converters (odf-text-to-pdf, odf-spreadsheet-to-pdf,
+odf-presentation-to-pdf) differ only in the accepted ODF extensions; listing,
+conversion and the run report are identical. The activities are registered once
+here (odf-list-targets, odf-convert-file) and selected per workflow via the
+`format` key of ODF_FORMATS.
+
+Per file the document is downloaded, converted with
+`soffice --headless --convert-to pdf` in a temp dir, and the resulting PDF is
+uploaded next to the source as <stem>.pdf. The source file is read-only and is
+never modified or deleted. Existing files are never overwritten: on a name
+collision the target gets a counter suffix (_2, _3, ...).
+
+apply_changes=false (dry run) converts fully and reports the plan
+(action "planned" with the target name), but writes nothing back.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import shutil
+import tempfile
+from collections.abc import Callable
+from datetime import timedelta
+from typing import Any
+
+import pydantic
+from mistralai import workflows
+
+from worker.workflows.util.convert import (
+    build_soffice_command,
+    is_odf_presentation_name,
+    is_odf_spreadsheet_name,
+    is_odf_text_name,
+    looks_like_pdf,
+    pdf_target_name,
+    run_soffice,
+)
+from worker.workflows.util.ocr import run_with_heartbeat
+from worker.workflows.util.pdf_ops import (
+    DEFAULT_FILE_CONNECTOR,
+    FILE_CONNECTOR_NAMES,
+    ORIGINALS_DIR_NAME,
+    file_client,
+    file_connectors,
+    http_get,
+    http_put,
+    list_names,
+    listing_entries,
+    nc_call,
+    pick_url,
+    unique_filename,
+)
+
+logger = logging.getLogger("worker.odf_convert_common")
+
+MAX_FILES_PER_RUN = 200
+MAX_CONCURRENT_CONVERT = int(os.environ.get("MAX_CONCURRENT_CONVERT", "2"))
+# activity heartbeat timeout: a lost task is noticed within ~2x this and retried
+HEARTBEAT_TIMEOUT = timedelta(seconds=120)
+
+# ODF formats handled by the odf-*-to-pdf workflows, keyed by the `format` value
+# the workflows pass to the shared activities: name predicate, human label and
+# extension list for report notes.
+ODF_FORMATS: dict[str, dict[str, Any]] = {
+    "text": {
+        "predicate": is_odf_text_name,
+        "label": "ODF text",
+        "extensions": ".odt/.ott",
+    },
+    "spreadsheet": {
+        "predicate": is_odf_spreadsheet_name,
+        "label": "ODF spreadsheet",
+        "extensions": ".ods/.ots",
+    },
+    "presentation": {
+        "predicate": is_odf_presentation_name,
+        "label": "ODF presentation",
+        "extensions": ".odp/.otp",
+    },
+}
+
+
+class OdfConvertInput(pydantic.BaseModel):
+    """Common start input of the odf-*-to-pdf workflows.
+
+    Attributes:
+        target_path: Single ODF file or a folder to convert.
+        recursive: Also process subfolders (folder mode).
+        apply_changes: False = dry run (report as planned, write nothing).
+        connector: File connector name (empty = default).
+    """
+
+    target_path: str
+    recursive: bool = False
+    apply_changes: bool = True
+    connector: str = ""
+
+
+def split_entries(
+    folder: str, entries: list[Any], predicate: Callable[[str], bool]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Splits a folder listing into matching ODF files and subfolder paths.
+
+    The .originals folder is skipped: backups stored there are never
+    reprocessed, even with recursive=true.
+
+    Args:
+        folder: The folder the listing belongs to (paths are built from it).
+        entries: Raw files_list entries.
+        predicate: Name check selecting the ODF variant (e.g. is_odf_text_name).
+
+    Returns:
+        Tuple (files, subfolders): files are dicts with name, path, size;
+        subfolders are folder paths.
+    """
+    files: list[dict[str, Any]] = []
+    subfolders: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("name") or ""
+        if not name:
+            continue
+        if entry.get("isDir"):
+            if name != ORIGINALS_DIR_NAME:
+                subfolders.append(f"{folder}/{name}")
+        elif predicate(name):
+            files.append(
+                {
+                    "name": name,
+                    "path": f"{folder}/{name}",
+                    "size": int(entry.get("size") or 0),
+                }
+            )
+    return files, subfolders
+
+
+@workflows.activity(
+    name="odf-list-targets",
+    start_to_close_timeout=timedelta(minutes=10),
+    heartbeat_timeout=HEARTBEAT_TIMEOUT,
+    retry_policy_max_attempts=2,
+)
+async def list_targets(
+    target_path: str, recursive: bool, connector: str = "", format: str = "text"
+) -> dict[str, Any]:
+    """Lists a single ODF file or a folder (contents) as conversion targets.
+
+    Args:
+        target_path: File or folder path in Nextcloud.
+        recursive: Also descend into subfolders (folder mode).
+        connector: File connector name (empty = default).
+        format: ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
+
+    Returns:
+        Dict with kind ("file" | "folder"), files (target dicts with name,
+        path, size), total (all found ODF files) and truncated (True when
+        more than MAX_FILES_PER_RUN were found; only the first
+        MAX_FILES_PER_RUN are returned).
+    """
+    predicate = ODF_FORMATS[format]["predicate"]
+    nc = file_client(connector)
+    if predicate(target_path):
+        return {
+            "kind": "file",
+            "files": [
+                {
+                    "name": os.path.basename(target_path),
+                    "path": target_path,
+                    "size": 0,
+                }
+            ],
+            "total": 1,
+            "truncated": False,
+        }
+
+    folder = target_path.rstrip("/")
+    files: list[dict[str, Any]] = []
+    pending = [folder]
+    while pending:
+        current = pending.pop(0)
+        result = await nc_call(nc, "files_list", {"path": current})
+        current_files, subfolders = split_entries(
+            current, listing_entries(result), predicate
+        )
+        files += current_files
+        if recursive:
+            pending += subfolders
+    files.sort(key=lambda f: f["path"])
+    total = len(files)
+    return {
+        "kind": "folder",
+        "files": files[:MAX_FILES_PER_RUN],
+        "total": total,
+        "truncated": total > MAX_FILES_PER_RUN,
+    }
+
+
+async def convert_file_inner(
+    entry: dict[str, Any],
+    apply_changes: bool,
+    nc: Any,
+) -> dict[str, Any]:
+    """Downloads an ODF file, converts it to PDF and uploads the result (or plans).
+
+    Args:
+        entry: File dict with name and path (as built by list_targets).
+        apply_changes: False = dry run.
+        nc: ConnectorClient of the file connector.
+
+    Returns:
+        The per-file report dict with path, to, size and action
+        (converted | planned | error). The source file is never modified.
+    """
+    workdir = tempfile.mkdtemp(prefix="odfconvert-")
+    try:
+        checkout = await nc_call(
+            nc,
+            "files_checkout",
+            {"path": entry["path"], "confirm": True, "confirm_shared": True},
+        )
+        local = os.path.join(workdir, entry["name"])
+        await run_with_heartbeat(
+            http_get,
+            pick_url(checkout, "download_url", "downloadUrl"),
+            local,
+            detail={"phase": "download", "file": entry["name"]},
+        )
+
+        out_dir = os.path.join(workdir, "out")
+        os.mkdir(out_dir)
+        out_path = os.path.join(out_dir, pdf_target_name(entry["name"]))
+        run = await run_soffice(
+            build_soffice_command(local, out_dir), out_path, base=entry["name"]
+        )
+        report: dict[str, Any] = {"path": entry["path"], "size": entry.get("size", 0)}
+        if not run["ok"] or not looks_like_pdf(out_path):
+            report["action"] = "error"
+            report["error"] = (
+                run["error"] or "conversion produced no PDF (header magic check failed)"
+            )
+            return report
+
+        parent = entry["path"].rsplit("/", 1)[0] if "/" in entry["path"] else ""
+        target_name = unique_filename(
+            pdf_target_name(entry["name"]), await list_names(nc, parent)
+        )
+        target = f"{parent}/{target_name}" if parent else target_name
+        report["to"] = target
+        report["size_after"] = os.path.getsize(out_path)
+        if not apply_changes:
+            report["action"] = "planned"
+            return report
+
+        upload = await nc_call(
+            nc,
+            "files_upload",
+            {
+                "path": target,
+                "size": report["size_after"],
+                "confirm": True,
+                "confirm_shared": True,
+            },
+        )
+        await run_with_heartbeat(
+            http_put,
+            pick_url(upload, "upload_url", "uploadUrl"),
+            out_path,
+            detail={"phase": "upload", "file": target_name},
+        )
+        report["action"] = "converted"
+        return report
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+@workflows.activity(
+    name="odf-convert-file",
+    start_to_close_timeout=timedelta(minutes=45),
+    heartbeat_timeout=HEARTBEAT_TIMEOUT,
+    retry_policy_max_attempts=2,
+)
+async def convert_file(
+    entry: dict[str, Any],
+    apply_changes: bool,
+    connector: str = "",
+) -> dict[str, Any]:
+    """Converts one ODF file completely (activity odf-convert-file).
+
+    Log wrapper around convert_file_inner.
+
+    Args:
+        entry: File dict with name and path (as built by list_targets).
+        apply_changes: False = dry run.
+        connector: File connector name (empty = default).
+
+    Returns:
+        The per-file report dict (see convert_file_inner).
+    """
+    nc = file_client(connector)
+    logger.info("converting %s (apply=%s)", entry["path"], apply_changes)
+    report = await convert_file_inner(entry, apply_changes, nc)
+    logger.info(
+        "%s -> %s (%s)",
+        entry["path"],
+        report.get("action"),
+        report.get("to") or report.get("error") or "ok",
+    )
+    return report
+
+
+async def run_conversion(
+    target_path: str,
+    recursive: bool,
+    apply_changes: bool,
+    connector: str,
+    format: str,
+) -> dict[str, Any]:
+    """Entrypoint body shared by all odf-*-to-pdf workflows.
+
+    Collects the targets of the given ODF variant and converts them with
+    bounded parallelism.
+
+    Args:
+        target_path: File or folder path in Nextcloud.
+        recursive: Also process subfolders (folder mode).
+        apply_changes: False = dry run.
+        connector: File connector name (empty = default).
+        format: ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
+
+    Returns:
+        The run report dict: target, kind (file | folder | error), applied,
+        actions (per-file reports) and an optional note (e.g. truncation at
+        MAX_FILES_PER_RUN).
+    """
+    spec = ODF_FORMATS[format]
+    connector = connector or DEFAULT_FILE_CONNECTOR
+    if connector not in file_connectors:
+        return {
+            "target": target_path,
+            "kind": "error",
+            "applied": False,
+            "actions": [],
+            "error": (
+                f"unknown connector {connector!r}; available "
+                f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+            ),
+        }
+    listing = await list_targets(target_path, recursive, connector, format)
+    result: dict[str, Any] = {
+        "target": target_path,
+        "kind": listing["kind"],
+        "applied": apply_changes,
+        "actions": [],
+    }
+    if listing.get("truncated"):
+        result["note"] = (
+            f"{listing['total']} {spec['label']} files found, limit is "
+            f"{MAX_FILES_PER_RUN} per run; the rest was not processed"
+        )
+    files = listing["files"]
+    if not files:
+        result["note"] = f"no {spec['label']} files ({spec['extensions']}) found"
+        return result
+
+    semaphore = asyncio.Semaphore(MAX_CONCURRENT_CONVERT)
+
+    async def handle(file: dict[str, Any]) -> dict[str, Any]:
+        async with semaphore:
+            try:
+                return await convert_file(file, apply_changes, connector)
+            except Exception as exc:
+                return {
+                    "path": file["path"],
+                    "action": "error",
+                    "error": str(exc) or exc.__class__.__name__,
+                }
+
+    result["actions"] = list(await asyncio.gather(*(handle(f) for f in files)))
+    return result

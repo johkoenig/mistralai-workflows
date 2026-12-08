@@ -34,11 +34,13 @@ One repository, one managed deployment (`mistralai-workflows`) in your Mistral w
 
 ## 📝 Open Document Workflows (`odf-*`)
 
-Currently one **step** — no orchestrator yet:
+Currently three **steps** — no orchestrator yet:
 
 | Step | What it does |
 |---|---|
 | 🔄 `odf-text-to-pdf` | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
+| 🔄 `odf-spreadsheet-to-pdf` | Converts ODF spreadsheets (ODS/OTS) to PDF (LibreOffice headless) |
+| 🔄 `odf-presentation-to-pdf` | Converts ODF presentations (ODP/OTP) to PDF (LibreOffice headless) |
 
 ## 🌐 HTTP Workflows (`http-*`)
 
