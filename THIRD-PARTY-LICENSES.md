@@ -54,11 +54,19 @@ Transitive dependencies by license group:
 - `ghostscript` — **AGPL-3.0-or-later**
 - `tesseract-ocr`, `tesseract-ocr-deu`, `tesseract-ocr-eng`, `tesseract-ocr-osd` — Apache-2.0
 - `jbig2dec` — **AGPL-3.0-or-later**
-- `libreoffice-writer` (pulls in `libreoffice-core`) — **MPL-2.0**
+- `libreoffice-writer`, `libreoffice-calc`, `libreoffice-impress` (pull in `libreoffice-core`) — **MPL-2.0**
 
 These run as separate processes invoked by OCRmyPDF; they are not linked into the Python code.
 The AGPL-3.0 obligations therefore attach to the image/service, which is why the repository
 itself is AGPL-3.0-only and the README states the §13 source offer.
+
+## Test fixtures (`apps/worker/tests/odf/fixtures/`)
+
+- Six real ODF files (ODT/ODS/ODP documents and OTT/OTS/OTP templates), all **CC0-1.0**
+  (public domain dedication, compatible with AGPL-3.0-only): the three documents from the
+  [openpreserve/format-corpus](https://github.com/openpreserve/format-corpus) (CC0 corpus),
+  the three templates from The Document Foundation wiki (category "Content licensed under
+  CC0"). Per-file provenance: [apps/worker/tests/odf/fixtures/README.md](apps/worker/tests/odf/fixtures/README.md).
 
 ## Notes
 
