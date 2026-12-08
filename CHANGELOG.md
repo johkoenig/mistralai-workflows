@@ -12,12 +12,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
-- New workflow area `http` with the step `http-fetch` (Stateless Fetch): one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, bounded redirects, explicit-or-library-default client identity, and HTTP Basic or form-login authentication resolved from host environment variables via the secret-free origin mapping `deploy/http-origins.yaml`; the response body is returned inline exactly as delivered or written to a Nextcloud file path (text and binary). ([#138](https://github.com/johkoenig/mistralai-workflows/issues/138))
-- New step workflows `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf`: convert ODF spreadsheets (ODS/OTS) and presentations (ODP/OTP) to PDF with LibreOffice headless in the worker image (Calc/Impress components added), same guarantees as `odf-text-to-pdf` (output `<stem>.pdf` next to the source, collision-safe, sources read-only, dry run via `apply_changes=false`). ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
-
 ### Changed
-
-- CI and tests restructured per #140: `ci.yml` runs one named parallel job per gate (shared setup in a composite action), the worker suite runs as separate `unit`/`integration` marker passes with JUnit PR annotations and coverage artifacts (floor 75% unchanged), the CLI/utils suites got measured coverage floors (70%/55%), the test map follows `test_<step-name>.py` / `test_<module>_helpers.py`, and new content tests run real CC0-licensed PDF fixtures; see `TESTING.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
 
 ### Deprecated
 
@@ -26,6 +21,17 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Fixed
 
 ### Security
+
+## [0.7.0] - 2026-12-08
+
+### Added
+
+- New workflow area `http` with the step `http-fetch` (Stateless Fetch): one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, bounded redirects, explicit-or-library-default client identity, and HTTP Basic or form-login authentication resolved from host environment variables via the secret-free origin mapping `deploy/http-origins.yaml`; the response body is returned inline exactly as delivered or written to a Nextcloud file path (text and binary). ([#138](https://github.com/johkoenig/mistralai-workflows/issues/138))
+- New step workflows `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf`: convert ODF spreadsheets (ODS/OTS) and presentations (ODP/OTP) to PDF with LibreOffice headless in the worker image (Calc/Impress components added), same guarantees as `odf-text-to-pdf` (output `<stem>.pdf` next to the source, collision-safe, sources read-only, dry run via `apply_changes=false`). ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
+
+### Changed
+
+- CI and tests restructured per #140: `ci.yml` runs one named parallel job per gate (shared setup in a composite action), the worker suite runs as separate `unit`/`integration` marker passes with JUnit PR annotations and coverage artifacts (floor 75% unchanged), the CLI/utils suites got measured coverage floors (70%/55%), the test map follows `test_<step-name>.py` / `test_<module>_helpers.py`, and new content tests run real CC0-licensed PDF fixtures; see `TESTING.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
 
 ## [0.6.0] - 2026-12-06
 
@@ -157,6 +163,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
 [0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0

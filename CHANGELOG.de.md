@@ -12,12 +12,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
-- Neue Workflow-Area `http` mit dem Step `http-fetch` (Stateless Fetch): ein serverseitiger URL-Abruf pro Lauf mit konfigurierbarer Methode/Headern/Body/Timeout/Groessenkappe, begrenzten Redirects, expliziter oder Bibliotheks-Default-Client-Identitaet sowie HTTP-Basic- oder Form-Login-Auth ueber Host-Umgebungsvariablen via die geheimnisfreie Origin-Mapping `deploy/http-origins.yaml`; der Antwort-Body wird inline exakt wie geliefert zurueckgegeben oder auf einen Nextcloud-Dateipfad geschrieben (Text und Binaer). ([#138](https://github.com/johkoenig/mistralai-workflows/issues/138))
-- Neue Step-Workflows `odf-spreadsheet-to-pdf` und `odf-presentation-to-pdf`: konvertieren ODF-Tabellenkalkulationen (ODS/OTS) und -Präsentationen (ODP/OTP) per LibreOffice headless im Worker-Image (Calc-/Impress-Komponenten ergänzt) nach PDF, gleiche Garantien wie `odf-text-to-pdf` (Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry-Run über `apply_changes=false`). ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
-
 ### Changed
-
-- CI und Tests strukturiert nach #140 umgebaut: `ci.yml` führt pro Gate einen benannten parallelen Job aus (gemeinsames Setup in einer Composite Action), die Worker-Suite läuft als getrennte `unit`-/`integration`-Marker-Läufe mit JUnit-PR-Annotationen und Coverage-Artefakten (Floor 75 % unverändert), die CLI-/Utils-Suiten erhielten gemessene Coverage-Floors (70 %/55 %), die Test-Map folgt `test_<step-name>.py` / `test_<module>_helpers.py`, und neue inhaltliche Tests laufen mit echten CC0-lizenzierten PDF-Fixtures; siehe `TESTING.de.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
 
 ### Deprecated
 
@@ -26,6 +21,17 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Fixed
 
 ### Security
+
+## [0.7.0] - 2026-12-08
+
+### Added
+
+- Neue Workflow-Area `http` mit dem Step `http-fetch` (Stateless Fetch): ein serverseitiger URL-Abruf pro Lauf mit konfigurierbarer Methode/Headern/Body/Timeout/Groessenkappe, begrenzten Redirects, expliziter oder Bibliotheks-Default-Client-Identitaet sowie HTTP-Basic- oder Form-Login-Auth ueber Host-Umgebungsvariablen via die geheimnisfreie Origin-Mapping `deploy/http-origins.yaml`; der Antwort-Body wird inline exakt wie geliefert zurueckgegeben oder auf einen Nextcloud-Dateipfad geschrieben (Text und Binaer). ([#138](https://github.com/johkoenig/mistralai-workflows/issues/138))
+- Neue Step-Workflows `odf-spreadsheet-to-pdf` und `odf-presentation-to-pdf`: konvertieren ODF-Tabellenkalkulationen (ODS/OTS) und -Präsentationen (ODP/OTP) per LibreOffice headless im Worker-Image (Calc-/Impress-Komponenten ergänzt) nach PDF, gleiche Garantien wie `odf-text-to-pdf` (Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry-Run über `apply_changes=false`). ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
+
+### Changed
+
+- CI und Tests strukturiert nach #140 umgebaut: `ci.yml` führt pro Gate einen benannten parallelen Job aus (gemeinsames Setup in einer Composite Action), die Worker-Suite läuft als getrennte `unit`-/`integration`-Marker-Läufe mit JUnit-PR-Annotationen und Coverage-Artefakten (Floor 75 % unverändert), die CLI-/Utils-Suiten erhielten gemessene Coverage-Floors (70 %/55 %), die Test-Map folgt `test_<step-name>.py` / `test_<module>_helpers.py`, und neue inhaltliche Tests laufen mit echten CC0-lizenzierten PDF-Fixtures; siehe `TESTING.de.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
 
 ## [0.6.0] - 2026-12-06
 
@@ -154,6 +160,7 @@ Erstes öffentliches Release von `mistralai-workflows` — Mistral-Workflows fü
 
 Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffentlichung auf einen Commit squasht; frühere PR-Referenzen lösen nicht mehr auf.
 
+[0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
 [0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
