@@ -44,7 +44,7 @@ flowchart TD
     classDef result fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
 
     D(["release-invoke: manual dispatch (bump=auto)"]):::pipeline --> G{"guards pass? commits on main since last bump, main CI green, tag absent, RELEASE_TOKEN present, no open release PR/branch"}:::pipeline
-    G -->|yes| V["compute vX.Y.Z from merged PR titles since last tag"]:::pipeline
+    G -->|yes| V["compute vX.Y.Z from the pyproject dev version + merged PR titles since the last bump"]:::pipeline
     G -->|no| STOP(["abort with reasons - nothing happens"]):::pipeline
     V --> R["branch release/vX.Y.Z - commit 1: changelog to [X.Y.Z], 5 pyprojects to X.Y.Zrc1"]:::branch
     R --> F["branch release-flow/finalize-vX.Y.Z - commit 2: pyprojects rc1 to X.Y.Z"]:::branch
@@ -77,14 +77,18 @@ exits. Details:
   - repo secret `RELEASE_TOKEN` is set (presence only, never printed)
   - no open PR labeled `release` and no existing `release/v<computed>` branch
     (idempotent: re-dispatching just reports what to approve)
-- **Version**: computed from the last release tag plus the merged PR titles since then
-  (`feat:` → minor, `breaking` → major, otherwise patch); the `bump` input overrides.
-  Never read from a pyproject (main carries a dev version). The last release tag is the
-  semantically highest `vX.Y.Z` tag in the **whole repo** - release tags point at
-  `release/vX.Y.Z`, which is never merged into main, so `git describe` from main cannot
-  see them (issue #142). The merged PR titles "since then" are collected after the last
+- **Version**: computed from the dev version in the five `pyproject.toml` files on main
+  (`X.Y.(Z+1).dev0` → patch `X.Y.(Z+1)`, minor `X.(Y+1).0`, major `(X+1).0.0`), with the
+  bump type taken from the merged PR titles since the last bump commit (`feat:` → minor,
+  `breaking` → major, otherwise patch); the `bump` input overrides. An aborted (ghost)
+  release is skipped automatically because its bump PR already moved the dev version past
+  the never-released number. The merged PR titles are collected after the last
   `chore: bump to vX.Y.(Z+1).dev0` commit on main (the commit PR #B leaves right after a
-  release); before the first v2 release, after the last tag that is reachable from main.
+  release); before the first v2 release, after the last tag reachable from main. Tags are
+  NOT the version source - release tags point at `release/vX.Y.Z`, which is never merged
+  into main, so `git describe` from main cannot see the newest tag (issue #142); the
+  highest repo-wide tag is only used for a fail-closed consistency check (computed next
+  must be newer) and for the "already exists" guards.
 - **Branches + commits**, each with a diff whitelist so a pipeline bug cannot smuggle code
   into a release:
   - `release/vX.Y.Z` — commit 1 `chore: prepare release vX.Y.Z (rc1)`:
@@ -271,6 +275,8 @@ idempotent (existing branch / open PR / tag / release are detected and skipped).
 - Between releases, main carries `X.Y.(Z+1).dev0` (PEP 440).
 - The release branch goes `X.Y.Zrc1` (commit 1) → `X.Y.Z` (commit 2, via PR #A); main never
   leaves `.dev0` (PR #B bumps it).
-- The next release version is always computed from the last release tag (highest `vX.Y.Z`
-  tag in the repo, not `git describe` - release tags are not reachable from main) +
-  merged PR titles since the last bump commit on main, never read from a pyproject.
+- The next release version is always read from the pyproject dev version on main
+  (`X.Y.(Z+1).dev0`), combined with the bump type from the merged PR titles since the last
+  bump commit on main. Afterwards the existence of tag `v<next>` and branch
+  `release/v<next>` is checked (guards), so an already-existing release is never
+  re-created. `git describe` is never used: release tags are not reachable from main.

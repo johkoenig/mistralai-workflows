@@ -21,14 +21,28 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
 import time
+import tomllib
 from typing import Any
 
 # minimal semver tag shape used by this repo
 _TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
+
+# minimal PEP 440 dev version on main: X.Y.Z.devN
+_DEV_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.dev\d+$")
+
+# the five pyproject.toml files that always carry the same project version
+PYPROJECT_PATHS = [
+    "pyproject.toml",
+    "apps/worker/pyproject.toml",
+    "packages/py/utils/pyproject.toml",
+    "packages/py/cli/pyproject.toml",
+    "packages/py/env/pyproject.toml",
+]
 
 
 def last_bump_sha(repo_dir: str) -> str | None:
@@ -109,6 +123,85 @@ def commits_since_last_bump(repo_dir: str) -> int:
     if count.returncode != 0:
         raise RuntimeError(f"git rev-list failed: {count.stderr.strip()}")
     return int(count.stdout.strip())
+
+
+def dev_base_from_pyprojects(repo_dir: str) -> str:
+    """Reads the project dev version from the five pyproject.toml files.
+
+    main always carries `X.Y.(Z+1).dev0` in all five pyproject.toml files (one
+    project version everywhere), and that dev version IS the source for the next
+    release number: patch -> X.Y.(Z+1), minor -> X.(Y+1).0, major -> (X+1).0.0.
+    An aborted (ghost) release needs no special handling: its bump PR already
+    moved the dev version past the never-released number.
+
+    Args:
+        repo_dir: Path to the repository working tree.
+
+    Returns:
+        The dev base version "X.Y.Z" (without the .devN suffix).
+
+    Raises:
+        ValueError: When the files disagree or none carries a dev version.
+    """
+    versions = []
+    for rel in PYPROJECT_PATHS:
+        path = pathlib.Path(repo_dir) / rel
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        versions.append(str(data["project"]["version"]))
+    unique = set(versions)
+    if len(unique) != 1:
+        raise ValueError(f"pyproject versions disagree: {sorted(unique)}")
+    match = _DEV_VERSION_RE.match(versions[0])
+    if not match:
+        raise ValueError(
+            f"main must carry a PEP 440 dev version (X.Y.Z.devN) in all pyprojects, "
+            f"found {versions[0]!r}"
+        )
+    return ".".join(match.groups())
+
+
+def version_key(version: str) -> tuple[int, int, int]:
+    """Sorts/compares plain "X.Y.Z" versions numerically.
+
+    Args:
+        version: Version string "X.Y.Z".
+
+    Returns:
+        The (major, minor, patch) tuple.
+
+    Raises:
+        ValueError: On a malformed version.
+    """
+    parts = version.split(".")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        raise ValueError(f"malformed version {version!r}")
+    return tuple(int(p) for p in parts)  # type: ignore[return-value]
+
+
+def parse_next_version_from_dev(dev_base: str, bump: str) -> str:
+    """Computes the next release version from the pyproject dev base and the bump.
+
+    The dev base is the version main is developing towards (0.6.1.dev0 -> base
+    0.6.1): patch releases exactly that number, minor/major go up from it.
+
+    Args:
+        dev_base: Dev base version "X.Y.Z" (pyproject version without .devN).
+        bump: One of patch/minor/major.
+
+    Returns:
+        The next release version string.
+
+    Raises:
+        ValueError: On a malformed dev base or unknown bump.
+    """
+    major, minor, _patch = version_key(dev_base)
+    if bump == "major":
+        return f"{major + 1}.0.0"
+    if bump == "minor":
+        return f"{major}.{minor + 1}.0"
+    if bump == "patch":
+        return dev_base
+    raise ValueError(f"unknown bump {bump!r}")
 
 
 def parse_next_version(current: str, bump: str) -> str:

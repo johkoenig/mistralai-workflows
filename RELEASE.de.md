@@ -43,7 +43,7 @@ flowchart TD
     classDef result fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
 
     D(["release-invoke: manueller Dispatch (bump=auto)"]):::pipeline --> G{"Guards ok? Commits auf main seit letztem Bump, main-CI gruen, Tag fehlt, RELEASE_TOKEN vorhanden, kein offener Release-PR/Branch"}:::pipeline
-    G -->|ja| V["Version vX.Y.Z aus gemergten PR-Titeln seit letztem Tag berechnen"]:::pipeline
+    G -->|ja| V["Version vX.Y.Z aus pyproject-Dev-Version + gemergten PR-Titeln seit letztem Bump berechnen"]:::pipeline
     G -->|nein| STOP(["Abbruch mit Begruendung - es passiert nichts"]):::pipeline
     V --> R["Branch release/vX.Y.Z - Commit 1: Changelog auf [X.Y.Z], 5 pyprojects auf X.Y.Zrc1"]:::branch
     R --> F["Branch release-flow/finalize-vX.Y.Z - Commit 2: pyprojects rc1 auf X.Y.Z"]:::branch
@@ -75,15 +75,19 @@ Branches mit ihren Commits anlegen, zwei PRs öffnen - dann endet der Job. Detai
   - Repo-Secret `RELEASE_TOKEN` ist gesetzt (nur Anwesenheit wird geprüft, nie ausgegeben)
   - es gibt keinen offenen PR mit Label `release` und keinen Branch `release/v<berechnet>`
     (idempotent: erneutes Dispatchen meldet nur, was zu genehmigen ist)
-- **Version**: aus dem letzten Release-Tag plus den seitdem gemergten PR-Titeln berechnet
-  (`feat:` → minor, `breaking` → major, sonst patch); der Input `bump` überschreibt das.
-  Niemals aus einem pyproject gelesen (main trägt ja eine Dev-Version). Der letzte
-  Release-Tag ist der semantisch höchste `vX.Y.Z`-Tag im **gesamten Repo** - Release-Tags
-  zeigen auf `release/vX.Y.Z`, das nie nach main gemergt wird, daher kann `git describe`
-  von main aus sie nicht sehen (Issue #142). Die gemergten PR-Titel „seitdem" werden nach
-  dem letzten `chore: bump to vX.Y.(Z+1).dev0`-Commit auf main gesammelt (den PR #B direkt
-  nach einem Release hinterlässt); vor dem ersten v2-Release nach dem letzten von main
-  erreichbaren Tag.
+- **Version**: aus der Dev-Version in den fünf `pyproject.toml`-Dateien auf main berechnet
+  (`X.Y.(Z+1).dev0` → Patch `X.Y.(Z+1)`, Minor `X.(Y+1).0`, Major `(X+1).0.0`), mit dem
+  Bump-Typ aus den seit dem letzten Bump-Commit gemergten PR-Titeln (`feat:` → minor,
+  `breaking` → major, sonst patch); der Input `bump` überschreibt das. Ein abgebrochenes
+  (Ghost-)Release wird automatisch übersprungen, weil sein Bump-PR die Dev-Version schon
+  über die nie releaste Nummer hinausbewegt hat. Die gemergten PR-Titel werden nach dem
+  letzten `chore: bump to vX.Y.(Z+1).dev0`-Commit auf main gesammelt (den PR #B direkt nach
+  einem Release hinterlässt); vor dem ersten v2-Release nach dem letzten von main
+  erreichbaren Tag. Tags sind NICHT die Versionsquelle - Release-Tags zeigen auf
+  `release/vX.Y.Z`, das nie nach main gemergt wird, daher kann `git describe` von main aus
+  den neuesten Tag nicht sehen (Issue #142); der höchste Repo-weite Tag dient nur einer
+  fail-closed Konsistenzprüfung (berechnetes Next muss neuer sein) und den
+  „existiert-schon"-Guards.
 - **Branches + Commits**, jeder mit Diff-Whitelist, damit ein Pipeline-Bug keinen Code in ein
   Release schmuggeln kann:
   - `release/vX.Y.Z` — Commit 1 `chore: prepare release vX.Y.Z (rc1)`:
@@ -273,7 +277,9 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
 - Zwischen Releases trägt main `X.Y.(Z+1).dev0` (PEP 440).
 - Der Release-Branch geht `X.Y.Zrc1` (Commit 1) → `X.Y.Z` (Commit 2, via PR #A); main bleibt
   durch PR #B auf `.dev0`.
-- Die nächste Release-Version wird immer aus dem letzten Release-Tag (semantisch höchster
-  `vX.Y.Z`-Tag im Repo, nicht `git describe` - Release-Tags sind von main aus nicht
-  erreichbar) + gemergten PR-Titeln seit dem letzten Bump-Commit auf main berechnet,
-  nie aus einem pyproject gelesen.
+- Die nächste Release-Version wird immer aus der pyproject-Dev-Version auf main gelesen
+  (`X.Y.(Z+1).dev0`), kombiniert mit dem Bump-Typ aus den seit dem letzten Bump-Commit
+  gemergten PR-Titeln. Danach wird die Existenz von Tag `v<next>` und Branch
+  `release/v<next>` geprüft (Guards), damit ein bereits existierendes Release nie neu
+  erzeugt wird. `git describe` wird nie verwendet: Release-Tags sind von main aus nicht
+  erreichbar.
