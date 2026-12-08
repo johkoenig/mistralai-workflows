@@ -68,6 +68,14 @@ itself is AGPL-3.0-only and the README states the §13 source offer.
   the three templates from The Document Foundation wiki (category "Content licensed under
   CC0"). Per-file provenance: [apps/worker/tests/odf/fixtures/README.md](apps/worker/tests/odf/fixtures/README.md).
 
+## Test fixtures (`apps/worker/tests/pdf/fixtures/`)
+
+- Three real PDF files (a 2-page lorem-ipsum text document, a 1-page CC0-dedication text
+  document, a 1-page image-only scan), all **CC0-1.0** (public domain dedication, compatible
+  with AGPL-3.0-only), all from the [openpreserve/format-corpus](https://github.com/openpreserve/format-corpus)
+  (CC0 corpus, pinned commit in the fixtures README). No personal data: placeholder text only.
+  Per-file provenance: [apps/worker/tests/pdf/fixtures/README.md](apps/worker/tests/pdf/fixtures/README.md).
+
 ## Notes
 
 - License texts: each installed package carries its license in its `dist-info` (`licenses/`);
