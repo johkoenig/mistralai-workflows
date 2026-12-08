@@ -14,6 +14,10 @@ logger = logging.getLogger("worker.workflows.util.convert")
 
 # ODF text documents and templates covered by odf-text-to-pdf (step 1 of #94)
 ODF_TEXT_EXTENSIONS = (".odt", ".ott")
+# ODF spreadsheets and templates covered by odf-spreadsheet-to-pdf (step 2 of #94)
+ODF_SPREADSHEET_EXTENSIONS = (".ods", ".ots")
+# ODF presentations and templates covered by odf-presentation-to-pdf (step 3 of #94)
+ODF_PRESENTATION_EXTENSIONS = (".odp", ".otp")
 
 PDF_MAGIC = b"%PDF-"
 PDF_HEADER_WINDOW = 1024
@@ -35,6 +39,30 @@ def is_odf_text_name(name: str) -> bool:
         True when the name ends in .odt or .ott (case insensitive).
     """
     return name.lower().endswith(ODF_TEXT_EXTENSIONS)
+
+
+def is_odf_spreadsheet_name(name: str) -> bool:
+    """Checks whether a name ends in a supported ODF spreadsheet extension (.ods/.ots).
+
+    Args:
+        name: File name to check.
+
+    Returns:
+        True when the name ends in .ods or .ots (case insensitive).
+    """
+    return name.lower().endswith(ODF_SPREADSHEET_EXTENSIONS)
+
+
+def is_odf_presentation_name(name: str) -> bool:
+    """Checks whether a name ends in a supported ODF presentation extension (.odp/.otp).
+
+    Args:
+        name: File name to check.
+
+    Returns:
+        True when the name ends in .odp or .otp (case insensitive).
+    """
+    return name.lower().endswith(ODF_PRESENTATION_EXTENSIONS)
 
 
 def pdf_target_name(name: str) -> str:

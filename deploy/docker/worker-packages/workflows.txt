@@ -7,6 +7,9 @@ tesseract-ocr-deu
 tesseract-ocr-eng
 tesseract-ocr-osd
 jbig2dec
-# LibreOffice Writer converts ODF text documents (odt/ott) to PDF for odf-text-to-pdf (#94);
-# the calc/impress components stay out until a spreadsheet/presentation step exists.
+# LibreOffice converts OpenDocument files to PDF for the odf-*-to-pdf steps (#94):
+# Writer for text (odt/ott), Calc for spreadsheets (ods/ots), Impress for
+# presentations (odp/otp).
 libreoffice-writer
+libreoffice-calc
+libreoffice-impress
