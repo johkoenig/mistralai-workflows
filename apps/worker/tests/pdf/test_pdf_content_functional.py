@@ -98,17 +98,38 @@ def test_image_only_fixture_has_no_text_and_scores_low():
     assert metrics["metrics"]["empty_pages"] == 1
 
 
+def _render_page_to_image_only_pdf(
+    src_pdf: Path, page_index: int, out_pdf: Path, tmp_path: Path
+) -> None:
+    """Renders one page of the CC0 fixture to an image and wraps it as an image-only PDF.
+
+    The scan input for the OCR test is derived from the vendored CC0 fixture, so no
+    additional licensed data is needed; pypdfium2 (worker dep) renders, fpdf2 wraps.
+    """
+    import pypdfium2 as pdfium
+    from fpdf import FPDF
+
+    doc = pdfium.PdfDocument(str(src_pdf))
+    png_path = tmp_path / "page.png"
+    doc[page_index].render(scale=2.0).to_pil().convert("RGB").save(png_path)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.image(str(png_path), x=0, y=0, w=210)
+    pdf.output(str(out_pdf))
+
+
 @pytest.mark.skipif(
     not HAS_OCR_STACK,
     reason="ocrmypdf/tesseract are not installed on this runner (CI installs them via apt)",
 )
-def test_real_ocr_adds_text_layer_to_image_only_fixture(tmp_path, monkeypatch):
-    """pdf-ocr end to end: a real ocrmypdf run turns the image-only fixture into a searchable PDF."""
+def test_real_ocr_adds_text_layer_to_scanned_page(tmp_path, monkeypatch):
+    """pdf-ocr end to end: a real ocrmypdf run turns a scanned page into a searchable PDF."""
     monkeypatch.setattr(ocr, "activity_heartbeat", lambda payload: None)
+    scan = tmp_path / "scan.pdf"
+    _render_page_to_image_only_pdf(LOREM_2P, 0, scan, tmp_path)
+    assert ocr.read_text_info(str(scan))["has_text"] is False  # genuinely no text layer
     out = tmp_path / "ocr.pdf"
-    # force=True: the fixture may carry an empty text layer, which would make
-    # ocrmypdf skip OCR without --force
-    result = asyncio.run(ocr.run_ocrmypdf(str(IMAGE_ONLY), str(out), force=True))
+    result = asyncio.run(ocr.run_ocrmypdf(str(scan), str(out), force=True))
     assert result["ok"] is True, result
     info = ocr.read_text_info(str(out))
     assert info["has_text"] is True
