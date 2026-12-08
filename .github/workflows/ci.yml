@@ -334,10 +334,6 @@ jobs:
     name: test-worker
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      # The annotate-failures plugin resolves test paths against GITHUB_WORKSPACE; pytest
-      # itself runs with --directory apps/worker.
-      PYTEST_RUN_PATH: apps/worker
     steps:
       # A local composite action is resolved from the workspace before its steps
       # run, so every job checks out the repo itself first (pinned SHA, no

@@ -106,7 +106,9 @@ def test_real_ocr_adds_text_layer_to_image_only_fixture(tmp_path, monkeypatch):
     """pdf-ocr end to end: a real ocrmypdf run turns the image-only fixture into a searchable PDF."""
     monkeypatch.setattr(ocr, "activity_heartbeat", lambda payload: None)
     out = tmp_path / "ocr.pdf"
-    result = asyncio.run(ocr.run_ocrmypdf(str(IMAGE_ONLY), str(out)))
+    # force=True: the fixture may carry an empty text layer, which would make
+    # ocrmypdf skip OCR without --force
+    result = asyncio.run(ocr.run_ocrmypdf(str(IMAGE_ONLY), str(out), force=True))
     assert result["ok"] is True, result
     info = ocr.read_text_info(str(out))
     assert info["has_text"] is True
