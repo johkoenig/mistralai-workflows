@@ -75,9 +75,15 @@ Branches mit ihren Commits anlegen, zwei PRs öffnen - dann endet der Job. Detai
   - Repo-Secret `RELEASE_TOKEN` ist gesetzt (nur Anwesenheit wird geprüft, nie ausgegeben)
   - es gibt keinen offenen PR mit Label `release` und keinen Branch `release/v<berechnet>`
     (idempotent: erneutes Dispatchen meldet nur, was zu genehmigen ist)
-- **Version**: aus dem letzten Tag plus den seitdem gemergten PR-Titeln berechnet
+- **Version**: aus dem letzten Release-Tag plus den seitdem gemergten PR-Titeln berechnet
   (`feat:` → minor, `breaking` → major, sonst patch); der Input `bump` überschreibt das.
-  Niemals aus einem pyproject gelesen (main trägt ja eine Dev-Version).
+  Niemals aus einem pyproject gelesen (main trägt ja eine Dev-Version). Der letzte
+  Release-Tag ist der semantisch höchste `vX.Y.Z`-Tag im **gesamten Repo** - Release-Tags
+  zeigen auf `release/vX.Y.Z`, das nie nach main gemergt wird, daher kann `git describe`
+  von main aus sie nicht sehen (Issue #142). Die gemergten PR-Titel „seitdem" werden nach
+  dem letzten `chore: bump to vX.Y.(Z+1).dev0`-Commit auf main gesammelt (den PR #B direkt
+  nach einem Release hinterlässt); vor dem ersten v2-Release nach dem letzten von main
+  erreichbaren Tag.
 - **Branches + Commits**, jeder mit Diff-Whitelist, damit ein Pipeline-Bug keinen Code in ein
   Release schmuggeln kann:
   - `release/vX.Y.Z` — Commit 1 `chore: prepare release vX.Y.Z (rc1)`:
@@ -267,5 +273,7 @@ Stufe ist idempotent (existierender Branch / offener PR / Tag / Release wird erk
 - Zwischen Releases trägt main `X.Y.(Z+1).dev0` (PEP 440).
 - Der Release-Branch geht `X.Y.Zrc1` (Commit 1) → `X.Y.Z` (Commit 2, via PR #A); main bleibt
   durch PR #B auf `.dev0`.
-- Die nächste Release-Version wird immer aus letztem Tag + gemergten PR-Titeln berechnet,
+- Die nächste Release-Version wird immer aus dem letzten Release-Tag (semantisch höchster
+  `vX.Y.Z`-Tag im Repo, nicht `git describe` - Release-Tags sind von main aus nicht
+  erreichbar) + gemergten PR-Titeln seit dem letzten Bump-Commit auf main berechnet,
   nie aus einem pyproject gelesen.

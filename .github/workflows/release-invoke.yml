@@ -75,17 +75,48 @@ jobs:
           BUMP: ${{ inputs.bump }}
         run: |
           set -euo pipefail
-          last_tag=$(git describe --tags --abbrev=0)
+          # Last release = highest semver tag in the REPO, not `git describe`:
+          # release tags point at release/vX.Y.Z, which is never merged into main,
+          # so describe from main can never see the newest tag (issue #142).
+          last_tag=$(git tag -l | python3 -c '
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          from release_guards import latest_release_tag
+          print(latest_release_tag(sys.stdin.read().split()))
+          ')
+          if [ -z "$last_tag" ]; then
+            echo "no release tag (vX.Y.Z) found in the repo - nothing to release"
+            exit 0
+          fi
           # base the next version on the last tag, not on the pyproject: main carries a
           # PEP 440 dev version (X.Y.(Z+1).dev0) between releases
           current=${last_tag#v}
 
-          git rev-list "$last_tag..HEAD" | sort > /tmp/merged_shas.txt
+          # Merged PRs "since the last release" are the ones after the last bump
+          # commit on main (the release tag itself is not an ancestor of main, so
+          # "$last_tag..HEAD" would collect every PR ever merged). Before the first
+          # v2 release (no bump commit yet) fall back to the tag range, or all of
+          # HEAD when even the tag is not reachable from main.
+          base=$(git log -1 --format=%H --grep='^chore: bump to ' HEAD)
+          if [ -z "$base" ]; then
+            if git merge-base --is-ancestor "$last_tag" HEAD; then
+              base=$last_tag
+            else
+              base=""
+            fi
+          fi
+          if [ -n "$base" ]; then
+            git rev-list "$base..HEAD" | sort > /tmp/merged_shas.txt
+          else
+            git rev-list HEAD | sort > /tmp/merged_shas.txt
+          fi
           gh pr list --repo "$GITHUB_REPOSITORY" --state merged --limit 200 \
             --json title,mergeCommit -q '.[] | select(.mergeCommit) | "\(.mergeCommit.oid)\t\(.title)"' \
             > /tmp/merged_prs.tsv
           : > /tmp/merged_titles.txt
           while IFS=$'\t' read -r sha title; do
+            # skip the bump PR itself: its merge commit sits in <bump>..HEAD
+            case "$title" in "chore: bump to v"*) continue ;; esac
             if grep -qx "$sha" /tmp/merged_shas.txt; then printf '%s\n' "$title" >> /tmp/merged_titles.txt; fi
           done < /tmp/merged_prs.tsv
           if [ ! -s /tmp/merged_titles.txt ]; then

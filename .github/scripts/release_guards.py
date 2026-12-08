@@ -31,21 +31,18 @@ from typing import Any
 _TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 
 
-def commits_since_last_bump(repo_dir: str) -> int:
-    """Counts the commits on the checked-out ref since the last bump commit.
+def last_bump_sha(repo_dir: str) -> str | None:
+    """Returns the sha of the last `chore: bump to vX.Y.(Z+1).dev0` commit on HEAD.
 
-    The bump commit is the `chore: bump to vX.Y.(Z+1).dev0` commit that the bump
-    PR (PR #B) leaves on main; everything after it is new, unreleased work. When
-    no bump commit exists yet (before the first v2 release), all commits count.
+    The bump commit is the one the bump PR (PR #B) leaves on main right after a
+    release; everything after it is new, unreleased work.
 
     Args:
         repo_dir: Path to the repository working tree (the `git -C` target).
 
     Returns:
-        Number of commits in `<last bump>..HEAD` (all of HEAD when no bump exists).
-
-    Raises:
-        RuntimeError: When the underlying git call fails.
+        The commit sha, or None when no bump commit exists yet (before the first
+        v2 release).
     """
     bump = subprocess.run(
         [
@@ -62,8 +59,47 @@ def commits_since_last_bump(repo_dir: str) -> int:
         text=True,
         check=False,
     )
-    bump_sha = bump.stdout.strip()
-    range_spec = f"{bump_sha}..HEAD" if bump.returncode == 0 and bump_sha else "HEAD"
+    return bump.stdout.strip() or None
+
+
+def latest_release_tag(tags: list[str]) -> str:
+    """Returns the semantically highest valid release tag, e.g. "v0.6.0".
+
+    Release tags point at the final commit on `release/vX.Y.Z`, which is never
+    merged into main, so the last release must be taken over ALL repo tags - not
+    via `git describe`, which only sees tags reachable from HEAD. Tags are never
+    rewritten or deleted (see RELEASE.md), so the highest one is the last release.
+
+    Args:
+        tags: All tag names of the repository.
+
+    Returns:
+        The highest tag matching `v<major>.<minor>.<patch>`, or "" when none exists.
+    """
+    valid = [t for t in tags if is_valid_tag(t)]
+    if not valid:
+        return ""
+    return max(valid, key=lambda t: tuple(int(p) for p in t[1:].split(".")))
+
+
+def commits_since_last_bump(repo_dir: str) -> int:
+    """Counts the commits on the checked-out ref since the last bump commit.
+
+    The bump commit is the `chore: bump to vX.Y.(Z+1).dev0` commit that the bump
+    PR (PR #B) leaves on main; everything after it is new, unreleased work. When
+    no bump commit exists yet (before the first v2 release), all commits count.
+
+    Args:
+        repo_dir: Path to the repository working tree (the `git -C` target).
+
+    Returns:
+        Number of commits in `<last bump>..HEAD` (all of HEAD when no bump exists).
+
+    Raises:
+        RuntimeError: When the underlying git call fails.
+    """
+    bump_sha = last_bump_sha(repo_dir)
+    range_spec = f"{bump_sha}..HEAD" if bump_sha else "HEAD"
     count = subprocess.run(
         ["git", "-C", repo_dir, "rev-list", "--count", range_spec],
         capture_output=True,

@@ -77,9 +77,14 @@ exits. Details:
   - repo secret `RELEASE_TOKEN` is set (presence only, never printed)
   - no open PR labeled `release` and no existing `release/v<computed>` branch
     (idempotent: re-dispatching just reports what to approve)
-- **Version**: computed from the last tag plus the merged PR titles since then
+- **Version**: computed from the last release tag plus the merged PR titles since then
   (`feat:` → minor, `breaking` → major, otherwise patch); the `bump` input overrides.
-  Never read from a pyproject (main carries a dev version).
+  Never read from a pyproject (main carries a dev version). The last release tag is the
+  semantically highest `vX.Y.Z` tag in the **whole repo** - release tags point at
+  `release/vX.Y.Z`, which is never merged into main, so `git describe` from main cannot
+  see them (issue #142). The merged PR titles "since then" are collected after the last
+  `chore: bump to vX.Y.(Z+1).dev0` commit on main (the commit PR #B leaves right after a
+  release); before the first v2 release, after the last tag that is reachable from main.
 - **Branches + commits**, each with a diff whitelist so a pipeline bug cannot smuggle code
   into a release:
   - `release/vX.Y.Z` — commit 1 `chore: prepare release vX.Y.Z (rc1)`:
@@ -266,5 +271,6 @@ idempotent (existing branch / open PR / tag / release are detected and skipped).
 - Between releases, main carries `X.Y.(Z+1).dev0` (PEP 440).
 - The release branch goes `X.Y.Zrc1` (commit 1) → `X.Y.Z` (commit 2, via PR #A); main never
   leaves `.dev0` (PR #B bumps it).
-- The next release version is always computed from the last tag + merged PR titles, never
-  read from a pyproject.
+- The next release version is always computed from the last release tag (highest `vX.Y.Z`
+  tag in the repo, not `git describe` - release tags are not reachable from main) +
+  merged PR titles since the last bump commit on main, never read from a pyproject.
