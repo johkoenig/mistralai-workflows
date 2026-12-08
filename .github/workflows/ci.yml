@@ -353,11 +353,11 @@ jobs:
         # enforced there, so an unmarked test fails collection. JUnit XML feeds the PR
         # annotations (pytest-github-actions-annotate-failures, active on GITHUB_ACTIONS).
         run: >
-          bash tools/uv.sh run --directory apps/worker --frozen --with pytest-cov
+          bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
           python -m pytest -m unit -q
           --cov=worker --cov-report=term-missing:skip-covered
-          --cov-report=xml:$CI_REPORTS/coverage-worker-unit.xml
-          --junitxml=$CI_REPORTS/junit-worker-unit.xml
+          --cov-report=xml:"$CI_REPORTS"/coverage-worker-unit.xml
+          --junitxml="$CI_REPORTS"/junit-worker-unit.xml
           2>&1 | tee .ci-reports/test-worker.log;
           test "${PIPESTATUS[0]}" -eq 0
 
@@ -365,12 +365,12 @@ jobs:
         # --cov-append accumulates onto the unit run's data file; the 75% floor is checked
         # once over the combined coverage at the end of this run.
         run: >
-          bash tools/uv.sh run --directory apps/worker --frozen --with pytest-cov
+          bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
           python -m pytest -m integration -q
           --cov=worker --cov-append --cov-fail-under=75
           --cov-report=term-missing:skip-covered
-          --cov-report=xml:$CI_REPORTS/coverage-worker-integration.xml
-          --junitxml=$CI_REPORTS/junit-worker-integration.xml
+          --cov-report=xml:"$CI_REPORTS"/coverage-worker-integration.xml
+          --junitxml="$CI_REPORTS"/junit-worker-integration.xml
           2>&1 | tee -a .ci-reports/test-worker.log;
           test "${PIPESTATUS[0]}" -eq 0
 
@@ -408,8 +408,8 @@ jobs:
           python -m pytest -q
           --cov=cli --cov-fail-under=70
           --cov-report=term-missing:skip-covered
-          --cov-report=xml:$CI_REPORTS/coverage-cli.xml
-          --junitxml=$CI_REPORTS/junit-cli.xml
+          --cov-report=xml:"$CI_REPORTS"/coverage-cli.xml
+          --junitxml="$CI_REPORTS"/junit-cli.xml
           2>&1 | tee .ci-reports/test-cli.log;
           test "${PIPESTATUS[0]}" -eq 0
 
@@ -445,8 +445,8 @@ jobs:
           python -m pytest -q
           --cov=utils --cov-fail-under=55
           --cov-report=term-missing:skip-covered
-          --cov-report=xml:$CI_REPORTS/coverage-utils.xml
-          --junitxml=$CI_REPORTS/junit-utils.xml
+          --cov-report=xml:"$CI_REPORTS"/coverage-utils.xml
+          --junitxml="$CI_REPORTS"/junit-utils.xml
           2>&1 | tee .ci-reports/test-utils.log;
           test "${PIPESTATUS[0]}" -eq 0
 
