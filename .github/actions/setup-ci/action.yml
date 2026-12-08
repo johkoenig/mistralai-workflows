@@ -1,18 +1,14 @@
 name: CI shared setup
 description: >-
-  Checkout, pinned uv with cache, the CI report directory, the OCRmyPDF system
-  tools (apt), and pinned bun. Shared by every job of ci.yml so no step code is
-  duplicated across jobs. Tool pins move with the steps unchanged (see ci.yml).
+  Pinned uv with cache, the CI report directory, the OCRmyPDF system tools
+  (apt), and pinned bun. Shared by every job of ci.yml so no step code is
+  duplicated across jobs. The checkout is NOT part of this action: a local
+  composite action is resolved from the workspace before any of its steps run,
+  so every job must run actions/checkout itself first. Tool pins move with the
+  steps unchanged (see ci.yml).
 runs:
   using: composite
   steps:
-    # Actions are pinned to full commit SHAs (with the release version in a
-    # comment) so a moved tag cannot change what CI runs; Dependabot's
-    # github-actions ecosystem keeps the pins current.
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false # tokens are passed via env (GITHUB_TOKEN/GH_TOKEN), never persisted in .git
-
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
