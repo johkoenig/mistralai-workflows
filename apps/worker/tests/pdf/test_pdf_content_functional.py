@@ -16,6 +16,9 @@ import pytest
 from pypdf import PdfReader
 from worker.workflows.util import ocr, pdf_ops
 
+pytestmark = pytest.mark.integration
+
+
 FIXTURES = Path(__file__).parent / "fixtures"
 LOREM_2P = FIXTURES / "lorem-ipsum-2pages.pdf"
 CC0_TEXT = FIXTURES / "cc0-text-only.pdf"

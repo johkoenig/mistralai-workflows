@@ -14,6 +14,8 @@ from worker.workflows.util import ocr, pdf_ops
 from worker.workflows.util.ocr import read_text_info_bounded
 from worker.workflows.util.pdf_ops import extract_texts, extract_texts_bounded, http_get
 
+pytestmark = pytest.mark.unit
+
 
 def _make_pdf(path, pages: int = 1, text: str = "Hello") -> None:
     """Writes a small real PDF with `pages` pages, each carrying `text`."""

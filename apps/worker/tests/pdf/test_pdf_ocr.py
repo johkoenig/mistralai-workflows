@@ -7,12 +7,15 @@ from shutil import copyfile
 from typing import Any
 from unittest.mock import AsyncMock
 
+import pytest
 from fpdf import FPDF
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from worker.workflows.pdf.steps import pdf_ocr
 from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
 from worker.workflows.util import ocr, pdf_ops
+
+pytestmark = pytest.mark.integration
 
 
 def _entry(name: str, size: int = 1000, is_dir: bool = False) -> dict:

@@ -9,6 +9,8 @@ import pytest
 from mistralai_capabilities.workflows import client as workflows_client
 from worker.entrypoints import worker as entrypoint
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.parametrize(
     ("first", "second"),

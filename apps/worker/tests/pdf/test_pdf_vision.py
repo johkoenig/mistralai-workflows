@@ -11,9 +11,12 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
+
+pytestmark = pytest.mark.integration
 
 
 def _write_calls(record_path: str, entry: dict) -> None:

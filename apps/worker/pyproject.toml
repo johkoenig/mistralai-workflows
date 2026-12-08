@@ -33,9 +33,17 @@ mistralai-workflows = { index = "pypi" }
 dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "pytest-github-actions-annotate-failures>=0.4.3",
 ]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# Unmarked tests fail: every test file declares its category via a module-level
+# `pytestmark` (see TESTING.md); CI runs the two categories in separate invocations.
+addopts = "--strict-markers"
+markers = [
+    "unit: pure logic, faked subprocess/connector I/O",
+    "integration: multiple modules together, still no network",
+]
 

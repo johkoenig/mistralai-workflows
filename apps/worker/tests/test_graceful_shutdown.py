@@ -9,6 +9,8 @@ import pytest
 from mistralai_capabilities.workflows import client as workflows_client
 from worker.entrypoints import worker as entrypoint
 
+pytestmark = pytest.mark.integration
+
 
 async def test_sigterm_cancels_the_worker_so_its_teardown_runs(
     monkeypatch: pytest.MonkeyPatch,

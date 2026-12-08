@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
 from mistralai import workflows
+
+pytestmark = pytest.mark.integration
+
 
 ALL_WORKFLOW_NAMES = {
     "http-fetch",

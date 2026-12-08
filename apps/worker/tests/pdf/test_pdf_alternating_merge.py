@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from worker.workflows.pdf.steps.pdf_alternating_merge import (
@@ -13,6 +14,8 @@ from worker.workflows.pdf.steps.pdf_alternating_merge import (
     PdfAlternatingMergeWorkflow,
     entry_error,
 )
+
+pytestmark = pytest.mark.integration
 
 
 def test_entry_error_validates_paths():
