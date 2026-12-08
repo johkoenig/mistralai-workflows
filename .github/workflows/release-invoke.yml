@@ -75,33 +75,78 @@ jobs:
           BUMP: ${{ inputs.bump }}
         run: |
           set -euo pipefail
-          last_tag=$(git describe --tags --abbrev=0)
-          # base the next version on the last tag, not on the pyproject: main carries a
-          # PEP 440 dev version (X.Y.(Z+1).dev0) between releases
-          current=${last_tag#v}
+          # The next version is derived from the pyproject dev version on main
+          # (X.Y.(Z+1).dev0 -> patch X.Y.(Z+1), minor X.(Y+1).0, major (X+1).0.0).
+          # An aborted (ghost) release is skipped automatically: its bump PR
+          # already moved the dev version past the never-released number.
+          current=$(python3 -c '
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          from release_guards import dev_base_from_pyprojects
+          print(dev_base_from_pyprojects("."))
+          ')
+          # Highest repo-wide release tag, for display and the consistency check
+          # only - NOT the version source. Release tags point at release/vX.Y.Z,
+          # which is never merged into main, so `git describe` from main can never
+          # see the newest tag (issue #142); tags are only compared against.
+          last_tag=$(git tag -l | python3 -c '
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          from release_guards import latest_release_tag
+          print(latest_release_tag(sys.stdin.read().split()))
+          ')
 
-          git rev-list "$last_tag..HEAD" | sort > /tmp/merged_shas.txt
+          # Merged PRs "since the last release" are the ones after the last bump
+          # commit on main (the release tag itself is not an ancestor of main, so
+          # "$last_tag..HEAD" would collect every PR ever merged). Before the first
+          # v2 release (no bump commit yet) fall back to the tag range, or all of
+          # HEAD when even the tag is not reachable from main.
+          base=$(git log -1 --format=%H --grep='^chore: bump to ' HEAD)
+          if [ -z "$base" ] && [ -n "$last_tag" ] && git merge-base --is-ancestor "$last_tag" HEAD; then
+            base=$last_tag
+          fi
+          if [ -n "$base" ]; then
+            git rev-list "$base..HEAD" | sort > /tmp/merged_shas.txt
+          else
+            git rev-list HEAD | sort > /tmp/merged_shas.txt
+          fi
           gh pr list --repo "$GITHUB_REPOSITORY" --state merged --limit 200 \
             --json title,mergeCommit -q '.[] | select(.mergeCommit) | "\(.mergeCommit.oid)\t\(.title)"' \
             > /tmp/merged_prs.tsv
           : > /tmp/merged_titles.txt
           while IFS=$'\t' read -r sha title; do
+            # skip the bump PR itself: its merge commit sits in <bump>..HEAD
+            case "$title" in "chore: bump to v"*) continue ;; esac
             if grep -qx "$sha" /tmp/merged_shas.txt; then printf '%s\n' "$title" >> /tmp/merged_titles.txt; fi
           done < /tmp/merged_prs.tsv
           if [ ! -s /tmp/merged_titles.txt ]; then
-            echo "nothing merged since $last_tag - nothing to release"
+            echo "nothing merged since ${last_tag:-the beginning} - nothing to release"
             exit 0
           fi
 
           next=$(BUMP="$BUMP" CURRENT="$current" python3 -c '
           import os, sys
           sys.path.insert(0, ".github/scripts")
-          from release_guards import detect_bump_from_titles, parse_next_version
+          from release_guards import detect_bump_from_titles, parse_next_version_from_dev
           titles = open("/tmp/merged_titles.txt").read().splitlines()
           bump = detect_bump_from_titles(titles, os.environ["BUMP"])
-          print(parse_next_version(os.environ["CURRENT"], bump))
+          print(parse_next_version_from_dev(os.environ["CURRENT"], bump))
           ')
-          echo "next version: v$next (last tag $last_tag)"
+          echo "next version: v$next (pyproject dev base $current, last tag ${last_tag:-none})"
+
+          # consistency (fail closed): the computed next version must be strictly
+          # newer than every existing release tag - the pyproject bump guarantees
+          # this, so a violation means the repo state is inconsistent
+          if [ -n "$last_tag" ]; then
+            python3 -c '
+            import sys
+            sys.path.insert(0, ".github/scripts")
+            from release_guards import version_key
+            nxt, last = sys.argv[1], sys.argv[2]
+            if version_key(nxt) <= version_key(last.lstrip("v")):
+                sys.exit(f"::error::computed v{nxt} is not newer than existing {last} - repo state inconsistent")
+            ' "$next" "$last_tag" || exit 1
+          fi
 
           if git ls-remote --heads origin "refs/heads/release/v$next" | grep -q .; then
             echo "branch release/v$next already exists - approve the open release PRs instead of re-dispatching"

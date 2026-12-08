@@ -21,14 +21,79 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
 import time
+import tomllib
 from typing import Any
 
 # minimal semver tag shape used by this repo
 _TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
+
+# minimal PEP 440 dev version on main: X.Y.Z.devN
+_DEV_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.dev\d+$")
+
+# the five pyproject.toml files that always carry the same project version
+PYPROJECT_PATHS = [
+    "pyproject.toml",
+    "apps/worker/pyproject.toml",
+    "packages/py/utils/pyproject.toml",
+    "packages/py/cli/pyproject.toml",
+    "packages/py/env/pyproject.toml",
+]
+
+
+def last_bump_sha(repo_dir: str) -> str | None:
+    """Returns the sha of the last `chore: bump to vX.Y.(Z+1).dev0` commit on HEAD.
+
+    The bump commit is the one the bump PR (PR #B) leaves on main right after a
+    release; everything after it is new, unreleased work.
+
+    Args:
+        repo_dir: Path to the repository working tree (the `git -C` target).
+
+    Returns:
+        The commit sha, or None when no bump commit exists yet (before the first
+        v2 release).
+    """
+    bump = subprocess.run(
+        [
+            "git",
+            "-C",
+            repo_dir,
+            "log",
+            "-1",
+            "--format=%H",
+            "--grep=^chore: bump to ",
+            "HEAD",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return bump.stdout.strip() or None
+
+
+def latest_release_tag(tags: list[str]) -> str:
+    """Returns the semantically highest valid release tag, e.g. "v0.6.0".
+
+    Release tags point at the final commit on `release/vX.Y.Z`, which is never
+    merged into main, so the last release must be taken over ALL repo tags - not
+    via `git describe`, which only sees tags reachable from HEAD. Tags are never
+    rewritten or deleted (see RELEASE.md), so the highest one is the last release.
+
+    Args:
+        tags: All tag names of the repository.
+
+    Returns:
+        The highest tag matching `v<major>.<minor>.<patch>`, or "" when none exists.
+    """
+    valid = [t for t in tags if is_valid_tag(t)]
+    if not valid:
+        return ""
+    return max(valid, key=lambda t: tuple(int(p) for p in t[1:].split(".")))
 
 
 def commits_since_last_bump(repo_dir: str) -> int:
@@ -47,23 +112,8 @@ def commits_since_last_bump(repo_dir: str) -> int:
     Raises:
         RuntimeError: When the underlying git call fails.
     """
-    bump = subprocess.run(
-        [
-            "git",
-            "-C",
-            repo_dir,
-            "log",
-            "-1",
-            "--format=%H",
-            "--grep=^chore: bump to ",
-            "HEAD",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    bump_sha = bump.stdout.strip()
-    range_spec = f"{bump_sha}..HEAD" if bump.returncode == 0 and bump_sha else "HEAD"
+    bump_sha = last_bump_sha(repo_dir)
+    range_spec = f"{bump_sha}..HEAD" if bump_sha else "HEAD"
     count = subprocess.run(
         ["git", "-C", repo_dir, "rev-list", "--count", range_spec],
         capture_output=True,
@@ -73,6 +123,85 @@ def commits_since_last_bump(repo_dir: str) -> int:
     if count.returncode != 0:
         raise RuntimeError(f"git rev-list failed: {count.stderr.strip()}")
     return int(count.stdout.strip())
+
+
+def dev_base_from_pyprojects(repo_dir: str) -> str:
+    """Reads the project dev version from the five pyproject.toml files.
+
+    main always carries `X.Y.(Z+1).dev0` in all five pyproject.toml files (one
+    project version everywhere), and that dev version IS the source for the next
+    release number: patch -> X.Y.(Z+1), minor -> X.(Y+1).0, major -> (X+1).0.0.
+    An aborted (ghost) release needs no special handling: its bump PR already
+    moved the dev version past the never-released number.
+
+    Args:
+        repo_dir: Path to the repository working tree.
+
+    Returns:
+        The dev base version "X.Y.Z" (without the .devN suffix).
+
+    Raises:
+        ValueError: When the files disagree or none carries a dev version.
+    """
+    versions = []
+    for rel in PYPROJECT_PATHS:
+        path = pathlib.Path(repo_dir) / rel
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        versions.append(str(data["project"]["version"]))
+    unique = set(versions)
+    if len(unique) != 1:
+        raise ValueError(f"pyproject versions disagree: {sorted(unique)}")
+    match = _DEV_VERSION_RE.match(versions[0])
+    if not match:
+        raise ValueError(
+            f"main must carry a PEP 440 dev version (X.Y.Z.devN) in all pyprojects, "
+            f"found {versions[0]!r}"
+        )
+    return ".".join(match.groups())
+
+
+def version_key(version: str) -> tuple[int, int, int]:
+    """Sorts/compares plain "X.Y.Z" versions numerically.
+
+    Args:
+        version: Version string "X.Y.Z".
+
+    Returns:
+        The (major, minor, patch) tuple.
+
+    Raises:
+        ValueError: On a malformed version.
+    """
+    parts = version.split(".")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        raise ValueError(f"malformed version {version!r}")
+    return tuple(int(p) for p in parts)  # type: ignore[return-value]
+
+
+def parse_next_version_from_dev(dev_base: str, bump: str) -> str:
+    """Computes the next release version from the pyproject dev base and the bump.
+
+    The dev base is the version main is developing towards (0.6.1.dev0 -> base
+    0.6.1): patch releases exactly that number, minor/major go up from it.
+
+    Args:
+        dev_base: Dev base version "X.Y.Z" (pyproject version without .devN).
+        bump: One of patch/minor/major.
+
+    Returns:
+        The next release version string.
+
+    Raises:
+        ValueError: On a malformed dev base or unknown bump.
+    """
+    major, minor, _patch = version_key(dev_base)
+    if bump == "major":
+        return f"{major + 1}.0.0"
+    if bump == "minor":
+        return f"{major}.{minor + 1}.0"
+    if bump == "patch":
+        return dev_base
+    raise ValueError(f"unknown bump {bump!r}")
 
 
 def parse_next_version(current: str, bump: str) -> str:
