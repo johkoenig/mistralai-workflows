@@ -8,7 +8,7 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und d
 
 Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`.../issues/NN`) — der Pull-Request (`.../pull/NN`) nur, wenn es kein Ticket gibt. `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende auf Tag oder PR.
 
-## Unreleased
+## [0.7.0] - 2026-12-08
 
 ### Added
 
@@ -18,14 +18,6 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Changed
 
 - CI und Tests strukturiert nach #140 umgebaut: `ci.yml` führt pro Gate einen benannten parallelen Job aus (gemeinsames Setup in einer Composite Action), die Worker-Suite läuft als getrennte `unit`-/`integration`-Marker-Läufe mit JUnit-PR-Annotationen und Coverage-Artefakten (Floor 75 % unverändert), die CLI-/Utils-Suiten erhielten gemessene Coverage-Floors (70 %/55 %), die Test-Map folgt `test_<step-name>.py` / `test_<module>_helpers.py`, und neue inhaltliche Tests laufen mit echten CC0-lizenzierten PDF-Fixtures; siehe `TESTING.de.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
-
-### Deprecated
-
-### Removed
-
-### Fixed
-
-### Security
 
 ## [0.6.0] - 2026-12-06
 
@@ -154,6 +146,7 @@ Erstes öffentliches Release von `mistralai-workflows` — Mistral-Workflows fü
 
 Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffentlichung auf einen Commit squasht; frühere PR-Referenzen lösen nicht mehr auf.
 
+[0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
 [0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0

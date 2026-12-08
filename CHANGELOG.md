@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Entries are one-liners; the ticket is linked manually in parentheses at the end (`.../issues/NN`) — the pull request (`.../pull/NN`) only when there is no ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the bottom.
 
-## Unreleased
+## [0.7.0] - 2026-12-08
 
 ### Added
 
@@ -18,14 +18,6 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Changed
 
 - CI and tests restructured per #140: `ci.yml` runs one named parallel job per gate (shared setup in a composite action), the worker suite runs as separate `unit`/`integration` marker passes with JUnit PR annotations and coverage artifacts (floor 75% unchanged), the CLI/utils suites got measured coverage floors (70%/55%), the test map follows `test_<step-name>.py` / `test_<module>_helpers.py`, and new content tests run real CC0-licensed PDF fixtures; see `TESTING.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
-
-### Deprecated
-
-### Removed
-
-### Fixed
-
-### Security
 
 ## [0.6.0] - 2026-12-06
 
@@ -157,6 +149,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
 [0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
