@@ -2265,6 +2265,7 @@ version = "0.5.2.dev0"
 source = { editable = "apps/worker" }
 dependencies = [
     { name = "env" },
+    { name = "httpx" },
     { name = "mistralai" },
     { name = "mistralai-workflows", extra = ["mistralai"] },
     { name = "ocrmypdf" },
@@ -2272,6 +2273,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pypdf" },
     { name = "pypdfium2" },
+    { name = "pyyaml" },
     { name = "structlog" },
     { name = "utils" },
 ]
@@ -2285,6 +2287,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "env", editable = "packages/py/env" },
+    { name = "httpx", specifier = ">=0.28.0" },
     { name = "mistralai", specifier = ">=3.11.0" },
     { name = "mistralai-workflows", extras = ["mistralai"], specifier = ">=4.0.0", index = "https://pypi.org/simple" },
     { name = "ocrmypdf", specifier = ">=17.14.2" },
@@ -2292,6 +2295,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pypdf", specifier = ">=7.2.0" },
     { name = "pypdfium2", specifier = ">=4.30" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "structlog", specifier = ">=25.5.0" },
     { name = "utils", editable = "packages/py/utils" },
 ]

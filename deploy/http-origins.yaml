@@ -1,0 +1,38 @@
+# =============================================================================
+# Origin mapping for the http-fetch workflow (Stateless Fetch, issue #138).
+#
+# This file is versioned and contains NO secrets: it only names, per origin,
+# which credential alias is used, which authentication scheme applies, and -
+# for form login - the form endpoint and field names. The credential VALUES
+# live in environment variables on the deployment host and are declared by
+# name in .env.example (real values only in the host's .env / workspace
+# secrets, never in this repository).
+#
+# Aliases are generic and neutral (origin-a, origin-b, ...); they never name
+# or hint at the concrete service behind an origin. Replace the dummy
+# example.org entries with the real origins of your deployment.
+#
+# The worker reads this file from HTTP_ORIGINS_CONFIG (default
+# deploy/http-origins.yaml relative to the process working directory; set an
+# absolute path in the deployment).
+# =============================================================================
+origins:
+  # HTTP Basic authentication (RFC 7617): the username/password env vars are
+  # resolved on the host per retrieval.
+  - alias: origin-a
+    match: "https://files.example.org/"
+    scheme: basic
+    username_env: HTTP_ORIGIN_A_USERNAME
+    password_env: HTTP_ORIGIN_A_PASSWORD
+  # Classic HTML form login: credentials are POSTed to form_url (urlencoded
+  # field names username_field/password_field) and the resulting session
+  # cookie is carried for the single retrieval (fresh login per fetch, no
+  # session cache - Stateless Fetch).
+  - alias: origin-b
+    match: "https://portal.example.org/"
+    scheme: form
+    form_url: "https://portal.example.org/login"
+    username_field: username
+    password_field: password
+    username_env: HTTP_ORIGIN_B_USERNAME
+    password_env: HTTP_ORIGIN_B_PASSWORD

@@ -1,0 +1,515 @@
+"""Tests for the http-fetch workflow (Stateless Fetch): pure helpers, auth paths, faked runs."""
+
+import base64
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from mistralai import workflows
+from mistralai.workflows.testing import create_test_worker
+from worker.workflows.http import http_fetch
+from worker.workflows.http.http_fetch import (
+    HttpFetchInput,
+    HttpFetchWorkflow,
+    build_request_headers,
+    check_method,
+    clamp_limits,
+    encode_body,
+    fetch_inline,
+    find_origin,
+    parse_origin_mapping,
+    read_credential,
+    validate_url,
+)
+
+DUMMY_MAPPING = """
+origins:
+  - alias: origin-a
+    match: "https://files.example.org/"
+    scheme: basic
+    username_env: HTTP_ORIGIN_A_USERNAME
+    password_env: HTTP_ORIGIN_A_PASSWORD
+  - alias: origin-b
+    match: "https://portal.example.org/"
+    scheme: form
+    form_url: "https://portal.example.org/login"
+    username_field: username
+    password_field: password
+    username_env: HTTP_ORIGIN_B_USERNAME
+    password_env: HTTP_ORIGIN_B_PASSWORD
+"""
+
+
+@pytest.fixture
+def origins_config(tmp_path, monkeypatch):
+    """Writes the dummy origin mapping to a temp file and points the module at it."""
+    config = tmp_path / "http-origins.yaml"
+    config.write_text(DUMMY_MAPPING, encoding="utf-8")
+    monkeypatch.setattr(http_fetch, "HTTP_ORIGINS_CONFIG", str(config))
+    return config
+
+
+@pytest.fixture
+def dummy_credentials(monkeypatch):
+    """Dummy credential store in env vars (values never appear in errors)."""
+    monkeypatch.setenv("HTTP_ORIGIN_A_USERNAME", "dummy-user-a")
+    monkeypatch.setenv("HTTP_ORIGIN_A_PASSWORD", "dummy-pass-a")
+    monkeypatch.setenv("HTTP_ORIGIN_B_USERNAME", "dummy-user-b")
+    monkeypatch.setenv("HTTP_ORIGIN_B_PASSWORD", "dummy-pass-b")
+
+
+def test_validate_url():
+    assert validate_url("https://example.org/page") is None
+    assert validate_url("http://example.org") is None
+    assert validate_url("ftp://example.org/x") is not None
+    assert validate_url("example.org/no-scheme") is not None
+    assert validate_url("https://") is not None
+
+
+def test_check_method():
+    assert check_method("get") == ("GET", None)
+    assert check_method("POST") == ("POST", None)
+    method, error = check_method("TRACE")
+    assert method == "TRACE"
+    assert error and "TRACE" in error
+
+
+def test_clamp_limits():
+    assert clamp_limits(60, 1000, 5) == (60, 1000, 5)
+    assert clamp_limits(0, 0, -1) == (1, 1, 0)
+    timeout, size, redirects = clamp_limits(
+        http_fetch.HTTP_TIMEOUT_MAX_S + 1,
+        http_fetch.HTTP_MAX_RESPONSE_BYTES_CAP + 1,
+        http_fetch.HTTP_MAX_REDIRECTS_CAP + 1,
+    )
+    assert timeout == http_fetch.HTTP_TIMEOUT_MAX_S
+    assert size == http_fetch.HTTP_MAX_RESPONSE_BYTES_CAP
+    assert redirects == http_fetch.HTTP_MAX_REDIRECTS_CAP
+
+
+def test_build_request_headers_default_identity():
+    headers = build_request_headers({}, "")
+    assert headers["Accept"] == http_fetch.DEFAULT_ACCEPT
+    assert headers["Accept-Language"] == http_fetch.DEFAULT_ACCEPT_LANGUAGE
+    assert "User-Agent" not in headers
+
+
+def test_build_request_headers_explicit_identity():
+    headers = build_request_headers({"X-Token": "abc"}, "my-client/1.0")
+    assert headers["User-Agent"] == "my-client/1.0"
+    assert headers["X-Token"] == "abc"
+    assert build_request_headers({"Accept": "application/json"}, "")["Accept"] == (
+        "application/json"
+    )
+
+
+def test_parse_origin_mapping_valid():
+    origins = parse_origin_mapping(DUMMY_MAPPING)
+    assert [entry["alias"] for entry in origins] == ["origin-a", "origin-b"]
+    assert origins[1]["form_url"] == "https://portal.example.org/login"
+
+
+def test_parse_origin_mapping_invalid():
+    with pytest.raises(http_fetch.FetchError):
+        parse_origin_mapping("not: a mapping with origins")
+    with pytest.raises(http_fetch.FetchError):
+        parse_origin_mapping(
+            "origins:\n  - alias: x\n    match: https://x/\n    scheme: weird\n    username_env: U\n    password_env: P\n"
+        )
+    with pytest.raises(http_fetch.FetchError):
+        parse_origin_mapping(
+            "origins:\n  - alias: x\n    match: https://x/\n    scheme: form\n    username_env: U\n    password_env: P\n"
+        )
+
+
+def test_find_origin():
+    origins = parse_origin_mapping(DUMMY_MAPPING)
+    assert find_origin(origins, "https://files.example.org/f", "") is origins[0]
+    assert find_origin(origins, "https://other.example.org/", "") is None
+    assert (
+        find_origin(origins, "https://anything.example.org/", "origin-b") is origins[1]
+    )
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        find_origin(origins, "https://x.example.org/", "origin-z")
+    assert "origin-z" in str(excinfo.value)
+
+
+def test_read_credential(monkeypatch):
+    monkeypatch.setenv("DUMMY_CRED", "s3cr3t-value")
+    assert read_credential("DUMMY_CRED", "origin-a") == "s3cr3t-value"
+    monkeypatch.delenv("DUMMY_CRED")
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        read_credential("DUMMY_CRED", "origin-a")
+    message = str(excinfo.value)
+    assert "origin-a" in message and "DUMMY_CRED" in message
+    assert "s3cr3t-value" not in message
+
+
+def test_encode_body():
+    assert encode_body("<html>ä</html>".encode()) == {
+        "body": "<html>ä</html>",
+        "body_encoding": "utf-8",
+    }
+    binary = b"\x89PNG\r\n\x1a\n"
+    encoded = encode_body(binary)
+    assert encoded["body_encoding"] == "base64"
+    assert base64.b64decode(encoded["body"]) == binary
+
+
+def _response(
+    status: int, url: str, content: bytes = b"", headers: dict[str, str] | None = None
+) -> httpx.Response:
+    request = httpx.Request("GET", url)
+    return httpx.Response(
+        status, content=content, headers=headers or {}, request=request
+    )
+
+
+def _mock_transport(monkeypatch, handler) -> list[httpx.Request]:
+    """Routes every httpx.AsyncClient through a MockTransport; returns seen requests."""
+    seen: list[httpx.Request] = []
+
+    def on_request(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    real_client = httpx.AsyncClient
+
+    def client_factory(*args: Any, **kwargs: Any) -> httpx.AsyncClient:
+        kwargs["transport"] = httpx.MockTransport(on_request)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", client_factory)
+    return seen
+
+
+async def test_fetch_core_basic_auth(origins_config, dummy_credentials, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(
+            200, str(request.url), b"<html>ok</html>", {"content-type": "text/html"}
+        )
+
+    seen = _mock_transport(monkeypatch, handler)
+    result = await http_fetch._fetch_core(
+        "https://files.example.org/doc", "GET", {}, "", "", 30, 1024, 2, ""
+    )
+    assert result["status"] == 200
+    assert result["body_bytes"] == b"<html>ok</html>"
+    auth_header = seen[0].headers.get("Authorization", "")
+    assert auth_header.startswith("Basic ")
+    decoded = base64.b64decode(auth_header.removeprefix("Basic ")).decode()
+    assert decoded == "dummy-user-a:dummy-pass-a"
+
+
+async def test_fetch_core_form_login_single_use(
+    origins_config, dummy_credentials, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == "https://portal.example.org/login":
+            assert request.method == "POST"
+            body = request.content.decode()
+            assert "username=dummy-user-b" in body and "password=dummy-pass-b" in body
+            return _response(
+                302, str(request.url), headers={"set-cookie": "session=abc123; Path=/"}
+            )
+        assert request.headers.get("Cookie") == "session=abc123"
+        return _response(200, str(request.url), b"portal page")
+
+    seen = _mock_transport(monkeypatch, handler)
+    result = await http_fetch._fetch_core(
+        "https://portal.example.org/home", "GET", {}, "", "", 30, 1024, 2, ""
+    )
+    assert result["body_bytes"] == b"portal page"
+    assert len(seen) == 2  # fresh login per fetch, exactly one login + one retrieval
+    assert "Cookie" not in str(result)
+
+
+async def test_fetch_core_form_login_rejected_is_credential_free(
+    origins_config, dummy_credentials, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(403, str(request.url))
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await http_fetch._fetch_core(
+            "https://portal.example.org/home", "GET", {}, "", "", 30, 1024, 2, ""
+        )
+    message = str(excinfo.value)
+    assert "authentication rejected for alias `origin-b`" in message
+    assert "dummy-pass-b" not in message and "abc123" not in message
+
+
+async def test_fetch_core_missing_credential(origins_config, monkeypatch):
+    monkeypatch.delenv("HTTP_ORIGIN_A_USERNAME", raising=False)
+    monkeypatch.delenv("HTTP_ORIGIN_A_PASSWORD", raising=False)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request may leave the process")
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await http_fetch._fetch_core(
+            "https://files.example.org/doc", "GET", {}, "", "", 30, 1024, 2, "origin-a"
+        )
+    assert "origin-a" in str(excinfo.value)
+
+
+async def test_fetch_core_unknown_alias(origins_config, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request may leave the process")
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await http_fetch._fetch_core(
+            "https://files.example.org/doc", "GET", {}, "", "", 30, 1024, 2, "nope"
+        )
+    assert "unknown auth alias" in str(excinfo.value)
+
+
+async def test_fetch_core_http_error_status(origins_config, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(404, str(request.url), b"not found")
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await http_fetch._fetch_core(
+            "https://unmatched.example.org/x", "GET", {}, "", "", 30, 1024, 2, ""
+        )
+    assert "HTTP 404" in str(excinfo.value)
+
+
+async def test_fetch_core_size_cap(origins_config, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(200, str(request.url), b"x" * 2048)
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await http_fetch._fetch_core(
+            "https://unmatched.example.org/x", "GET", {}, "", "", 30, 1024, 2, ""
+        )
+    assert "max_response_bytes=1024" in str(excinfo.value)
+
+
+async def test_fetch_inline_activity(origins_config, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(
+            200,
+            str(request.url),
+            b"<html>full page</html>",
+            {"content-type": "text/html; charset=utf-8"},
+        )
+
+    _mock_transport(monkeypatch, handler)
+    result = await fetch_inline(
+        "https://unmatched.example.org/", "GET", {}, "", "", 30, 1024, 2, ""
+    )
+    assert result["action"] == "fetched"
+    assert result["body"] == "<html>full page</html>"
+    assert result["body_encoding"] == "utf-8"
+    assert result["size"] == len("<html>full page</html>")
+
+
+async def test_fetch_inline_activity_too_large(origins_config, monkeypatch):
+    monkeypatch.setattr(http_fetch, "HTTP_MAX_INLINE_BYTES", 4)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(200, str(request.url), b"12345678")
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await fetch_inline(
+            "https://unmatched.example.org/", "GET", {}, "", "", 30, 1024, 2, ""
+        )
+    assert "output_path" in str(excinfo.value)
+
+
+def _write_call(record_path, line):
+    with open(record_path, "a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
+def _make_fakes(record_path):
+    @workflows.activity(name="http-fetch-inline")
+    async def fake_inline(
+        url: str,
+        method: str,
+        headers: dict[str, str],
+        body: str,
+        user_agent: str,
+        timeout_s: int,
+        max_response_bytes: int,
+        max_redirects: int,
+        auth_alias: str,
+    ) -> dict[str, Any]:
+        _write_call(record_path, f"inline {method} {url} alias={auth_alias}")
+        return {
+            "action": "fetched",
+            "url": url,
+            "status": 200,
+            "final_url": url,
+            "content_type": "text/html",
+            "size": 3,
+            "body": "abc",
+            "body_encoding": "utf-8",
+        }
+
+    @workflows.activity(name="http-fetch-to-file")
+    async def fake_to_file(
+        url: str,
+        method: str,
+        headers: dict[str, str],
+        body: str,
+        user_agent: str,
+        timeout_s: int,
+        max_response_bytes: int,
+        max_redirects: int,
+        auth_alias: str,
+        output_path: str,
+        connector: str = "",
+    ) -> dict[str, Any]:
+        _write_call(
+            record_path, f"file {method} {url} -> {output_path} via {connector}"
+        )
+        return {
+            "action": "written",
+            "url": url,
+            "status": 200,
+            "final_url": url,
+            "content_type": "application/octet-stream",
+            "size": 3,
+            "to": output_path,
+        }
+
+    return [fake_inline, fake_to_file]
+
+
+async def _run(temporal_env, wf_input, record_path, run_id):
+    fakes = _make_fakes(record_path)
+    async with create_test_worker(temporal_env, [HttpFetchWorkflow], activities=fakes):
+        raw = await temporal_env.client.execute_workflow(
+            HttpFetchWorkflow.run,
+            wf_input,
+            id=run_id,
+            task_queue="test-task-queue",
+            execution_timeout=timedelta(seconds=60),
+        )
+        return raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+
+
+async def test_workflow_inline_dispatch(temporal_env, tmp_path):
+    record = tmp_path / "calls.txt"
+    result = await _run(
+        temporal_env,
+        HttpFetchInput(url="https://example.org/page"),
+        record,
+        "test-http-inline",
+    )
+    assert result["action"] == "fetched"
+    assert result["body"] == "abc"
+    assert record.read_text().strip() == "inline GET https://example.org/page alias="
+
+
+async def test_workflow_file_mode_dispatch(temporal_env, tmp_path):
+    record = tmp_path / "calls.txt"
+    result = await _run(
+        temporal_env,
+        HttpFetchInput(url="https://example.org/bin", output_path="/D/file.bin"),
+        record,
+        "test-http-file",
+    )
+    assert result["action"] == "written"
+    assert result["to"] == "/D/file.bin"
+    assert (
+        record.read_text().strip()
+        == "file GET https://example.org/bin -> /D/file.bin via nextcloud"
+    )
+
+
+async def test_workflow_invalid_url(temporal_env, tmp_path):
+    result = await _run(
+        temporal_env,
+        HttpFetchInput(url="ftp://example.org/x"),
+        tmp_path / "calls.txt",
+        "test-http-bad-url",
+    )
+    assert result["action"] == "error"
+    assert "http or https" in result["error"]
+
+
+async def test_workflow_invalid_method(temporal_env, tmp_path):
+    result = await _run(
+        temporal_env,
+        HttpFetchInput(url="https://example.org/", method="TRACE"),
+        tmp_path / "calls.txt",
+        "test-http-bad-method",
+    )
+    assert result["action"] == "error"
+    assert "unsupported method" in result["error"]
+
+
+async def test_workflow_unknown_connector(temporal_env, tmp_path):
+    result = await _run(
+        temporal_env,
+        HttpFetchInput(
+            url="https://example.org/bin", output_path="/D/f.bin", connector="nope"
+        ),
+        tmp_path / "calls.txt",
+        "test-http-bad-connector",
+    )
+    assert result["action"] == "error"
+    assert "unknown connector" in result["error"]
+
+
+async def test_workflow_activity_failure_becomes_error(
+    temporal_env, tmp_path, monkeypatch
+):
+    @workflows.activity(name="http-fetch-inline")
+    async def failing(
+        url: str,
+        method: str,
+        headers: dict[str, str],
+        body: str,
+        user_agent: str,
+        timeout_s: int,
+        max_response_bytes: int,
+        max_redirects: int,
+        auth_alias: str,
+    ) -> dict[str, Any]:
+        raise http_fetch.FetchError("authentication rejected for alias `origin-a`")
+
+    async with create_test_worker(
+        temporal_env, [HttpFetchWorkflow], activities=[failing]
+    ):
+        raw = await temporal_env.client.execute_workflow(
+            HttpFetchWorkflow.run,
+            HttpFetchInput(url="https://files.example.org/x", auth_alias="origin-a"),
+            id="test-http-activity-error",
+            task_queue="test-task-queue",
+            execution_timeout=timedelta(seconds=60),
+        )
+        result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
+    assert result["action"] == "error"
+    assert "authentication rejected for alias `origin-a`" in result["error"]
+    assert "dummy" not in result["error"]
+
+
+def test_workflow_registered_name():
+    definition = workflows.get_workflow_definition(HttpFetchWorkflow)
+    assert definition.name == "http-fetch"
+
+
+def test_deploy_origin_mapping_is_valid_and_secret_free():
+    repo_root = Path(__file__).resolve().parents[4]
+    text = (repo_root / "deploy" / "http-origins.yaml").read_text(encoding="utf-8")
+    origins = parse_origin_mapping(text)
+    assert [entry["alias"] for entry in origins] == ["origin-a", "origin-b"]
+    assert [entry["scheme"] for entry in origins] == ["basic", "form"]
+    # the mapping names environment variables only; no credential value appears anywhere
+    import re as _re
+
+    for entry in origins:
+        assert _re.fullmatch(r"[A-Z][A-Z0-9_]*", str(entry["username_env"]))
+        assert _re.fullmatch(r"[A-Z][A-Z0-9_]*", str(entry["password_env"]))

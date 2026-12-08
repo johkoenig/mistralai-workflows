@@ -69,6 +69,12 @@ exclude = ["apps/web"]
 [[tool.mypy.overrides]]
 module = "pypdfium2"
 ignore_missing_imports = true
+# pyyaml ships no py.typed marker (types-PyYAML is not a dependency); its only use is
+# yaml.safe_load of the secret-free origin mapping in worker/workflows/http/http_fetch.py,
+# whose result is validated entry by entry by parse_origin_mapping.
+[[tool.mypy.overrides]]
+module = "yaml"
+ignore_missing_imports = true
 
 [tool.ruff]
 # The capability scaffold under .agents is vendored from the @mistralai-capabilities/backend-workflows

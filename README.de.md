@@ -11,7 +11,7 @@
 [![Letzter Commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top-Sprache](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche): **PDF** (Scan-Automatisierung) und **Open Document** (ODF-Konvertierung). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
+Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche): **PDF** (Scan-Automatisierung), **Open Document** (ODF-Konvertierung) und **HTTP** (serverseitiger URL-Abruf). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
 
 ## 📄 PDF-Workflows (`pdf-*`)
 
@@ -39,6 +39,14 @@ Aktuell ein **Step** — noch kein Orchestrator:
 | Step | Was er tut |
 |---|---|
 | 🔄 `odf-text-to-pdf` | Konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF |
+
+## 🌐 HTTP-Workflows (`http-*`)
+
+Aktuell ein **Step** — noch kein Orchestrator:
+
+| Step | Was er tut |
+|---|---|
+| 🌍 `http-fetch` | Stateless Fetch: ruft eine URL serverseitig ab (konfigurierbare Methode/Header/Body, Basic- oder Form-Login-Auth) und gibt den Body exakt wie geliefert zurück oder schreibt ihn in eine Datei |
 
 Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kompletten **Dry-Run** (`apply_changes: false`).
 

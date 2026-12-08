@@ -12,6 +12,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
+- New workflow area `http` with the step `http-fetch` (Stateless Fetch): one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, bounded redirects, explicit-or-library-default client identity, and HTTP Basic or form-login authentication resolved from host environment variables via the secret-free origin mapping `deploy/http-origins.yaml`; the response body is returned inline exactly as delivered or written to a Nextcloud file path (text and binary). ([#138](https://github.com/johkoenig/mistralai-workflows/issues/138))
+
 ### Changed
 
 ### Deprecated

@@ -12,6 +12,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
+- Neue Workflow-Area `http` mit dem Step `http-fetch` (Stateless Fetch): ein serverseitiger URL-Abruf pro Lauf mit konfigurierbarer Methode/Headern/Body/Timeout/Groessenkappe, begrenzten Redirects, expliziter oder Bibliotheks-Default-Client-Identitaet sowie HTTP-Basic- oder Form-Login-Auth ueber Host-Umgebungsvariablen via die geheimnisfreie Origin-Mapping `deploy/http-origins.yaml`; der Antwort-Body wird inline exakt wie geliefert zurueckgegeben oder auf einen Nextcloud-Dateipfad geschrieben (Text und Binaer). ([#138](https://github.com/johkoenig/mistralai-workflows/issues/138))
+
 ### Changed
 
 ### Deprecated

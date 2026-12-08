@@ -5,9 +5,11 @@ requires-python = ">=3.12,<3.16"
 dependencies = [
     "utils",
     "env",
+    "httpx>=0.28.0",
     "mistralai>=3.11.0",
     "mistralai-workflows[mistralai]>=4.0.0",
     "pydantic>=2.14.4",
+    "pyyaml>=6.0.2",
     "structlog>=25.5.0",
     "ocrmypdf>=17.14.2",
     "pikepdf>=10.18.3",

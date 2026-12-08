@@ -1,7 +1,7 @@
 """Discover every workflow class in the ``worker.workflows`` package and serve them.
 
-Workflows live in ``worker/workflows/<area>/`` (today ``pdf/`` and ``odf/``; a new area
-like mail/ adds its own subpackage there). The SDK discovers every workflow class in the
+Workflows live in ``worker/workflows/<area>/`` (today ``pdf/``, ``odf/`` and ``http/``;
+a new area like mail/ adds its own subpackage there). The SDK discovers every workflow class in the
 package recursively, so dropping a module file in is all a new workflow needs - there
 is no registration list to update. Registers no schedules: those are declared in the
 ``schedules`` command and applied by that deployment init step, so a cadence change

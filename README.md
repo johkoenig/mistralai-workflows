@@ -11,7 +11,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top language](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas**: **PDF** (scan automation) and **Open Document** (ODF conversion). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
+One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas**: **PDF** (scan automation), **Open Document** (ODF conversion) and **HTTP** (server-side URL retrieval). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
 
 ## 📄 PDF Workflows (`pdf-*`)
 
@@ -39,6 +39,14 @@ Currently one **step** — no orchestrator yet:
 | Step | What it does |
 |---|---|
 | 🔄 `odf-text-to-pdf` | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
+
+## 🌐 HTTP Workflows (`http-*`)
+
+Currently one **step** — no orchestrator yet:
+
+| Step | What it does |
+|---|---|
+| 🌍 `http-fetch` | Stateless Fetch: retrieves a URL server-side (configurable method/headers/body, Basic or form-login auth) and returns the body exactly as delivered or writes it to a file |
 
 All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`) — never by schedule or webhook, so a run never tears apart an incomplete scan job. Every workflow supports a full **dry run** (`apply_changes: false`).
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from mistralai import workflows
 
 ALL_WORKFLOW_NAMES = {
+    "http-fetch",
     "odf-text-to-pdf",
     "pdf-alternating-merge",
     "pdf-compress",

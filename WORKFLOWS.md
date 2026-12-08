@@ -2,7 +2,7 @@
 
 # Workflow Reference
 
-Complete reference of the eight workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`) and **Open Document** (`odf-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the single step `odf-text-to-pdf` — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
+Complete reference of the nine workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`) and **HTTP** (`http-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the single step `odf-text-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
 
 Areas and roles at a glance — each area has workflows in the roles orchestrator / steps:
 
@@ -11,6 +11,7 @@ Areas and roles at a glance — each area has workflows in the roles orchestrato
 | PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | a whole scanner-inbox folder (`folder_path`, default `SCAN_INBOX_FOLDER`) — the only workflow that needs a folder path |
 | PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-alternating-merge`, `pdf-split` (called by the orchestrator as children) and `pdf-merge` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODT/OTT file or a folder |
+| HTTP (`http-*`) | Step | `http-fetch` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
 
 Conventions shared by all workflows:
 
@@ -43,6 +44,8 @@ Every run result contains `applied` at the top (true = written, false = planned/
 | `no_split` | everything is one coherent document, no split | split |
 | `clarification` | uncertain, follow-up question with `question` and `proposal`, nothing written | split |
 | `converted` | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf |
+| `fetched` | URL retrieved server-side, body returned inline exactly as delivered (UTF-8 text or base64) | http-fetch |
+| `written` | URL retrieved server-side, body written to a Nextcloud file path (text and binary) | http-fetch |
 | `error` | failure with `error` message | all |
 
 ## PDF Workflows (`pdf-*`) — orchestrator
@@ -272,3 +275,43 @@ Converts ODF text documents (`.odt`/`.ott`, case insensitive) to PDF with LibreO
 ```
 
 **Result**: `{target, kind, applied, actions[]}`; `action` per file from `converted` / `planned` / `error`, with `to` (target path) and `size_after`.
+
+## HTTP Workflows (`http-*`) — step
+
+### http-fetch
+
+**Stateless Fetch**: one server-side retrieval per run, complete in itself, holding nothing between runs. A possible future **Stateful Fetch** variant (`http-fetch-stateful`, session cookie kept across a bounded sequence of retrievals on the same origin) is deliberately not part of this workflow; the naming only reserves the concept. Started manually (Studio, chat, MCP); not called by any orchestrator.
+
+Retrieves a URL on the deployment host (which has general outbound network access) with configurable method, headers, body, timeout, maximum response size and a bounded redirect count — the configurable method and body also cover plain REST calls, so no separate `rest-*` area is needed. The response body is returned **exactly as delivered by the server**, without transformation (for ordinary web pages: the complete HTML document); post-processing (text/link extraction) is not part of this workflow. Exactly one request per run (plus, for form login, one login POST) — no bulk retrieval, no automated retry loop.
+
+**Output modes**
+
+- inline (default): the body comes back in the result — UTF-8 text as `body` with `body_encoding: "utf-8"`, anything else base64 with `body_encoding: "base64"`. Bodies above `HTTP_MAX_INLINE_BYTES` (default 5 MiB) are an `error` — use file mode for them.
+- write-to-file (`output_path`): the body is written to a Nextcloud file path (text and binary), capped at `max_response_bytes`, never overwriting (collision suffix `_2`, `_3`, ...); nothing is written when the retrieval fails (no partial silent writes).
+
+**Client identity**: the workflow runs as a regular HTTP client with the standard identification headers (`Accept`, `Accept-Language`, `User-Agent`). No curated browser-string list exists in the repository: the identity is either given explicitly per request (`user_agent`, or a `User-Agent` entry in `headers`) or not changed at all — then the underlying HTTP library identifies itself honestly (httpx sends `python-httpx/<version>`). An explicit identity is consistent per request, never randomized.
+
+**Authentication** (two classic schemes, resolved per origin): HTTP Basic (RFC 7617) and classic HTML form login (credentials POSTed to the configured form endpoint, session cookie carried for the single retrieval — fresh login per fetch, no session cache). Credentials live in **environment variables on the deployment host** (declared by name in `.env.example`, real values only on the host) — never in workflow parameters, logs, results or errors. The origin mapping `deploy/http-origins.yaml` (versioned, secret-free; path override `HTTP_ORIGINS_CONFIG`) holds the generic aliases (`origin-a`, ...), the URL prefix each alias applies to, the scheme and, for form login, the form endpoint and field names. `auth_alias` selects an entry explicitly; without it the URL is matched against the mapping's `match` prefixes; without a match the request is anonymous. Authentication failures surface as credential-free errors, e.g. `authentication rejected for alias \`origin-a\``.
+
+**Input**
+
+```json
+{
+  "url": "https://example.org/page",
+  "method": "GET",
+  "headers": {},
+  "body": "",
+  "user_agent": "",
+  "timeout_s": 60,
+  "max_response_bytes": 52428800,
+  "max_redirects": 5,
+  "auth_alias": "",
+  "output_path": "",
+  "connector": ""
+}
+```
+
+- `timeout_s` is clamped to `HTTP_TIMEOUT_MAX_S` (default 300), `max_response_bytes` to `HTTP_MAX_RESPONSE_BYTES_CAP` (default 500 MiB, default value `HTTP_MAX_RESPONSE_BYTES` = 50 MiB), `max_redirects` to 10 — over-limit responses are an `error`, never truncated silently. HTTP status >= 400 is an `error` (`HTTP <status>`).
+- `output_path` empty = inline mode; set = write-to-file mode (`connector` then selects the file connector from `FILE_CONNECTOR_NAMES`).
+
+**Result**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (file mode: plus `to`, the actual target path) / `error` (with a credential-free `error` message). Response headers are never returned (a form-login session cookie must not leak into results).

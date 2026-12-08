@@ -2,7 +2,7 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der acht Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert: **PDF** (`pdf-*`) und **Open Document** (`odf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenstaendiger manueller Step. Der Bereich Open Document hat aktuell den einen Step `odf-text-to-pdf` — noch keinen Orchestrator. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der neun Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert: **PDF** (`pdf-*`), **Open Document** (`odf-*`) und **HTTP** (`http-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenstaendiger manueller Step. Der Bereich Open Document hat aktuell den einen Step `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-fetch` (Stateless Fetch) — noch keinen Orchestrator. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
@@ -11,6 +11,7 @@ Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orche
 | PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
 | PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-alternating-merge`, `pdf-split` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
+| HTTP (`http-*`) | Step | `http-fetch` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
 
 Gemeinsame Konventionen aller Workflows:
 
@@ -43,6 +44,8 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 | `no_split` | alles ein zusammenhängendes Dokument, kein Split | split |
 | `clarification` | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben | split |
 | `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
+| `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-fetch |
+| `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-fetch |
 | `error` | Fehler mit `error`-Meldung | alle |
 
 ## PDF-Workflows (`pdf-*`) — Orchestrator
@@ -274,3 +277,43 @@ Konvertiert ODF-Textdokumente (`.odt`/`.ott`, Groß-/Kleinschreibung egal) per L
 ```
 
 **Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`.
+
+## HTTP-Workflows (`http-*`) — Step
+
+### http-fetch
+
+**Stateless Fetch**: ein serverseitiger Abruf pro Lauf, in sich abgeschlossen, es wird nichts zwischen Läufen gehalten. Eine mögliche künftige **Stateful-Fetch**-Variante (`http-fetch-stateful`, Session-Cookie über eine begrenzte Abrufsequenz auf derselben Origin gehalten) ist bewusst nicht Teil dieses Workflows; die Benennung reserviert nur das Konzept. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+
+Ruft eine URL auf dem Deployment-Host ab (der über allgemeinen ausgehenden Netzwerkzugriff verfügt) — mit konfigurierbarer Methode, Headern, Body, Timeout, maximaler Antwortgröße und begrenzter Redirect-Anzahl; Methode und Body decken auch einfache REST-Calls ab, daher braucht es keine eigene `rest-*`-Area. Der Antwort-Body wird **exakt wie vom Server geliefert** zurückgegeben, ohne Transformation (bei gewöhnlichen Webseiten: das komplette HTML-Dokument); Nachbearbeitung (Text-/Link-Extraktion) ist nicht Teil dieses Workflows. Genau ein Request pro Lauf (plus ggf. ein Login-POST) — kein Massenabruf, keine automatische Retry-Schleife.
+
+**Ausgabemodi**
+
+- inline (Default): der Body kommt im Ergebnis zurück — UTF-8-Text als `body` mit `body_encoding: "utf-8"`, alles andere base64 mit `body_encoding: "base64"`. Bodies über `HTTP_MAX_INLINE_BYTES` (Default 5 MiB) sind ein `error` — dafür gibt es den Datei-Modus.
+- write-to-file (`output_path`): der Body wird auf einen Nextcloud-Dateipfad geschrieben (Text und Binär), gedeckelt auf `max_response_bytes`, nie überschreibend (Kollisions-Suffix `_2`, `_3`, ...); bei fehlgeschlagenem Abruf wird nichts geschrieben (keine stillen Teil-Schreibzugriffe).
+
+**Client-Identität**: der Workflow tritt als regulärer HTTP-Client mit den üblichen Identifikations-Headern auf (`Accept`, `Accept-Language`, `User-Agent`). Es gibt keine kuratierte Browser-String-Liste im Repository: die Identität wird entweder explizit pro Request gesetzt (`user_agent` bzw. ein `User-Agent`-Eintrag in `headers`) oder gar nicht geändert — dann identifiziert sich die zugrunde liegende HTTP-Bibliothek ehrlich selbst (httpx sendet `python-httpx/<Version>`). Eine explizite Identität ist pro Request konsistent, nie randomisiert.
+
+**Authentifizierung** (zwei klassische Verfahren, pro Origin aufgelöst): HTTP Basic (RFC 7617) und klassisches HTML-Form-Login (Credentials werden an den konfigurierten Form-Endpunkt POSTet, der Session-Cookie wird für den einen Abruf mitgeführt — frisches Login pro Fetch, kein Session-Cache). Die Credentials liegen in **Umgebungsvariablen auf dem Deployment-Host** (in `.env.example` namentlich deklariert, Realwerte nur auf dem Host) — nie in Workflow-Parametern, Logs, Ergebnissen oder Fehlern. Die Origin-Mapping `deploy/http-origins.yaml` (versioniert, geheimnisfrei; Pfad-Override `HTTP_ORIGINS_CONFIG`) hält die generischen Aliase (`origin-a`, ...), das URL-Präfix pro Alias, das Verfahren und beim Form-Login den Form-Endpunkt samt Feldnamen. `auth_alias` wählt einen Eintrag explizit; ohne Angabe wird die URL gegen die `match`-Präfixe gemappt; ohne Treffer ist der Request anonym. Auth-Fehler erscheinen als geheimnisfreie Fehler, z. B. "authentication rejected for alias `origin-a`".
+
+**Input**
+
+```json
+{
+  "url": "https://example.org/seite",
+  "method": "GET",
+  "headers": {},
+  "body": "",
+  "user_agent": "",
+  "timeout_s": 60,
+  "max_response_bytes": 52428800,
+  "max_redirects": 5,
+  "auth_alias": "",
+  "output_path": "",
+  "connector": ""
+}
+```
+
+- `timeout_s` wird auf `HTTP_TIMEOUT_MAX_S` (Default 300) begrenzt, `max_response_bytes` auf `HTTP_MAX_RESPONSE_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_RESPONSE_BYTES` = 50 MiB), `max_redirects` auf 10 — überlimitierte Antworten sind ein `error`, nie heimlich gekürzt. HTTP-Status >= 400 ist ein `error` (`HTTP <Status>`).
+- `output_path` leer = inline; gesetzt = write-to-file (`connector` wählt dann den Datei-Connector aus `FILE_CONNECTOR_NAMES`).
+
+**Ergebnis**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (Datei-Modus: plus `to`, der tatsächliche Zielpfad) / `error` (mit geheimnisfreier `error`-Meldung). Antwort-Header werden nie zurückgegeben (ein Form-Login-Session-Cookie darf nicht in Ergebnisse gelangen).

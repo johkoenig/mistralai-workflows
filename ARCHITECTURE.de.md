@@ -10,7 +10,7 @@ OPERATIONS.md. Hier sind Konventionen und Arbeitsteilung festgehalten.
 
 ## Arbeitsteilung
 
-Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`; Workflow-Namen tragen das Area-Praefix, z. B. `pdf-*`, `odf-*`). Heute: **PDF** und **Open Document**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; der Bereich Open Document aktuell einen Step und noch keinen Orchestrator.
+Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`; Workflow-Namen tragen das Area-Praefix, z. B. `pdf-*`, `odf-*`, `http-*`). Heute: **PDF**, **Open Document** und **HTTP**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; die Bereiche Open Document und HTTP aktuell je einen Step und noch keinen Orchestrator.
 
 | Area | Workflow | Aufgabe | Trigger |
 |---|---|---|---|
@@ -22,6 +22,7 @@ Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/work
 | PDF | pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.6) |
 | PDF | pdf-compress | gescannte PDFs komprimieren (Ghostscript, 300-dpi-Downsampling-Grenze, optional PDF/A); `keep_original: true` parkt das Original unter .originals/pdf-compress/ | manuell oder Child des pdf-scanner-processor (Schritt 2.5) |
 | Open Document | odf-text-to-pdf | ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF konvertieren; Quellen read-only, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher | manuell |
+| HTTP | http-fetch | Stateless Fetch: ein serverseitiger URL-Abruf pro Lauf mit konfigurierbarer Methode/Headern/Body/Timeout/Groessenkappe, Client-Identität (explizit oder ehrlicher Bibliotheks-Default) und Basic-/Form-Login-Auth über Host-Umgebungsvariablen + `deploy/http-origins.yaml`; Body inline exakt wie geliefert oder auf einen Nextcloud-Dateipfad geschrieben | manuell |
 
 ## Trigger-Philosophie
 
@@ -113,7 +114,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 ## Code-Konventionen
 
 - Ein Workflow = ein Modul im jeweiligen Area-Package apps/worker/src/worker/workflows/<Area>/
-  (heute: pdf/ - Orchestrator plus steps/; odf/ - steps/), plus
+  (heute: pdf/ - Orchestrator plus steps/; odf/ - steps/; http/ - steps/), plus
   Tests in apps/worker/tests/<Area>/ (Dateinamen spiegeln den Workflow-Namen). Der Worker
   entdeckt das Workflows-Package rekursiv (discover_all_workflows_in_package auf
   worker.workflows in worker/entrypoints/worker.py), ein neues Area-Unterpackage braucht
