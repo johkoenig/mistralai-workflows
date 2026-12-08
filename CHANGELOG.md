@@ -17,6 +17,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Changed
 
+- CI and tests restructured per #140: `ci.yml` runs one named parallel job per gate (shared setup in a composite action), the worker suite runs as separate `unit`/`integration` marker passes with JUnit PR annotations and coverage artifacts (floor 75% unchanged), the CLI/utils suites got measured coverage floors (70%/55%), the test map follows `test_<step-name>.py` / `test_<module>_helpers.py`, and new content tests run real CC0-licensed PDF fixtures; see `TESTING.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
+
 ### Deprecated
 
 ### Removed

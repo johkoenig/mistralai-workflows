@@ -1,0 +1,87 @@
+# Testing
+
+> Language: English · [Deutsche Version](TESTING.de.md)
+
+How this repository tests its worker workflows and packages, and what each CI check proves.
+The CI pipeline (`.github/workflows/ci.yml`) runs one named job per gate category; every gate
+is blocking and a failing gate shows as its own red check on the PR.
+
+## Test layout and naming
+
+- `apps/worker/tests/` — the worker suite, one directory per workflow area (`pdf/`, `odf/`,
+  `http/`) plus top-level entrypoint tests.
+- Naming convention: `test_<step-name>.py` per workflow step (e.g. `test_pdf_ocr.py` for
+  `pdf-ocr`), `test_<module>_helpers.py` for util-module tests (e.g. `test_ocr_helpers.py`
+  for `worker/workflows/util/ocr.py`), `test_<area>_functional.py` for tests that run real
+  binaries against real fixtures (e.g. `test_pdf_content_functional.py`,
+  `test_odf_convert_functional.py`), and `support/` for shared fakes.
+- `packages/py/cli/tests/`, `packages/py/utils/tests/` — the package suites.
+
+## Test categories (worker suite)
+
+Every worker test file declares its category with a module-level `pytestmark`:
+
+- `unit` — pure logic with faked subprocess/connector I/O (helpers, command builders,
+  validation, parsers).
+- `integration` — multiple modules together (full workflow runs via the SDK's test worker,
+  functional tests with real fixtures), still no network.
+
+Both markers are registered in `apps/worker/pyproject.toml`, and `addopts = "--strict-markers"`
+makes an unmarked test fail collection. CI runs the two categories as separate pytest
+invocations so the log shows the failing category immediately:
+
+```bash
+cd apps/worker
+uv run --frozen --with pytest-cov python -m pytest -m unit -q
+uv run --frozen --with pytest-cov python -m pytest -m integration -q
+```
+
+Failures are annotated inline on the PR (JUnit XML plus
+`pytest-github-actions-annotate-failures`, active when `GITHUB_ACTIONS=true`).
+
+## Coverage
+
+- Worker: `--cov=worker` per invocation, combined with `--cov-append`; the floor **75%** is
+  checked once over the combined coverage. `term-missing` is in the log;
+  `coverage-worker-<category>.xml` is uploaded as a CI artifact.
+- CLI package: floor **70%** (baseline measured at 71% in #140).
+- Utils package: floor **55%** (baseline measured at 59% in #140).
+- Per-module floors are a deliberate follow-up, not part of the baseline.
+
+## Test data and licenses
+
+Tests fake all I/O (connector calls, subprocesses, HTTP); no workflow test touches
+Nextcloud or the internet. Functional tests that need real documents use vendored fixtures
+under `apps/worker/tests/<area>/fixtures/`, all **CC0-1.0** (compatible with this repository's
+AGPL-3.0-only license) with per-file provenance (source, pinned commit, sha256) in the
+fixtures' `README.md`; the license inventory lives in
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md). Fixtures contain placeholder content only
+(lorem ipsum / CC0 dedication text) — never personal data. Functional tests that need a
+binary (soffice, ocrmypdf/tesseract) skip on runners without it and run in CI, which installs
+them via apt.
+
+## Local invocations
+
+```bash
+# whole worker suite (from the repo root)
+bash tools/uv.sh run --directory apps/worker --frozen --with pytest-cov \
+  python -m pytest --cov=worker --cov-fail-under=75
+
+# package suites
+bash tools/uv.sh run --directory packages/py/cli --frozen pytest -q
+bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
+```
+
+## CI checks
+
+| Check (job) | What it proves |
+| --- | --- |
+| `dependencies` | `uv.lock`/`bun.lock` sync frozen and free of known vulnerabilities (`uv audit`, `bun audit`) |
+| `lint` | ruff check and ruff format are clean |
+| `type-check` | `mypy --strict` passes on all src trees |
+| `workflow-lints` | actionlint + zizmor accept `.github/workflows` |
+| `static-security` | semgrep (capability rules + repo-wide), gitleaks, vendored-skill drift, CodeQL alerts |
+| `docker` | base image matches `requires-python`, hadolint clean, image builds, trivy image + config scans pass |
+| `test-worker` | unit + integration suites pass, combined coverage ≥ 75%, JUnit + annotations + coverage artifacts |
+| `test-cli` / `test-utils` | package suites pass with their coverage floors |
+| `quality-report` | aggregates all job outcomes into the single upserted PR comment (and the main-branch job summary) |

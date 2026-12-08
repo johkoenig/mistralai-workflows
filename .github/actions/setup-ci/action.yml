@@ -1,0 +1,43 @@
+name: CI shared setup
+description: >-
+  Checkout, pinned uv with cache, the CI report directory, the OCRmyPDF system
+  tools (apt), and pinned bun. Shared by every job of ci.yml so no step code is
+  duplicated across jobs. Tool pins move with the steps unchanged (see ci.yml).
+runs:
+  using: composite
+  steps:
+    # Actions are pinned to full commit SHAs (with the release version in a
+    # comment) so a moved tag cannot change what CI runs; Dependabot's
+    # github-actions ecosystem keeps the pins current.
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false # tokens are passed via env (GITHUB_TOKEN/GH_TOKEN), never persisted in .git
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        # Pin the uv binary itself: the dependency-audit gate runs `uv audit` and
+        # must not drift with "latest". 0.13.10 is required: older uv (0.11.x)
+        # resolves the managed CPython to 3.15.0b1, whose C API segfaults source
+        # builds (pyyaml via libcst) in the sync gate.
+        version: "0.13.10"
+        enable-cache: true
+        cache-dependency-glob: uv.lock
+
+    - name: Prepare the CI report directory
+      shell: bash
+      run: mkdir -p .ci-reports
+
+    - name: Install the system tools the workflows capability drives (OCRmyPDF)
+      shell: bash
+      run: |
+        set -e
+        set -o pipefail
+        sudo apt-get update -o Acquire::Retries=5
+        DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends -o Acquire::Retries=5 \
+          ghostscript tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-osd jbig2dec pngquant
+
+    - name: Install bun (pinned)
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version: "1.4.0"
