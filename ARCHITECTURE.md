@@ -11,7 +11,7 @@ This file records conventions and the division of work.
 
 ## Division of work
 
-The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`, `http-*`, `email-*`). Today: **PDF**, **Open Document**, **HTTP** and **Email**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has three steps, the HTTP area one step and the Email area one step — none of the three has an orchestrator yet.
+The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`, `http-*`, `email-*`, `banking-*`). Today: **PDF**, **Open Document**, **HTTP**, **Email** and **Banking**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has three steps, the HTTP area one step, the Email area one step and the Banking area two steps — none of the four has an orchestrator yet.
 
 | Area | Workflow | Task | Trigger |
 |---|---|---|---|
@@ -27,6 +27,8 @@ The project is organized in **areas** (code: `apps/worker/src/worker/workflows/`
 | Open Document | odf-presentation-to-pdf | convert ODF presentations (ODP/OTP) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
 | HTTP | http-fetch | Stateless Fetch: one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, client identity (explicit or honest library default) and Basic/form-login auth via host env vars + `deploy/http-origins.yaml`; body returned inline exactly as delivered or written to a Nextcloud file path | manual |
 | Email | email-smtp-send | send one plain-text status mail per run over SMTP (TLS enforced) to the profile's server-defined allowed recipients only; profile-based via `EMAIL__<PROFILE>__*` host env vars, registered only with at least one fully configured profile (fail-closed) | manual |
+| Banking | banking-fints-fetch-accounts | read-only FinTS account inventory (with balances) for one bank profile per run, returned as the run result; profile-based via `BANKING__<PROFILE>__*` host env vars, registered only with at least one fully configured profile (fail-closed) | manual |
+| Banking | banking-fints-fetch-transactions | read-only FinTS transaction retrieval for one bank profile per run, all requested accounts bundled in one dialog with 120 s SCA polling, returned as the run result | manual |
 
 ## Trigger philosophy
 
@@ -112,7 +114,7 @@ pdf-split has two AI steps, both individually switchable:
 ## Code conventions
 
 - One workflow = one module in its area package apps/worker/src/worker/workflows/<area>/
-  (today: pdf/ - orchestrator plus steps/; odf/ - steps/; http/ - steps/), plus
+  (today: pdf/ - orchestrator plus steps/; odf/ - steps/; http/ - steps/; email/ - steps/; banking/ - steps/), plus
   tests in apps/worker/tests/<area>/ (file names mirror the workflow name). The worker
   discovers the workflows package recursively (discover_all_workflows_in_package on
   worker.workflows in worker/entrypoints/worker.py), so a new area subpackage needs no

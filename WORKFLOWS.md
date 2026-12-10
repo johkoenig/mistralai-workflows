@@ -2,7 +2,7 @@
 
 # Workflow Reference
 
-Complete reference of the twelve workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`), **HTTP** (`http-*`) and **Email** (`email-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the three steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. The Email area currently has the single step `email-smtp-send` (registered only when at least one mail profile is configured) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
+Complete reference of the fourteen workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`), **HTTP** (`http-*`), **Email** (`email-*`) and **Banking** (`banking-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the three steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. The Email area currently has the single step `email-smtp-send` (registered only when at least one mail profile is configured) — no orchestrator yet. The Banking area currently has the two read-only FinTS steps `banking-fints-fetch-accounts` and `banking-fints-fetch-transactions` (registered only when at least one bank profile is configured) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
 
 Areas and roles at a glance — each area has workflows in the roles orchestrator / steps:
 
@@ -14,6 +14,7 @@ Areas and roles at a glance — each area has workflows in the roles orchestrato
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODT/OTT file or a folder |
 | HTTP (`http-*`) | Step | `http-fetch` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
 | Email (`email-*`) | Step | `email-smtp-send` (no orchestrator in this area yet; registered only with at least one fully configured mail profile) | one profile name plus recipients from that profile's server-side allowlist |
+| Banking (`banking-*`) | Steps | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` (no orchestrator in this area yet; registered only with at least one fully configured bank profile) | one bank profile name, optionally IBANs and a date window |
 
 
 Registry metadata: `display_name` and `description` live only in each workflow module as `WORKFLOW_META` (convention in [AGENTS.md](AGENTS.md), issue #151); the mandatory deploy sync applies them via the Update Workflow API (procedure: [OPERATIONS.md](OPERATIONS.md), Update process). This reference deliberately does not repeat them.
@@ -51,6 +52,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 | `converted` | ODF file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf, odf-spreadsheet-to-pdf, odf-presentation-to-pdf |
 | `converted` | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf |
 | `fetched` | URL retrieved server-side, body returned inline exactly as delivered (UTF-8 text or base64) | http-fetch |
+| `fetched` | read-only FinTS retrieval for one bank profile (account inventory or transactions), returned as the run result, no files written | banking-fints-fetch-accounts, banking-fints-fetch-transactions |
 | `written` | URL retrieved server-side, body written to a Nextcloud file path (text and binary) | http-fetch |
 | `sent` | plain-text status mail sent over SMTP (TLS enforced) to allowed recipients only | email-smtp-send |
 | `error` | failure with `error` message | all |
@@ -365,3 +367,45 @@ Sends **one plain-text status mail over SMTP** per run. The step is **profile-ba
 - `apply_changes: false` = dry run: validates and builds the mail, sends nothing, reports what would have been sent (`action: "planned"`).
 
 **Result**: `{applied, action, sent, profile, recipients, subject, ...}`; `action` = `sent` (plus `message_id`, `subject` with prefix) / `planned` (dry run) / `error` (with a credential-free `error` message).
+
+## Banking Workflows (`banking-*`) — steps
+
+The Banking area is deliberately generic (not `fints`): later data sources without a FinTS interface (e.g. file imports) can be added as further steps of the same area. Both steps are **deterministic** (no LLM), **read-only**, write **no files** and return their results exclusively as the run result; what happens with the data is decided by the caller. Each run targets **exactly one bank profile** (`profile`, a single name) — multi-profile batching is an orchestrator concern, not a step concern. Credentials live server-side in `BANKING__<PROFILE>__*` environment variables (workspace secrets on the deployment host): `BANKING__<PROFILE>__URL`, `__USERNAME`, `__PIN`, `__BLZ` and optionally `__PRODUCT_ID` (FinTS product id, mandatory since python-fints 4). A new bank = a new profile in the secrets, no code change. The PIN is never logged. Both steps are registered only when at least one profile is fully configured (fail-closed); incomplete profiles are rejected at startup with a logged reason, and requesting them at runtime fails cleanly. Started manually (Studio, chat, MCP); not called by any orchestrator.
+
+On an SCA challenge (nowadays usually a decoupled app approval) both steps poll for approval for **120 seconds** (progress visible as execution events); no approval within the window = clean abort with a clear message, no partial states, no retry loops. Repeat challenges mid-dialog are covered by the same mechanism.
+
+### banking-fints-fetch-accounts
+
+Pure **account inventory** per profile, without touching transaction data.
+
+**Input**
+
+```json
+{
+  "profile": "primary"
+}
+```
+
+- `profile`: single bank profile name. Injected extra fields are rejected (`extra="forbid"`).
+
+**Result**: `{action, profile, accounts, sca, ...}`; per account: `iban`, `bic` (if provided), `account_type`, `product_name`, `currency`, `balance`, `holder`, `owners`/`authorized` (`null` when the endpoint does not report them — a profile can hold granted access to accounts of multiple holders), `bank_profile`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (with a credential-free `error` message). Transaction data, micro-probes and availability fields are deliberately excluded.
+
+### banking-fints-fetch-transactions
+
+**Transaction retrieval** per profile; all requested accounts are bundled in **one** FinTS dialog of the profile (queried in sequence, so the SCA burden stays at one challenge per profile). No blanket window cap — window sizing is the caller's responsibility. No file writes, no format conversion (CSV etc. is the caller's job).
+
+**Input**
+
+```json
+{
+  "profile": "primary",
+  "ibans": [],
+  "date_from": "",
+  "date_to": ""
+}
+```
+
+- `ibans`: optional; empty = all accounts accessible to the profile (granted-access view); given = only that list.
+- `date_from` / `date_to` (YYYY-MM-DD): both empty = default 90 days until today; only `from` = from that date until today; only `to` = from the start of availability until that date (HKKAZ request with only the end date set); both = the exact window.
+
+**Result**: `{action, profile, window, ibans_requested, sca, accounts, ...}`; per account one block: `iban`, `status` (`ok` or `error` with reason), transactions with booking date, valuta, counterparty, structured remittance information, amount, currency, customer reference (for duplicate detection on overlapping windows), and `closing_balance`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (clean abort on SCA timeout, credential-free `error` message).

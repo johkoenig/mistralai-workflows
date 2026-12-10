@@ -2,7 +2,7 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der zwölf Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert: **PDF** (`pdf-*`), **Open Document** (`odf-*`), **HTTP** (`http-*`) und **Email** (`email-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Der Bereich Open Document hat aktuell die drei Steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-presentation-to-pdf` — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-fetch` (Stateless Fetch) — noch keinen Orchestrator. Der Bereich Email hat aktuell den einen Step `email-smtp-send` (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist) — noch keinen Orchestrator. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der vierzehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert: **PDF** (`pdf-*`), **Open Document** (`odf-*`), **HTTP** (`http-*`), **Email** (`email-*`) und **Banking** (`banking-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Der Bereich Open Document hat aktuell die drei Steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-presentation-to-pdf` — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-fetch` (Stateless Fetch) — noch keinen Orchestrator. Der Bereich Email hat aktuell den einen Step `email-smtp-send` (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist) — noch keinen Orchestrator. Der Bereich Banking hat aktuell die zwei schreibgeschützten FinTS-Steps `banking-fints-fetch-accounts` und `banking-fints-fetch-transactions` (nur registriert, wenn mindestens ein Bank-Profil konfiguriert ist) — noch keinen Orchestrator. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
@@ -14,6 +14,7 @@ Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orche
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
 | HTTP (`http-*`) | Step | `http-fetch` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
 | Email (`email-*`) | Step | `email-smtp-send` (in dieser Area noch kein Orchestrator; nur registriert, wenn mindestens ein Mail-Profil vollständig konfiguriert ist) | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils |
+| Banking (`banking-*`) | Steps | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` (in dieser Area noch kein Orchestrator; nur registriert, wenn mindestens ein Bank-Profil vollständig konfiguriert ist) | ein Bank-Profilname, optional IBANs und ein Datumsfenster |
 
 
 Registry-Metadaten: `display_name` und `description` stehen nur in den Workflow-Modulen als `WORKFLOW_META` (Konvention in [AGENTS.md](AGENTS.md), Issue #151); der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.de.md), Update-Prozess). Diese Referenz wiederholt sie absichtlich nicht.
@@ -51,6 +52,7 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 | `converted` | ODF-Datei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf, odf-spreadsheet-to-pdf, odf-presentation-to-pdf |
 | `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
 | `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-fetch |
+| `fetched` | schreibgeschützter FinTS-Abruf für ein Bank-Profil (Kontoinventar oder Umsätze), als Run-Ergebnis zurückgegeben, keine Dateien geschrieben | banking-fints-fetch-accounts, banking-fints-fetch-transactions |
 | `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-fetch |
 | `sent` | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger | email-smtp-send |
 | `error` | Fehler mit `error`-Meldung | alle |
@@ -367,3 +369,45 @@ Versendet **pro Lauf genau eine reine Text-Statusmail über SMTP**. Der Step ist
 - `apply_changes: false` = Dry Run: validiert und baut die Mail, sendet nichts und meldet, was gesendet worden wäre (`action: "planned"`).
 
 **Ergebnis**: `{applied, action, sent, profile, recipients, subject, ...}`; `action` = `sent` (plus `message_id`, `subject` mit Präfix) / `planned` (Dry Run) / `error` (mit geheimnisfreier `error`-Meldung).
+
+## Banking-Workflows (`banking-*`) — Steps
+
+Die Area Banking ist bewusst generisch gehalten (nicht `fints`): Künftige Datenquellen ohne FinTS-Schnittstelle (z. B. Datei-Importe) können als weitere Steps derselben Area ergänzt werden. Beide Steps sind **deterministisch** (kein LLM), **schreibgeschützt**, schreiben **keine Dateien** und geben ihre Ergebnisse ausschließlich als Run-Ergebnis zurück; was mit den Daten geschieht, entscheidet der Aufrufer. Jeder Lauf zielt auf **genau ein Bank-Profil** (`profile`, ein einzelner Name) — Multi-Profil-Batching ist Orchestrator-Sache, nicht Step-Sache. Die Credentials liegen serverseitig in `BANKING__<PROFILE>__*`-Umgebungsvariablen (Workspace-Secrets auf dem Deployment-Host): `BANKING__<PROFILE>__URL`, `__USERNAME`, `__PIN`, `__BLZ` und optional `__PRODUCT_ID` (FinTS-Produkt-ID, seit python-fints 4 Pflicht). Eine neue Bank = ein neues Profil in den Secrets, keine Code-Änderung. Die PIN wird niemals geloggt. Beide Steps sind nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); unvollständige Profile werden beim Start mit protokolliertem Grund abgelehnt, und ihr Aufruf zur Laufzeit schlägt sauber fehl. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+
+Bei einer SCA-Challenge (heute meist eine Freigabe in der Decoupled-App) pollen beide Steps **120 Sekunden** auf die Freigabe (Fortschritt als Execution Events sichtbar); keine Freigabe im Fenster = sauberer Abbruch mit klarer Meldung, keine Partialzustände, keine Retry-Schleifen. Wiederholte Challenges mitten im Dialog werden vom selben Mechanismus abgedeckt.
+
+### banking-fints-fetch-accounts
+
+Reines **Kontoinventar** pro Profil, ohne Umsatzdaten anzufassen.
+
+**Input**
+
+```json
+{
+  "profile": "primary"
+}
+```
+
+- `profile`: einzelner Bank-Profilname. Injizierte Zusatzfelder werden abgelehnt (`extra="forbid"`).
+
+**Ergebnis**: `{action, profile, accounts, sca, ...}`; pro Konto: `iban`, `bic` (falls geliefert), `account_type`, `product_name`, `currency`, `balance`, `holder`, `owners`/`authorized` (`null`, wenn das Endpoint sie nicht meldet — ein Profil kann über gewährten Zugriff Konten mehrerer Kontoinhaber halten), `bank_profile`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (mit geheimnisfreier `error`-Meldung). Umsatzdaten, Mikro-Sonden und Verfügbarkeitsfelder sind bewusst ausgeschlossen.
+
+### banking-fints-fetch-transactions
+
+**Umsatzabruf** pro Profil; alle angefragten Konten werden in **einem** FinTS-Dialog des Profils gebündelt (sequenziell abgefragt, damit die SCA-Last bei einer Challenge pro Profil statt pro Konto bleibt). Kein pauschales Fenster-Cap — die Fenstergröße verantwortet der Aufrufer. Keine Datei-Schreibzugriffe, keine Formatkonvertierung (CSV etc. ist Aufrufer-Sache).
+
+**Input**
+
+```json
+{
+  "profile": "primary",
+  "ibans": [],
+  "date_from": "",
+  "date_to": ""
+}
+```
+
+- `ibans`: optional; leer = alle dem Profil zugänglichen Konten (Sicht gewährter Zugriffe); angegeben = nur diese Liste.
+- `date_from` / `date_to` (JJJJ-MM-TT): beide leer = Default 90 Tage bis heute; nur `from` = ab diesem Datum bis heute; nur `to` = ab Verfügbarkeitsbeginn bis zu diesem Datum (HKKAZ-Request mit nurem Enddatum); beide = das exakte Fenster.
+
+**Ergebnis**: `{action, profile, window, ibans_requested, sca, accounts, ...}`; pro Konto ein Block: `iban`, `status` (`ok` oder `error` mit Grund), Umsätze mit Buchungsdatum, Valuta, Gegenpartei, strukturierten Verwendungszweck, Betrag, Währung, Kundenreferenz (zur Dubletten-Erkennung bei überlappenden Fenstern) sowie `closing_balance`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (sauberer Abbruch bei SCA-Timeout, geheimnisfreie `error`-Meldung).

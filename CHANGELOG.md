@@ -12,6 +12,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
+- New workflow area `banking` with the read-only FinTS steps `banking-fints-fetch-accounts` (account inventory with balances per bank profile) and `banking-fints-fetch-transactions` (transactions per profile, all requested accounts bundled in one dialog, 120 s SCA polling with clean abort, per-account status and SCA trace); both deterministic, profile-based via `BANKING__<PROFILE>__*` workspace secrets/env vars, write no files and return their results exclusively as the run result, registered fail-closed only with at least one fully configured profile. ([#146](https://github.com/johkoenig/mistralai-workflows/issues/146))
 - New workflow area `email` with the step `email-smtp-send`: sends one plain-text status mail per run over SMTP (TLS enforced, certificate verification always on) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` workspace secrets/env vars, with bracketed subject prefix, per-profile hourly cap, dry run and credential-free audit log. ([#81](https://github.com/johkoenig/mistralai-workflows/issues/81))
 
 ### Changed
