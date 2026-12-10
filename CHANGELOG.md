@@ -28,6 +28,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Fixed
 
+- `http-fetch`: origin auto-match now compares scheme + host + port of the URL against each entry's `match` instead of a raw string prefix, so a mapping entry without trailing slash can no longer match lookalike hosts (e.g. `files.example.org.evil.tld`). ([#162](https://github.com/johkoenig/mistralai-workflows/issues/162))
+
 ### Security
 
 ## [0.7.0] - 2026-12-08

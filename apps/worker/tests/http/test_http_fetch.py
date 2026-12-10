@@ -130,12 +130,35 @@ def test_find_origin():
     origins = parse_origin_mapping(DUMMY_MAPPING)
     assert find_origin(origins, "https://files.example.org/f", "") is origins[0]
     assert find_origin(origins, "https://other.example.org/", "") is None
+    assert find_origin(origins, "https://portal.example.org/home", "") is origins[1]
     assert (
         find_origin(origins, "https://anything.example.org/", "origin-b") is origins[1]
     )
     with pytest.raises(http_fetch.FetchError) as excinfo:
         find_origin(origins, "https://x.example.org/", "origin-z")
     assert "origin-z" in str(excinfo.value)
+
+
+def test_find_origin_auto_match_never_matches_lookalike_hosts():
+    # mapping entry without trailing slash: a raw prefix match would leak to lookalikes
+    mapping = """
+origins:
+  - alias: origin-a
+    match: "https://files.example.org"
+    scheme: basic
+    username_env: HTTP_ORIGIN_A_USERNAME
+    password_env: HTTP_ORIGIN_A_PASSWORD
+"""
+    origins = parse_origin_mapping(mapping)
+    assert find_origin(origins, "https://files.example.org/f", "") is origins[0]
+    assert find_origin(origins, "https://files.example.org:443/f", "") is origins[0]
+    for url in (
+        "https://files.example.org.evil.example/f",
+        "https://files.example.org@evil.example/f",
+        "http://files.example.org/f",  # different scheme
+        "https://files.example.org:8443/f",  # different port
+    ):
+        assert find_origin(origins, url, "") is None, url
 
 
 def test_read_credential(monkeypatch):
