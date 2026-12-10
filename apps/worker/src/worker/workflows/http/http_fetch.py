@@ -407,10 +407,12 @@ def find_origin(
 ) -> dict[str, Any] | None:
     """Selects the origin mapping entry for a request.
 
-    An explicit alias wins; otherwise the first entry whose `match` origin fits the
-    URL applies (same scheme, host and port — never a raw string prefix, so a
-    lookalike host like `files.example.org.evil.tld` cannot match); without either
-    the request is anonymous.
+    An explicit alias wins, but only when the request URL actually belongs to that
+    entry's origin (scheme + host + port of the entry's `match`): credentials must
+    never be sent to an arbitrary URL. Otherwise the first entry whose `match`
+    origin fits the URL applies (same scheme, host and port — never a raw string
+    prefix, so a lookalike host like `files.example.org.evil.tld` cannot match);
+    without either the request is anonymous.
 
     Args:
         origins: Parsed origin mapping entries.
@@ -421,11 +423,21 @@ def find_origin(
         The matching entry dict, or None for an anonymous request.
 
     Raises:
-        FetchError: When an explicit alias is not present in the mapping.
+        FetchError: When an explicit alias is not present in the mapping, or is not
+            configured for the request URL's origin (message names the alias and the
+            URL's host, never any credential).
     """
+    import urllib.parse
+
     if auth_alias:
         for entry in origins:
             if str(entry.get("alias")) == auth_alias:
+                if not _url_matches_origin(url, str(entry.get("match", ""))):
+                    host = urllib.parse.urlsplit(url).hostname or ""
+                    raise FetchError(
+                        f"auth alias {auth_alias!r} is not configured for host "
+                        f"{host!r}; request refused, no credentials sent"
+                    )
                 return entry
         known = sorted(str(entry.get("alias")) for entry in origins)
         raise FetchError(
