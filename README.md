@@ -11,27 +11,71 @@
 [![Last commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top language](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas** (alphabetical by workflow identity): **Banking** (read-only FinTS account data), **Email** (status mails), **HTTP** (server-side URL retrieval), **Open Document** (ODF conversion) and **PDF** (scan automation). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
+One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas** (overview in [ARCHITECTURE.md](ARCHITECTURE.md)): **Banking** (read-only FinTS account data), **Email** (status mails), **HTTP** (server-side URL retrieval), **Open Document** (ODF conversion) and **PDF** (scan automation). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
 
 ## 🏦 Banking Workflows (`banking-*`)
 
-Steps `banking-fints-fetch-accounts` and `banking-fints-fetch-transactions` — read-only FinTS account data for one bank profile per run. Purpose, input and result: [WORKFLOWS.md](WORKFLOWS.md#banking-workflows-banking--steps). Registered only with at least one configured bank profile — see [OPERATIONS.md](OPERATIONS.md#deployment).
+Currently two **steps** — no orchestrator yet (registered only with at least one configured bank profile, see [OPERATIONS.md](OPERATIONS.md#deployment)):
+
+| Step | What it does |
+|---|---|
+| 🏦 `banking-fints-fetch-accounts` | Read-only FinTS account inventory (with balances) for one bank profile per run, returned as the run result, profile-based via `BANKING__<PROFILE>__*` secrets |
+| 🏦 `banking-fints-fetch-transactions` | Read-only FinTS transaction retrieval for one bank profile per run, all requested accounts in one dialog with 120 s SCA polling, returned as the run result |
+
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#banking-workflows-banking--steps).
 
 ## ✉️ Email Workflows (`email-*`)
 
-Step `email-smtp-send` — one plain-text status mail per run over SMTP (TLS enforced) to server-defined allowed recipients only. Purpose, input and result: [WORKFLOWS.md](WORKFLOWS.md#email-workflows-email--step). Registered only with at least one configured mail profile — see [OPERATIONS.md](OPERATIONS.md#deployment).
+Currently one **step** — no orchestrator yet (registered only with at least one configured mail profile, see [OPERATIONS.md](OPERATIONS.md#deployment)):
+
+| Step | What it does |
+|---|---|
+| ✉️ `email-smtp-send` | Sends one plain-text status mail per run over SMTP (TLS enforced) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` secrets |
+
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#email-workflows-email--step).
 
 ## 🌐 HTTP Workflows (`http-*`)
 
-Step `http-fetch` — Stateless Fetch: one server-side URL retrieval per run, returned inline or written to a file. Purpose, input and result: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http--step).
+Currently one **step** — no orchestrator yet:
+
+| Step | What it does |
+|---|---|
+| 🌍 `http-fetch` | Stateless Fetch: retrieves a URL server-side (configurable method/headers/body, Basic or form-login auth) and returns the body exactly as delivered or writes it to a file |
+
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http--step).
 
 ## 🧾 Open Document Workflows (`odf-*`)
 
-Steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-text-to-pdf` — ODF documents to PDF via LibreOffice headless. Purpose, input and result: [WORKFLOWS.md](WORKFLOWS.md#open-document-workflows-odf--step).
+Currently three **steps** — no orchestrator yet:
+
+| Step | What it does |
+|---|---|
+| 🧾 `odf-presentation-to-pdf` | Converts ODF presentations (ODP/OTP) to PDF (LibreOffice headless) |
+| 🧾 `odf-spreadsheet-to-pdf` | Converts ODF spreadsheets (ODS/OTS) to PDF (LibreOffice headless) |
+| 🧾 `odf-text-to-pdf` | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
+
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#open-document-workflows-odf--step).
 
 ## 📄 PDF Workflows (`pdf-*`)
 
-Orchestrator `pdf-scanner-processor` (the whole scanner-inbox pipeline) plus the steps `pdf-compress`, `pdf-duplex-merge`, `pdf-merge`, `pdf-ocr`, `pdf-split` and `pdf-vision` — each step also runs standalone on a single PDF or folder. Purpose, input and result: [WORKFLOWS.md](WORKFLOWS.md#pdf-workflows-pdf--steps).
+**Orchestrator** — drives the whole scanner-inbox process end to end; the only workflow that needs a folder path (`folder_path` / `SCAN_INBOX_FOLDER`):
+
+| Orchestrator | What it does |
+|---|---|
+| 🧠 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split |
+
+**Steps** — each also runs standalone on a single PDF (or any folder) in your storage:
+
+| Step | What it does |
+|---|---|
+| 🗜️ `pdf-compress` | Shrinks scans (300 dpi floor, optional PDF/A) |
+| 📄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF |
+| ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
+| 📝 `pdf-ocr` | Adds a searchable text layer to PDFs |
+| ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
+| 👁️ `pdf-vision` | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
+
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#pdf-workflows-pdf--steps).
 
 All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`) — never by schedule or webhook, so a run never tears apart an incomplete scan job. Every workflow supports a full **dry run** (`apply_changes: false`).
 
