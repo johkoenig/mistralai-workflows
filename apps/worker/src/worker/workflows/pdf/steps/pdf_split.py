@@ -432,6 +432,13 @@ async def split_file(
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "PDF: Split",
+    "description": "Splits a PDF at explicit page numbers into parts with deterministic names.",
+}
+
+
 @workflows.workflow.define(
     name="pdf-split",
     on_behalf_of=True,

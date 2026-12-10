@@ -303,6 +303,13 @@ async def apply_pair(
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "PDF: Duplex Merge",
+    "description": "Interleaves front/back page pairs alternately into one PDF, directly from a pairs input.",
+}
+
+
 @workflows.workflow.define(
     name="pdf-alternating-merge",
     on_behalf_of=True,

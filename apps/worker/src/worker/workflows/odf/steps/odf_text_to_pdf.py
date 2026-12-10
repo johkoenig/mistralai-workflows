@@ -42,6 +42,13 @@ class OdfTextToPdfInput(OdfConvertInput):
     """Start input of the odf-text-to-pdf workflow (see OdfConvertInput)."""
 
 
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "ODF: Text to PDF",
+    "description": "Converts an ODT/OTT text document to PDF.",
+}
+
+
 @workflows.workflow.define(
     name="odf-text-to-pdf",
     on_behalf_of=True,

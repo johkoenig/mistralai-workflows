@@ -337,6 +337,13 @@ async def process_file(
     return report
 
 
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "PDF: Compress",
+    "description": "Downscales and compresses scanned PDFs with Ghostscript (archive/web profiles).",
+}
+
+
 @workflows.workflow.define(
     name="pdf-compress",
     on_behalf_of=True,

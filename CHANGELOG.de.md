@@ -14,6 +14,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Changed
 
+- Benennungskonvention fuer Workflows uebernommen (#151): technische Namen in kebab-case, Anzeige-Namen als `Area: Term`, Beschreibungen als ein Satz, je Modul als `WORKFLOW_META` gepflegt und beim Deploy per Update-Workflow-API einggetragen; registrierte Workflows ohne Gegenstueck im Code werden beim Abgleich archiviert. ([#151](https://github.com/johkoenig/mistralai-workflows/issues/151))
+
 ### Deprecated
 
 ### Removed

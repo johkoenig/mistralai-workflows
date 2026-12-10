@@ -705,6 +705,13 @@ async def fetch_to_file(
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "HTTP: Fetch",
+    "description": "Performs exactly one HTTP request per run and returns the body, optionally written to a file.",
+}
+
+
 @workflows.workflow.define(
     name="http-fetch",
     on_behalf_of=True,

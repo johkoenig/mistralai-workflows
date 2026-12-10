@@ -30,8 +30,10 @@ Discovery after every start: the worker automatically registers all workflow mod
 1. Create a branch from `main`, push the changes (code with tests, keep the docs up to date).
 2. Create a pull request; the CI gate must be green before the merge - also for self-approved PRs (AGENTS.md). Merge into `main`.
 3. Restart the deployment with the merge commit SHA (parameters as above).
-4. Wait for readiness, then check the worker logs: all activities registered, no errors.
-5. Verification run: recommended a dry run (`apply_changes: false`) on a real document; only then a real run.
+4. **Registry sync (mandatory):** apply the `WORKFLOW_META` (`display_name`, `description`) of every workflow module at this commit via the Update Workflow API. Never edit registry metadata manually in Studio; the modules are the only source (AGENTS.md, issue #151).
+5. **Registry reconciliation (mandatory):** archive every registered workflow that no longer exists in the code at this commit — no fixed list, compare registrations against the modules; stop deployments that only serve archived names.
+6. Wait for readiness, then check the worker logs: all activities registered, no errors.
+7. Verification run: recommended a dry run (`apply_changes: false`) on a real document; only then a real run.
 
 ## Releases and SBOM
 
