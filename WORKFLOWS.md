@@ -14,6 +14,23 @@ Areas and roles at a glance — each area has workflows in the roles orchestrato
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODT/OTT file or a folder |
 | HTTP (`http-*`) | Step | `http-fetch` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
 
+
+Registry display names (per issue #151):
+
+| name | display_name |
+|---|---|
+| `pdf-scanner-processor` | PDF: Scan Inbox |
+| `pdf-ocr` | PDF: OCR |
+| `pdf-merge` | PDF: Merge |
+| `pdf-alternating-merge` | PDF: Duplex Merge |
+| `pdf-split` | PDF: Split |
+| `pdf-compress` | PDF: Compress |
+| `pdf-vision` | PDF: Vision OCR |
+| `odf-text-to-pdf` | ODF: Text to PDF |
+| `odf-spreadsheet-to-pdf` | ODF: Spreadsheet to PDF |
+| `odf-presentation-to-pdf` | ODF: Presentation to PDF |
+| `http-fetch` | HTTP: Fetch |
+
 Conventions shared by all workflows:
 
 | Convention | Detail |
