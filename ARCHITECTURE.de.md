@@ -10,24 +10,24 @@ OPERATIONS.md. Hier sind Konventionen und Arbeitsteilung festgehalten.
 
 ## Arbeitsteilung
 
-Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`; Workflow-Namen tragen das Area-Praefix, z. B. `pdf-*`, `odf-*`, `http-*`, `email-*`, `banking-*`). Heute: **PDF**, **Open Document**, **HTTP**, **Email** und **Banking**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; die Bereiche Open Document, HTTP, Email und Banking haben aktuell drei bzw. je einen oder zwei Steps und noch keinen Orchestrator.
+Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`; Workflow-Namen tragen das Area-Praefix, z. B. `banking-*`, `email-*`, `http-*`, `odf-*`, `pdf-*`). Heute (alphabetisch nach Workflow-Identity): **Banking**, **Email**, **HTTP**, **Open Document** und **PDF**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; die Bereiche Open Document, HTTP, Email und Banking haben aktuell drei bzw. je einen oder zwei Steps und noch keinen Orchestrator.
 
 | Area | Workflow | Aufgabe | Trigger |
 |---|---|---|---|
-| PDF | pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split ueber den Scanner-Eingang | manuell |
-| PDF | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
-| PDF | pdf-duplex-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
-| PDF | pdf-merge | geordnete Liste von PDFs zu einer neuen PDF konkatenieren (Eingaben read-only) | manuell |
-| PDF | pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage); `keep_original: true` parkt das Original unter .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
-| PDF | pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.6) |
-| PDF | pdf-compress | gescannte PDFs komprimieren (Ghostscript, 300-dpi-Downsampling-Grenze, optional PDF/A); `keep_original: true` parkt das Original unter .originals/pdf-compress/ | manuell oder Child des pdf-scanner-processor (Schritt 2.5) |
-| Open Document | odf-text-to-pdf | ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF konvertieren; Quellen read-only, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher | manuell |
-| Open Document | odf-spreadsheet-to-pdf | ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF konvertieren; gleiche Garantien wie odf-text-to-pdf | manuell |
-| Open Document | odf-presentation-to-pdf | ODF-Präsentationen (ODP/OTP) per LibreOffice headless nach PDF konvertieren; gleiche Garantien wie odf-text-to-pdf | manuell |
-| HTTP | http-fetch | Stateless Fetch: ein serverseitiger URL-Abruf pro Lauf mit konfigurierbarer Methode/Headern/Body/Timeout/Groessenkappe, Client-Identität (explizit oder ehrlicher Bibliotheks-Default) und Basic-/Form-Login-Auth über Host-Umgebungsvariablen + `deploy/http-origins.yaml`; Body inline exakt wie geliefert oder auf einen Nextcloud-Dateipfad geschrieben | manuell |
-| Email | email-smtp-send | eine reine Text-Statusmail pro Lauf per SMTP versenden (TLS erzwungen), nur an die serverseitig erlaubten Empfänger des Profils; profilbasiert ueber `EMAIL__<PROFILE>__*`-Host-Umgebungsvariablen, nur registriert bei mindestens einem vollstaendig konfigurierten Profil (fail-closed) | manuell |
 | Banking | banking-fints-fetch-accounts | schreibgeschütztes FinTS-Kontoinventar (mit Salden) für ein Bank-Profil pro Lauf, als Run-Ergebnis zurückgegeben; profilbasiert über `BANKING__<PROFILE>__*`-Host-Umgebungsvariablen, nur registriert bei mindestens einem vollständig konfigurierten Profil (fail-closed) | manuell |
 | Banking | banking-fints-fetch-transactions | schreibgeschützter FinTS-Umsatzabruf für ein Bank-Profil pro Lauf, alle angefragten Konten in einem Dialog gebündelt mit 120 s SCA-Polling, als Run-Ergebnis zurückgegeben | manuell |
+| Email | email-smtp-send | eine reine Text-Statusmail pro Lauf per SMTP versenden (TLS erzwungen), nur an die serverseitig erlaubten Empfänger des Profils; profilbasiert ueber `EMAIL__<PROFILE>__*`-Host-Umgebungsvariablen, nur registriert bei mindestens einem vollstaendig konfigurierten Profil (fail-closed) | manuell |
+| HTTP | http-fetch | Stateless Fetch: ein serverseitiger URL-Abruf pro Lauf mit konfigurierbarer Methode/Headern/Body/Timeout/Groessenkappe, Client-Identität (explizit oder ehrlicher Bibliotheks-Default) und Basic-/Form-Login-Auth über Host-Umgebungsvariablen + `deploy/http-origins.yaml`; Body inline exakt wie geliefert oder auf einen Nextcloud-Dateipfad geschrieben | manuell |
+| Open Document | odf-presentation-to-pdf | ODF-Präsentationen (ODP/OTP) per LibreOffice headless nach PDF konvertieren; gleiche Garantien wie odf-text-to-pdf | manuell |
+| Open Document | odf-spreadsheet-to-pdf | ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF konvertieren; gleiche Garantien wie odf-text-to-pdf | manuell |
+| Open Document | odf-text-to-pdf | ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF konvertieren; Quellen read-only, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher | manuell |
+| PDF | pdf-compress | gescannte PDFs komprimieren (Ghostscript, 300-dpi-Downsampling-Grenze, optional PDF/A); `keep_original: true` parkt das Original unter .originals/pdf-compress/ | manuell oder Child des pdf-scanner-processor (Schritt 2.5) |
+| PDF | pdf-duplex-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
+| PDF | pdf-merge | geordnete Liste von PDFs zu einer neuen PDF konkatenieren (Eingaben read-only) | manuell |
+| PDF | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
+| PDF | pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split ueber den Scanner-Eingang | manuell |
+| PDF | pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage); `keep_original: true` parkt das Original unter .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
+| PDF | pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.6) |
 
 ## Trigger-Philosophie
 

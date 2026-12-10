@@ -17,6 +17,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Changed
 
+- Alle Dokumente, die Workflows auflisten (WORKFLOWS, ARCHITECTURE, README, OPERATIONS, TESTING, AGENTS, Worker-Entrypoint-Docstring, beide Sprachversionen), sortieren diese jetzt alphabetisch nach Workflow-Identity (`banking-*` zuerst). ([#157](https://github.com/johkoenig/mistralai-workflows/issues/157))
 - Workflow-Identitaet `pdf-alternating-merge` in `pdf-duplex-merge` umbenannt (Modul, Decorator, Child-Workflow-/Aktivitaetsnamen, `.originals`-Backup-Ordner, Aufrufer und Doku); Anzeigename `PDF: Duplex Merge` unveraendert. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))
 - Benennungskonvention fuer Workflows uebernommen (#151): technische Namen in kebab-case, Anzeige-Namen als `Area: Term`, Beschreibungen als ein Satz, je Modul als `WORKFLOW_META` gepflegt und beim Deploy per Update-Workflow-API einggetragen; registrierte Workflows ohne Gegenstueck im Code werden beim Abgleich archiviert. ([#151](https://github.com/johkoenig/mistralai-workflows/issues/151))
 

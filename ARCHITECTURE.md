@@ -11,24 +11,24 @@ This file records conventions and the division of work.
 
 ## Division of work
 
-The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `pdf-*`, `odf-*`, `http-*`, `email-*`, `banking-*`). Today: **PDF**, **Open Document**, **HTTP**, **Email** and **Banking**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has three steps, the HTTP area one step, the Email area one step and the Banking area two steps — none of the four has an orchestrator yet.
+The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `banking-*`, `email-*`, `http-*`, `odf-*`, `pdf-*`). Today (alphabetical by workflow identity): **Banking**, **Email**, **HTTP**, **Open Document** and **PDF**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has three steps, the HTTP area one step, the Email area one step and the Banking area two steps — none of the four has an orchestrator yet.
 
 | Area | Workflow | Task | Trigger |
 |---|---|---|---|
-| PDF | pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split over the scanner inbox | manual |
-| PDF | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
-| PDF | pdf-duplex-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
-| PDF | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
-| PDF | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
-| PDF | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
-| PDF | pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
-| Open Document | odf-text-to-pdf | convert ODF text documents (ODT/OTT) to PDF via LibreOffice headless; sources read-only, output `<stem>.pdf` next to the source, collision-safe | manual |
-| Open Document | odf-spreadsheet-to-pdf | convert ODF spreadsheets (ODS/OTS) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
-| Open Document | odf-presentation-to-pdf | convert ODF presentations (ODP/OTP) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
-| HTTP | http-fetch | Stateless Fetch: one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, client identity (explicit or honest library default) and Basic/form-login auth via host env vars + `deploy/http-origins.yaml`; body returned inline exactly as delivered or written to a Nextcloud file path | manual |
-| Email | email-smtp-send | send one plain-text status mail per run over SMTP (TLS enforced) to the profile's server-defined allowed recipients only; profile-based via `EMAIL__<PROFILE>__*` host env vars, registered only with at least one fully configured profile (fail-closed) | manual |
 | Banking | banking-fints-fetch-accounts | read-only FinTS account inventory (with balances) for one bank profile per run, returned as the run result; profile-based via `BANKING__<PROFILE>__*` host env vars, registered only with at least one fully configured profile (fail-closed) | manual |
 | Banking | banking-fints-fetch-transactions | read-only FinTS transaction retrieval for one bank profile per run, all requested accounts bundled in one dialog with 120 s SCA polling, returned as the run result | manual |
+| Email | email-smtp-send | send one plain-text status mail per run over SMTP (TLS enforced) to the profile's server-defined allowed recipients only; profile-based via `EMAIL__<PROFILE>__*` host env vars, registered only with at least one fully configured profile (fail-closed) | manual |
+| HTTP | http-fetch | Stateless Fetch: one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, client identity (explicit or honest library default) and Basic/form-login auth via host env vars + `deploy/http-origins.yaml`; body returned inline exactly as delivered or written to a Nextcloud file path | manual |
+| Open Document | odf-presentation-to-pdf | convert ODF presentations (ODP/OTP) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
+| Open Document | odf-spreadsheet-to-pdf | convert ODF spreadsheets (ODS/OTS) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
+| Open Document | odf-text-to-pdf | convert ODF text documents (ODT/OTT) to PDF via LibreOffice headless; sources read-only, output `<stem>.pdf` next to the source, collision-safe | manual |
+| PDF | pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
+| PDF | pdf-duplex-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
+| PDF | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
+| PDF | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
+| PDF | pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split over the scanner inbox | manual |
+| PDF | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
+| PDF | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
 
 ## Trigger philosophy
 
