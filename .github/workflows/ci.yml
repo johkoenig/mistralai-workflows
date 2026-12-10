@@ -47,16 +47,14 @@ jobs:
       - name: Sync the workspace from the committed lock (gate)
         run: bash tools/uv.sh sync --all-packages --frozen 2>&1 | tee .ci-reports/dependencies.log; test "${PIPESTATUS[0]}" -eq 0
 
-      - name: Python dependency audit from the committed lock (gate)
-        # uv is pinned via the setup-uv `version` input in the shared setup action; audits
-        # uv.lock against the OSV/PyPI advisory databases and exits non-zero on any known
-        # vulnerability.
-        run: bash tools/uv.sh audit --preview-features audit 2>&1 | tee -a .ci-reports/dependencies.log; test "${PIPESTATUS[0]}" -eq 0
-
-      - name: JS/TS dependency audit against bun.lock (gate)
-        # OSV-based scan of the committed bun.lock; exits non-zero when known
-        # vulnerabilities are present.
-        run: bun audit 2>&1 | tee -a .ci-reports/dependencies.log; test "${PIPESTATUS[0]}" -eq 0
+      - name: Dependency audit against the committed locks (gate; known-unfixed list tolerated with warning)
+        # uv.lock via `uv audit`, bun.lock via `bun audit`, classified by tools/audit_gate.py
+        # against known-unfixed-vulnerabilities.yaml: an advisory with an available fix, or
+        # one without a fix that is not listed, FAILS the gate; a listed advisory without a
+        # fix only WARNS. Fix availability is re-checked on every run, so the gate goes red
+        # again as soon as upstream ships a fix. uv is pinned via the setup-uv `version`
+        # input in the shared setup action.
+        run: bash tools/uv.sh run --all-packages --frozen python tools/audit_gate.py 2>&1 | tee -a .ci-reports/dependencies.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: Install JS dependencies from the committed lock (gate)
         # node_modules is required by the skill-drift gate in static-security;
