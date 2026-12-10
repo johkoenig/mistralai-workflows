@@ -8,8 +8,8 @@ jeder Gate ist blockierend, und ein fehlgeschlagener Gate erscheint als eigener 
 
 ## Test-Layout und Namenskonvention
 
-- `apps/worker/tests/` — die Worker-Suite, ein Verzeichnis pro Workflow-Area (`pdf/`, `odf/`,
-  `http/`) plus Entrypoint-Tests auf oberster Ebene.
+- `apps/worker/tests/` — die Worker-Suite, ein Verzeichnis pro Workflow-Area (`banking/`,
+  `email/`, `http/`, `odf/`, `pdf/`) plus Entrypoint-Tests auf oberster Ebene.
 - Namenskonvention: `test_<step-name>.py` pro Workflow-Step (z. B. `test_pdf_ocr.py` für
   `pdf-ocr`), `test_<module>_helpers.py` für Util-Modul-Tests (z. B. `test_ocr_helpers.py`
   für `worker/workflows/util/ocr.py`), `test_<area>_functional.py` für Tests, die reale

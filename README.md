@@ -11,52 +11,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top language](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas**: **PDF** (scan automation), **Open Document** (ODF conversion), **HTTP** (server-side URL retrieval), **Email** (status mails) and **Banking** (read-only FinTS account data). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
-
-## 📄 PDF Workflows (`pdf-*`)
-
-**Orchestrator** — drives the whole scanner-inbox process end to end; the only workflow that needs a folder path (`folder_path` / `SCAN_INBOX_FOLDER`):
-
-| Orchestrator | What it does |
-|---|---|
-| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split |
-
-**Steps** — each also runs standalone on a single PDF (or any folder) in your storage:
-
-| Step | What it does |
-|---|---|
-| 🔍 `pdf-ocr` | Adds a searchable text layer to PDFs |
-| 🗜️ `pdf-compress` | Shrinks scans (300 dpi floor, optional PDF/A) |
-| 👁️ `pdf-vision` | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
-| 🔄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF |
-| ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
-| ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
-
-## 📝 Open Document Workflows (`odf-*`)
-
-Currently three **steps** — no orchestrator yet:
-
-| Step | What it does |
-|---|---|
-| 🔄 `odf-text-to-pdf` | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
-| 🔄 `odf-spreadsheet-to-pdf` | Converts ODF spreadsheets (ODS/OTS) to PDF (LibreOffice headless) |
-| 🔄 `odf-presentation-to-pdf` | Converts ODF presentations (ODP/OTP) to PDF (LibreOffice headless) |
-
-## 🌐 HTTP Workflows (`http-*`)
-
-Currently one **step** — no orchestrator yet:
-
-| Step | What it does |
-|---|---|
-| 🌍 `http-fetch` | Stateless Fetch: retrieves a URL server-side (configurable method/headers/body, Basic or form-login auth) and returns the body exactly as delivered or writes it to a file |
-
-## ✉️ Email Workflows (`email-*`)
-
-Currently one **step** — no orchestrator yet (registered only with at least one configured mail profile):
-
-| Step | What it does |
-|---|---|
-| ✉️ `email-smtp-send` | Sends one plain-text status mail per run over SMTP (TLS enforced) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` secrets |
+One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas** (alphabetical by workflow identity): **Banking** (read-only FinTS account data), **Email** (status mails), **HTTP** (server-side URL retrieval), **Open Document** (ODF conversion) and **PDF** (scan automation). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
 
 ## 🏦 Banking Workflows (`banking-*`)
 
@@ -66,6 +21,57 @@ Currently two **steps** — no orchestrator yet (registered only with at least o
 |---|---|
 | 🏦 `banking-fints-fetch-accounts` | Read-only FinTS account inventory (with balances) for one bank profile per run, returned as the run result, profile-based via `BANKING__<PROFILE>__*` secrets |
 | 🏦 `banking-fints-fetch-transactions` | Read-only FinTS transaction retrieval for one bank profile per run, all requested accounts in one dialog with 120 s SCA polling, returned as the run result |
+| Step | What it does |
+
+## ✉️ Email Workflows (`email-*`)
+
+Currently one **step** — no orchestrator yet (registered only with at least one configured mail profile):
+
+| Step | What it does |
+|---|---|
+| ✉️ `email-smtp-send` | Sends one plain-text status mail per run over SMTP (TLS enforced) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` secrets |
+| Step | What it does |
+
+## 🌐 HTTP Workflows (`http-*`)
+
+Currently one **step** — no orchestrator yet:
+
+| Step | What it does |
+|---|---|
+| 🌍 `http-fetch` | Stateless Fetch: retrieves a URL server-side (configurable method/headers/body, Basic or form-login auth) and returns the body exactly as delivered or writes it to a file |
+| Step | What it does |
+
+## 📝 Open Document Workflows (`odf-*`)
+
+Currently three **steps** — no orchestrator yet:
+
+| Step | What it does |
+|---|---|
+| 🔄 `odf-presentation-to-pdf` | Converts ODF presentations (ODP/OTP) to PDF (LibreOffice headless) |
+| 🔄 `odf-spreadsheet-to-pdf` | Converts ODF spreadsheets (ODS/OTS) to PDF (LibreOffice headless) |
+| 🔄 `odf-text-to-pdf` | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
+| Step | What it does |
+
+## 📄 PDF Workflows (`pdf-*`)
+
+**Orchestrator** — drives the whole scanner-inbox process end to end; the only workflow that needs a folder path (`folder_path` / `SCAN_INBOX_FOLDER`):
+
+| Orchestrator | What it does |
+|---|---|
+| 🚜 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split |
+| Orchestrator | What it does |
+
+**Steps** — each also runs standalone on a single PDF (or any folder) in your storage:
+
+| Step | What it does |
+|---|---|
+| 🗜️ `pdf-compress` | Shrinks scans (300 dpi floor, optional PDF/A) |
+| 🔄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF |
+| ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
+| 🔍 `pdf-ocr` | Adds a searchable text layer to PDFs |
+| ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
+| 👁️ `pdf-vision` | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
+| Step | What it does |
 
 All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`) — never by schedule or webhook, so a run never tears apart an incomplete scan job. Every workflow supports a full **dry run** (`apply_changes: false`).
 
@@ -79,6 +85,7 @@ All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`)
 
 | File | Contents |
 |---|---|
+| File | Contents |
 | [WORKFLOWS.md](WORKFLOWS.md) | Reference of all workflows: inputs, results, pipeline diagram, backup strategy |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the areas, orchestrators and steps are built and why |
 | [OPERATIONS.md](OPERATIONS.md) | Deployment, secrets, day-to-day operations, limits |

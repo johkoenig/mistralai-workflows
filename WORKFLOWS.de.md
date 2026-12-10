@@ -2,19 +2,19 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der vierzehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert: **PDF** (`pdf-*`), **Open Document** (`odf-*`), **HTTP** (`http-*`), **Email** (`email-*`) und **Banking** (`banking-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Der Bereich Open Document hat aktuell die drei Steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-presentation-to-pdf` — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-fetch` (Stateless Fetch) — noch keinen Orchestrator. Der Bereich Email hat aktuell den einen Step `email-smtp-send` (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist) — noch keinen Orchestrator. Der Bereich Banking hat aktuell die zwei schreibgeschützten FinTS-Steps `banking-fints-fetch-accounts` und `banking-fints-fetch-transactions` (nur registriert, wenn mindestens ein Bank-Profil konfiguriert ist) — noch keinen Orchestrator. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der vierzehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert (alphabetisch nach Workflow-Identity sortiert): **Banking** (`banking-*`), **Email** (`email-*`), **HTTP** (`http-*`), **Open Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Banking hat aktuell die zwei schreibgeschützten FinTS-Steps `banking-fints-fetch-accounts` und `banking-fints-fetch-transactions` (nur registriert, wenn mindestens ein Bank-Profil konfiguriert ist) — noch keinen Orchestrator. Der Bereich Email hat aktuell den einen Step `email-smtp-send` (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-fetch` (Stateless Fetch) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
 | Area | Rolle | Workflows | Typischer Input |
 |---|---|---|---|
-| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
-| PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-duplex-merge`, `pdf-split` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
-| Open Document (`odf-*`) | Steps | `odf-text-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-presentation-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODF-Datei oder ein Ordner |
-| Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
-| HTTP (`http-*`) | Step | `http-fetch` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
-| Email (`email-*`) | Step | `email-smtp-send` (in dieser Area noch kein Orchestrator; nur registriert, wenn mindestens ein Mail-Profil vollständig konfiguriert ist) | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils |
 | Banking (`banking-*`) | Steps | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` (in dieser Area noch kein Orchestrator; nur registriert, wenn mindestens ein Bank-Profil vollständig konfiguriert ist) | ein Bank-Profilname, optional IBANs und ein Datumsfenster |
+| Email (`email-*`) | Step | `email-smtp-send` (in dieser Area noch kein Orchestrator; nur registriert, wenn mindestens ein Mail-Profil vollständig konfiguriert ist) | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils |
+| HTTP (`http-*`) | Step | `http-fetch` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
+| Open Document (`odf-*`) | Steps | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODF-Datei oder ein Ordner |
+| Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
+| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
+| PDF (`pdf-*`) | Steps | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 
 
 Registry-Metadaten: `display_name` und `description` stehen nur in den Workflow-Modulen als `WORKFLOW_META` (Konvention in [AGENTS.md](AGENTS.md), Issue #151); der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.de.md), Update-Prozess). Diese Referenz wiederholt sie absichtlich nicht.
@@ -36,26 +36,170 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 
 | Action | Bedeutung | Workflow |
 |---|---|---|
-| `planned` | Dry-Run: dies würde passieren | alle |
+| `fetched` | schreibgeschützter FinTS-Abruf für ein Bank-Profil (Kontoinventar oder Umsätze), als Run-Ergebnis zurückgegeben, keine Dateien geschrieben | banking-fints-fetch-accounts, banking-fints-fetch-transactions |
+| `sent` | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger | email-smtp-send |
+| `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-fetch |
+| `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-fetch |
+| `converted` | ODF-Datei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-presentation-to-pdf, odf-spreadsheet-to-pdf, odf-text-to-pdf |
+| `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
+| `merged` | Duplex-Paar gemischt | Merge-Step (auch Orchestrator-Step `merge`) |
+| `replaced` | PDF wurde (per OCR) ersetzt | ocr |
+| `skipped` | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei) | ocr |
 | `renamed` | Datei nach `<Name> processed.pdf` umbenannt | Orchestrator (Step `name`) |
 | `renamed_parts` | Split-Teile nach `<Stamm> processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen) | Orchestrator (Step `name`) |
 | `planned_parts` | Dry-Run: Teile bekämen die processed-Namen | Orchestrator (Step `name`) |
 | `pair` / `no_pair` | Vorder-/Rückseiten-Entscheidung des LLM-Checks | Orchestrator (Step `front-back`) |
-| `merged` | Duplex-Paar gemischt | Merge-Step (auch Orchestrator-Step `merge`) |
 | `deferred` | Dry-Run: gemischte Datei ist nur geplant, Split käme nach einem echten Merge | Orchestrator (Step `split`) |
-| `replaced` | PDF wurde (per OCR) ersetzt | ocr |
-| `skipped` | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei) | ocr |
-| `vision_pass` | Vision-OCR-Fallback lief (Sidecar-txt + PDF-Metadaten-Flag, Textebene unangetastet) | vision (auch Orchestrator-Step `vision`) |
 | `split` | PDF wurde aufgeteilt | split |
 | `no_split` | alles ein zusammenhängendes Dokument, kein Split | split |
 | `clarification` | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben | split |
-| `converted` | ODF-Datei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf, odf-spreadsheet-to-pdf, odf-presentation-to-pdf |
-| `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
-| `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-fetch |
-| `fetched` | schreibgeschützter FinTS-Abruf für ein Bank-Profil (Kontoinventar oder Umsätze), als Run-Ergebnis zurückgegeben, keine Dateien geschrieben | banking-fints-fetch-accounts, banking-fints-fetch-transactions |
-| `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-fetch |
-| `sent` | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger | email-smtp-send |
+| `vision_pass` | Vision-OCR-Fallback lief (Sidecar-txt + PDF-Metadaten-Flag, Textebene unangetastet) | vision (auch Orchestrator-Step `vision`) |
+| `planned` | Dry-Run: dies würde passieren | alle |
 | `error` | Fehler mit `error`-Meldung | alle |
+
+## Banking-Workflows (`banking-*`) — Steps
+
+Die Area Banking ist bewusst generisch gehalten (nicht `fints`): Künftige Datenquellen ohne FinTS-Schnittstelle (z. B. Datei-Importe) können als weitere Steps derselben Area ergänzt werden. Beide Steps sind **deterministisch** (kein LLM), **schreibgeschützt**, schreiben **keine Dateien** und geben ihre Ergebnisse ausschließlich als Run-Ergebnis zurück; was mit den Daten geschieht, entscheidet der Aufrufer. Jeder Lauf zielt auf **genau ein Bank-Profil** (`profile`, ein einzelner Name) — Multi-Profil-Batching ist Orchestrator-Sache, nicht Step-Sache. Die Credentials liegen serverseitig in `BANKING__<PROFILE>__*`-Umgebungsvariablen (Workspace-Secrets auf dem Deployment-Host): `BANKING__<PROFILE>__URL`, `__USERNAME`, `__PIN`, `__BLZ` und optional `__PRODUCT_ID` (FinTS-Produkt-ID, seit python-fints 4 Pflicht). Eine neue Bank = ein neues Profil in den Secrets, keine Code-Änderung. Die PIN wird niemals geloggt. Beide Steps sind nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); unvollständige Profile werden beim Start mit protokolliertem Grund abgelehnt, und ihr Aufruf zur Laufzeit schlägt sauber fehl. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+
+Bei einer SCA-Challenge (heute meist eine Freigabe in der Decoupled-App) pollen beide Steps **120 Sekunden** auf die Freigabe (Fortschritt als Execution Events sichtbar); keine Freigabe im Fenster = sauberer Abbruch mit klarer Meldung, keine Partialzustände, keine Retry-Schleifen. Wiederholte Challenges mitten im Dialog werden vom selben Mechanismus abgedeckt.
+
+### banking-fints-fetch-accounts
+
+Reines **Kontoinventar** pro Profil, ohne Umsatzdaten anzufassen.
+
+**Input**
+
+```json
+{
+  "profile": "primary"
+}
+```
+
+- `profile`: einzelner Bank-Profilname. Injizierte Zusatzfelder werden abgelehnt (`extra="forbid"`).
+
+**Ergebnis**: `{action, profile, accounts, sca, ...}`; pro Konto: `iban`, `bic` (falls geliefert), `account_type`, `product_name`, `currency`, `balance`, `holder`, `owners`/`authorized` (`null`, wenn das Endpoint sie nicht meldet — ein Profil kann über gewährten Zugriff Konten mehrerer Kontoinhaber halten), `bank_profile`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (mit geheimnisfreier `error`-Meldung). Umsatzdaten, Mikro-Sonden und Verfügbarkeitsfelder sind bewusst ausgeschlossen.
+
+### banking-fints-fetch-transactions
+
+**Umsatzabruf** pro Profil; alle angefragten Konten werden in **einem** FinTS-Dialog des Profils gebündelt (sequenziell abgefragt, damit die SCA-Last bei einer Challenge pro Profil statt pro Konto bleibt). Kein pauschales Fenster-Cap — die Fenstergröße verantwortet der Aufrufer. Keine Datei-Schreibzugriffe, keine Formatkonvertierung (CSV etc. ist Aufrufer-Sache).
+
+**Input**
+
+```json
+{
+  "profile": "primary",
+  "ibans": [],
+  "date_from": "",
+  "date_to": ""
+}
+```
+
+- `ibans`: optional; leer = alle dem Profil zugänglichen Konten (Sicht gewährter Zugriffe); angegeben = nur diese Liste.
+- `date_from` / `date_to` (JJJJ-MM-TT): beide leer = Default 90 Tage bis heute; nur `from` = ab diesem Datum bis heute; nur `to` = ab Verfügbarkeitsbeginn bis zu diesem Datum (HKKAZ-Request mit nurem Enddatum); beide = das exakte Fenster.
+
+**Ergebnis**: `{action, profile, window, ibans_requested, sca, accounts, ...}`; pro Konto ein Block: `iban`, `status` (`ok` oder `error` mit Grund), Umsätze mit Buchungsdatum, Valuta, Gegenpartei, strukturierten Verwendungszweck, Betrag, Währung, Kundenreferenz (zur Dubletten-Erkennung bei überlappenden Fenstern) sowie `closing_balance`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (sauberer Abbruch bei SCA-Timeout, geheimnisfreie `error`-Meldung).
+
+## Email-Workflows (`email-*`) — Step
+
+### email-smtp-send
+
+Versendet **pro Lauf genau eine reine Text-Statusmail über SMTP**. Der Step ist **profilbasiert**: Jeder Lauf zielt auf genau ein Mail-Profil (`profile`, ein einzelner Name), und alles, was die Mail steuert, liegt **serverseitig und profilspezifisch** in `EMAIL__<PROFILE>__*`-Umgebungsvariablen (als Workspace-Secrets auf dem Deployment-Host gebunden): SMTP-Postfach und Credentials, fester Absender (Adresse + Anzeigename), optionaler Reply-To, die **erlaubten Empfänger**, der Betreff-Präfix und das stündliche Cap pro Profil. Die KI kann nie einen Empfänger, Absender oder Präfix erfinden — sie kann nur innerhalb serverseitig definierter Kreise wählen. Der Step ist nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); unvollständige Profile werden beim Start mit protokolliertem Grund abgelehnt, und ihr Aufruf zur Laufzeit schlägt sauber fehl. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+
+**Erlaubte Empfänger** (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`): Einträge getrennt durch Semikolon, Komma oder Zeilenumbruch; eine exakte Adresse (`name@example.com`) matcht nur diese Adresse, ein Domain-Muster (`@example.com`, äquivalent `*@example.com`) matcht jeden Local-Part dieser Domain. Jede `to`-Adresse muss matchen, sonst schlägt der Lauf **vor jeglichem SMTP-I/O** fehl. Ein fehlerhafter Eintrag deaktiviert das Profil (fail-closed).
+
+**Ablauf pro Lauf**: Profil auflösen → alle Empfänger gegen die Allowlist prüfen → stündliches Cap pro Profil durchsetzen (`EMAIL__<PROFILE>__MAX_MAILS_PER_HOUR`, Default 20; in-memory pro Worker, siehe OPERATIONS.md) → Mail bauen (`Subject: [{prefix}] {subject}`, Klammern vom Code gesetzt; nur reiner Text, kein HTML/Anhänge in v1) → senden mit erzwungenem TLS (`starttls` Default / `ssl`; Klartext verweigert, Zertifikatsprüfung immer an) → Audit-Log des Versuchs (Zeitstempel, Run-ID, Profil, Empfänger, Ergebnis — nie Credentials).
+
+**Input**
+
+```json
+{
+  "profile": "status",
+  "to": ["ops@example.com"],
+  "subject": "Nightly scan done",
+  "body": "12 files processed, 0 errors.",
+  "apply_changes": true
+}
+```
+
+- `to` akzeptiert eine Adresse oder eine Liste; jede Adresse muss in den erlaubten Empfängern des Profils sein.
+- `subject` max. 500 Zeichen (nach dem Präfix), `body` max. 100 000 Zeichen — Überlauf ist ein `error`, nie heimlich gekürzt. Injizierte Extrafelder werden abgelehnt (`extra="forbid"`); es gibt keine `from`-, `reply_to`-, `prefix`- oder `bcc`-Eingabe — alles serverseitig.
+- `apply_changes: false` = Dry Run: validiert und baut die Mail, sendet nichts und meldet, was gesendet worden wäre (`action: "planned"`).
+
+**Ergebnis**: `{applied, action, sent, profile, recipients, subject, ...}`; `action` = `sent` (plus `message_id`, `subject` mit Präfix) / `planned` (Dry Run) / `error` (mit geheimnisfreier `error`-Meldung).
+
+## HTTP-Workflows (`http-*`) — Step
+
+### http-fetch
+
+**Stateless Fetch**: ein serverseitiger Abruf pro Lauf, in sich abgeschlossen, es wird nichts zwischen Läufen gehalten. Eine mögliche künftige **Stateful-Fetch**-Variante (`http-fetch-stateful`, Session-Cookie über eine begrenzte Abrufsequenz auf derselben Origin gehalten) ist bewusst nicht Teil dieses Workflows; die Benennung reserviert nur das Konzept. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+
+Ruft eine URL auf dem Deployment-Host ab (der über allgemeinen ausgehenden Netzwerkzugriff verfügt) — mit konfigurierbarer Methode, Headern, Body, Timeout, maximaler Antwortgröße und begrenzter Redirect-Anzahl; Methode und Body decken auch einfache REST-Calls ab, daher braucht es keine eigene `rest-*`-Area. Der Antwort-Body wird **exakt wie vom Server geliefert** zurückgegeben, ohne Transformation (bei gewöhnlichen Webseiten: das komplette HTML-Dokument); Nachbearbeitung (Text-/Link-Extraktion) ist nicht Teil dieses Workflows. Genau ein Request pro Lauf (plus ggf. ein Login-POST) — kein Massenabruf, keine automatische Retry-Schleife.
+
+**Ausgabemodi**
+
+- inline (Default): der Body kommt im Ergebnis zurück — UTF-8-Text als `body` mit `body_encoding: "utf-8"`, alles andere base64 mit `body_encoding: "base64"`. Bodies über `HTTP_MAX_INLINE_BYTES` (Default 5 MiB) sind ein `error` — dafür gibt es den Datei-Modus.
+- write-to-file (`output_path`): der Body wird auf einen Nextcloud-Dateipfad geschrieben (Text und Binär), gedeckelt auf `max_response_bytes`, nie überschreibend (Kollisions-Suffix `_2`, `_3`, ...); bei fehlgeschlagenem Abruf wird nichts geschrieben (keine stillen Teil-Schreibzugriffe).
+
+**Client-Identität**: der Workflow tritt als regulärer HTTP-Client mit den üblichen Identifikations-Headern auf (`Accept`, `Accept-Language`, `User-Agent`). Es gibt keine kuratierte Browser-String-Liste im Repository: die Identität wird entweder explizit pro Request gesetzt (`user_agent` bzw. ein `User-Agent`-Eintrag in `headers`) oder gar nicht geändert — dann identifiziert sich die zugrunde liegende HTTP-Bibliothek ehrlich selbst (httpx sendet `python-httpx/<Version>`). Eine explizite Identität ist pro Request konsistent, nie randomisiert.
+
+**Authentifizierung** (zwei klassische Verfahren, pro Origin aufgelöst): HTTP Basic (RFC 7617) und klassisches HTML-Form-Login (Credentials werden an den konfigurierten Form-Endpunkt POSTet, der Session-Cookie wird für den einen Abruf mitgeführt — frisches Login pro Fetch, kein Session-Cache). Die Credentials liegen in **Umgebungsvariablen auf dem Deployment-Host** (in `.env.example` namentlich deklariert, Realwerte nur auf dem Host) — nie in Workflow-Parametern, Logs, Ergebnissen oder Fehlern. Die Origin-Mapping `deploy/http-origins.yaml` (versioniert, geheimnisfrei; Pfad-Override `HTTP_ORIGINS_CONFIG`) hält die generischen Aliase (`origin-a`, ...), das URL-Präfix pro Alias, das Verfahren und beim Form-Login den Form-Endpunkt samt Feldnamen. `auth_alias` wählt einen Eintrag explizit; ohne Angabe wird die URL gegen die `match`-Präfixe gemappt; ohne Treffer ist der Request anonym. Auth-Fehler erscheinen als geheimnisfreie Fehler, z. B. "authentication rejected for alias `origin-a`".
+
+**Input**
+
+```json
+{
+  "url": "https://example.org/seite",
+  "method": "GET",
+  "headers": {},
+  "body": "",
+  "user_agent": "",
+  "timeout_s": 60,
+  "max_response_bytes": 52428800,
+  "max_redirects": 5,
+  "auth_alias": "",
+  "output_path": "",
+  "connector": ""
+}
+```
+
+- `timeout_s` wird auf `HTTP_TIMEOUT_MAX_S` (Default 300) begrenzt, `max_response_bytes` auf `HTTP_MAX_RESPONSE_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_RESPONSE_BYTES` = 50 MiB), `max_redirects` auf 10 — überlimitierte Antworten sind ein `error`, nie heimlich gekürzt. HTTP-Status >= 400 ist ein `error` (`HTTP <Status>`).
+- `output_path` leer = inline; gesetzt = write-to-file (`connector` wählt dann den Datei-Connector aus `FILE_CONNECTOR_NAMES`).
+
+**Ergebnis**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (Datei-Modus: plus `to`, der tatsächliche Zielpfad) / `error` (mit geheimnisfreier `error`-Meldung). Antwort-Header werden nie zurückgegeben (ein Form-Login-Session-Cookie darf nicht in Ergebnisse gelangen).
+
+## Open-Document-Workflows (`odf-*`) — Step
+
+### odf-presentation-to-pdf
+
+Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Präsentationen (`.odp`/`.otp`, Groß-/Kleinschreibung egal): konvertiert sie per LibreOffice headless im Worker-Image nach PDF, `target_path` eine einzelne Präsentation oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`), höchstens 200 Dateien pro Lauf, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry Run über `apply_changes: false`. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+
+**Input**: identisch mit `odf-text-to-pdf` (`target_path`, `recursive`, `apply_changes`, `connector`).
+
+**Ergebnis**: identisch mit `odf-text-to-pdf`.
+### odf-spreadsheet-to-pdf
+
+Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Tabellenkalkulationen (`.ods`/`.ots`, Groß-/Kleinschreibung egal): konvertiert sie per LibreOffice headless im Worker-Image nach PDF, `target_path` eine einzelne Tabellenkalkulation oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`), höchstens 200 Dateien pro Lauf, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry Run über `apply_changes: false`. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+
+**Input**: identisch mit `odf-text-to-pdf` (`target_path`, `recursive`, `apply_changes`, `connector`).
+
+**Ergebnis**: identisch mit `odf-text-to-pdf`.
+
+### odf-text-to-pdf
+
+Konvertiert ODF-Textdokumente (`.odt`/`.ott`, Groß-/Kleinschreibung egal) per LibreOffice headless (`soffice --headless --convert-to pdf`) im Worker-Image nach PDF. `target_path` ist eine einzelne ODF-Textdatei oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`); höchstens 200 Dateien pro Lauf. Pro Datei wird die PDF neben die Quelle als `<Stamm>.pdf` geschrieben; vorhandene Dateien werden nie überschrieben (Kollisions-Suffix `_2`, `_3`, ...). Die Quellen sind read-only: der Step legt eine neue Datei an und verändert, verschiebt oder löscht die Quellen nie. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+
+**Input**
+
+```json
+{
+  "target_path": "/Ordner/Brief.odt",
+  "recursive": false,
+  "apply_changes": true,
+  "connector": ""
+}
+```
+
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`.
 
 ## PDF-Workflows (`pdf-*`) — Orchestrator
 
@@ -110,6 +254,30 @@ Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text
 ## PDF-Workflows (`pdf-*`) — Steps
 
 Jeder Step läuft auch eigenständig auf einer einzelnen Datei oder einem Ordner irgendwo in deinem Speicher (PDFs für die `pdf-*`-Steps, ODF-Dateien für die `odf-*-to-pdf`-Steps) — der Orchestrator ruft nur die `pdf-*`-Steps als Child-Workflows auf.
+
+### pdf-compress
+
+Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursive` optional, nie `.originals`; hoechstens 200 Dateien pro Lauf). Eingebettete Bilder werden neu komprimiert - Downsampling, JPEG-Qualitaet, PNG-Quantisierung - mit einer harten Untergrenze: **kein Bild wird von irgendeinem Profil unter 300 dpi heruntergerechnet** (Tesseract arbeitet mit ~300 dpi, jedes komprimierte PDF bleibt also voll OCR- und vision-tauglich; Bilder bei oder unter 300 dpi behalten ihre Originalaufloesung, werden nur neu kodiert). Profile unterscheiden sich nur oberhalb der Grenze. Die OCR-Textebene und das Metadaten-Flag `/VisionOcrPass` ueberleben die Komprimierung (das Flag wird nach gs erneut gesetzt). `pdfa=true` konvertiert zusaetzlich nach PDF/A-3 (eigenes Flag, kein Profil); eine fehlgeschlagene Konvertierung laesst das Original unberuehrt und wird als `error` gemeldet. `min_savings` (Default `0.2`): die Datei wird nur ersetzt, wenn das Ergebnis mindestens 20% kleiner ist, sonst `skipped` mit beiden Groessen. `keep_original` (Standard `false`): Ersetzen an Ort und Stelle (die Nextcloud-Dateiversionierung sichert den Zustand vor der Komprimierung); `true` verschiebt das Original zuerst nach `.originals/pdf-compress/<Name>` (Opt-in, siehe Backup-Strategie in ARCHITECTURE.md).
+
+**Input**
+
+```json
+{
+  "target_path": "/Ordner",
+  "recursive": false,
+  "profile": "archive",
+  "pdfa": false,
+  "min_savings": 0.2,
+  "keep_original": false,
+  "apply_changes": true,
+  "connector": ""
+}
+```
+
+- `profile`: `archive` (Default, hohe Qualitaet, CCITT fuer Mono) oder `web` (kleiner, niedrigere JPEG-Qualitaet); beide setzen die 300-dpi-Grenze durch.
+- `pdfa`: PDF/A-3-Konvertierung zusaetzlich zur Komprimierung.
+
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `replaced` / `skipped` / `planned` / `error`, mit `pages`, `has_text`, `size_before`, `size_after`, `saved_pct`, `profile`, `pdfa` (und `original` bei `keep_original=true`).
 
 ### pdf-duplex-merge
 
@@ -243,171 +411,3 @@ Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, max. Kante 1
 **Ergebnis-Speicherung** (`apply_changes=true`): Sidecar `<Name>.txt` neben der PDF (nie überschreiben - Kollision bekommt `_2`-Suffix) plus Verarbeitungs-Flag in den PDF-Metadaten (`/VisionOcrPass`: Modell, Confidence, Datum, Seiten); die Textebene bleibt unangetastet.
 
 **Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `vision_pass` / `planned` / `skipped` / `error`, mit `pages`, `model`, `confidence`, `low_confidence`, `text`, `sidecar`.
-
-### pdf-compress
-
-Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursive` optional, nie `.originals`; hoechstens 200 Dateien pro Lauf). Eingebettete Bilder werden neu komprimiert - Downsampling, JPEG-Qualitaet, PNG-Quantisierung - mit einer harten Untergrenze: **kein Bild wird von irgendeinem Profil unter 300 dpi heruntergerechnet** (Tesseract arbeitet mit ~300 dpi, jedes komprimierte PDF bleibt also voll OCR- und vision-tauglich; Bilder bei oder unter 300 dpi behalten ihre Originalaufloesung, werden nur neu kodiert). Profile unterscheiden sich nur oberhalb der Grenze. Die OCR-Textebene und das Metadaten-Flag `/VisionOcrPass` ueberleben die Komprimierung (das Flag wird nach gs erneut gesetzt). `pdfa=true` konvertiert zusaetzlich nach PDF/A-3 (eigenes Flag, kein Profil); eine fehlgeschlagene Konvertierung laesst das Original unberuehrt und wird als `error` gemeldet. `min_savings` (Default `0.2`): die Datei wird nur ersetzt, wenn das Ergebnis mindestens 20% kleiner ist, sonst `skipped` mit beiden Groessen. `keep_original` (Standard `false`): Ersetzen an Ort und Stelle (die Nextcloud-Dateiversionierung sichert den Zustand vor der Komprimierung); `true` verschiebt das Original zuerst nach `.originals/pdf-compress/<Name>` (Opt-in, siehe Backup-Strategie in ARCHITECTURE.md).
-
-**Input**
-
-```json
-{
-  "target_path": "/Ordner",
-  "recursive": false,
-  "profile": "archive",
-  "pdfa": false,
-  "min_savings": 0.2,
-  "keep_original": false,
-  "apply_changes": true,
-  "connector": ""
-}
-```
-
-- `profile`: `archive` (Default, hohe Qualitaet, CCITT fuer Mono) oder `web` (kleiner, niedrigere JPEG-Qualitaet); beide setzen die 300-dpi-Grenze durch.
-- `pdfa`: PDF/A-3-Konvertierung zusaetzlich zur Komprimierung.
-
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `replaced` / `skipped` / `planned` / `error`, mit `pages`, `has_text`, `size_before`, `size_after`, `saved_pct`, `profile`, `pdfa` (und `original` bei `keep_original=true`).
-
-## Open-Document-Workflows (`odf-*`) — Step
-
-### odf-text-to-pdf
-
-Konvertiert ODF-Textdokumente (`.odt`/`.ott`, Groß-/Kleinschreibung egal) per LibreOffice headless (`soffice --headless --convert-to pdf`) im Worker-Image nach PDF. `target_path` ist eine einzelne ODF-Textdatei oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`); höchstens 200 Dateien pro Lauf. Pro Datei wird die PDF neben die Quelle als `<Stamm>.pdf` geschrieben; vorhandene Dateien werden nie überschrieben (Kollisions-Suffix `_2`, `_3`, ...). Die Quellen sind read-only: der Step legt eine neue Datei an und verändert, verschiebt oder löscht die Quellen nie. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
-
-**Input**
-
-```json
-{
-  "target_path": "/Ordner/Brief.odt",
-  "recursive": false,
-  "apply_changes": true,
-  "connector": ""
-}
-```
-
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`.
-
-### odf-spreadsheet-to-pdf
-
-Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Tabellenkalkulationen (`.ods`/`.ots`, Groß-/Kleinschreibung egal): konvertiert sie per LibreOffice headless im Worker-Image nach PDF, `target_path` eine einzelne Tabellenkalkulation oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`), höchstens 200 Dateien pro Lauf, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry Run über `apply_changes: false`. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
-
-**Input**: identisch mit `odf-text-to-pdf` (`target_path`, `recursive`, `apply_changes`, `connector`).
-
-**Ergebnis**: identisch mit `odf-text-to-pdf`.
-
-### odf-presentation-to-pdf
-
-Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Präsentationen (`.odp`/`.otp`, Groß-/Kleinschreibung egal): konvertiert sie per LibreOffice headless im Worker-Image nach PDF, `target_path` eine einzelne Präsentation oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`), höchstens 200 Dateien pro Lauf, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry Run über `apply_changes: false`. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
-
-**Input**: identisch mit `odf-text-to-pdf` (`target_path`, `recursive`, `apply_changes`, `connector`).
-
-**Ergebnis**: identisch mit `odf-text-to-pdf`.
-## HTTP-Workflows (`http-*`) — Step
-
-### http-fetch
-
-**Stateless Fetch**: ein serverseitiger Abruf pro Lauf, in sich abgeschlossen, es wird nichts zwischen Läufen gehalten. Eine mögliche künftige **Stateful-Fetch**-Variante (`http-fetch-stateful`, Session-Cookie über eine begrenzte Abrufsequenz auf derselben Origin gehalten) ist bewusst nicht Teil dieses Workflows; die Benennung reserviert nur das Konzept. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
-
-Ruft eine URL auf dem Deployment-Host ab (der über allgemeinen ausgehenden Netzwerkzugriff verfügt) — mit konfigurierbarer Methode, Headern, Body, Timeout, maximaler Antwortgröße und begrenzter Redirect-Anzahl; Methode und Body decken auch einfache REST-Calls ab, daher braucht es keine eigene `rest-*`-Area. Der Antwort-Body wird **exakt wie vom Server geliefert** zurückgegeben, ohne Transformation (bei gewöhnlichen Webseiten: das komplette HTML-Dokument); Nachbearbeitung (Text-/Link-Extraktion) ist nicht Teil dieses Workflows. Genau ein Request pro Lauf (plus ggf. ein Login-POST) — kein Massenabruf, keine automatische Retry-Schleife.
-
-**Ausgabemodi**
-
-- inline (Default): der Body kommt im Ergebnis zurück — UTF-8-Text als `body` mit `body_encoding: "utf-8"`, alles andere base64 mit `body_encoding: "base64"`. Bodies über `HTTP_MAX_INLINE_BYTES` (Default 5 MiB) sind ein `error` — dafür gibt es den Datei-Modus.
-- write-to-file (`output_path`): der Body wird auf einen Nextcloud-Dateipfad geschrieben (Text und Binär), gedeckelt auf `max_response_bytes`, nie überschreibend (Kollisions-Suffix `_2`, `_3`, ...); bei fehlgeschlagenem Abruf wird nichts geschrieben (keine stillen Teil-Schreibzugriffe).
-
-**Client-Identität**: der Workflow tritt als regulärer HTTP-Client mit den üblichen Identifikations-Headern auf (`Accept`, `Accept-Language`, `User-Agent`). Es gibt keine kuratierte Browser-String-Liste im Repository: die Identität wird entweder explizit pro Request gesetzt (`user_agent` bzw. ein `User-Agent`-Eintrag in `headers`) oder gar nicht geändert — dann identifiziert sich die zugrunde liegende HTTP-Bibliothek ehrlich selbst (httpx sendet `python-httpx/<Version>`). Eine explizite Identität ist pro Request konsistent, nie randomisiert.
-
-**Authentifizierung** (zwei klassische Verfahren, pro Origin aufgelöst): HTTP Basic (RFC 7617) und klassisches HTML-Form-Login (Credentials werden an den konfigurierten Form-Endpunkt POSTet, der Session-Cookie wird für den einen Abruf mitgeführt — frisches Login pro Fetch, kein Session-Cache). Die Credentials liegen in **Umgebungsvariablen auf dem Deployment-Host** (in `.env.example` namentlich deklariert, Realwerte nur auf dem Host) — nie in Workflow-Parametern, Logs, Ergebnissen oder Fehlern. Die Origin-Mapping `deploy/http-origins.yaml` (versioniert, geheimnisfrei; Pfad-Override `HTTP_ORIGINS_CONFIG`) hält die generischen Aliase (`origin-a`, ...), das URL-Präfix pro Alias, das Verfahren und beim Form-Login den Form-Endpunkt samt Feldnamen. `auth_alias` wählt einen Eintrag explizit; ohne Angabe wird die URL gegen die `match`-Präfixe gemappt; ohne Treffer ist der Request anonym. Auth-Fehler erscheinen als geheimnisfreie Fehler, z. B. "authentication rejected for alias `origin-a`".
-
-**Input**
-
-```json
-{
-  "url": "https://example.org/seite",
-  "method": "GET",
-  "headers": {},
-  "body": "",
-  "user_agent": "",
-  "timeout_s": 60,
-  "max_response_bytes": 52428800,
-  "max_redirects": 5,
-  "auth_alias": "",
-  "output_path": "",
-  "connector": ""
-}
-```
-
-- `timeout_s` wird auf `HTTP_TIMEOUT_MAX_S` (Default 300) begrenzt, `max_response_bytes` auf `HTTP_MAX_RESPONSE_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_RESPONSE_BYTES` = 50 MiB), `max_redirects` auf 10 — überlimitierte Antworten sind ein `error`, nie heimlich gekürzt. HTTP-Status >= 400 ist ein `error` (`HTTP <Status>`).
-- `output_path` leer = inline; gesetzt = write-to-file (`connector` wählt dann den Datei-Connector aus `FILE_CONNECTOR_NAMES`).
-
-**Ergebnis**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (Datei-Modus: plus `to`, der tatsächliche Zielpfad) / `error` (mit geheimnisfreier `error`-Meldung). Antwort-Header werden nie zurückgegeben (ein Form-Login-Session-Cookie darf nicht in Ergebnisse gelangen).
-
-## Email-Workflows (`email-*`) — Step
-
-### email-smtp-send
-
-Versendet **pro Lauf genau eine reine Text-Statusmail über SMTP**. Der Step ist **profilbasiert**: Jeder Lauf zielt auf genau ein Mail-Profil (`profile`, ein einzelner Name), und alles, was die Mail steuert, liegt **serverseitig und profilspezifisch** in `EMAIL__<PROFILE>__*`-Umgebungsvariablen (als Workspace-Secrets auf dem Deployment-Host gebunden): SMTP-Postfach und Credentials, fester Absender (Adresse + Anzeigename), optionaler Reply-To, die **erlaubten Empfänger**, der Betreff-Präfix und das stündliche Cap pro Profil. Die KI kann nie einen Empfänger, Absender oder Präfix erfinden — sie kann nur innerhalb serverseitig definierter Kreise wählen. Der Step ist nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); unvollständige Profile werden beim Start mit protokolliertem Grund abgelehnt, und ihr Aufruf zur Laufzeit schlägt sauber fehl. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
-
-**Erlaubte Empfänger** (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`): Einträge getrennt durch Semikolon, Komma oder Zeilenumbruch; eine exakte Adresse (`name@example.com`) matcht nur diese Adresse, ein Domain-Muster (`@example.com`, äquivalent `*@example.com`) matcht jeden Local-Part dieser Domain. Jede `to`-Adresse muss matchen, sonst schlägt der Lauf **vor jeglichem SMTP-I/O** fehl. Ein fehlerhafter Eintrag deaktiviert das Profil (fail-closed).
-
-**Ablauf pro Lauf**: Profil auflösen → alle Empfänger gegen die Allowlist prüfen → stündliches Cap pro Profil durchsetzen (`EMAIL__<PROFILE>__MAX_MAILS_PER_HOUR`, Default 20; in-memory pro Worker, siehe OPERATIONS.md) → Mail bauen (`Subject: [{prefix}] {subject}`, Klammern vom Code gesetzt; nur reiner Text, kein HTML/Anhänge in v1) → senden mit erzwungenem TLS (`starttls` Default / `ssl`; Klartext verweigert, Zertifikatsprüfung immer an) → Audit-Log des Versuchs (Zeitstempel, Run-ID, Profil, Empfänger, Ergebnis — nie Credentials).
-
-**Input**
-
-```json
-{
-  "profile": "status",
-  "to": ["ops@example.com"],
-  "subject": "Nightly scan done",
-  "body": "12 files processed, 0 errors.",
-  "apply_changes": true
-}
-```
-
-- `to` akzeptiert eine Adresse oder eine Liste; jede Adresse muss in den erlaubten Empfängern des Profils sein.
-- `subject` max. 500 Zeichen (nach dem Präfix), `body` max. 100 000 Zeichen — Überlauf ist ein `error`, nie heimlich gekürzt. Injizierte Extrafelder werden abgelehnt (`extra="forbid"`); es gibt keine `from`-, `reply_to`-, `prefix`- oder `bcc`-Eingabe — alles serverseitig.
-- `apply_changes: false` = Dry Run: validiert und baut die Mail, sendet nichts und meldet, was gesendet worden wäre (`action: "planned"`).
-
-**Ergebnis**: `{applied, action, sent, profile, recipients, subject, ...}`; `action` = `sent` (plus `message_id`, `subject` mit Präfix) / `planned` (Dry Run) / `error` (mit geheimnisfreier `error`-Meldung).
-
-## Banking-Workflows (`banking-*`) — Steps
-
-Die Area Banking ist bewusst generisch gehalten (nicht `fints`): Künftige Datenquellen ohne FinTS-Schnittstelle (z. B. Datei-Importe) können als weitere Steps derselben Area ergänzt werden. Beide Steps sind **deterministisch** (kein LLM), **schreibgeschützt**, schreiben **keine Dateien** und geben ihre Ergebnisse ausschließlich als Run-Ergebnis zurück; was mit den Daten geschieht, entscheidet der Aufrufer. Jeder Lauf zielt auf **genau ein Bank-Profil** (`profile`, ein einzelner Name) — Multi-Profil-Batching ist Orchestrator-Sache, nicht Step-Sache. Die Credentials liegen serverseitig in `BANKING__<PROFILE>__*`-Umgebungsvariablen (Workspace-Secrets auf dem Deployment-Host): `BANKING__<PROFILE>__URL`, `__USERNAME`, `__PIN`, `__BLZ` und optional `__PRODUCT_ID` (FinTS-Produkt-ID, seit python-fints 4 Pflicht). Eine neue Bank = ein neues Profil in den Secrets, keine Code-Änderung. Die PIN wird niemals geloggt. Beide Steps sind nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); unvollständige Profile werden beim Start mit protokolliertem Grund abgelehnt, und ihr Aufruf zur Laufzeit schlägt sauber fehl. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
-
-Bei einer SCA-Challenge (heute meist eine Freigabe in der Decoupled-App) pollen beide Steps **120 Sekunden** auf die Freigabe (Fortschritt als Execution Events sichtbar); keine Freigabe im Fenster = sauberer Abbruch mit klarer Meldung, keine Partialzustände, keine Retry-Schleifen. Wiederholte Challenges mitten im Dialog werden vom selben Mechanismus abgedeckt.
-
-### banking-fints-fetch-accounts
-
-Reines **Kontoinventar** pro Profil, ohne Umsatzdaten anzufassen.
-
-**Input**
-
-```json
-{
-  "profile": "primary"
-}
-```
-
-- `profile`: einzelner Bank-Profilname. Injizierte Zusatzfelder werden abgelehnt (`extra="forbid"`).
-
-**Ergebnis**: `{action, profile, accounts, sca, ...}`; pro Konto: `iban`, `bic` (falls geliefert), `account_type`, `product_name`, `currency`, `balance`, `holder`, `owners`/`authorized` (`null`, wenn das Endpoint sie nicht meldet — ein Profil kann über gewährten Zugriff Konten mehrerer Kontoinhaber halten), `bank_profile`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (mit geheimnisfreier `error`-Meldung). Umsatzdaten, Mikro-Sonden und Verfügbarkeitsfelder sind bewusst ausgeschlossen.
-
-### banking-fints-fetch-transactions
-
-**Umsatzabruf** pro Profil; alle angefragten Konten werden in **einem** FinTS-Dialog des Profils gebündelt (sequenziell abgefragt, damit die SCA-Last bei einer Challenge pro Profil statt pro Konto bleibt). Kein pauschales Fenster-Cap — die Fenstergröße verantwortet der Aufrufer. Keine Datei-Schreibzugriffe, keine Formatkonvertierung (CSV etc. ist Aufrufer-Sache).
-
-**Input**
-
-```json
-{
-  "profile": "primary",
-  "ibans": [],
-  "date_from": "",
-  "date_to": ""
-}
-```
-
-- `ibans`: optional; leer = alle dem Profil zugänglichen Konten (Sicht gewährter Zugriffe); angegeben = nur diese Liste.
-- `date_from` / `date_to` (JJJJ-MM-TT): beide leer = Default 90 Tage bis heute; nur `from` = ab diesem Datum bis heute; nur `to` = ab Verfügbarkeitsbeginn bis zu diesem Datum (HKKAZ-Request mit nurem Enddatum); beide = das exakte Fenster.
-
-**Ergebnis**: `{action, profile, window, ibans_requested, sca, accounts, ...}`; pro Konto ein Block: `iban`, `status` (`ok` oder `error` mit Grund), Umsätze mit Buchungsdatum, Valuta, Gegenpartei, strukturierten Verwendungszweck, Betrag, Währung, Kundenreferenz (zur Dubletten-Erkennung bei überlappenden Fenstern) sowie `closing_balance`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (sauberer Abbruch bei SCA-Timeout, geheimnisfreie `error`-Meldung).
