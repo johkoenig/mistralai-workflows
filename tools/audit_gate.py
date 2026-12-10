@@ -1,0 +1,246 @@
+"""CI gate for the dependency audits with a known-unfixed-vulnerabilities list.
+
+Runs ``uv audit --frozen --output-format json`` (Python lock) and ``bun audit --json``
+(JS/TS lock), then classifies every reported advisory against the committed list
+``known-unfixed-vulnerabilities.yaml`` (repo root). Semantics, re-evaluated on every
+run:
+
+- advisory WITH an available fix version -> FAIL (exit 1), even when listed;
+- advisory without a fix, NOT listed     -> FAIL (exit 1);
+- advisory without a fix, listed         -> WARN (printed, exit stays 0).
+
+So the gate goes red again the moment upstream ships a fix, until the lock is bumped
+and the entry removed. A missing list file counts as an empty list (every unfixed
+advisory fails). Each list entry must reference an open security-labeled issue.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+KNOWN_FILE = REPO_ROOT / "known-unfixed-vulnerabilities.yaml"
+
+# Advisory fields that carry fix information in the audit JSON outputs.
+_FIX_FIELDS = ("fix_versions", "patched_versions", "fixAvailable", "fix_available")
+
+
+def load_known_advisories(path: Path) -> list[dict[str, Any]]:
+    """Loads and validates the known-unfixed list; a missing file counts as empty.
+
+    Args:
+        path: Path of the YAML list file.
+
+    Returns:
+        The list of entry dicts (each with id, package, issue, ...).
+
+    Raises:
+        SystemExit: When the file exists but is malformed.
+    """
+    if not path.exists():
+        return []
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("advisories"), list):
+        raise SystemExit(f"{path.name} must be a mapping with an 'advisories' list")
+    entries: list[dict[str, Any]] = []
+    for entry in data["advisories"]:
+        if not isinstance(entry, dict):
+            raise SystemExit(f"{path.name}: every advisory entry must be a mapping")
+        missing = [
+            key
+            for key in ("id", "package", "issue", "added", "review_by")
+            if key not in entry
+        ]
+        if missing:
+            raise SystemExit(
+                f"{path.name}: advisory entry missing field(s) {missing}: {entry}"
+            )
+        entries.append(entry)
+    return entries
+
+
+def _fix_versions(advisory: dict[str, Any]) -> list[str]:
+    """Extracts the fix versions of one advisory from whatever fix field it carries.
+
+    Args:
+        advisory: One normalized advisory dict.
+
+    Returns:
+        The list of fix versions (empty when no fix is available).
+    """
+    for field in _FIX_FIELDS:
+        value = advisory.get(field)
+        if isinstance(value, list) and value:
+            return [str(item) for item in value]
+        if isinstance(value, str) and value.strip():
+            return [value.strip()]
+        if value is True:
+            return ["(fix available)"]
+    return []
+
+
+def run_uv_audit() -> list[dict[str, Any]]:
+    """Runs the Python lock audit and normalizes the result to advisory dicts.
+
+    Returns:
+        List of dicts with keys id, aliases, package, version, fix_versions.
+
+    Raises:
+        SystemExit: When the audit command itself fails.
+    """
+    command = [
+        "uv",
+        "audit",
+        "--frozen",
+        "--output-format",
+        "json",
+        "--preview-features",
+        "audit",
+    ]
+    result = subprocess.run(
+        command, cwd=REPO_ROOT, capture_output=True, text=True, check=False
+    )
+    if result.returncode not in (0, 1):
+        raise SystemExit(f"uv audit failed to run: {result.stderr.strip()}")
+    payload = json.loads(result.stdout or "{}")
+    normalized: list[dict[str, Any]] = []
+    for vuln in payload.get("vulnerabilities", []):
+        dependency = vuln.get("dependency", {})
+        normalized.append(
+            {
+                "id": str(vuln.get("id") or vuln.get("display_id") or ""),
+                "aliases": [str(alias) for alias in vuln.get("aliases", [])],
+                "package": str(dependency.get("name", "")),
+                "version": str(dependency.get("version", "")),
+                "fix_versions": _fix_versions(vuln),
+            }
+        )
+    return normalized
+
+
+def run_bun_audit() -> list[dict[str, Any]]:
+    """Runs the JS/TS lock audit and normalizes the result to advisory dicts.
+
+    Returns:
+        List of dicts with keys id, aliases, package, version, fix_versions.
+
+    Raises:
+        SystemExit: When the audit command itself fails.
+    """
+    result = subprocess.run(
+        ["bun", "audit", "--json"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode not in (0, 1):
+        raise SystemExit(f"bun audit failed to run: {result.stderr.strip()}")
+    payload = json.loads(result.stdout or "{}")
+    normalized: list[dict[str, Any]] = []
+    vulnerabilities = payload.get("vulnerabilities")
+    if not isinstance(vulnerabilities, dict):
+        return normalized
+    for package, info in vulnerabilities.items():
+        if not isinstance(info, dict):
+            continue
+        for advisory in info.get("vulnerabilities", []):
+            if not isinstance(advisory, dict):
+                continue
+            normalized.append(
+                {
+                    "id": str(advisory.get("id", "")),
+                    "aliases": [str(alias) for alias in advisory.get("aliases", [])],
+                    "package": str(package),
+                    "version": str(info.get("version", advisory.get("version", ""))),
+                    "fix_versions": _fix_versions(advisory),
+                }
+            )
+    return normalized
+
+
+def classify(
+    advisories: list[dict[str, Any]], known: list[dict[str, Any]]
+) -> tuple[list[str], list[str]]:
+    """Classifies advisories into FAIL and WARN verdict lines.
+
+    Args:
+        advisories: Normalized advisory dicts from the audit runs.
+        known: Entries of the known-unfixed list.
+
+    Returns:
+        Tuple (fail_lines, warn_lines).
+    """
+    known_keys = {
+        (str(entry["package"]).lower(), str(entry["id"]).upper()): entry
+        for entry in known
+    }
+    for entry in known:
+        for alias in entry.get("aliases", []) or []:
+            known_keys[(str(entry["package"]).lower(), str(alias).upper())] = entry
+    fails: list[str] = []
+    warns: list[str] = []
+    for advisory in advisories:
+        ids = [advisory["id"], *advisory["aliases"]]
+        entry = next(
+            (
+                known_keys.get((advisory["package"].lower(), advisory_id.upper()))
+                for advisory_id in ids
+                if (advisory["package"].lower(), advisory_id.upper()) in known_keys
+            ),
+            None,
+        )
+        label = f"{advisory['id']} ({advisory['package']} {advisory['version']})"
+        if advisory["fix_versions"]:
+            fails.append(
+                f"FAIL {label}: fix available {advisory['fix_versions']}"
+                + (
+                    ""
+                    if entry is None
+                    else f" (listed as known-unfixed #{entry['issue']}, list entry is stale)"
+                )
+            )
+        elif entry is not None:
+            warns.append(
+                f"WARN {label}: no fix available, listed as known-unfixed "
+                f"(issue #{entry['issue']}, review_by {entry['review_by']})"
+            )
+        else:
+            fails.append(
+                f"FAIL {label}: no fix available and not listed in {KNOWN_FILE.name}"
+            )
+    return fails, warns
+
+
+def main() -> int:
+    """Runs both audits, applies the known-unfixed list and prints the verdict.
+
+    Returns:
+        Exit code: 1 when any advisory FAILs, 0 otherwise (warnings allowed).
+    """
+    known = load_known_advisories(KNOWN_FILE)
+    advisories = run_uv_audit() + run_bun_audit()
+    fails, warns = classify(advisories, known)
+    for line in warns:
+        print(line)
+    for line in fails:
+        print(line)
+    if not advisories:
+        print(
+            f"OK no known vulnerabilities in the committed locks ({KNOWN_FILE.name}: {len(known)} known-unfixed entries)"
+        )
+    elif not fails:
+        print(
+            f"OK {len(advisories)} advisory(ies), all listed as known-unfixed ({len(warns)} warning(s))"
+        )
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

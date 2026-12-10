@@ -1,0 +1,39 @@
+# Known vulnerabilities WITHOUT an upstream fix, tolerated with a warning by the
+# dependencies CI gate (tools/audit_gate.py). One entry per advisory.
+#
+# Gate semantics, re-evaluated on every pipeline run:
+#   - fix version available (upstream)  -> gate FAILS, even when the entry is listed
+#   - no fix available, no entry here    -> gate FAILS
+#   - no fix available, entry listed     -> gate WARNS and continues
+#
+# Every entry MUST reference an open issue labeled `security` (field `issue`) that
+# tracks "bump the lock as soon as a fix exists". When upstream ships a fix: bump the
+# lock, remove the entry here, close the referenced issue.
+#
+# Entry fields: id (OSV id; CVE/GHSA aliases from the audit output match too), package,
+# issue (GitHub issue number), reason, added (YYYY-MM-DD), review_by (YYYY-MM-DD).
+advisories:
+  - id: PYSEC-2026-4403
+    package: orjson
+    issue: 167
+    reason: "No fix version available upstream; lock already on latest orjson 3.13.0. Hash collisions in orjson.loads() can substitute one JSON object key for another (aliases CVE-2026-111182, GHSA-8w9h-qcf8-jg86)."
+    added: 2026-12-10
+    review_by: 2027-01-10
+  - id: PYSEC-2026-4404
+    package: orjson
+    issue: 168
+    reason: "No fix version available upstream; lock already on latest orjson 3.13.0. Heap buffer overflow in orjson.dumps() when serializing strings followed by numbers (aliases CVE-2026-111186, GHSA-gxwc-9pfr-x84p)."
+    added: 2026-12-10
+    review_by: 2027-01-10
+  - id: PYSEC-2026-4405
+    package: orjson
+    issue: 169
+    reason: "No fix version available upstream; lock already on latest orjson 3.13.0. Use-after-free in orjson.loads() when decoding a released memoryview (alias CVE-2026-111189)."
+    added: 2026-12-10
+    review_by: 2027-01-10
+  - id: PYSEC-2026-4406
+    package: orjson
+    issue: 170
+    reason: "No fix version available upstream; lock already on latest orjson 3.13.0. Heap buffer overflow in orjson.dumps() when closing nested arrays (alias CVE-2026-120506)."
+    added: 2026-12-10
+    review_by: 2027-01-10

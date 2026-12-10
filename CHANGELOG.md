@@ -29,6 +29,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Fixed
 
 - `http-fetch`: origin auto-match now compares scheme + host + port of the URL against each entry's `match` instead of a raw string prefix, so a mapping entry without trailing slash can no longer match lookalike hosts (e.g. `files.example.org.evil.tld`). ([#162](https://github.com/johkoenig/mistralai-workflows/issues/162))
+- The `dependencies` CI gate now classifies audit findings via `tools/audit_gate.py` against the committed `known-unfixed-vulnerabilities.yaml`: an advisory with an available fix fails the gate (even when listed), an unlisted advisory without a fix fails, and a listed advisory without a fix only warns — fix availability is re-checked on every run, so the gate goes red again as soon as upstream ships a fix. Each list entry references an open security-labeled issue tracking the lock bump. ([#166](https://github.com/johkoenig/mistralai-workflows/issues/166))
 
 ### Security
 

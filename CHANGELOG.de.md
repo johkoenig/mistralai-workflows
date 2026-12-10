@@ -29,6 +29,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Fixed
 
 - `http-fetch`: der Origin-Auto-Match vergleicht jetzt Scheme + Host + Port der URL mit dem `match` jedes Eintrags statt eines rohen String-Präfixes, damit ein Eintrag ohne abschließenden Slash nicht mehr auf Lookalike-Hosts matchen kann (z. B. `files.example.org.evil.tld`). ([#162](https://github.com/johkoenig/mistralai-workflows/issues/162))
+- Der `dependencies`-CI-Gate klassifiziert Audit-Findings jetzt über `tools/audit_gate.py` anhand der committeten `known-unfixed-vulnerabilities.yaml`: ein Advisory mit verfügbarem Fix failt den Gate (auch wenn gelistet), ein nicht gelistetes Advisory ohne Fix failt, und ein gelistetes Advisory ohne Fix warnt nur — die Fix-Verfügbarkeit wird bei jedem Run neu geprüft, der Gate wird also wieder rot, sobald upstream einen Fix liefert. Jeder Listeneintrag referenziert ein offenes Issue mit Label `security`, das das Lock-Bump verfolgt. ([#166](https://github.com/johkoenig/mistralai-workflows/issues/166))
 
 ### Security
 
