@@ -710,6 +710,12 @@ async def fetch_to_file(
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
 )
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "HTTP: Fetch",
+    "description": "Performs exactly one HTTP request per run and returns the body, optionally written to a file.",
+}
+
 @uses_connectors(*file_connectors.values())
 class HttpFetchWorkflow:
     """Stateless Fetch: one server-side retrieval per run, returned inline or written to a file."""
