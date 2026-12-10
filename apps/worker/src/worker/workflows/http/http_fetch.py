@@ -233,8 +233,11 @@ def _resolve_host(host: str, port: int) -> list[str]:
     """
     import socket
 
-    return list(
-        {info[4][0] for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)}
+    return sorted(
+        {
+            str(info[4][0])
+            for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        }
     )
 
 
