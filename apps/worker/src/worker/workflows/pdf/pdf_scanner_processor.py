@@ -354,6 +354,12 @@ async def rename_scan_file(
     on_behalf_of=True,
     execution_timeout=timedelta(hours=6),
 )
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "PDF: Scan Inbox",
+    "description": "End-to-end processing of a scanner inbox: OCR of new scans, duplex merge, deterministic naming.",
+}
+
 @uses_connectors(*file_connectors.values())
 class PdfScannerProcessorWorkflow:
     """Orchestrates the step workflows over the scanner inbox (flow: module docstring)."""
