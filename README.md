@@ -11,7 +11,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top language](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas**: **PDF** (scan automation), **Open Document** (ODF conversion) and **HTTP** (server-side URL retrieval). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
+One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas**: **PDF** (scan automation), **Open Document** (ODF conversion), **HTTP** (server-side URL retrieval), **Email** (status mails) and **Banking** (read-only FinTS account data). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
 
 ## 📄 PDF Workflows (`pdf-*`)
 
@@ -57,6 +57,15 @@ Currently one **step** — no orchestrator yet (registered only with at least on
 | Step | What it does |
 |---|---|
 | ✉️ `email-smtp-send` | Sends one plain-text status mail per run over SMTP (TLS enforced) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` secrets |
+
+## 🏦 Banking Workflows (`banking-*`)
+
+Currently two **steps** — no orchestrator yet (registered only with at least one configured bank profile):
+
+| Step | What it does |
+|---|---|
+| 🏦 `banking-fints-fetch-accounts` | Read-only FinTS account inventory (with balances) for one bank profile per run, returned as the run result, profile-based via `BANKING__<PROFILE>__*` secrets |
+| 🏦 `banking-fints-fetch-transactions` | Read-only FinTS transaction retrieval for one bank profile per run, all requested accounts in one dialog with 120 s SCA polling, returned as the run result |
 
 All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`) — never by schedule or webhook, so a run never tears apart an incomplete scan job. Every workflow supports a full **dry run** (`apply_changes: false`).
 

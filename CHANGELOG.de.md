@@ -12,6 +12,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
+- Neue Workflow-Area `banking` mit den schreibgeschützten FinTS-Steps `banking-fints-fetch-accounts` (Kontoinventar mit Salden pro Bank-Profil) und `banking-fints-fetch-transactions` (Umsätze pro Profil, alle angefragten Konten in einem Dialog gebündelt, 120 s SCA-Polling mit sauberem Abbruch, Status pro Konto und SCA-Trace); beide deterministisch, profilbasiert über `BANKING__<PROFILE>__*`-Workspace-Secrets/Env-Variablen, schreiben keine Dateien und geben Ergebnisse ausschließlich als Run-Ergebnis zurück, fail-closed nur registriert bei mindestens einem vollständig konfigurierten Profil. ([#146](https://github.com/johkoenig/mistralai-workflows/issues/146))
 - Neue Workflow-Area `email` mit dem Step `email-smtp-send`: versendet pro Lauf genau eine reine Text-Statusmail über SMTP (TLS erzwungen, Zertifikatsprüfung immer an) ausschließlich an serverseitig erlaubte Empfänger, profilbasiert über `EMAIL__<PROFILE>__*`-Workspace-Secrets/Env-Variablen, mit geklammertem Betreff-Präfix, stündlichem Cap pro Profil, Dry Run und geheimnisfreiem Audit-Log. ([#81](https://github.com/johkoenig/mistralai-workflows/issues/81))
 
 ### Changed

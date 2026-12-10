@@ -1,9 +1,11 @@
 """Discover every workflow class in the ``worker.workflows`` package and serve them.
 
-Workflows live in ``worker/workflows/<area>/`` (today ``pdf/``, ``odf/``, ``http/``
-and ``email/``; a new area adds its own subpackage there). The ``email-smtp-send``
-step is registered only when at least one ``EMAIL__<PROFILE>__*`` mail profile is
-fully configured (fail-closed, see below). The SDK discovers every workflow class in the
+Workflows live in ``worker/workflows/<area>/`` (today ``pdf/``, ``odf/``, ``http/``,
+``email/`` and ``banking/``; a new area adds its own subpackage there). The profile-based
+steps are registered only when at least one of their profiles is fully configured
+(fail-closed, see below): ``email-smtp-send`` needs a complete ``EMAIL__<PROFILE>__*``
+mail profile, the ``banking-fints-*`` steps need a complete ``BANKING__<PROFILE>__*``
+bank profile. The SDK discovers every workflow class in the
 package recursively, so dropping a module file in is all a new workflow needs - there
 is no registration list to update. Registers no schedules: those are declared in the
 ``schedules`` command and applied by that deployment init step, so a cadence change
@@ -19,6 +21,13 @@ from mistralai import workflows
 from mistralai_capabilities.workflows import client as workflows_client
 from utils.logging import configure_logging
 
+from worker.workflows.banking import fints as banking_fints
+from worker.workflows.banking.steps.banking_fints_fetch_accounts import (
+    BankingFintsFetchAccountsWorkflow,
+)
+from worker.workflows.banking.steps.banking_fints_fetch_transactions import (
+    BankingFintsFetchTransactionsWorkflow,
+)
 from worker.workflows.email.steps.email_smtp_send import (
     EmailSmtpSendWorkflow,
     load_email_profiles,
@@ -46,6 +55,28 @@ async def main() -> None:
     for profile_name, reason in sorted(disabled_email_profiles.items()):
         logger.warning(
             "email profile disabled at startup", profile=profile_name, reason=reason
+        )
+    # Fail-closed registration of the banking steps: served only when at least one
+    # bank profile is fully configured; incomplete profiles are logged with their
+    # reason (never with credential values).
+    banking_profiles, disabled_banking_profiles = banking_fints.load_banking_profiles()
+    if not banking_profiles:
+        workflow_classes = [
+            cls
+            for cls in workflow_classes
+            if cls
+            not in (
+                BankingFintsFetchAccountsWorkflow,
+                BankingFintsFetchTransactionsWorkflow,
+            )
+        ]
+        logger.info(
+            "banking-fints-* not registered: no fully configured BANKING__<PROFILE>__ bank profile",
+            disabled=sorted(disabled_banking_profiles),
+        )
+    for profile_name, reason in sorted(disabled_banking_profiles.items()):
+        logger.warning(
+            "banking profile disabled at startup", profile=profile_name, reason=reason
         )
     names = [workflows.get_workflow_definition(c).name for c in workflow_classes]
     logger.info("workflow discovery complete", total=len(names), workflows=names)

@@ -75,6 +75,12 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = "yaml"
 ignore_missing_imports = true
+# fints (python-fints) ships no py.typed marker; its use is confined to
+# worker/workflows/banking/fints.py, which treats the client as Any and maps
+# results defensively via getattr (account_to_dict/transaction_to_dict).
+[[tool.mypy.overrides]]
+module = "fints.*"
+ignore_missing_imports = true
 
 [tool.ruff]
 # The capability scaffold under .agents is vendored from the @mistralai-capabilities/backend-workflows
