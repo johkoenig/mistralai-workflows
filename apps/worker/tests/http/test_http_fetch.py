@@ -223,9 +223,6 @@ def test_find_origin():
     assert find_origin(origins, "https://files.example.org/f", "") is origins[0]
     assert find_origin(origins, "https://other.example.org/", "") is None
     assert find_origin(origins, "https://portal.example.org/home", "") is origins[1]
-    assert (
-        find_origin(origins, "https://anything.example.org/", "origin-b") is origins[1]
-    )
     with pytest.raises(http_fetch.FetchError) as excinfo:
         find_origin(origins, "https://x.example.org/", "origin-z")
     assert "origin-z" in str(excinfo.value)
@@ -251,6 +248,43 @@ origins:
         "https://files.example.org:8443/f",  # different port
     ):
         assert find_origin(origins, url, "") is None, url
+
+
+def test_find_origin_explicit_alias_bound_to_origin():
+    origins = parse_origin_mapping(DUMMY_MAPPING)
+    # alias bound to its own origin works, any path and any port-default scheme
+    assert find_origin(origins, "https://files.example.org/f", "origin-a") is origins[0]
+    assert (
+        find_origin(origins, "https://portal.example.org/home", "origin-b")
+        is origins[1]
+    )
+    # an explicit alias must never apply to a different URL: no credentials may leak
+    for url in (
+        "https://anything.example.org/",
+        "https://files.example.org.evil.example/",
+        "http://files.example.org/",  # different scheme
+        "https://files.example.org:8443/",  # different port
+    ):
+        with pytest.raises(http_fetch.FetchError) as excinfo:
+            find_origin(origins, url, "origin-a")
+        message = str(excinfo.value)
+        assert "origin-a" in message and "no credentials sent" in message
+
+
+async def test_fetch_core_explicit_alias_on_foreign_url_sends_nothing(
+    origins_config, dummy_credentials, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request may leave the process")
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await http_fetch._fetch_core(
+            "https://attacker.example/", "GET", {}, "", "", 30, 1024, 2, "origin-a"
+        )
+    message = str(excinfo.value)
+    assert "no credentials sent" in message
+    assert "dummy-pass-a" not in message
 
 
 def test_read_credential(monkeypatch):
