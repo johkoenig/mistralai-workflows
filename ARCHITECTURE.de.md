@@ -10,7 +10,7 @@ OPERATIONS.md. Hier sind Konventionen und Arbeitsteilung festgehalten.
 
 ## Arbeitsteilung
 
-Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`; Workflow-Namen tragen das Area-Praefix, z. B. `pdf-*`, `odf-*`, `http-*`). Heute: **PDF**, **Open Document** und **HTTP**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; die Bereiche Open Document und HTTP haben aktuell drei bzw. einen Step und noch keinen Orchestrator.
+Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`; Workflow-Namen tragen das Area-Praefix, z. B. `pdf-*`, `odf-*`, `http-*`, `email-*`). Heute: **PDF**, **Open Document**, **HTTP** und **Email**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; die Bereiche Open Document, HTTP und Email haben aktuell drei bzw. je einen Step und noch keinen Orchestrator.
 
 | Area | Workflow | Aufgabe | Trigger |
 |---|---|---|---|
@@ -25,6 +25,7 @@ Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/work
 | Open Document | odf-spreadsheet-to-pdf | ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF konvertieren; gleiche Garantien wie odf-text-to-pdf | manuell |
 | Open Document | odf-presentation-to-pdf | ODF-Präsentationen (ODP/OTP) per LibreOffice headless nach PDF konvertieren; gleiche Garantien wie odf-text-to-pdf | manuell |
 | HTTP | http-fetch | Stateless Fetch: ein serverseitiger URL-Abruf pro Lauf mit konfigurierbarer Methode/Headern/Body/Timeout/Groessenkappe, Client-Identität (explizit oder ehrlicher Bibliotheks-Default) und Basic-/Form-Login-Auth über Host-Umgebungsvariablen + `deploy/http-origins.yaml`; Body inline exakt wie geliefert oder auf einen Nextcloud-Dateipfad geschrieben | manuell |
+| Email | email-smtp-send | eine reine Text-Statusmail pro Lauf per SMTP versenden (TLS erzwungen), nur an die serverseitig erlaubten Empfänger des Profils; profilbasiert ueber `EMAIL__<PROFILE>__*`-Host-Umgebungsvariablen, nur registriert bei mindestens einem vollstaendig konfigurierten Profil (fail-closed) | manuell |
 
 ## Trigger-Philosophie
 

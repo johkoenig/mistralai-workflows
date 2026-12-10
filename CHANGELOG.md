@@ -12,6 +12,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
+- New workflow area `email` with the step `email-smtp-send`: sends one plain-text status mail per run over SMTP (TLS enforced, certificate verification always on) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` workspace secrets/env vars, with bracketed subject prefix, per-profile hourly cap, dry run and credential-free audit log. ([#81](https://github.com/johkoenig/mistralai-workflows/issues/81))
+
 ### Changed
 
 - Workflow identity `pdf-alternating-merge` renamed to `pdf-duplex-merge` (module, decorator, child workflow/activity names, `.originals` backup folder, caller and docs); display name `PDF: Duplex Merge` unchanged. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))
