@@ -46,7 +46,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - `mypy --strict` passes with **no `# type: ignore` in repository code**. A genuinely unavoidable ignore carries the error code (`# type: ignore[code]`) and one comment line naming the reason; any such occurrence is a reviewed exception, not a habit.
 - Third-party stub gaps are solved centrally in the `[tool.mypy]` overrides of the root `pyproject.toml`, never by sprinkling ignores through the code.
-- Workflow start inputs are Pydantic models; LLM JSON responses are parsed and validated before they flow on (`worker/workflows/util/pdf_ops.py` sets the pattern).
+- Workflow start inputs are Pydantic models; LLM JSON responses are parsed and validated before they flow on (`apps/worker/src/worker/workflows/util/pdf_ops.py` sets the pattern).
 
 
 ## Lint policy
@@ -88,7 +88,7 @@ Owner instructions apply **repo-wide and generally** — when a rule is stated, 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
 - Branch names: `<area>/<topic>` (`ci/`, `docs/`, `feat/`, `fix/`, `quality/`).
 - PR titles: `<area>: <summary>` (`ci:`, `docs:`, `feat:`, `fix:`, `quality:`).
-- Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (`banking/`, `email/`, `http/`, `odf/` and `pdf/` today) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert, profiles) in `util/`. Workflows are discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in `worker/entrypoints/worker.py`) - no registration list to update. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`banking-fints-fetch-accounts`, `email-smtp-send`, `http-fetch`, `odf-text-to-pdf`, `pdf-ocr`, ...).
+- Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (the current areas are listed in [ARCHITECTURE.md](ARCHITECTURE.md)) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert, profiles) in `util/`. Workflows are discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in `worker/entrypoints/worker.py`) - no registration list to update. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>` (`banking-fints-fetch-accounts`, `email-smtp-send`, `http-fetch`, `odf-text-to-pdf`, `pdf-ocr`, ...).
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with "require code owner review" in the main ruleset (owner setting, issue #70).
 - The CI quality report lands as one comment per PR (replaced on every push). If a report-only step shows findings, the next commit addresses them; do not wave them through.
 
@@ -106,7 +106,7 @@ Owner instructions apply **repo-wide and generally** — when a rule is stated, 
 
 ## Naming convention and registry metadata (#151)
 
-- **Technical name** (`name` in `@workflows.workflow.define`): `<domain>-<object>-<action>` or the short `<domain>-<action>`, kebab-case (`a-z`, `0-9`, `-`). Areas today (alphabetical): `banking`, `email`, `http`, `odf`, `pdf` (new areas are added here when introduced). One canonical workflow per function; no generation markers. Names are stable: renaming creates a new workflow object, so a name is chosen once and kept (a deliberate rename with migration is the exception, e.g. #152).
+- **Technical name** (`name` in `@workflows.workflow.define`): `<domain>-<object>-<action>` or the short `<domain>-<action>`, kebab-case (`a-z`, `0-9`, `-`). The current areas are listed in [ARCHITECTURE.md](ARCHITECTURE.md); new areas are added there when introduced. One canonical workflow per function; no generation markers. Names are stable: renaming creates a new workflow object, so a name is chosen once and kept (a deliberate rename with migration is the exception, e.g. #152).
 - **Display name** (`display_name`): `<Area>: <Term>`, e.g. `PDF: Merge`, `ODF: Text to PDF`, `HTTP: Fetch`. English, area in display form, 1-3 words for the function, no details.
 - **Description** (`description`): one English sentence, what the workflow does plus the key input if useful, max ~140 characters.
 - **Source of truth (single place):** every workflow module carries its metadata as `WORKFLOW_META = {"display_name": ..., "description": ...}` next to the workflow class; nothing else repeats it (WORKFLOWS.md deliberately does not). Since SDK v4 the decorator no longer accepts display name/description.

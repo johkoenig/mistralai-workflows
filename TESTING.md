@@ -8,11 +8,10 @@ is blocking and a failing gate shows as its own red check on the PR.
 
 ## Test layout and naming
 
-- `apps/worker/tests/` — the worker suite, one directory per workflow area (`banking/`,
-  `email/`, `http/`, `odf/`, `pdf/`) plus top-level entrypoint tests.
+- `apps/worker/tests/` — the worker suite, one directory per workflow area (areas listed in [ARCHITECTURE.md](ARCHITECTURE.md)) plus top-level entrypoint tests.
 - Naming convention: `test_<step-name>.py` per workflow step (e.g. `test_pdf_ocr.py` for
   `pdf-ocr`), `test_<module>_helpers.py` for util-module tests (e.g. `test_ocr_helpers.py`
-  for `worker/workflows/util/ocr.py`), `test_<area>_functional.py` for tests that run real
+  for `apps/worker/src/worker/workflows/util/ocr.py`), `test_<area>_functional.py` for tests that run real
   binaries against real fixtures (e.g. `test_pdf_content_functional.py`,
   `test_odf_convert_functional.py`), and `support/` for shared fakes.
 - `packages/py/cli/tests/`, `packages/py/utils/tests/` — the package suites.

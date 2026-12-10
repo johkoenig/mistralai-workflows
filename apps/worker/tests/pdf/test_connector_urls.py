@@ -1,4 +1,4 @@
-"""Tests for the connector URL allowlist in worker/workflows/util/pdf_ops.py (issue #88).
+"""Tests for the connector URL allowlist in apps/worker/src/worker/workflows/util/pdf_ops.py (issue #88).
 
 http_get/http_put must refuse non-https URLs (urllib would read file://) and,
 when FILE_CONNECTOR_URL_HOSTS is set, hosts outside the allowlist.

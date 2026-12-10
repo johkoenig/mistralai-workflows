@@ -19,7 +19,7 @@ One repository, one managed deployment. The concrete parameters of the `mistrala
 
 The worker image system-installs `ghostscript`, `tesseract-ocr` with the `deu` and `eng` language packs plus `osd`, `jbig2dec`, and `libreoffice-writer` for ODF-to-PDF conversion (package list: `deploy/docker/worker-packages/workflows.txt`). The base images and the build frontend are digest-pinned in the Dockerfile; Dependabot keeps the digests current.
 
-Discovery after every start: the worker automatically registers all workflow modules from `apps/worker/src/worker/workflows/` (recursively, including the area subpackages `banking/`, `email/`, `http/`, `odf/`, `pdf/`, their `steps/`, and the shared `util/`) via `discover_all_workflows_in_package("worker.workflows")`. In normal operation, all workflows from [WORKFLOWS.md](WORKFLOWS.md) (`banking-fints-fetch-accounts`, `banking-fints-fetch-transactions`, `email-smtp-send`, `http-fetch`, the `odf-*` and `pdf-*` steps) and all activities must appear in the logs, without OOM or import errors. Exception: the profile-based steps are registered only when at least one of their profiles is fully configured (fail-closed): `email-smtp-send` needs a complete `EMAIL__<PROFILE>__*` mail profile, the `banking-fints-*` steps need a complete `BANKING__<PROFILE>__*` bank profile. Without any such profile the steps are absent from the logs by design, and incomplete profiles are logged with their reason at startup.
+Discovery after every start: the worker automatically registers all workflow modules from `apps/worker/src/worker/workflows/` (recursively, including the area subpackages (listed in [ARCHITECTURE.md](ARCHITECTURE.md)), their `steps/`, and the shared `util/`) via `discover_all_workflows_in_package("worker.workflows")`. In normal operation, all workflows from [WORKFLOWS.md](WORKFLOWS.md) (`banking-fints-fetch-accounts`, `banking-fints-fetch-transactions`, `email-smtp-send`, `http-fetch`, the `odf-*` and `pdf-*` steps) and all activities must appear in the logs, without OOM or import errors. Exception: the profile-based steps are registered only when at least one of their profiles is fully configured (fail-closed): `email-smtp-send` needs a complete `EMAIL__<PROFILE>__*` mail profile, the `banking-fints-*` steps need a complete `BANKING__<PROFILE>__*` bank profile. Without any such profile the steps are absent from the logs by design, and incomplete profiles are logged with their reason at startup.
 
 ## Quality gates (CI)
 
@@ -76,7 +76,7 @@ signing/provenance is out of scope for now.
 ## Logs
 
 - Runtime logs in the Studio (Deployment → Logs) or via MCP `get_workflow_deployment_logs`.
-- `worker/workflows/util/ocr.py` logs start, end, duration, and errors of every OCR run; progress of long runs is visible there.
+- `apps/worker/src/worker/workflows/util/ocr.py` logs start, end, duration, and errors of every OCR run; progress of long runs is visible there.
 - Heartbeats (every 30 s on OCR/download/upload) detect worker crashes within 2 minutes and trigger activity retries (2 attempts per activity).
 
 ## Operating conventions
@@ -86,6 +86,10 @@ signing/provenance is out of scope for now.
 - **Backup strategy** (rules: see ARCHITECTURE.md "Backup strategy"): the orchestrator parks every raw scan under `.originals/pdf-scanner-processor/` - the only automatic backup in the scanner-inbox flow. Step workflows back up only on explicit opt-in (`keep_original: true`, default `false`; alternating merge then uses a `<target name>/` subfolder, the other steps park the file directly); intermediate states are covered by Nextcloud file versioning. Clean up `.originals` by hand once the results are verified; the workflows never delete.
 
 ## Known limitations
+
+This section is the single authoritative reference (per language) for profile/secret key names,
+defaults and profile registration behavior; `.env.example`, README, ARCHITECTURE and
+WORKFLOWS link here instead of restating them.
 
 - **Mail profiles** (`email-smtp-send`, issue #81): each mail profile is a set of workspace secrets bound as `EMAIL__<PROFILE>__*` environment variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SECURITY` = `starttls` (default) or `ssl`, `FROM_ADDRESS`, optional `FROM_NAME`/`REPLY_TO`, `ALLOWED_RECIPIENTS`, optional `SUBJECT_PREFIX` (default: profile name) and `MAX_MAILS_PER_HOUR` (default 20)). A new mailbox is a new profile in the secrets, no code change. Credentials are never logged, not even in structured log context. The hourly cap is in-memory per worker process: with the single-worker deployment it holds deployment-wide; with several workers it is per worker.
 - **Bank profiles** (`banking-fints-fetch-accounts`, `banking-fints-fetch-transactions`, issue #146): each bank profile is a set of workspace secrets bound as `BANKING__<PROFILE>__*` environment variables (`URL`, `USERNAME`, `PIN`, `BLZ`, optional `PRODUCT_ID` with a default). A new bank is a new profile in the secrets, no code change. The PIN is never logged, not even in structured log context. The steps are read-only and write no files; SCA challenges are polled for 120 seconds and then abort the run cleanly. Endpoint quirks (holder/authorized fields, empty start date in only-`to` requests, decoupled SCA variants, PSD2 90-day window) are to be verified in a field test against real endpoints.

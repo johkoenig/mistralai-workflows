@@ -11,26 +11,28 @@
 [![Letzter Commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top-Sprache](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche, alphabetisch nach Workflow-Identity sortiert): **Banking** (schreibgeschützter FinTS-Kontodaten-Abruf), **Email** (Status-Mails), **HTTP** (serverseitiger URL-Abruf), **Open Document** (ODF-Konvertierung) und **PDF** (Scan-Automatisierung). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
+Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche, Übersicht in [ARCHITECTURE.de.md](ARCHITECTURE.de.md)): **Banking** (schreibgeschützter FinTS-Kontodaten-Abruf), **Email** (Status-Mails), **HTTP** (serverseitiger URL-Abruf), **Open Document** (ODF-Konvertierung) und **PDF** (Scan-Automatisierung). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
 
 ## 🏦 Banking-Workflows (`banking-*`)
 
-Aktuell zwei **Steps** — noch kein Orchestrator (nur registriert, wenn mindestens ein Bank-Profil konfiguriert ist):
+Aktuell zwei **Steps** — noch kein Orchestrator (nur registriert, wenn mindestens ein Bank-Profil konfiguriert ist, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)):
 
 | Step | Was er tut |
 |---|---|
 | 🏦 `banking-fints-fetch-accounts` | Schreibgeschütztes FinTS-Kontoinventar (mit Salden) für ein Bank-Profil pro Lauf, als Run-Ergebnis zurückgegeben, profilbasiert über `BANKING__<PROFILE>__*`-Secrets |
 | 🏦 `banking-fints-fetch-transactions` | Schreibgeschützter FinTS-Umsatzabruf für ein Bank-Profil pro Lauf, alle angefragten Konten in einem Dialog mit 120 s SCA-Polling, als Run-Ergebnis zurückgegeben |
-| Step | Was er tut |
+
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#banking-workflows-banking--steps).
 
 ## ✉️ Email-Workflows (`email-*`)
 
-Aktuell ein **Step** — noch kein Orchestrator (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist):
+Aktuell ein **Step** — noch kein Orchestrator (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)):
 
 | Step | Was er tut |
 |---|---|
 | ✉️ `email-smtp-send` | Versendet pro Lauf genau eine reine Text-Statusmail über SMTP (TLS erzwungen), ausschließlich an serverseitig erlaubte Empfänger, profilbasiert über `EMAIL__<PROFILE>__*`-Secrets |
-| Step | Was er tut |
+
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#email-workflows-email--step).
 
 ## 🌐 HTTP-Workflows (`http-*`)
 
@@ -38,40 +40,42 @@ Aktuell ein **Step** — noch kein Orchestrator:
 
 | Step | Was er tut |
 |---|---|
-| 🌍 `http-fetch` | Stateless Fetch: ruft eine URL serverseitig ab (konfigurierbare Methode/Header/Body, Basic- oder Form-Login-Auth) und gibt den Body exakt wie geliefert zurück oder schreibt ihn in eine Datei |
-| Step | Was er tut |
+| 🌍 `http-fetch` | Stateless Fetch: ein serverseitiger URL-Abruf pro Lauf (konfigurierbare Methode/Header/Body, Basic- oder Form-Login-Auth), Body exakt wie geliefert inline zurückgegeben oder auf eine Datei geschrieben |
 
-## 📝 Open-Document-Workflows (`odf-*`)
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#http-workflows-http--step).
+
+## 🧾 Open-Document-Workflows (`odf-*`)
 
 Aktuell drei **Steps** — noch kein Orchestrator:
 
 | Step | Was er tut |
 |---|---|
-| 🔄 `odf-presentation-to-pdf` | Konvertiert ODF-Präsentationen (ODP/OTP) per LibreOffice headless nach PDF |
-| 🔄 `odf-spreadsheet-to-pdf` | Konvertiert ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF |
-| 🔄 `odf-text-to-pdf` | Konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF |
-| Step | Was er tut |
+| 🧾 `odf-presentation-to-pdf` | Konvertiert ODF-Präsentationen (ODP/OTP) per LibreOffice headless nach PDF |
+| 🧾 `odf-spreadsheet-to-pdf` | Konvertiert ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF |
+| 🧾 `odf-text-to-pdf` | Konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF |
+
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#open-document-workflows-odf--step).
 
 ## 📄 PDF-Workflows (`pdf-*`)
 
-**Orchestrator** — fährt den kompletten Scanner-Eingangsprozess von vorne bis hinten; der einzige Workflow, der einen Ordnerpfad braucht (`folder_path` / `SCAN_INBOX_FOLDER`):
+**Orchestrator** — führt den kompletten Scanner-Inbox-Prozess durch; der einzige Workflow, der einen Ordnerpfad braucht (`folder_path` / `SCAN_INBOX_FOLDER`):
 
 | Orchestrator | Was er tut |
 |---|---|
-| 🚜 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split |
-| Orchestrator | Was er tut |
+| 🧠 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split |
 
-**Steps** — jeder läuft auch eigenständig auf einer einzelnen PDF (oder einem beliebigen Ordner) in deinem Speicher:
+**Steps** — jeder Step läuft auch eigenständig auf einer einzelnen PDF (oder einem Ordner) in deinem Speicher:
 
 | Step | Was er tut |
 |---|---|
 | 🗜️ `pdf-compress` | Komprimiert Scans (300-dpi-Grenze, optional PDF/A) |
-| 🔄 `pdf-duplex-merge` | Mischt Duplex-Vorder-/Rückseiten zu einer PDF |
+| 📄 `pdf-duplex-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten) alternierend zu einer PDF |
 | ➕ `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF |
-| 🔍 `pdf-ocr` | Legt eine durchsuchbare Textebene in PDFs an |
+| 📝 `pdf-ocr` | Fügt PDFs eine durchsuchbare Textebene hinzu |
 | ✂️ `pdf-split` | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen) |
-| 👁️ `pdf-vision` | Vision-Fallback bei schwachem OCR (Sidecar-Text, PDF bleibt unangetastet) |
-| Step | Was er tut |
+| 👁️ `pdf-vision` | Vision-Fallback bei schwachem OCR-Ergebnis (Sidecar-Text, PDF unangetastet) |
+
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#pdf-workflows-pdf--steps).
 
 Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kompletten **Dry-Run** (`apply_changes: false`).
 

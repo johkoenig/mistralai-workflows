@@ -1,7 +1,7 @@
 """Discover every workflow class in the ``worker.workflows`` package and serve them.
 
-Workflows live in ``worker/workflows/<area>/`` (today ``banking/``, ``email/``, ``http/``,
-``odf/`` and ``pdf/``; a new area adds its own subpackage there). The profile-based
+Workflows live in ``apps/worker/src/worker/workflows/<area>/`` (package ``worker.workflows``; the current areas
+are listed in ARCHITECTURE.md, a new area adds its own subpackage there). The profile-based
 steps are registered only when at least one of their profiles is fully configured
 (fail-closed, see below): ``email-smtp-send`` needs a complete ``EMAIL__<PROFILE>__*``
 mail profile, the ``banking-fints-*`` steps need a complete ``BANKING__<PROFILE>__*``
