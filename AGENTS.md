@@ -46,7 +46,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - `mypy --strict` passes with **no `# type: ignore` in repository code**. A genuinely unavoidable ignore carries the error code (`# type: ignore[code]`) and one comment line naming the reason; any such occurrence is a reviewed exception, not a habit.
 - Third-party stub gaps are solved centrally in the `[tool.mypy]` overrides of the root `pyproject.toml`, never by sprinkling ignores through the code.
-- Workflow start inputs are Pydantic models; LLM JSON responses are parsed and validated before they flow on (`worker/workflows/util/pdf_ops.py` sets the pattern).
+- Workflow start inputs are Pydantic models; LLM JSON responses are parsed and validated before they flow on (`apps/worker/src/worker/workflows/util/pdf_ops.py` sets the pattern).
 
 
 ## Lint policy

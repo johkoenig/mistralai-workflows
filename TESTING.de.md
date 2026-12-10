@@ -12,7 +12,7 @@ jeder Gate ist blockierend, und ein fehlgeschlagener Gate erscheint als eigener 
   `email/`, `http/`, `odf/`, `pdf/`) plus Entrypoint-Tests auf oberster Ebene.
 - Namenskonvention: `test_<step-name>.py` pro Workflow-Step (z. B. `test_pdf_ocr.py` für
   `pdf-ocr`), `test_<module>_helpers.py` für Util-Modul-Tests (z. B. `test_ocr_helpers.py`
-  für `worker/workflows/util/ocr.py`), `test_<area>_functional.py` für Tests, die reale
+  für `apps/worker/src/worker/workflows/util/ocr.py`), `test_<area>_functional.py` für Tests, die reale
   Binärdateien gegen reale Fixtures laufen lassen (z. B. `test_pdf_content_functional.py`,
   `test_odf_convert_functional.py`), und `support/` für gemeinsame Fakes.
 - `packages/py/cli/tests/`, `packages/py/utils/tests/` — die Paket-Suiten.

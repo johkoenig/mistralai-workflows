@@ -13,22 +13,15 @@ This file records conventions and the division of work.
 
 The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `banking-*`, `email-*`, `http-*`, `odf-*`, `pdf-*`). Today (alphabetical by workflow identity): **Banking**, **Email**, **HTTP**, **Open Document** and **PDF**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has three steps, the HTTP area one step, the Email area one step and the Banking area two steps — none of the four has an orchestrator yet.
 
-| Area | Workflow | Task | Trigger |
-|---|---|---|---|
-| Banking | banking-fints-fetch-accounts | read-only FinTS account inventory (with balances) for one bank profile per run, returned as the run result; profile-based via `BANKING__<PROFILE>__*` host env vars, registered only with at least one fully configured profile (fail-closed) | manual |
-| Banking | banking-fints-fetch-transactions | read-only FinTS transaction retrieval for one bank profile per run, all requested accounts bundled in one dialog with 120 s SCA polling, returned as the run result | manual |
-| Email | email-smtp-send | send one plain-text status mail per run over SMTP (TLS enforced) to the profile's server-defined allowed recipients only; profile-based via `EMAIL__<PROFILE>__*` host env vars, registered only with at least one fully configured profile (fail-closed) | manual |
-| HTTP | http-fetch | Stateless Fetch: one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, client identity (explicit or honest library default) and Basic/form-login auth via host env vars + `deploy/http-origins.yaml`; body returned inline exactly as delivered or written to a Nextcloud file path | manual |
-| Open Document | odf-presentation-to-pdf | convert ODF presentations (ODP/OTP) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
-| Open Document | odf-spreadsheet-to-pdf | convert ODF spreadsheets (ODS/OTS) to PDF via LibreOffice headless; same guarantees as odf-text-to-pdf | manual |
-| Open Document | odf-text-to-pdf | convert ODF text documents (ODT/OTT) to PDF via LibreOffice headless; sources read-only, output `<stem>.pdf` next to the source, collision-safe | manual |
-| PDF | pdf-compress | compress scanned PDFs (Ghostscript, 300 dpi downsampling floor, optional PDF/A); `keep_original: true` parks the original under .originals/pdf-compress/ | manual or child of pdf-scanner-processor (step 2.5) |
-| PDF | pdf-duplex-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
-| PDF | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
-| PDF | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
-| PDF | pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split over the scanner inbox | manual |
-| PDF | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
-| PDF | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
+| Area | Workflows | Area summary |
+|---|---|---|
+| Banking (`banking-*`) | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` | read-only FinTS account data for one bank profile per run |
+| Email (`email-*`) | `email-smtp-send` | one plain-text status mail per run over SMTP to allowed recipients only |
+| HTTP (`http-*`) | `http-fetch` | one server-side URL retrieval per run (Stateless Fetch) |
+| Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` | ODF to PDF via LibreOffice headless |
+| PDF (`pdf-*`) | orchestrator `pdf-scanner-processor`; steps `pdf-compress`, `pdf-duplex-merge`, `pdf-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` | scan-inbox automation |
+
+Purpose, start input and result of every workflow: [WORKFLOWS.md](WORKFLOWS.md) (the reference); registration/discovery behavior: [OPERATIONS.md](OPERATIONS.md#deployment).
 
 ## Trigger philosophy
 
@@ -121,10 +114,10 @@ pdf-split has two AI steps, both individually switchable:
   entrypoint change.
 - Shared logic (file-name sanitizing, duplex interleaving, front/back detection,
   scan-name handling, Nextcloud transfer, the front-back-check and plan-split
-  activities) lives in worker/workflows/util/pdf_ops.py and is imported, never duplicated.
+  activities) lives in apps/worker/src/worker/workflows/util/pdf_ops.py and is imported, never duplicated.
   The constant MAX_CONCURRENT_OCR also lives only there.
 - The OCR pipeline (OCRmyPDF call, page rotation, deskew, text-layer
-  check) lives in worker/workflows/util/ocr.py and is imported, never duplicated.
+  check) lives in apps/worker/src/worker/workflows/util/ocr.py and is imported, never duplicated.
   Rotate and deskew are options of a single ocrmypdf call; separate passes
   would be a quality loss without benefit.
 - Repository is `mistralai-workflows`, deployment is `mistralai-workflows`; workflow names
@@ -144,7 +137,7 @@ pdf-split has two AI steps, both individually switchable:
 ## Robustness
 
 - Long activities (OCR, download, upload) send an activity heartbeat every 30 s (heartbeat_timeout 120 s) and have retry_policy_max_attempts=2. A worker restart during a run (rollout, crash) is detected in under two minutes and the activity retried; without a heartbeat Temporal would notice the task loss only after start_to_close_timeout (up to 45 min) and the run would sit silently.
-- worker/workflows/util/ocr.py logs start, end, duration and errors of every OCR run to the runtime logs; progress is visible, also in dry runs.
+- apps/worker/src/worker/workflows/util/ocr.py logs start, end, duration and errors of every OCR run to the runtime logs; progress is visible, also in dry runs.
 - keep_original=true attempts are resumable: if the backup in .originals/pdf-ocr already exists but the target file is missing, a previously interrupted run is resumed at the next start instead of duplicating (resume applies only when keep_original was explicitly true).
 
 ## Backup strategy

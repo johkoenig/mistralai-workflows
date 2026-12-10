@@ -79,7 +79,7 @@ ist vorerst außer Scope.
 ## Logs
 
 - Runtime-Logs im Studio (Deployment → Logs) bzw. per MCP `get_workflow_deployment_logs`.
-- `worker/workflows/util/ocr.py` protokolliert Start, Ende, Dauer und Fehler jedes OCR-Laufs; Fortschritt langer Läufe ist dort sichtbar.
+- `apps/worker/src/worker/workflows/util/ocr.py` protokolliert Start, Ende, Dauer und Fehler jedes OCR-Laufs; Fortschritt langer Läufe ist dort sichtbar.
 - Heartbeats (alle 30 s bei OCR/Download/Upload) erkennen Worker-Abstürze binnen 2 Minuten und lösen Activity-Wiederholungen aus (je Activity 2 Versuche).
 
 ## Konventionen im Betrieb
@@ -89,6 +89,10 @@ ist vorerst außer Scope.
 - **Backup-Strategie** (Regeln: siehe ARCHITECTURE.md "Backup-Strategie"): der Orchestrator parkt jeden Roh-Scan unter `.originals/pdf-scanner-processor/` - das einzige automatische Backup im Scanner-Eingangs-Flow. Step-Workflows sichern nur auf explizites Opt-in (`keep_original: true`, Standard `false`; alternierendes Mischen legt dann einen Unterordner `<Zielname>/` an, die uebrigen Steps parken die Datei direkt); Zwischenstaende sind ueber die Nextcloud-Dateiversionierung abgedeckt. `.originals` wird von Hand aufgeraeumt, sobald die Ergebnisse geprueft sind; die Workflows loeschen nie.
 
 ## Bekannte Einschränkungen
+
+Dieser Abschnitt ist die einzige maßgebliche Referenz (pro Sprache) für Profil-/Secret-Key-Namen,
+Defaults und das Registrierungsverhalten der Profile; `.env.example`, README, ARCHITECTURE und
+WORKFLOWS verlinken hierher, statt sie zu wiederholen.
 
 - **Mail-Profile** (`email-smtp-send`, Issue #81): jedes Mail-Profil ist ein Satz von Workspace-Secrets, gebunden als `EMAIL__<PROFILE>__*`-Umgebungsvariablen (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SECURITY` = `starttls` (Default) oder `ssl`, `FROM_ADDRESS`, optional `FROM_NAME`/`REPLY_TO`, `ALLOWED_RECIPIENTS`, optional `SUBJECT_PREFIX` (Default: Profilname) und `MAX_MAILS_PER_HOUR` (Default 20)). Ein neues Postfach ist ein neues Profil in den Secrets, keine Code-Änderung. Credentials werden nie geloggt, auch nicht im strukturierten Log-Kontext. Das stündliche Cap ist in-memory pro Worker-Prozess: beim Single-Worker-Deployment gilt es Deployment-weit; bei mehreren Workern je Worker.
 - **Bank-Profile** (`banking-fints-fetch-accounts`, `banking-fints-fetch-transactions`, Issue #146): jedes Bank-Profil ist ein Satz von Workspace-Secrets, gebunden als `BANKING__<PROFILE>__*`-Umgebungsvariablen (`URL`, `USERNAME`, `PIN`, `BLZ`, optional `PRODUCT_ID` mit Default). Eine neue Bank ist ein neues Profil in den Secrets, keine Code-Änderung. Die PIN wird nie geloggt, auch nicht im strukturierten Log-Kontext. Die Steps sind schreibgeschützt und schreiben keine Dateien; SCA-Challenges werden 120 Sekunden gepollt und brechen den Lauf danach sauber ab. Endpoint-Eigenheiten (Holder-/Authorized-Felder, leeres Startdatum bei Only-`to`-Requests, Decoupled-SCA-Varianten, PSD2-90-Tage-Fenster) sind im Feldtest gegen echte Endpoints zu verifizieren.

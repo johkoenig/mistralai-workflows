@@ -37,7 +37,8 @@ released state is deployed, so releases and "latest main" are the same line of d
 - Mail credentials of the `email-smtp-send` step (`EMAIL__<PROFILE>__SMTP_PASSWORD` and friends)
   exist only as workspace secrets bound as environment variables on the deployment host; they are
   never committed, never passed as workflow parameters, and never written to logs, results or
-  error messages (the audit log records profile, recipients and outcome only).
+  error messages (the audit log records profile, recipients and outcome only). The key reference
+  lives in [OPERATIONS.md](OPERATIONS.md#known-limitations).
 - The workflows process PDF files from your own Nextcloud file storage. Vulnerabilities in that
   processing pipeline (the worker code under `apps/worker/`) are in scope.
 - Vulnerabilities in third-party dependencies are tracked via Dependabot alerts and GitHub security
