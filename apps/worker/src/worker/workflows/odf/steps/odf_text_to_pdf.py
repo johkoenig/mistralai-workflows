@@ -47,6 +47,12 @@ class OdfTextToPdfInput(OdfConvertInput):
     on_behalf_of=True,
     execution_timeout=timedelta(hours=3),
 )
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "ODF: Text to PDF",
+    "description": "Converts an ODT/OTT text document to PDF.",
+}
+
 @uses_connectors(*file_connectors.values())
 class OdfTextToPdfWorkflow:
     """Convert ODF text files (ODT/OTT) of one file or a folder to PDF (flow: module docstring)."""
