@@ -15,21 +15,7 @@ Areas and roles at a glance — each area has workflows in the roles orchestrato
 | HTTP (`http-*`) | Step | `http-fetch` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
 
 
-Registry display names (per issue #151):
-
-| name | display_name |
-|---|---|
-| `pdf-scanner-processor` | PDF: Scan Inbox |
-| `pdf-ocr` | PDF: OCR |
-| `pdf-merge` | PDF: Merge |
-| `pdf-alternating-merge` | PDF: Duplex Merge |
-| `pdf-split` | PDF: Split |
-| `pdf-compress` | PDF: Compress |
-| `pdf-vision` | PDF: Vision OCR |
-| `odf-text-to-pdf` | ODF: Text to PDF |
-| `odf-spreadsheet-to-pdf` | ODF: Spreadsheet to PDF |
-| `odf-presentation-to-pdf` | ODF: Presentation to PDF |
-| `http-fetch` | HTTP: Fetch |
+Registry metadata: `display_name` and `description` live only in each workflow module as `WORKFLOW_META` (convention in [AGENTS.md](AGENTS.md), issue #151); the mandatory deploy sync applies them via the Update Workflow API (procedure: [OPERATIONS.md](OPERATIONS.md), Update process). This reference deliberately does not repeat them.
 
 Conventions shared by all workflows:
 
