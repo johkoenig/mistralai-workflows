@@ -14,6 +14,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Changed
 
+- Workflow identity `pdf-alternating-merge` renamed to `pdf-duplex-merge` (module, decorator, child workflow/activity names, `.originals` backup folder, caller and docs); display name `PDF: Duplex Merge` unchanged. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))
 - Adopted the workflow naming convention (#151): kebab-case technical names, `Area: Term` display names and one-sentence descriptions carried per module as `WORKFLOW_META` and applied via the Update Workflow API on deploy; registered workflows absent from the code are archived on reconciliation. ([#151](https://github.com/johkoenig/mistralai-workflows/issues/151))
 
 ### Deprecated

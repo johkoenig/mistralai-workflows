@@ -16,7 +16,7 @@ Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/work
 |---|---|---|---|
 | PDF | pdf-scanner-processor | Orchestrator: OCR, Vorder-/Rueckseiten-Erkennung + Mischen, Split ueber den Scanner-Eingang | manuell |
 | PDF | pdf-ocr | PDFs ohne Textebene aufbereiten (eine Datei, ein Ordner, optional rekursiv) | manuell oder Child von pdf-scanner-processor |
-| PDF | pdf-alternating-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
+| PDF | pdf-duplex-merge | Duplex-Paare alternierend mischen (pairs-Start-Input) | manuell oder Child von pdf-scanner-processor |
 | PDF | pdf-merge | geordnete Liste von PDFs zu einer neuen PDF konkatenieren (Eingaben read-only) | manuell |
 | PDF | pdf-split | PDF in Teile zerlegen (explizite Trennstellen oder LLM-Planung mit Rueckfrage); `keep_original: true` parkt das Original unter .originals/pdf-split/ | manuell oder Child von pdf-scanner-processor |
 | PDF | pdf-vision | Vision-OCR-Fallback für low-confidence-OCR-Ergebnisse; Sidecar <Name>.txt + Metadaten-Flag, ersetzt nie die Textebene | manuell oder Child des pdf-scanner-processor (Schritt 2.6) |
@@ -42,7 +42,7 @@ stabilen Ausfuehrungs-IDs.
 - Der Orchestrator (pdf-scanner-processor) benennt jede Datei um: Originalname
   + Suffix " processed" (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar ->
   `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `_2`, ...).
-- Auch der standalone-Merge-Step (pdf-alternating-merge) benennt um:
+- Auch der standalone-Merge-Step (pdf-duplex-merge) benennt um:
   ein expliziter `title` wird zu `<Titel>.pdf`, sonst heisst die gemischte Datei
   `<Stamm-der-Vorderseite>_merged.pdf`. Das Projekt bereinigt Dateinamen nur
   technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und ueberschreibt
@@ -53,7 +53,7 @@ stabilen Ausfuehrungs-IDs.
   passt nicht auf das Scan-Namensmuster, spaetere Laeufe nehmen es also nicht
   als neuen Scan auf.
 - Mit keep_original=true sichert der Merge-Step die Quelldateien eines Paares
-  unter .originals/pdf-alternating-merge/<Zielname>/ (als FrontPages.pdf /
+  unter .originals/pdf-duplex-merge/<Zielname>/ (als FrontPages.pdf /
   BackPages_reversed.pdf); standardmaessig (keep_original=false) bleiben die
   Quellen liegen - siehe Backup-Strategie weiter unten.
 - Der Merge-Step prueft, dass Vorder- und Rueckseite dieselbe Seitenzahl haben;
@@ -69,7 +69,7 @@ stabilen Ausfuehrungs-IDs.
   Parsen begrenzt (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`,
   `PDF_PARSE_TIMEOUT_S`, Issue #87); ueberlimitierte Dateien werden als Fehler gemeldet.
 
-## pdf-alternating-merge-Input
+## pdf-duplex-merge-Input
 
 Die Paare werden als "pairs"-Liste im Start-Input uebergeben
 (front/back/title je Eintrag):
@@ -131,7 +131,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
   Durchlaeufe waeren Qualitaetsverlust ohne Nutzen.
 - Repositorium heisst `mistralai-workflows`, Deployment `mistralai-workflows`; Workflow-Namen
   folgen dem Schema <Domae>-<Aktion> (pdf-scanner-processor,
-  pdf-alternating-merge, pdf-merge, pdf-ocr, pdf-split, pdf-vision,
+  pdf-duplex-merge, pdf-merge, pdf-ocr, pdf-split, pdf-vision,
   pdf-compress).
 - Orchestrator-Mechanik: die Step-Klassen liegen in der STEPS-Registry von
   pdf_scanner_processor.py; Child-Workflows werden per Name ueber
@@ -157,4 +157,4 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 4. **`.originals` wird nie durchsucht, erneut verarbeitet oder komprimiert.**
 5. **pdf-vision und pdf-merge haben konstruktionsbedingt kein Backup:** pdf-vision ersetzt die PDF nie (nur Sidecar-Txt + Metadaten-Flag), und pdf-merge behandelt seine Eingaben read-only (es legt eine neue Datei an) — es gibt also nichts zu sichern.
 
-Wenn Backups angelegt werden, landen gesicherte Originale einheitlich unter `<Ordner>/.originals/<Workflow>/`. pdf-split parkt das Original direkt unter `.originals/pdf-split/<Name>` (kein Ordner pro Datei — ein Split hat genau eine Quelldatei; wiederholte Läufe erzeugen Zähler-Suffixe statt zu überschreiben); pdf-alternating-merge sichert die Paar-Quellen unter `.originals/pdf-alternating-merge/<Zielname>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr verschiebt das Original nach `.originals/pdf-ocr/<Name>`; pdf-scanner-processor parkt vor jeder Änderung eine Kopie jedes Roh-Scans unter `.originals/pdf-scanner-processor/`. Vorteil: ein Ort zum Prüfen und Aufräumen („was darf irgendwann weg?“). Kein Workflow loescht jemals eine Datei.
+Wenn Backups angelegt werden, landen gesicherte Originale einheitlich unter `<Ordner>/.originals/<Workflow>/`. pdf-split parkt das Original direkt unter `.originals/pdf-split/<Name>` (kein Ordner pro Datei — ein Split hat genau eine Quelldatei; wiederholte Läufe erzeugen Zähler-Suffixe statt zu überschreiben); pdf-duplex-merge sichert die Paar-Quellen unter `.originals/pdf-duplex-merge/<Zielname>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr verschiebt das Original nach `.originals/pdf-ocr/<Name>`; pdf-scanner-processor parkt vor jeder Änderung eine Kopie jedes Roh-Scans unter `.originals/pdf-scanner-processor/`. Vorteil: ein Ort zum Prüfen und Aufräumen („was darf irgendwann weg?“). Kein Workflow loescht jemals eine Datei.

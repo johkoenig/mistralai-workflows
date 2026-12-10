@@ -1,4 +1,4 @@
-"""Alternating merge of duplex pairs via the pairs start input.
+"""Duplex merge of front/back pairs via the pairs start input (alternating interleave).
 
 Example:
     {
@@ -19,7 +19,7 @@ front pages in scan order with back pages in reverse order and upload the
 result next to the sources under a deterministic name (explicit title ->
 "<title>.pdf", otherwise "<front stem>_merged.pdf"; collisions get _2, _3,
 ...). With keep_original=true (opt-in) the source files
-are additionally archived under .originals/pdf-alternating-merge/<target
+are additionally archived under .originals/pdf-duplex-merge/<target
 name>/; with the default false they simply remain in place (Nextcloud file
 versioning covers intermediate states) and are never deleted. The workflow
 is started directly (Studio or chat) or called by pdf-scanner-processor as a
@@ -65,15 +65,15 @@ from worker.workflows.util.pdf_ops import (
     unique_filename,
 )
 
-logger = logging.getLogger("worker.pdf_alternating_merge")
+logger = logging.getLogger("worker.pdf_duplex_merge")
 
 
 # activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
 
-class PdfAlternatingMergeInput(pydantic.BaseModel):
-    """Start input of the pdf-alternating-merge workflow.
+class PdfDuplexMergeInput(pydantic.BaseModel):
+    """Start input of the pdf-duplex-merge workflow.
 
     Attributes:
         pairs: The pairs to merge; each entry needs "front" and "back" (PDF
@@ -82,7 +82,7 @@ class PdfAlternatingMergeInput(pydantic.BaseModel):
         apply_changes: False = dry run (plan only, write nothing).
         keep_original: Opt-in backup (default false): false leaves the sources
             in place; true archives them under
-            .originals/pdf-alternating-merge/<target name>/.
+            .originals/pdf-duplex-merge/<target name>/.
         connector: File connector name (empty = default).
     """
 
@@ -92,7 +92,7 @@ class PdfAlternatingMergeInput(pydantic.BaseModel):
     """Opt-in backup (default false): with false the merged file is uploaded
     next to the sources, which stay in place (never deleted, no .originals
     copy); with true the sources are archived under
-    .originals/pdf-alternating-merge/<target name>/."""
+    .originals/pdf-duplex-merge/<target name>/."""
     connector: str = ""
 
 
@@ -119,7 +119,7 @@ def entry_error(entry: Any) -> str | None:
 
 
 @workflows.activity(
-    name="merge-list-folder-names",
+    name="duplex-list-folder-names",
     start_to_close_timeout=timedelta(minutes=5),
     retry_policy_max_attempts=2,
 )
@@ -148,7 +148,7 @@ async def list_folder_names(folder_path: str, connector: str = "") -> list[str]:
 
 
 @workflows.activity(
-    name="merge-check-pair-pages",
+    name="duplex-check-pair-pages",
     start_to_close_timeout=timedelta(minutes=15),
     heartbeat_timeout=HEARTBEAT_TIMEOUT,
     retry_policy_max_attempts=2,
@@ -201,7 +201,7 @@ async def check_pair_pages(front_path: str, back_path: str, connector: str = "")
 
 
 @workflows.activity(
-    name="merge-apply-pair",
+    name="duplex-apply-pair",
     start_to_close_timeout=timedelta(minutes=45),
     heartbeat_timeout=HEARTBEAT_TIMEOUT,
     retry_policy_max_attempts=2,
@@ -271,7 +271,7 @@ async def apply_pair(
         )
 
         if keep_original:
-            # Create the backup folder (including .originals/pdf-alternating-merge)
+            # Create the backup folder (including .originals/pdf-duplex-merge)
             # idempotently; an already existing folder is fine.
             await ensure_folder(nc, archive_dir)
             await nc_call(
@@ -311,16 +311,16 @@ WORKFLOW_META = {
 
 
 @workflows.workflow.define(
-    name="pdf-alternating-merge",
+    name="pdf-duplex-merge",
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
 )
 @uses_connectors(*file_connectors.values())
-class PdfAlternatingMergeWorkflow:
+class PdfDuplexMergeWorkflow:
     """Merge duplex pairs from the pairs start input (module docstring)."""
 
     @workflows.workflow.entrypoint
-    async def run(self, input: PdfAlternatingMergeInput) -> dict[str, Any]:
+    async def run(self, input: PdfDuplexMergeInput) -> dict[str, Any]:
         """Merges all pairs of the start input.
 
         Args:
@@ -386,7 +386,7 @@ class PdfAlternatingMergeWorkflow:
                     continue
 
                 archive_dir = (
-                    originals_dir(folder, "pdf-alternating-merge")
+                    originals_dir(folder, "pdf-duplex-merge")
                     + "/"
                     + target_name[: -len(".pdf")]
                     if input.keep_original

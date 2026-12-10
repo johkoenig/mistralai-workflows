@@ -38,7 +38,7 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
    activity front-back-check decides by content (acceptance >= 0.7). The
    detection is name-independent: front and back of one duplex document can
    get completely different names (date only on page 1, invoice spillover).
-4. Step pdf-alternating-merge per confirmed pair with the intermediate title
+4. Step pdf-duplex-merge per confirmed pair with the intermediate title
    "ScanMerged<N>.pdf" (N = larger scan number of the pair), keep_original=false:
    the sources stay in place (the raw scans are already backed up in step 1).
 5. Split planning inline via the plan_split activity per unit - BEFORE naming:
@@ -74,13 +74,13 @@ import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
-from worker.workflows.pdf.steps.pdf_alternating_merge import (
-    PdfAlternatingMergeInput,
-    PdfAlternatingMergeWorkflow,
-)
 from worker.workflows.pdf.steps.pdf_compress import (
     PdfCompressInput,
     PdfCompressWorkflow,
+)
+from worker.workflows.pdf.steps.pdf_duplex_merge import (
+    PdfDuplexMergeInput,
+    PdfDuplexMergeWorkflow,
 )
 from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
 from worker.workflows.pdf.steps.pdf_split import (
@@ -194,7 +194,7 @@ def unwrap_child_result(raw: Any) -> Any:
 
 STEPS: dict[str, type[Any]] = {
     "ocr": PdfOcrWorkflow,
-    "merge": PdfAlternatingMergeWorkflow,
+    "merge": PdfDuplexMergeWorkflow,
     "split": PdfSplitWorkflow,
     "vision": PdfVisionWorkflow,
     "compress": PdfCompressWorkflow,
@@ -610,7 +610,7 @@ class PdfScannerProcessorWorkflow:
                     }
                 )
 
-        # 4) Merge confirmed pairs via the pdf-alternating-merge step (parallel),
+        # 4) Merge confirmed pairs via the pdf-duplex-merge step (parallel),
         #    intermediate name ScanMerged<N>.pdf (N = larger scan number).
         paired_paths = {f["path"] for pair in pairs for f in pair}
         units: list[dict[str, Any]] = [
@@ -634,7 +634,7 @@ class PdfScannerProcessorWorkflow:
                 index: int, first: dict[str, Any], second: dict[str, Any]
             ) -> dict[str, Any]:
                 title = merged_scan_name([first["order"], second["order"]])
-                merge_input = PdfAlternatingMergeInput(
+                merge_input = PdfDuplexMergeInput(
                     pairs=[
                         {
                             "front": first["path"],

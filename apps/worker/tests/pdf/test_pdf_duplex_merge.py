@@ -1,4 +1,4 @@
-"""Tests for the pdf-alternating-merge workflow: pairs input and full runs with faked activities."""
+"""Tests for the pdf-duplex-merge workflow: pairs input and full runs with faked activities."""
 
 import json
 from datetime import timedelta
@@ -9,9 +9,9 @@ from uuid import uuid4
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.workflows.pdf.steps.pdf_alternating_merge import (
-    PdfAlternatingMergeInput,
-    PdfAlternatingMergeWorkflow,
+from worker.workflows.pdf.steps.pdf_duplex_merge import (
+    PdfDuplexMergeInput,
+    PdfDuplexMergeWorkflow,
     entry_error,
 )
 
@@ -33,11 +33,11 @@ def _write_calls(record_path, entry):
 
 
 def _make_fakes(record_path, folder_names, pair_error: str | None = None):
-    @workflows.activity(name="merge-list-folder-names")
+    @workflows.activity(name="duplex-list-folder-names")
     async def fake_list(folder_path: str, connector: str = "") -> list[str]:
         return list(folder_names)
 
-    @workflows.activity(name="merge-check-pair-pages")
+    @workflows.activity(name="duplex-check-pair-pages")
     async def fake_check(front_path: str, back_path: str, connector: str = "") -> int:
         _write_calls(
             record_path,
@@ -62,7 +62,7 @@ def _make_fakes(record_path, folder_names, pair_error: str | None = None):
         _write_calls(record_path, {"activity": "rules", "folder": folder})
         return {"rules": "FAKE_RULES", "source": None}
 
-    @workflows.activity(name="merge-apply-pair")
+    @workflows.activity(name="duplex-apply-pair")
     async def fake_apply(
         front_path: str,
         back_path: str,
@@ -110,11 +110,11 @@ async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypat
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     fakes = _make_fakes(record_path, ["AGENTS.md"])
     async with create_test_worker(
-        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
+        temporal_env, [PdfDuplexMergeWorkflow], activities=fakes
     ):
         raw = await temporal_env.client.execute_workflow(
-            PdfAlternatingMergeWorkflow.run,
-            PdfAlternatingMergeInput(
+            PdfDuplexMergeWorkflow.run,
+            PdfDuplexMergeInput(
                 pairs=[
                     {
                         "front": "SCANNER_INBOX/2026-11-28 A Vorderseite.pdf",
@@ -153,11 +153,11 @@ async def test_pairs_keep_original_archives_sources(
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     fakes = _make_fakes(record_path, ["AGENTS.md"])
     async with create_test_worker(
-        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
+        temporal_env, [PdfDuplexMergeWorkflow], activities=fakes
     ):
         raw = await temporal_env.client.execute_workflow(
-            PdfAlternatingMergeWorkflow.run,
-            PdfAlternatingMergeInput(
+            PdfDuplexMergeWorkflow.run,
+            PdfDuplexMergeInput(
                 pairs=[
                     {
                         "front": "SCANNER_INBOX/2026-11-28 A Vorderseite.pdf",
@@ -175,17 +175,17 @@ async def test_pairs_keep_original_archives_sources(
 
     assert result["actions"][0]["action"] == "merged"
     assert result["actions"][0]["archive"].startswith(
-        "SCANNER_INBOX/.originals/pdf-alternating-merge/"
+        "SCANNER_INBOX/.originals/pdf-duplex-merge/"
     )
     # archive subfolder is named after the deterministic target (#100)
     assert result["actions"][0]["archive"] == (
-        "SCANNER_INBOX/.originals/pdf-alternating-merge/2026-11-28 A Vorderseite_merged"
+        "SCANNER_INBOX/.originals/pdf-duplex-merge/2026-11-28 A Vorderseite_merged"
     )
     calls = _read_calls(record_path)
     apply_call = next(c for c in calls if c["activity"] == "apply")
     assert apply_call["keep_original"] is True
     assert apply_call["archive_dir"] == (
-        "SCANNER_INBOX/.originals/pdf-alternating-merge/2026-11-28 A Vorderseite_merged"
+        "SCANNER_INBOX/.originals/pdf-duplex-merge/2026-11-28 A Vorderseite_merged"
     )
 
 
@@ -198,11 +198,11 @@ async def test_invalid_entry_reports_error_without_writing(
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     fakes = _make_fakes(record_path, [])
     async with create_test_worker(
-        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
+        temporal_env, [PdfDuplexMergeWorkflow], activities=fakes
     ):
         raw = await temporal_env.client.execute_workflow(
-            PdfAlternatingMergeWorkflow.run,
-            PdfAlternatingMergeInput(
+            PdfDuplexMergeWorkflow.run,
+            PdfDuplexMergeInput(
                 pairs=[{"front": "SCANNER_INBOX/x.pdf", "back": ""}],
                 apply_changes=True,
             ),
@@ -232,11 +232,11 @@ async def _run_merge(
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     fakes = _make_fakes(record_path, folder_names, pair_error)
     async with create_test_worker(
-        temporal_env, [PdfAlternatingMergeWorkflow], activities=fakes
+        temporal_env, [PdfDuplexMergeWorkflow], activities=fakes
     ):
         raw = await temporal_env.client.execute_workflow(
-            PdfAlternatingMergeWorkflow.run,
-            PdfAlternatingMergeInput(pairs=pairs, apply_changes=apply_changes),
+            PdfDuplexMergeWorkflow.run,
+            PdfDuplexMergeInput(pairs=pairs, apply_changes=apply_changes),
             id=f"test-merge-{uuid4().hex[:8]}",
             task_queue="test-task-queue",
             execution_timeout=timedelta(seconds=60),
@@ -327,4 +327,4 @@ async def test_dry_run_plans_deterministic_name(temporal_env, tmp_path, monkeypa
 def test_workflow_is_discovered():
     classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
-    assert "pdf-alternating-merge" in names
+    assert "pdf-duplex-merge" in names

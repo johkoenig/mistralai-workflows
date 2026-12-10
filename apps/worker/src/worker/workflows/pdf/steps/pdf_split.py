@@ -37,7 +37,7 @@ keep_original=true the original is moved as a backup to
 "<folder>/.originals/pdf-split/<name>" (directly, no per-file subfolder: a
 split has exactly one source file, so the workflow folder alone already
 groups it). ".originals" is the uniform storage location for originals of all
-workflows (one subfolder per workflow; pdf-alternating-merge adds one per
+workflows (one subfolder per workflow; pdf-duplex-merge adds one per
 merge target). The workflow never overwrites anything: existing names get
 counter suffixes, and no workflow ever deletes a file.
 

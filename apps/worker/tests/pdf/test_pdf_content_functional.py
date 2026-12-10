@@ -62,7 +62,7 @@ def test_concat_fixture_preserves_order_and_content(tmp_path):
 
 
 def test_front_back_interleave_fixture_content(tmp_path):
-    """pdf-alternating-merge core: duplex interleave of the 2-page fixture yields 4 pages, front first."""
+    """pdf-duplex-merge core: duplex interleave of the 2-page fixture yields 4 pages, front first."""
     out = tmp_path / "interleaved.pdf"
     total = pdf_ops.merge_pdf_files(str(LOREM_2P), str(LOREM_2P), str(out))
     assert total == 4

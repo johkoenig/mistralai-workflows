@@ -28,7 +28,7 @@ One repository, one managed deployment (`mistralai-workflows`) in your Mistral w
 | 🔍 `pdf-ocr` | Adds a searchable text layer to PDFs |
 | 🗜️ `pdf-compress` | Shrinks scans (300 dpi floor, optional PDF/A) |
 | 👁️ `pdf-vision` | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
-| 🔄 `pdf-alternating-merge` | Interleaves duplex front/back pairs into one PDF |
+| 🔄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF |
 | ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
 | ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
 

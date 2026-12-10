@@ -4,7 +4,7 @@ Pure helpers (scan_order, merged_scan_name, detect_front_back prefilter) and
 full runs with faked I/O activities. The orchestrator calls the step workflows
 as child workflows BY NAME (STEPS registry -> @workflow.define name), so the
 tests register fake step classes under the real step names (pdf-ocr,
-pdf-alternating-merge, pdf-split) in the test worker; the child executions then
+pdf-duplex-merge, pdf-split) in the test worker; the child executions then
 run the fakes. The fakes derive everything from their (serialized) input, since
 module-level monkeypatching is not visible inside the workflow sandbox.
 """
@@ -26,8 +26,8 @@ from worker.workflows.pdf.pdf_scanner_processor import (
     PdfScannerProcessorWorkflow,
     list_scan_files,
 )
-from worker.workflows.pdf.steps.pdf_alternating_merge import PdfAlternatingMergeInput
 from worker.workflows.pdf.steps.pdf_compress import PdfCompressInput
+from worker.workflows.pdf.steps.pdf_duplex_merge import PdfDuplexMergeInput
 from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput
 from worker.workflows.pdf.steps.pdf_split import PdfSplitInput
 from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput
@@ -70,10 +70,10 @@ class FakeOcrStep:
         }
 
 
-@workflows.workflow.define(name="pdf-alternating-merge")
+@workflows.workflow.define(name="pdf-duplex-merge")
 class FakeMergeStep:
     @workflows.workflow.entrypoint
-    async def run(self, input: PdfAlternatingMergeInput) -> dict[str, Any]:
+    async def run(self, input: PdfDuplexMergeInput) -> dict[str, Any]:
         actions = []
         for index, pair in enumerate(input.pairs or []):
             front = str(pair.get("front", ""))
@@ -647,7 +647,7 @@ def test_all_seven_workflows_are_discovered():
     assert names == {
         "pdf-ocr",
         "pdf-split",
-        "pdf-alternating-merge",
+        "pdf-duplex-merge",
         "pdf-vision",
         "pdf-merge",
         "pdf-compress",
@@ -657,9 +657,7 @@ def test_all_seven_workflows_are_discovered():
 
 def test_step_registry_points_at_the_step_workflows():
     assert pdf_scanner_processor.STEPS["ocr"].__name__ == "PdfOcrWorkflow"
-    assert (
-        pdf_scanner_processor.STEPS["merge"].__name__ == "PdfAlternatingMergeWorkflow"
-    )
+    assert pdf_scanner_processor.STEPS["merge"].__name__ == "PdfDuplexMergeWorkflow"
     assert pdf_scanner_processor.STEPS["split"].__name__ == "PdfSplitWorkflow"
     assert pdf_scanner_processor.STEPS["vision"].__name__ == "PdfVisionWorkflow"
     assert pdf_scanner_processor.STEPS["compress"].__name__ == "PdfCompressWorkflow"
@@ -669,7 +667,7 @@ def test_step_registry_points_at_the_step_workflows():
     }
     assert names == {
         "pdf-ocr",
-        "pdf-alternating-merge",
+        "pdf-duplex-merge",
         "pdf-split",
         "pdf-vision",
         "pdf-compress",
@@ -770,12 +768,12 @@ async def test_orchestrator_passes_keep_original_false_to_all_children(
 
 def test_orchestrator_child_inputs_pass_keep_original_explicitly():
     # Source-level guard: no child call may rely on the step defaults - each
-    # PdfOcrInput/PdfAlternatingMergeInput/PdfSplitInput construction in the
+    # PdfOcrInput/PdfDuplexMergeInput/PdfSplitInput construction in the
     # orchestrator passes keep_original= explicitly.
     src = inspect.getsource(pdf_scanner_processor.PdfScannerProcessorWorkflow.run)
     for ctor in (
         "PdfOcrInput(",
-        "PdfAlternatingMergeInput(",
+        "PdfDuplexMergeInput(",
         "PdfSplitInput(",
         "PdfCompressInput(",
     ):

@@ -17,7 +17,7 @@ The project is organized in **areas** (code: `apps/worker/src/worker/workflows/`
 |---|---|---|---|
 | PDF | pdf-scanner-processor | orchestrator: OCR, front/back detection + merge, split over the scanner inbox | manual |
 | PDF | pdf-ocr | process PDFs without a text layer (one file, one folder, optionally recursive) | manual or child of pdf-scanner-processor |
-| PDF | pdf-alternating-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
+| PDF | pdf-duplex-merge | interleave duplex pairs alternately (pairs start input) | manual or child of pdf-scanner-processor |
 | PDF | pdf-merge | concatenate an ordered list of PDFs into one new PDF (inputs read-only) | manual |
 | PDF | pdf-split | split a PDF into parts (explicit split points or LLM planning with a follow-up question); `keep_original: true` parks the original under .originals/pdf-split/ | manual or child of pdf-scanner-processor |
 | PDF | pdf-vision | vision OCR fallback for low-confidence OCR results; sidecar <name>.txt + metadata flag, never replaces the text layer | manual or child of pdf-scanner-processor (step 2.6) |
@@ -42,7 +42,7 @@ workflows with stable execution IDs.
 - The orchestrator (pdf-scanner-processor) renames each file: original
   name + " processed" suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair
   -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `_2`, ...).
-- The standalone merge step (pdf-alternating-merge) also renames:
+- The standalone merge step (pdf-duplex-merge) also renames:
   an explicit `title` becomes `<title>.pdf`, otherwise the merged file is
   `<front stem>_merged.pdf`. The project only sanitizes names technically
   (ASCII, umlauts transliterated, max. 80 characters) and never overwrites
@@ -52,7 +52,7 @@ workflows with stable execution IDs.
   renames it to the final name (`<stem> Merged processed.pdf`) in the naming step. ScanMerged*.pdf does not
   match the scan name pattern, so later runs do not pick it up as a new scan.
 - With keep_original=true the merge step backs up the source files of a pair
-  under .originals/pdf-alternating-merge/<target name>/ (as FrontPages.pdf /
+  under .originals/pdf-duplex-merge/<target name>/ (as FrontPages.pdf /
   BackPages_reversed.pdf); by default (keep_original=false) the sources stay
   in place - see Backup strategy below.
 - The merge step checks that front and back have the same page count; a
@@ -71,7 +71,7 @@ workflows with stable execution IDs.
   bounded (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`,
   `PDF_PARSE_TIMEOUT_S`, issue #87); over-limit files are reported as error.
 
-## pdf-alternating-merge input
+## pdf-duplex-merge input
 
 The pairs are passed as a "pairs" list in the start input (front/back/title
 per entry):
@@ -126,7 +126,7 @@ pdf-split has two AI steps, both individually switchable:
   would be a quality loss without benefit.
 - Repository is `mistralai-workflows`, deployment is `mistralai-workflows`; workflow names
   follow the schema <domain>-<action> (pdf-scanner-processor,
-  pdf-alternating-merge, pdf-merge, pdf-ocr, pdf-split, pdf-vision,
+  pdf-duplex-merge, pdf-merge, pdf-ocr, pdf-split, pdf-vision,
   pdf-compress).
 - Orchestrator mechanics: the step classes live in the STEPS registry of
   pdf_scanner_processor.py; child workflows are started by name via
@@ -152,4 +152,4 @@ pdf-split has two AI steps, both individually switchable:
 4. **`.originals` is never scanned, reprocessed or compressed.**
 5. **pdf-vision and pdf-merge keep no backup routine by design:** pdf-vision never replaces the PDF (sidecar txt + metadata flag only), and pdf-merge treats its inputs as read-only (it creates a new file) — so there is nothing to secure in either.
 
-When backups are made, secured originals are stored uniformly under `<folder>/.originals/<workflow>/`. pdf-split parks the original directly under `.originals/pdf-split/<name>` (no per-file subfolder — a split has exactly one source file; repeated runs create counter suffixes instead of overwriting); pdf-alternating-merge backs the pair sources up under `.originals/pdf-alternating-merge/<target name>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr moves the original to `.originals/pdf-ocr/<name>`; pdf-scanner-processor parks a copy of each raw scan under `.originals/pdf-scanner-processor/` before anything modifies it. Benefit: one place to inspect and clean up ("what may go away at some point?"). No workflow ever deletes a file.
+When backups are made, secured originals are stored uniformly under `<folder>/.originals/<workflow>/`. pdf-split parks the original directly under `.originals/pdf-split/<name>` (no per-file subfolder — a split has exactly one source file; repeated runs create counter suffixes instead of overwriting); pdf-duplex-merge backs the pair sources up under `.originals/pdf-duplex-merge/<target name>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr moves the original to `.originals/pdf-ocr/<name>`; pdf-scanner-processor parks a copy of each raw scan under `.originals/pdf-scanner-processor/` before anything modifies it. Benefit: one place to inspect and clean up ("what may go away at some point?"). No workflow ever deletes a file.
