@@ -2,14 +2,14 @@
 
 # Workflow Reference
 
-Complete reference of the eleven workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`) and **HTTP** (`http-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the three steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
+Complete reference of the eleven workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`) and **HTTP** (`http-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the three steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
 
 Areas and roles at a glance — each area has workflows in the roles orchestrator / steps:
 
 | Area | Role | Workflows | Typical input |
 |---|---|---|---|
 | PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | a whole scanner-inbox folder (`folder_path`, default `SCAN_INBOX_FOLDER`) — the only workflow that needs a folder path |
-| PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-alternating-merge`, `pdf-split` (called by the orchestrator as children) and `pdf-merge` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
+| PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-duplex-merge`, `pdf-split` (called by the orchestrator as children) and `pdf-merge` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
 | Open Document (`odf-*`) | Steps | `odf-text-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-presentation-to-pdf` (no orchestrator in this area yet) | a single ODF file or a folder |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODT/OTT file or a folder |
 | HTTP (`http-*`) | Step | `http-fetch` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
@@ -25,7 +25,7 @@ Conventions shared by all workflows:
 | Dry run | `apply_changes: false` reads, plans and checks everything, writes nothing |
 | File names | from an explicit `title` or by convention; the project only sanitizes titles technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (collisions get `_2`, `_3`, ...) |
 | Naming | the orchestrator uses original name + ` processed` suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair -> `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `<stem> processed_2.pdf`, ...); the standalone merge uses an explicit `title` (`<title>.pdf`) or `<front stem>_merged.pdf`; `pdf-split` parts are `<stem>_pages_<start>-<end>.pdf` or explicit `titles` |
-| Backups | only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-alternating-merge` uses one subfolder per merge target, the others park the file directly); default is no backup — Nextcloud file versioning covers intermediate states and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic one (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed |
+| Backups | only on explicit opt-in (`keep_original: true`) under `<folder>/.originals/<workflow>/` (`pdf-duplex-merge` uses one subfolder per merge target, the others park the file directly); default is no backup — Nextcloud file versioning covers intermediate states and the orchestrator's raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic one (Backup strategy: see ARCHITECTURE.md). `.originals` is never scanned or reprocessed |
 | Input limits | per file: download capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parse capped at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline; over-limit files are reported as `error`, never parsed unbounded |
 
 ## Result and action glossary
@@ -57,7 +57,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 
 ### pdf-scanner-processor
 
-Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + alternating merge, and a confidence-checked split per file — end to end, built from the steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` and `pdf-vision` (called as child workflows with stable execution IDs `{run}-{step}-{item}`).
+Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + duplex merge, and a confidence-checked split per file — end to end, built from the steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split` and `pdf-vision` (called as child workflows with stable execution IDs `{run}-{step}-{item}`).
 
 **Input**
 
@@ -89,7 +89,7 @@ flowchart TB
     end
     subgraph row2["per unit: detect, merge, split, name"]
         direction LR
-        B3["3 · front/back candidate detection + LLM front-back-check (accept >= 0.7)"] --> B4["4 · child pdf-alternating-merge per confirmed pair (ScanMerged<N>.pdf)"]
+        B3["3 · front/back candidate detection + LLM front-back-check (accept >= 0.7)"] --> B4["4 · child pdf-duplex-merge per confirmed pair (ScanMerged<N>.pdf)"]
         B4 --> B5["5 · plan-split inline per unit (before naming); pdf-split child only when confirmed"]
         B5 --> B6["6 · renaming: <name> processed.pdf (<name> Merged processed.pdf for merged pairs; split parts get processed names)"]
     end
@@ -104,9 +104,9 @@ Key details per step: the pdf-ocr result carries per-file page count, `has_text`
 
 Every step also runs standalone on a single file or a folder anywhere in your storage (PDFs for the `pdf-*` steps, ODF files for the `odf-*-to-pdf` steps) — the orchestrator only calls the `pdf-*` steps as children.
 
-### pdf-alternating-merge
+### pdf-duplex-merge
 
-Alternating merge of duplex pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check that the page counts match, interleave front/back pages alternately (back pages in reverse order), assign the target name, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-alternating-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
+Duplex merge of front/back pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check that the page counts match, interleave front/back pages alternately (back pages in reverse order), assign the target name, and upload next to the sources. `keep_original` (default `false`): with `false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-duplex-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`ScanMerged<N>.pdf`).
 
 Interleaving (front pages in scan order, back pages reversed, so each front page is followed by its back):
 
@@ -140,7 +140,7 @@ An explicit `title` wins (`<title>.pdf`, sanitized); without it the merged file 
 
 ### pdf-merge
 
-Ordered concatenation of several PDFs into one new PDF (plain concatenation - no interleaving, that is `pdf-alternating-merge`; no OCR, no compression). The order of `target_paths` is the page order of the result; merge order is semantic, so there is deliberately no folder scan. The inputs are read-only: `pdf-merge` creates a new file and never modifies, moves or deletes the sources. `output_path` is optional (default: folder of the first input, name `<stem>-merged.pdf`); an existing output file is never overwritten (collision suffix `_2`, `_3`, ...), and a missing parent folder is an error - folders are never created implicitly. Fewer than 2 inputs, a non-PDF path, a missing/unreadable path or a corrupt PDF produce per-input `error` entries and nothing is written (no partial merges). Not called by the orchestrator; started manually (Studio, chat, MCP).
+Ordered concatenation of several PDFs into one new PDF (plain concatenation - no interleaving, that is `pdf-duplex-merge`; no OCR, no compression). The order of `target_paths` is the page order of the result; merge order is semantic, so there is deliberately no folder scan. The inputs are read-only: `pdf-merge` creates a new file and never modifies, moves or deletes the sources. `output_path` is optional (default: folder of the first input, name `<stem>-merged.pdf`); an existing output file is never overwritten (collision suffix `_2`, `_3`, ...), and a missing parent folder is an error - folders are never created implicitly. Fewer than 2 inputs, a non-PDF path, a missing/unreadable path or a corrupt PDF produce per-input `error` entries and nothing is written (no partial merges). Not called by the orchestrator; started manually (Studio, chat, MCP).
 
 **Input**
 

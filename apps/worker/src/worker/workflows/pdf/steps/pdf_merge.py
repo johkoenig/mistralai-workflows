@@ -12,7 +12,7 @@ Example start input:
     }
 
 The order of target_paths IS the page order of the result (plain
-concatenation - no interleaving, that is pdf-alternating-merge; no OCR,
+concatenation - no interleaving, that is pdf-duplex-merge; no OCR,
 no compression). At least 2 inputs are required; merge order is semantic,
 so there is deliberately no folder scan.
 
@@ -34,7 +34,7 @@ page ranges for verification. apply_changes=false (dry run) reports the plan
 (action "planned") without writing anything.
 
 The workflow is started directly (Studio or chat). It is not called by
-pdf-scanner-processor (the duplex case is covered by pdf-alternating-merge).
+pdf-scanner-processor (the duplex case is covered by pdf-duplex-merge).
 
 Long activities (reading, uploading) send activity heartbeats and are
 retried automatically on worker restart.

@@ -28,7 +28,7 @@ Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral
 | 🔍 `pdf-ocr` | Legt eine durchsuchbare Textebene in PDFs an |
 | 🗜️ `pdf-compress` | Komprimiert Scans (300-dpi-Grenze, optional PDF/A) |
 | 👁️ `pdf-vision` | Vision-Fallback bei schwachem OCR (Sidecar-Text, PDF bleibt unangetastet) |
-| 🔄 `pdf-alternating-merge` | Mischt Duplex-Vorder-/Rückseiten zu einer PDF |
+| 🔄 `pdf-duplex-merge` | Mischt Duplex-Vorder-/Rückseiten zu einer PDF |
 | ✂️ `pdf-split` | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen) |
 | ➕ `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF |
 

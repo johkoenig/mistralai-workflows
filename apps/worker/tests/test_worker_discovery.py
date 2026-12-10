@@ -11,7 +11,7 @@ pytestmark = pytest.mark.integration
 ALL_WORKFLOW_NAMES = {
     "http-fetch",
     "odf-text-to-pdf",
-    "pdf-alternating-merge",
+    "pdf-duplex-merge",
     "pdf-compress",
     "pdf-merge",
     "pdf-ocr",

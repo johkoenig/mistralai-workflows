@@ -2,14 +2,14 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der elf Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert: **PDF** (`pdf-*`), **Open Document** (`odf-*`) und **HTTP** (`http-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Der Bereich Open Document hat aktuell die drei Steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-presentation-to-pdf` — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-fetch` (Stateless Fetch) — noch keinen Orchestrator. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der elf Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert: **PDF** (`pdf-*`), **Open Document** (`odf-*`) und **HTTP** (`http-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Der Bereich Open Document hat aktuell die drei Steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-presentation-to-pdf` — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-fetch` (Stateless Fetch) — noch keinen Orchestrator. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
 | Area | Rolle | Workflows | Typischer Input |
 |---|---|---|---|
 | PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
-| PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-alternating-merge`, `pdf-split` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
+| PDF (`pdf-*`) | Steps | `pdf-ocr`, `pdf-compress`, `pdf-vision`, `pdf-duplex-merge`, `pdf-split` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 | Open Document (`odf-*`) | Steps | `odf-text-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-presentation-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODF-Datei oder ein Ordner |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
 | HTTP (`http-*`) | Step | `http-fetch` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
@@ -25,7 +25,7 @@ Gemeinsame Konventionen aller Workflows:
 | Dry-Run | `apply_changes: false` liest, plant und prüft alles, schreibt aber nichts |
 | Dateinamen | aus einem expliziten `title` oder nach Konvention; das Projekt bereinigt Titel nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und überschreibt nie (Kollisionen erhalten `_2`, `_3`, ...) |
 | Benennung | der Orchestrator benennt Originalname + Suffix ` processed` (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `<Stamm> processed_2.pdf`, ...); das standalone-Merge nutzt einen expliziten `title` (`<Titel>.pdf`) oder `<Stamm-der-Vorderseite>_merged.pdf`; `pdf-split`-Teile heissen `<Stamm>_pages_<Start>-<Ende>.pdf` oder bekommen explizite `titles` |
-| Backups | nur auf explizites Opt-in (`keep_original: true`) unter `<Ordner>/.originals/<Workflow>/` (`pdf-alternating-merge` legt pro Misch-Ziel einen Unterordner an, die anderen parken die Datei direkt); Default ist kein Backup — die Nextcloud-Dateiversionierung deckt Zwischenstände ab und das Roh-Scan-Backup des Orchestrators unter `.originals/pdf-scanner-processor/` ist das einzige automatische (Backup-Strategie: siehe ARCHITECTURE.md). `.originals` wird nie durchsucht oder erneut verarbeitet |
+| Backups | nur auf explizites Opt-in (`keep_original: true`) unter `<Ordner>/.originals/<Workflow>/` (`pdf-duplex-merge` legt pro Misch-Ziel einen Unterordner an, die anderen parken die Datei direkt); Default ist kein Backup — die Nextcloud-Dateiversionierung deckt Zwischenstände ab und das Roh-Scan-Backup des Orchestrators unter `.originals/pdf-scanner-processor/` ist das einzige automatische (Backup-Strategie: siehe ARCHITECTURE.md). `.originals` wird nie durchsucht oder erneut verarbeitet |
 | Eingabe-Limits | je Datei: Download gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parse gedeckelt auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` gemeldet, nie unbegrenzt geparst |
 
 ## Ergebnis- und Action-Glossar
@@ -57,7 +57,7 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 
 ### pdf-scanner-processor
 
-Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Steps `pdf-ocr`, `pdf-alternating-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
+Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
 
 **Input**
 
@@ -92,7 +92,7 @@ flowchart TB
     end
     subgraph row2["pro Einheit: erkennen, mischen, teilen, benennen"]
         direction LR
-        B3["3 · Vorder-/Rückseiten-Kandidaten erkennen + LLM front-back-check (Annahme ab >= 0.7)"] --> B4["4 · Child pdf-alternating-merge pro bestätigtem Paar (ScanMerged<N>.pdf)"]
+        B3["3 · Vorder-/Rückseiten-Kandidaten erkennen + LLM front-back-check (Annahme ab >= 0.7)"] --> B4["4 · Child pdf-duplex-merge pro bestätigtem Paar (ScanMerged<N>.pdf)"]
         B4 --> B5["5 · plan-split inline pro Einheit (vor der Benennung); pdf-split-Child nur bei bestätigtem Split"]
         B5 --> B6["6 · Benennung: <Name> processed.pdf (<Name> Merged processed.pdf bei gemischten Paaren; Split-Teile bekommen processed-Namen)"]
     end
@@ -107,9 +107,9 @@ Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text
 
 Jeder Step läuft auch eigenständig auf einer einzelnen Datei oder einem Ordner irgendwo in deinem Speicher (PDFs für die `pdf-*`-Steps, ODF-Dateien für die `odf-*-to-pdf`-Steps) — der Orchestrator ruft nur die `pdf-*`-Steps als Child-Workflows auf.
 
-### pdf-alternating-merge
+### pdf-duplex-merge
 
-Alternierendes Mischen von Duplex-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: prüfen, dass die Seitenzahlen übereinstimmen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), den Zielnamen vergeben und neben den Quellen hochladen; `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter `.originals/pdf-alternating-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
+Duplex-Mischen von Vorder-/Rueckseiten-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: prüfen, dass die Seitenzahlen übereinstimmen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), den Zielnamen vergeben und neben den Quellen hochladen; `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter `.originals/pdf-duplex-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
 
 Interleaving (Vorderseiten in Scan-Reihenfolge, Rückseiten umgekehrt, sodass auf jede Vorderseite ihre Rückseite folgt):
 
@@ -143,7 +143,7 @@ Expliziter `title` gewinnt (`<Titel>.pdf`, bereinigt); ohne ihn heisst die gemis
 
 ### pdf-merge
 
-Geordnete Aneinanderreihung mehrerer PDFs zu einer neuen PDF (reine Konkatenation - kein Interleaving, das ist `pdf-alternating-merge`; kein OCR, keine Komprimierung). Die Reihenfolge von `target_paths` ist die Seitenreihenfolge des Ergebnisses; die Reihenfolge ist semantisch, deshalb gibt es bewusst keinen Ordner-Scan. Die Eingaben sind read-only: `pdf-merge` legt eine neue Datei an und veraendert, verschiebt oder loescht die Quellen nie. `output_path` ist optional (Default: Ordner der ersten Eingabe, Name `<Stamm>-merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`, ...), und ein fehlender Elternordner ist ein Fehler - Ordner werden nie implizit angelegt. Weniger als 2 Eingaben, ein Nicht-PDF-Pfad, ein fehlender/unlesbarer Pfad oder eine korrupte PDF erzeugen Fehler je Eintrag, und es wird nichts geschrieben (keine Teil-Merges). Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+Geordnete Aneinanderreihung mehrerer PDFs zu einer neuen PDF (reine Konkatenation - kein Interleaving, das ist `pdf-duplex-merge`; kein OCR, keine Komprimierung). Die Reihenfolge von `target_paths` ist die Seitenreihenfolge des Ergebnisses; die Reihenfolge ist semantisch, deshalb gibt es bewusst keinen Ordner-Scan. Die Eingaben sind read-only: `pdf-merge` legt eine neue Datei an und veraendert, verschiebt oder loescht die Quellen nie. `output_path` ist optional (Default: Ordner der ersten Eingabe, Name `<Stamm>-merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`, ...), und ein fehlender Elternordner ist ein Fehler - Ordner werden nie implizit angelegt. Weniger als 2 Eingaben, ein Nicht-PDF-Pfad, ein fehlender/unlesbarer Pfad oder eine korrupte PDF erzeugen Fehler je Eintrag, und es wird nichts geschrieben (keine Teil-Merges). Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
 
 **Input**
 

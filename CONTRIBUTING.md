@@ -13,10 +13,10 @@ apps/worker/src/worker/workflows/util/pdf_ops.py                          # shar
 apps/worker/src/worker/workflows/util/ocr.py                              # reusable OCR pipeline (OCRmyPDF, rotate, deskew)
 apps/worker/src/worker/workflows/pdf/pdf_scanner_processor.py  # orchestrator + activities
 apps/worker/src/worker/workflows/pdf/steps/pdf_ocr.py          # step: workflow + activities
-apps/worker/src/worker/workflows/pdf/steps/pdf_alternating_merge.py # step: workflow + activities
+apps/worker/src/worker/workflows/pdf/steps/pdf_duplex_merge.py # step: workflow + activities
 apps/worker/src/worker/workflows/pdf/steps/pdf_split.py        # step: workflow + activities
 apps/worker/tests/pdf/test_pdf_scanner_processor.py            # tests
-apps/worker/tests/pdf/test_pdf_alternating_merge.py            # tests
+apps/worker/tests/pdf/test_pdf_duplex_merge.py            # tests
 apps/worker/tests/pdf/test_pdf_ocr.py                          # tests
 apps/worker/tests/pdf/test_pdf_split.py                        # tests
 deploy/docker/worker-packages/workflows.txt                     # apt packages of the worker image

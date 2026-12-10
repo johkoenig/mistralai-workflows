@@ -643,7 +643,7 @@ def originals_dir(folder: str, workflow: str) -> str:
 
     <folder>/.originals/<workflow>. Whether a further subfolder per file is
     created below it depends on the workflow (pdf-split and
-    pdf-alternating-merge use one, pdf-ocr and pdf-scanner-processor park the
+    pdf-duplex-merge use one, pdf-ocr and pdf-scanner-processor park the
     file directly), so repeated runs never overwrite anything.
 
     Args:
