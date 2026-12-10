@@ -17,6 +17,7 @@ from worker.workflows.http.http_fetch import (
     check_method,
     clamp_limits,
     encode_body,
+    ensure_public_target,
     fetch_inline,
     find_origin,
     parse_origin_mapping,
@@ -46,10 +47,17 @@ origins:
 
 @pytest.fixture
 def origins_config(tmp_path, monkeypatch):
-    """Writes the dummy origin mapping to a temp file and points the module at it."""
+    """Writes the dummy origin mapping to a temp file and points the module at it.
+
+    Also stubs DNS resolution to one public address, so the egress guard runs
+    hermetically (no request or lookup leaves the test process).
+    """
     config = tmp_path / "http-origins.yaml"
     config.write_text(DUMMY_MAPPING, encoding="utf-8")
     monkeypatch.setattr(http_fetch, "HTTP_ORIGINS_CONFIG", str(config))
+    monkeypatch.setattr(
+        http_fetch, "_resolve_host", lambda host, port: ["93.184.216.34"]
+    )
     return config
 
 
@@ -68,6 +76,90 @@ def test_validate_url():
     assert validate_url("ftp://example.org/x") is not None
     assert validate_url("example.org/no-scheme") is not None
     assert validate_url("https://") is not None
+
+
+def test_validate_url_rejects_non_public_ip_literals():
+    for url in (
+        "http://127.0.0.1/",
+        "http://10.0.0.5/x",
+        "http://192.168.1.1/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://[::1]/",
+        "http://0.0.0.0/",
+    ):
+        assert validate_url(url) is not None, url
+    assert validate_url("http://93.184.216.34/") is None
+
+
+async def test_ensure_public_target():
+    public = lambda host, port: ["93.184.216.34"]
+    private = lambda host, port: ["10.0.0.9"]
+    await ensure_public_target("https://ok.example.org/", resolver=public)
+    await ensure_public_target("http://93.184.216.34/", resolver=public)
+    with pytest.raises(http_fetch.FetchError):
+        await ensure_public_target("http://169.254.169.254/", resolver=public)
+    with pytest.raises(http_fetch.FetchError):
+        await ensure_public_target("https://internal.example.org/", resolver=private)
+    with pytest.raises(http_fetch.FetchError):
+        await ensure_public_target("ftp://example.org/", resolver=public)
+
+
+async def test_ensure_public_target_allowlist(monkeypatch):
+    public = lambda host, port: ["93.184.216.34"]
+    monkeypatch.setattr(
+        http_fetch, "HTTP_FETCH_ALLOWED_HOSTS", frozenset({"allowed.example.org"})
+    )
+    await ensure_public_target("https://allowed.example.org/", resolver=public)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await ensure_public_target("https://other.example.org/", resolver=public)
+    assert "HTTP_FETCH_ALLOWED_HOSTS" in str(excinfo.value)
+
+
+async def test_fetch_core_redirect_to_internal_target_blocked(
+    origins_config, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/redir":
+            return _response(
+                302,
+                str(request.url),
+                headers={"location": "http://169.254.169.254/latest/meta-data/"},
+            )
+        return _response(200, str(request.url), b"ok")
+
+    seen = _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await http_fetch._fetch_core(
+            "https://unmatched.example.org/redir", "GET", {}, "", "", 30, 1024, 2, ""
+        )
+    assert "not a public, globally routable address" in str(excinfo.value)
+    assert all("169.254.169.254" not in str(request.url) for request in seen)
+
+
+async def test_fetch_core_redirect_followed_within_public(origins_config, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/a":
+            return _response(302, str(request.url), headers={"location": "/b"})
+        return _response(200, str(request.url), b"ok")
+
+    _mock_transport(monkeypatch, handler)
+    result = await http_fetch._fetch_core(
+        "https://unmatched.example.org/a", "GET", {}, "", "", 30, 1024, 2, ""
+    )
+    assert result["body_bytes"] == b"ok"
+    assert result["final_url"].endswith("/b")
+
+
+async def test_fetch_core_redirect_bound_enforced(origins_config, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(302, str(request.url), headers={"location": "/loop"})
+
+    _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_fetch.FetchError) as excinfo:
+        await http_fetch._fetch_core(
+            "https://unmatched.example.org/a", "GET", {}, "", "", 30, 1024, 0, ""
+        )
+    assert "max_redirects=0" in str(excinfo.value)
 
 
 def test_check_method():
