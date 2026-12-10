@@ -18,6 +18,14 @@ REST calls, so no separate `rest-*` area is needed. The response body is returne
 the complete HTML document); post-processing (text/link extraction) is not part of
 this workflow.
 
+**Egress guard (SSRF protection)**: the worker host has general outbound access, so the
+target URL is restricted to public, globally routable addresses - IP literals are
+rejected directly, DNS names are resolved per request and rejected when any resolved
+address is not public (loopback, RFC1918, link-local incl. cloud metadata
+169.254.0.0/16, multicast, reserved). Every redirect hop is re-validated the same way.
+An optional host allowlist (`HTTP_FETCH_ALLOWED_HOSTS`, comma-separated) narrows the
+egress further.
+
 Two output modes:
 
 - inline (default): the body comes back in the run result - UTF-8 text as `body` with
@@ -57,10 +65,12 @@ used in write-to-file mode.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
 import os
 import tempfile
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -109,6 +119,13 @@ HTTP_MAX_REDIRECTS_CAP = 10
 # path of the versioned origin mapping (no secrets in it); relative paths resolve
 # against the process working directory, deployments should set an absolute path
 HTTP_ORIGINS_CONFIG = os.environ.get("HTTP_ORIGINS_CONFIG", "deploy/http-origins.yaml")
+# optional egress allowlist (env knob): comma-separated host names the workflow may
+# contact at all; empty (default) allows every public, globally routable host
+HTTP_FETCH_ALLOWED_HOSTS = frozenset(
+    host.strip().lower()
+    for host in os.environ.get("HTTP_FETCH_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+)
 # standard client identification headers sent unless overridden per request
 DEFAULT_ACCEPT = "*/*"
 DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9"
@@ -158,8 +175,31 @@ class HttpFetchInput(pydantic.BaseModel):
     connector: str = ""
 
 
+def _is_public_ip_literal(host: str) -> bool | None:
+    """Whether a host string is an IP literal, and whether that literal is public.
+
+    Args:
+        host: The URL hostname (lowercased, brackets stripped by urlsplit).
+
+    Returns:
+        None when host is a DNS name (not an IP literal), otherwise True when the
+        literal is globally routable, False for loopback/private/link-local/etc.
+    """
+    import ipaddress
+
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    return ip.is_global
+
+
 def validate_url(url: str) -> str | None:
-    """Checks that a URL is absolute with an http/https scheme.
+    """Checks that a URL is absolute with an http/https scheme and a public target.
+
+    IP literals are checked directly (pure, no DNS); DNS names are resolved and
+    checked per request inside the activity (see ensure_public_target), also on
+    every redirect hop.
 
     Args:
         url: The URL from the start input.
@@ -172,7 +212,84 @@ def validate_url(url: str) -> str | None:
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.netloc:
         return f"url must be absolute with scheme http or https: {url!r}"
+    host = parts.hostname or ""
+    if _is_public_ip_literal(host) is False:
+        return f"url host {host!r} is not a public, globally routable address"
     return None
+
+
+def _resolve_host(host: str, port: int) -> list[str]:
+    """Resolves a host name to its IP addresses (blocking; called via to_thread).
+
+    Args:
+        host: The DNS name to resolve.
+        port: The port (part of the getaddrinfo service argument).
+
+    Returns:
+        The list of resolved IP address strings.
+
+    Raises:
+        OSError: When the name does not resolve.
+    """
+    import socket
+
+    return sorted(
+        {
+            str(info[4][0])
+            for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        }
+    )
+
+
+async def ensure_public_target(
+    url: str, resolver: Callable[[str, int], list[str]] | None = None
+) -> None:
+    """Rejects a request URL whose target may not be contacted from the worker host.
+
+    Runs inside activities only (DNS resolution is I/O). A URL is rejected when its
+    scheme is not http/https, when its host is not in HTTP_FETCH_ALLOWED_HOSTS (when
+    that allowlist is set), or when it is or resolves to a non-public address
+    (loopback, private, link-local incl. cloud metadata 169.254.0.0/16, multicast,
+    reserved, unspecified) - so internal services are unreachable even via a
+    redirect hop.
+
+    Args:
+        url: The absolute request URL (initial or redirect target).
+        resolver: Host -> addresses function (injectable for tests); defaults to
+            DNS via :func:`_resolve_host`.
+
+    Raises:
+        FetchError: When the target is not allowed; the message names the host and
+            the reason, never any credential.
+    """
+    import ipaddress
+    import urllib.parse
+
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise FetchError(f"url must be absolute with scheme http or https: {url!r}")
+    host = parts.hostname.lower()
+    if HTTP_FETCH_ALLOWED_HOSTS and host not in HTTP_FETCH_ALLOWED_HOSTS:
+        raise FetchError(f"host {host!r} is not in HTTP_FETCH_ALLOWED_HOSTS")
+    literal = _is_public_ip_literal(host)
+    if literal is False:
+        raise FetchError(f"host {host!r} is not a public, globally routable address")
+    if literal is None:
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        resolve = resolver or _resolve_host
+        try:
+            addresses = await asyncio.to_thread(resolve, host, port)
+        except OSError as exc:
+            raise FetchError(
+                f"host {host!r} does not resolve: {exc.__class__.__name__}"
+            ) from exc
+        if not addresses:
+            raise FetchError(f"host {host!r} does not resolve")
+        for address in addresses:
+            if not ipaddress.ip_address(address).is_global:
+                raise FetchError(
+                    f"host {host!r} resolves to a non-public address; request blocked"
+                )
 
 
 def check_method(method: str) -> tuple[str, str | None]:
@@ -462,47 +579,79 @@ async def _stream_response(
     body: str,
     auth: Any,
     max_response_bytes: int,
+    max_redirects: int,
 ) -> dict[str, Any]:
-    """Performs the single request and collects the capped body in memory.
+    """Performs the single request (following bounded, re-validated redirects).
+
+    Redirects are followed manually, one hop at a time: every hop's URL passes
+    ensure_public_target again, so a redirect cannot lead to an internal target.
 
     Args:
-        client: The httpx.AsyncClient (redirect bound and timeout already set).
+        client: The httpx.AsyncClient (timeout already set; redirects NOT followed
+            by the client, this loop handles them).
         method: Normalized HTTP method.
         url: Absolute request URL.
         headers: Request headers (never logged, may carry the session cookie).
         body: Optional request body text.
         auth: httpx auth object for basic authentication, or None.
         max_response_bytes: Hard cap on the response body size.
+        max_redirects: Bound on followed redirects (already clamped).
 
     Returns:
         Dict with status, final_url, content_type, size and body_bytes.
 
     Raises:
-        FetchError: On over-limit responses and HTTP status >= 400 (credential-free).
+        FetchError: On over-limit responses, HTTP status >= 400, too many redirects
+            or a redirect/initial target outside the public egress (credential-free).
     """
-    content = body.encode() if body else None
-    async with client.stream(
-        method, url, headers=headers, content=content, auth=auth
-    ) as response:
-        status = response.status_code
-        content_type = response.headers.get("content-type", "")
-        final_url = str(response.url)
-        collected = bytearray()
-        async for chunk in response.aiter_bytes(STREAM_CHUNK_BYTES):
-            collected += chunk
-            if len(collected) > max_response_bytes:
-                raise FetchError(
-                    f"response exceeds max_response_bytes={max_response_bytes}"
-                )
-        if status >= 400:
-            raise FetchError(f"HTTP {status} for {method} {url}")
-        return {
-            "status": status,
-            "final_url": final_url,
-            "content_type": content_type,
-            "size": len(collected),
-            "body_bytes": bytes(collected),
-        }
+    import urllib.parse
+
+    current_url = url
+    current_method = method
+    current_body = body
+    redirects_left = max_redirects
+    while True:
+        await ensure_public_target(current_url)
+        content = current_body.encode() if current_body else None
+        async with client.stream(
+            current_method,
+            current_url,
+            headers=headers,
+            content=content,
+            auth=auth,
+            follow_redirects=False,
+        ) as response:
+            status = response.status_code
+            location = response.headers.get("location")
+            if response.is_redirect and location:
+                if redirects_left <= 0:
+                    raise FetchError(
+                        f"more than max_redirects={max_redirects} redirects"
+                    )
+                redirects_left -= 1
+                current_url = urllib.parse.urljoin(current_url, location)
+                if status == 303 or (status in (301, 302) and current_method == "POST"):
+                    current_method = "GET"
+                    current_body = ""
+                continue
+            content_type = response.headers.get("content-type", "")
+            final_url = str(response.url)
+            collected = bytearray()
+            async for chunk in response.aiter_bytes(STREAM_CHUNK_BYTES):
+                collected += chunk
+                if len(collected) > max_response_bytes:
+                    raise FetchError(
+                        f"response exceeds max_response_bytes={max_response_bytes}"
+                    )
+            if status >= 400:
+                raise FetchError(f"HTTP {status} for {current_method} {current_url}")
+            return {
+                "status": status,
+                "final_url": final_url,
+                "content_type": content_type,
+                "size": len(collected),
+                "body_bytes": bytes(collected),
+            }
 
 
 async def _fetch_core(
@@ -552,9 +701,7 @@ async def _fetch_core(
             read_credential(str(entry["password_env"]), alias),
         )
     timeout = httpx.Timeout(timeout_s)
-    async with httpx.AsyncClient(
-        timeout=timeout, follow_redirects=True, max_redirects=max_redirects
-    ) as client:
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
         if entry is not None and entry["scheme"] == "form":
             alias = str(entry["alias"])
             cookie = await _form_login(client, entry, alias)
@@ -567,6 +714,7 @@ async def _fetch_core(
             body,
             auth,
             max_response_bytes,
+            max_redirects,
         )
 
 

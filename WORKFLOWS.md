@@ -135,6 +135,8 @@ Sends **one plain-text status mail over SMTP** per run. The step is **profile-ba
 
 Retrieves a URL on the deployment host (which has general outbound network access) with configurable method, headers, body, timeout, maximum response size and a bounded redirect count — the configurable method and body also cover plain REST calls, so no separate `rest-*` area is needed. The response body is returned **exactly as delivered by the server**, without transformation (for ordinary web pages: the complete HTML document); post-processing (text/link extraction) is not part of this workflow. Exactly one request per run (plus, for form login, one login POST) — no bulk retrieval, no automated retry loop.
 
+**Egress guard (SSRF protection)**: because the host has general outbound access, the target is restricted to public, globally routable addresses. IP literals are rejected directly; DNS names are resolved per request and rejected when any resolved address is not public (loopback, RFC1918, link-local incl. cloud metadata `169.254.0.0/16`, multicast, reserved). Every redirect hop is re-validated the same way, so a redirect cannot lead to an internal target. The optional allowlist `HTTP_FETCH_ALLOWED_HOSTS` (comma-separated host names, empty = any public host) narrows the egress further.
+
 **Output modes**
 
 - inline (default): the body comes back in the result — UTF-8 text as `body` with `body_encoding: "utf-8"`, anything else base64 with `body_encoding: "base64"`. Bodies above `HTTP_MAX_INLINE_BYTES` (default 5 MiB) are an `error` — use file mode for them.

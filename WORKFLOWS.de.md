@@ -135,6 +135,8 @@ Versendet **pro Lauf genau eine reine Text-Statusmail über SMTP**. Der Step ist
 
 Ruft eine URL auf dem Deployment-Host ab (der über allgemeinen ausgehenden Netzwerkzugriff verfügt) — mit konfigurierbarer Methode, Headern, Body, Timeout, maximaler Antwortgröße und begrenzter Redirect-Anzahl; Methode und Body decken auch einfache REST-Calls ab, daher braucht es keine eigene `rest-*`-Area. Der Antwort-Body wird **exakt wie vom Server geliefert** zurückgegeben, ohne Transformation (bei gewöhnlichen Webseiten: das komplette HTML-Dokument); Nachbearbeitung (Text-/Link-Extraktion) ist nicht Teil dieses Workflows. Genau ein Request pro Lauf (plus ggf. ein Login-POST) — kein Massenabruf, keine automatische Retry-Schleife.
 
+**Egress-Guard (SSRF-Schutz)**: weil der Host allgemeinen ausgehenden Zugriff hat, ist das Ziel auf öffentliche, global routbare Adressen beschränkt. IP-Literale werden direkt abgelehnt; DNS-Namen werden pro Request aufgelöst und abgelehnt, sobald eine aufgelöste Adresse nicht öffentlich ist (Loopback, RFC1918, Link-Local inkl. Cloud-Metadaten `169.254.0.0/16`, Multicast, reserviert). Jeder Redirect-Hop wird genauso erneut geprüft, ein Redirect kann also nicht auf ein internes Ziel führen. Die optionale Allowlist `HTTP_FETCH_ALLOWED_HOSTS` (kommagetrennte Hostnamen, leer = jeder öffentliche Host) engt den Egress weiter ein.
+
 **Ausgabemodi**
 
 - inline (Default): der Body kommt im Ergebnis zurück — UTF-8-Text als `body` mit `body_encoding: "utf-8"`, alles andere base64 mit `body_encoding: "base64"`. Bodies über `HTTP_MAX_INLINE_BYTES` (Default 5 MiB) sind ein `error` — dafür gibt es den Datei-Modus.
