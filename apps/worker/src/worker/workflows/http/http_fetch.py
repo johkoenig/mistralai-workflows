@@ -290,8 +290,10 @@ def find_origin(
 ) -> dict[str, Any] | None:
     """Selects the origin mapping entry for a request.
 
-    An explicit alias wins; otherwise the first entry whose `match` prefix fits the
-    URL applies; without either the request is anonymous.
+    An explicit alias wins; otherwise the first entry whose `match` origin fits the
+    URL applies (same scheme, host and port — never a raw string prefix, so a
+    lookalike host like `files.example.org.evil.tld` cannot match); without either
+    the request is anonymous.
 
     Args:
         origins: Parsed origin mapping entries.
@@ -313,9 +315,39 @@ def find_origin(
             f"unknown auth alias {auth_alias!r}; configured aliases: {known}"
         )
     for entry in origins:
-        if url.startswith(str(entry.get("match"))):
+        if _url_matches_origin(url, str(entry.get("match", ""))):
             return entry
     return None
+
+
+def _url_matches_origin(url: str, match: str) -> bool:
+    """Whether a request URL belongs to an origin mapping entry's `match` origin.
+
+    Compares scheme, host and port (with the scheme defaults) of both URLs instead of
+    a raw string prefix, so an entry never applies to a lookalike host.
+
+    Args:
+        url: The request URL.
+        match: The entry's `match` value (an absolute URL of the origin, any path).
+
+    Returns:
+        True when both URLs share scheme, host and effective port.
+    """
+    import urllib.parse
+
+    url_parts = urllib.parse.urlsplit(url)
+    match_parts = urllib.parse.urlsplit(match)
+    try:
+        url_port = url_parts.port
+        match_port = match_parts.port
+    except ValueError:
+        return False
+    if url_parts.scheme.lower() != match_parts.scheme.lower():
+        return False
+    if (url_parts.hostname or "").lower() != (match_parts.hostname or "").lower():
+        return False
+    default = {"http": 80, "https": 443}.get(url_parts.scheme.lower())
+    return (url_port or default) == (match_port or default)
 
 
 def load_origin_mapping(config_path: str) -> list[dict[str, Any]]:

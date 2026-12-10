@@ -28,6 +28,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Fixed
 
+- `http-fetch`: der Origin-Auto-Match vergleicht jetzt Scheme + Host + Port der URL mit dem `match` jedes Eintrags statt eines rohen String-Präfixes, damit ein Eintrag ohne abschließenden Slash nicht mehr auf Lookalike-Hosts matchen kann (z. B. `files.example.org.evil.tld`). ([#162](https://github.com/johkoenig/mistralai-workflows/issues/162))
+
 ### Security
 
 ## [0.7.0] - 2026-12-08
