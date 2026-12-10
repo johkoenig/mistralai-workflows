@@ -2,7 +2,7 @@
 
 # Workflow Reference
 
-Complete reference of the eleven workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`) and **HTTP** (`http-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the three steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
+Complete reference of the twelve workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized in **areas**: **PDF** (`pdf-*`), **Open Document** (`odf-*`), **HTTP** (`http-*`) and **Email** (`email-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, each also startable on its own). The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split`, `pdf-compress` and `pdf-vision` as child workflows; `pdf-merge` is a standalone manual step. The Open Document area currently has the three steps `odf-text-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf` — no orchestrator yet. The HTTP area currently has the single step `http-fetch` (Stateless Fetch) — no orchestrator yet. The Email area currently has the single step `email-smtp-send` (registered only when at least one mail profile is configured) — no orchestrator yet. File naming follows fixed conventions (see the Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts an optional `connector` field: the name of a file connector from `FILE_CONNECTOR_NAMES` (empty = default), so one call can target any of the configured connectors.
 
 Areas and roles at a glance — each area has workflows in the roles orchestrator / steps:
 
@@ -13,6 +13,7 @@ Areas and roles at a glance — each area has workflows in the roles orchestrato
 | Open Document (`odf-*`) | Steps | `odf-text-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-presentation-to-pdf` (no orchestrator in this area yet) | a single ODF file or a folder |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODT/OTT file or a folder |
 | HTTP (`http-*`) | Step | `http-fetch` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
+| Email (`email-*`) | Step | `email-smtp-send` (no orchestrator in this area yet; registered only with at least one fully configured mail profile) | one profile name plus recipients from that profile's server-side allowlist |
 
 
 Registry metadata: `display_name` and `description` live only in each workflow module as `WORKFLOW_META` (convention in [AGENTS.md](AGENTS.md), issue #151); the mandatory deploy sync applies them via the Update Workflow API (procedure: [OPERATIONS.md](OPERATIONS.md), Update process). This reference deliberately does not repeat them.
@@ -51,6 +52,7 @@ Every run result contains `applied` at the top (true = written, false = planned/
 | `converted` | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf |
 | `fetched` | URL retrieved server-side, body returned inline exactly as delivered (UTF-8 text or base64) | http-fetch |
 | `written` | URL retrieved server-side, body written to a Nextcloud file path (text and binary) | http-fetch |
+| `sent` | plain-text status mail sent over SMTP (TLS enforced) to allowed recipients only | email-smtp-send |
 | `error` | failure with `error` message | all |
 
 ## PDF Workflows (`pdf-*`) — orchestrator
@@ -335,3 +337,31 @@ Retrieves a URL on the deployment host (which has general outbound network acces
 - `output_path` empty = inline mode; set = write-to-file mode (`connector` then selects the file connector from `FILE_CONNECTOR_NAMES`).
 
 **Result**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (file mode: plus `to`, the actual target path) / `error` (with a credential-free `error` message). Response headers are never returned (a form-login session cookie must not leak into results).
+
+## Email Workflows (`email-*`) — step
+
+### email-smtp-send
+
+Sends **one plain-text status mail over SMTP** per run. The step is **profile-based**: each execution targets exactly one mail profile (`profile`, a single name), and everything that steers the mail is **server-side and profile-scoped** in `EMAIL__<PROFILE>__*` environment variables (bound as workspace secrets on the deployment host): SMTP mailbox and credentials, fixed sender (address + display name), optional reply-to, the **allowed recipients**, the subject prefix and the per-profile hourly cap. The AI can never invent a recipient, sender or prefix — it can only select within server-defined circles. The step is registered only when at least one profile is fully configured (fail-closed); incomplete profiles are rejected at startup with a logged reason, and requesting them at runtime fails cleanly. Started manually (Studio, chat, MCP); not called by any orchestrator.
+
+**Allowed recipients** (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`): entries separated by semicolon, comma or newline; an exact address (`name@example.com`) matches only that address, a domain pattern (`@example.com`, equivalently `*@example.com`) matches any local part at that domain. Every `to` address must match, otherwise the run fails **before any SMTP I/O**. A malformed entry disables the profile (fail-closed).
+
+**Flow per run**: resolve the profile → validate all recipients against the allowlist → enforce the per-profile hourly cap (`EMAIL__<PROFILE>__MAX_MAILS_PER_HOUR`, default 20; in-memory per worker, see OPERATIONS.md) → build the mail (`Subject: [{prefix}] {subject}`, brackets added by code; plain text only, no HTML/attachments in v1) → send with TLS enforced (`starttls` default / `ssl`; plaintext refused, certificate verification always on) → audit-log the attempt (timestamp, run id, profile, recipients, outcome — never credentials).
+
+**Input**
+
+```json
+{
+  "profile": "status",
+  "to": ["ops@example.com"],
+  "subject": "Nightly scan done",
+  "body": "12 files processed, 0 errors.",
+  "apply_changes": true
+}
+```
+
+- `to` accepts one address or a list; every address must be in the profile's allowed recipients.
+- `subject` max 500 characters (after the prefix), `body` max 100 000 characters — overflow is an `error`, never truncated silently. Injected extra fields are rejected (`extra="forbid"`); there is no `from`, `reply_to`, `prefix` or `bcc` input — all server-side.
+- `apply_changes: false` = dry run: validates and builds the mail, sends nothing, reports what would have been sent (`action: "planned"`).
+
+**Result**: `{applied, action, sent, profile, recipients, subject, ...}`; `action` = `sent` (plus `message_id`, `subject` with prefix) / `planned` (dry run) / `error` (with a credential-free `error` message).

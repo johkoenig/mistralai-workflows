@@ -12,6 +12,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
+- Neue Workflow-Area `email` mit dem Step `email-smtp-send`: versendet pro Lauf genau eine reine Text-Statusmail über SMTP (TLS erzwungen, Zertifikatsprüfung immer an) ausschließlich an serverseitig erlaubte Empfänger, profilbasiert über `EMAIL__<PROFILE>__*`-Workspace-Secrets/Env-Variablen, mit geklammertem Betreff-Präfix, stündlichem Cap pro Profil, Dry Run und geheimnisfreiem Audit-Log. ([#81](https://github.com/johkoenig/mistralai-workflows/issues/81))
+
 ### Changed
 
 - Workflow-Identitaet `pdf-alternating-merge` in `pdf-duplex-merge` umbenannt (Modul, Decorator, Child-Workflow-/Aktivitaetsnamen, `.originals`-Backup-Ordner, Aufrufer und Doku); Anzeigename `PDF: Duplex Merge` unveraendert. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))

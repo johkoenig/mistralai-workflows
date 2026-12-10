@@ -50,6 +50,14 @@ Aktuell ein **Step** — noch kein Orchestrator:
 |---|---|
 | 🌍 `http-fetch` | Stateless Fetch: ruft eine URL serverseitig ab (konfigurierbare Methode/Header/Body, Basic- oder Form-Login-Auth) und gibt den Body exakt wie geliefert zurück oder schreibt ihn in eine Datei |
 
+## ✉️ Email-Workflows (`email-*`)
+
+Aktuell ein **Step** — noch kein Orchestrator (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist):
+
+| Step | Was er tut |
+|---|---|
+| ✉️ `email-smtp-send` | Versendet pro Lauf genau eine reine Text-Statusmail über SMTP (TLS erzwungen), ausschließlich an serverseitig erlaubte Empfänger, profilbasiert über `EMAIL__<PROFILE>__*`-Secrets |
+
 Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kompletten **Dry-Run** (`apply_changes: false`).
 
 ## 🚀 Schnellstart

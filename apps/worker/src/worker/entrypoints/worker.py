@@ -1,7 +1,9 @@
 """Discover every workflow class in the ``worker.workflows`` package and serve them.
 
-Workflows live in ``worker/workflows/<area>/`` (today ``pdf/``, ``odf/`` and ``http/``;
-a new area like mail/ adds its own subpackage there). The SDK discovers every workflow class in the
+Workflows live in ``worker/workflows/<area>/`` (today ``pdf/``, ``odf/``, ``http/``
+and ``email/``; a new area adds its own subpackage there). The ``email-smtp-send``
+step is registered only when at least one ``EMAIL__<PROFILE>__*`` mail profile is
+fully configured (fail-closed, see below). The SDK discovers every workflow class in the
 package recursively, so dropping a module file in is all a new workflow needs - there
 is no registration list to update. Registers no schedules: those are declared in the
 ``schedules`` command and applied by that deployment init step, so a cadence change
@@ -17,6 +19,11 @@ from mistralai import workflows
 from mistralai_capabilities.workflows import client as workflows_client
 from utils.logging import configure_logging
 
+from worker.workflows.email.steps.email_smtp_send import (
+    EmailSmtpSendWorkflow,
+    load_email_profiles,
+)
+
 logger = structlog.get_logger("workflows")
 
 
@@ -24,6 +31,22 @@ async def main() -> None:
     """Serve every discovered workflow until SIGTERM/SIGINT cancels the task."""
     configure_logging(log_level=env.log_level, log_format=env.log_format)
     workflow_classes = workflows.discover_all_workflows_in_package("worker.workflows")
+    # Fail-closed registration of email-smtp-send: the step is served only when at
+    # least one mail profile is fully configured; incomplete profiles are logged
+    # with their reason (never with credential values).
+    email_profiles, disabled_email_profiles = load_email_profiles()
+    if not email_profiles:
+        workflow_classes = [
+            cls for cls in workflow_classes if cls is not EmailSmtpSendWorkflow
+        ]
+        logger.info(
+            "email-smtp-send not registered: no fully configured EMAIL__<PROFILE>__ mail profile",
+            disabled=sorted(disabled_email_profiles),
+        )
+    for profile_name, reason in sorted(disabled_email_profiles.items()):
+        logger.warning(
+            "email profile disabled at startup", profile=profile_name, reason=reason
+        )
     names = [workflows.get_workflow_definition(c).name for c in workflow_classes]
     logger.info("workflow discovery complete", total=len(names), workflows=names)
 

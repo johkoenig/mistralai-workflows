@@ -106,7 +106,7 @@ Owner instructions apply **repo-wide and generally** — when a rule is stated, 
 
 ## Naming convention and registry metadata (#151)
 
-- **Technical name** (`name` in `@workflows.workflow.define`): `<domain>-<object>-<action>` or the short `<domain>-<action>`, kebab-case (`a-z`, `0-9`, `-`). Areas today: `pdf`, `odf`, `http` (new areas are added here when introduced). One canonical workflow per function; no generation markers. Names are stable: renaming creates a new workflow object, so a name is chosen once and kept (a deliberate rename with migration is the exception, e.g. #152).
+- **Technical name** (`name` in `@workflows.workflow.define`): `<domain>-<object>-<action>` or the short `<domain>-<action>`, kebab-case (`a-z`, `0-9`, `-`). Areas today: `pdf`, `odf`, `http`, `email` (new areas are added here when introduced). One canonical workflow per function; no generation markers. Names are stable: renaming creates a new workflow object, so a name is chosen once and kept (a deliberate rename with migration is the exception, e.g. #152).
 - **Display name** (`display_name`): `<Area>: <Term>`, e.g. `PDF: Merge`, `ODF: Text to PDF`, `HTTP: Fetch`. English, area in display form, 1-3 words for the function, no details.
 - **Description** (`description`): one English sentence, what the workflow does plus the key input if useful, max ~140 characters.
 - **Source of truth (single place):** every workflow module carries its metadata as `WORKFLOW_META = {"display_name": ..., "description": ...}` next to the workflow class; nothing else repeats it (WORKFLOWS.md deliberately does not). Since SDK v4 the decorator no longer accepts display name/description.
