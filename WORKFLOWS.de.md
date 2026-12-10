@@ -14,6 +14,23 @@ Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orche
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
 | HTTP (`http-*`) | Step | `http-fetch` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
 
+
+Anzeige-Namen in der Registry (je Issue #151):
+
+| name | display_name |
+|---|---|
+| `pdf-scanner-processor` | PDF: Scan Inbox |
+| `pdf-ocr` | PDF: OCR |
+| `pdf-merge` | PDF: Merge |
+| `pdf-alternating-merge` | PDF: Duplex Merge |
+| `pdf-split` | PDF: Split |
+| `pdf-compress` | PDF: Compress |
+| `pdf-vision` | PDF: Vision OCR |
+| `odf-text-to-pdf` | ODF: Text to PDF |
+| `odf-spreadsheet-to-pdf` | ODF: Spreadsheet to PDF |
+| `odf-presentation-to-pdf` | ODF: Presentation to PDF |
+| `http-fetch` | HTTP: Fetch |
+
 Gemeinsame Konventionen aller Workflows:
 
 | Konvention | Detail |
