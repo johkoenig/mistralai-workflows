@@ -273,17 +273,18 @@ def _write_metadata_flag(pdf_path: str, out_path: str, flag: dict[str, Any]) -> 
         pdf.save(out_path)
 
 
-@workflows.workflow.define(
-    name="pdf-vision",
-    on_behalf_of=True,
-    execution_timeout=timedelta(hours=3),
-)
 # Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
 WORKFLOW_META = {
     "display_name": "PDF: Vision OCR",
     "description": "Vision fallback for scanned PDFs: renders pages and reads them with a vision model.",
 }
 
+
+@workflows.workflow.define(
+    name="pdf-vision",
+    on_behalf_of=True,
+    execution_timeout=timedelta(hours=3),
+)
 @uses_connectors(*file_connectors.values())
 class PdfVisionWorkflow:
     """Vision OCR fallback: renders flagged pages and reads them with a vision model (flow: module docstring)."""

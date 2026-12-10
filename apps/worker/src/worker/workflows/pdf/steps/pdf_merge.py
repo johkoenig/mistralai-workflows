@@ -295,17 +295,18 @@ async def merge_pdf_concat(
         shutil.rmtree(workdir, ignore_errors=True)
 
 
-@workflows.workflow.define(
-    name="pdf-merge",
-    on_behalf_of=True,
-    execution_timeout=timedelta(hours=1),
-)
 # Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
 WORKFLOW_META = {
     "display_name": "PDF: Merge",
     "description": "Concatenates an ordered list of PDFs into one new PDF (list order = page order).",
 }
 
+
+@workflows.workflow.define(
+    name="pdf-merge",
+    on_behalf_of=True,
+    execution_timeout=timedelta(hours=1),
+)
 @uses_connectors(*file_connectors.values())
 class PdfMergeWorkflow:
     """Ordered concatenation of PDFs (flow: module docstring)."""

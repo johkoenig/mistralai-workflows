@@ -434,17 +434,18 @@ async def process_file(
     return report
 
 
-@workflows.workflow.define(
-    name="pdf-ocr",
-    on_behalf_of=True,
-    execution_timeout=timedelta(hours=3),
-)
 # Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
 WORKFLOW_META = {
     "display_name": "PDF: OCR",
     "description": "Adds a searchable text layer to a single PDF or a folder via OCR (dry run supported, opt-in backups).",
 }
 
+
+@workflows.workflow.define(
+    name="pdf-ocr",
+    on_behalf_of=True,
+    execution_timeout=timedelta(hours=3),
+)
 @uses_connectors(*file_connectors.values())
 class PdfOcrWorkflow:
     """OCR processing of one file or a folder (flow: module docstring)."""

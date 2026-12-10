@@ -39,17 +39,18 @@ class OdfPresentationToPdfInput(OdfConvertInput):
     """Start input of the odf-presentation-to-pdf workflow (see OdfConvertInput)."""
 
 
-@workflows.workflow.define(
-    name="odf-presentation-to-pdf",
-    on_behalf_of=True,
-    execution_timeout=timedelta(hours=3),
-)
 # Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
 WORKFLOW_META = {
     "display_name": "ODF: Presentation to PDF",
     "description": "Converts an ODP/OTP presentation to PDF.",
 }
 
+
+@workflows.workflow.define(
+    name="odf-presentation-to-pdf",
+    on_behalf_of=True,
+    execution_timeout=timedelta(hours=3),
+)
 @uses_connectors(*file_connectors.values())
 class OdfPresentationToPdfWorkflow:
     """Convert ODF presentation files (ODP/OTP) of one file or a folder to PDF (flow: module docstring)."""

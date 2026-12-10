@@ -337,17 +337,18 @@ async def process_file(
     return report
 
 
-@workflows.workflow.define(
-    name="pdf-compress",
-    on_behalf_of=True,
-    execution_timeout=timedelta(hours=3),
-)
 # Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
 WORKFLOW_META = {
     "display_name": "PDF: Compress",
     "description": "Downscales and compresses scanned PDFs with Ghostscript (archive/web profiles).",
 }
 
+
+@workflows.workflow.define(
+    name="pdf-compress",
+    on_behalf_of=True,
+    execution_timeout=timedelta(hours=3),
+)
 @uses_connectors(*file_connectors.values())
 class PdfCompressWorkflow:
     """Compression of one file or a folder (flow: module docstring)."""
