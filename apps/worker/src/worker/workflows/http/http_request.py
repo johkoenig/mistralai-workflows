@@ -25,6 +25,19 @@ are already valid UTF-8. The response body is returned **exactly as delivered by
 server**, without transformation (for ordinary web pages the complete HTML document);
 post-processing (text/link extraction) is not part of this workflow.
 
+**WebDAV (RFC 4918, issue #192)**: the method set additionally accepts PROPFIND,
+PROPPATCH, MKCOL, COPY, MOVE, LOCK and UNLOCK, so the workflow can operate against
+WebDAV endpoints such as a Nextcloud public share served at `public.php/webdav/`.
+Request bodies (XML) go through `body`/`body_base64` as usual; WebDAV headers (Depth,
+Destination, Overwrite, If, Timeout) are passed through unchanged like any other
+header; LOCK/UNLOCK go through without lock-token management (the caller constructs `If`
+headers and tracks tokens). Responses - including a 207 Multi-Status XML - are
+returned raw, never parsed or converted to a structured listing; parsing stays with
+the caller. COPY and MOVE carry a server-side `Destination` absolute URL, which is
+validated by the same public-egress rules as the request URL (including
+HTTP_REQUEST_ALLOWED_HOSTS) and fails cleanly before any request is sent when the
+destination is not public or not allowlisted.
+
 **Egress guard (SSRF protection)**: the worker host has general outbound access, so the
 target URL is restricted to public, globally routable addresses - IP literals are
 rejected directly, DNS names are resolved per request and rejected when any resolved
@@ -109,9 +122,15 @@ from worker.workflows.util.pdf_ops import (
 
 logger = logging.getLogger("worker.http_request")
 
-# HTTP methods the workflow accepts (configurable method covers plain REST calls)
+# RFC 4918 WebDAV methods the workflow accepts (issue #192); COPY/MOVE carry a
+# server-side Destination URL that is egress-validated like the request URL
+WEBDAV_METHODS = frozenset(
+    {"PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"}
+)
+# HTTP methods the workflow accepts: the REST set plus the WebDAV set (no CONNECT,
+# no TRACE); the configurable method covers plain REST and WebDAV calls alike
 ALLOWED_METHODS = frozenset(
-    {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+    {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} | WEBDAV_METHODS
 )
 # default per-request timeout in seconds (env knob HTTP_TIMEOUT_S)
 HTTP_TIMEOUT_S = int(os.environ.get("HTTP_TIMEOUT_S", "60"))
@@ -165,7 +184,9 @@ class HttpRequestInput(pydantic.BaseModel):
     Attributes:
         url: Absolute http/https URL of the single request per run; no other scheme is
             accepted (protocol scope: HTTP(S) only, ever).
-        method: HTTP method (default GET; the set ALLOWED_METHODS also covers REST).
+        method: HTTP method (default GET; ALLOWED_METHODS covers REST and the
+            RFC 4918 WebDAV methods PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK,
+            UNLOCK).
         headers: Additional request headers; entries override the standard
             identification headers (Accept, Accept-Language, User-Agent).
         body: Optional request body (text, sent as UTF-8); only safe for payloads
@@ -697,6 +718,21 @@ async def _request_core(
     if body_error:
         raise RequestError(body_error)
     request_headers = build_request_headers(headers, user_agent)
+    if method in ("COPY", "MOVE"):
+        # RFC 4918: the Destination header is a server-side absolute URL; it gets
+        # the same public-egress validation as the request URL, so a COPY/MOVE can
+        # never push data to an internal target - checked before any request is sent
+        destination = next(
+            (
+                value
+                for key, value in request_headers.items()
+                if key.lower() == "destination"
+            ),
+            "",
+        )
+        if not destination:
+            raise RequestError(f"{method} requires a Destination header (absolute URL)")
+        await ensure_public_target(destination)
     auth: Any = None
     if auth_profile:
         profile = resolve_auth_profile(auth_profile, url)

@@ -14,6 +14,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 - `pdf-scanner-processor` accepts explicit PDF file targets via the new `target_path` start input: a single file anywhere in the storage or several files separated by `|` (folder, single file or file list; the list order defines duplex adjacency; per-target errors for missing or non-PDF targets never abort the remaining targets). ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
 - `http-request` gained profile-based, host-bound authentication: the new start input `auth_profile` resolves credentials from `HTTP__<PROFILE>__*` deployment secrets (`SCHEME` = `basic` in the first iteration, `USERNAME`, `PASSWORD`, mandatory fail-closed `ALLOWED_HOSTS`); a URL host outside `ALLOWED_HOSTS` fails before any request is sent, incomplete profiles are logged at startup and refused at call time, and empty `auth_profile` stays anonymous. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
+- `http-request` accepts the full RFC 4918 WebDAV method set (`PROPFIND`, `PROPPATCH`, `MKCOL`, `COPY`, `MOVE`, `LOCK`, `UNLOCK`) with raw response passthrough (207 Multi-Status XML is returned unparsed); `COPY`/`MOVE` validate the `Destination` URL with the same public-egress rules as the request URL before anything is sent. ([#192](https://github.com/johkoenig/mistralai-workflows/issues/192))
 
 ### Changed
 

@@ -1097,3 +1097,178 @@ async def test_workflow_activity_failure_becomes_error(
 def test_workflow_registered_name():
     definition = workflows.get_workflow_definition(HttpRequestWorkflow)
     assert definition.name == "http-request"
+
+
+WEBDAV_MULTISTATUS = (
+    b'<?xml version="1.0" encoding="utf-8"?>'
+    b'<d:multistatus xmlns:d="DAV:"><d:response><d:href>/folder/</d:href></d:response></d:multistatus>'
+)
+
+
+async def test_request_core_propfind_returns_raw_207_multistatus(dns_stub, monkeypatch):
+    # 207 Multi-Status XML is passed through raw, never parsed into a listing
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "PROPFIND"
+        assert request.headers.get("Depth") == "1"
+        return _response(
+            207,
+            str(request.url),
+            WEBDAV_MULTISTATUS,
+            {"content-type": "application/xml; charset=utf-8"},
+        )
+
+    _mock_transport(monkeypatch, handler)
+    result = await http_request._request_core(
+        "https://dav.example.org/folder",
+        "PROPFIND",
+        {"Depth": "1"},
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "",
+    )
+    assert result["status"] == 207
+    assert result["body_bytes"] == WEBDAV_MULTISTATUS
+
+
+async def test_request_core_all_webdav_methods_dispatched(dns_stub, monkeypatch):
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.method)
+        if request.method in ("MKCOL", "COPY", "MOVE", "LOCK"):
+            return _response(201, str(request.url))
+        return _response(204, str(request.url))
+
+    _mock_transport(monkeypatch, handler)
+    for method in ("PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"):
+        headers = (
+            {"Destination": "https://dav.example.org/dst"}
+            if method in ("COPY", "MOVE")
+            else {}
+        )
+        await http_request._request_core(
+            "https://dav.example.org/src",
+            method,
+            headers,
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert seen == ["PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"]
+
+
+async def test_request_core_webdav_headers_pass_through_unchanged(
+    dns_stub, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "COPY"
+        assert request.headers.get("Depth") == "infinity"
+        assert request.headers.get("Destination") == "https://dav.example.org/dst.pdf"
+        assert request.headers.get("Overwrite") == "F"
+        assert request.headers.get("If") == "(<opaquelocktoken:abc>)"
+        assert request.headers.get("Timeout") == "Second-60"
+        return _response(201, str(request.url))
+
+    _mock_transport(monkeypatch, handler)
+    await http_request._request_core(
+        "https://dav.example.org/src.pdf",
+        "COPY",
+        {
+            "Depth": "infinity",
+            "Destination": "https://dav.example.org/dst.pdf",
+            "Overwrite": "F",
+            "If": "(<opaquelocktoken:abc>)",
+            "Timeout": "Second-60",
+        },
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "",
+    )
+
+
+async def test_request_core_copy_move_validate_destination_egress(
+    dns_stub, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request may leave the process")
+
+    seen = _mock_transport(monkeypatch, handler)
+    # non-public destination (cloud metadata) -> refused before any request
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://dav.example.org/src.pdf",
+            "COPY",
+            {"Destination": "http://169.254.169.254/latest/meta-data/"},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "not a public, globally routable address" in str(excinfo.value)
+    assert seen == []
+    # destination host not in the egress allowlist -> refused before any request
+    monkeypatch.setattr(
+        http_request, "HTTP_REQUEST_ALLOWED_HOSTS", frozenset({"dav.example.org"})
+    )
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://dav.example.org/src.pdf",
+            "MOVE",
+            {"Destination": "https://other-public.example.org/x"},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "HTTP_REQUEST_ALLOWED_HOSTS" in str(excinfo.value)
+    assert seen == []
+    # missing Destination -> clean error before any request
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://dav.example.org/src.pdf",
+            "COPY",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "Destination" in str(excinfo.value)
+    assert seen == []
+
+
+def test_check_method_lists_webdav_methods_in_rejection():
+    method, error = check_method("TRACE")
+    assert method == "TRACE"
+    assert error is not None
+    for webdav in ("PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"):
+        assert webdav in error
+    for webdav in ("PROPFIND", "MKCOL", "LOCK"):
+        assert check_method(webdav.lower()) == (webdav, None)

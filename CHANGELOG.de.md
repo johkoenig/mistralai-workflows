@@ -14,6 +14,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 - `pdf-scanner-processor` akzeptiert explizite PDF-Datei-Ziele über die neue Start-Eingabe `target_path`: eine einzelne Datei irgendwo im Speicher oder mehrere Dateien getrennt durch `|` (Ordner, einzelne Datei oder Dateiliste; die Listenreihenfolge bestimmt die Duplex-Nachbarschaft; Zielfehler bei fehlenden oder Nicht-PDF-Zielen brechen die übrigen Ziele nicht ab). ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
 - `http-request` erhält eine profilbasierte, host-gebundene Authentifizierung: die neue Start-Eingabe `auth_profile` löst Credentials aus Deployment-Secrets `HTTP__<PROFILE>__*` auf (`SCHEME` = `basic` in der ersten Iteration, `USERNAME`, `PASSWORD`, verpflichtende Fail-Closed-`ALLOWED_HOSTS`); ein URL-Host außerhalb von `ALLOWED_HOSTS` schlägt fehl, bevor ein Request gesendet wird, unvollständige Profile werden beim Start geloggt und zur Laufzeit abgelehnt, leeres `auth_profile` bleibt anonym. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
+- `http-request` akzeptiert den vollen RFC-4918-WebDAV-Methodensatz (`PROPFIND`, `PROPPATCH`, `MKCOL`, `COPY`, `MOVE`, `LOCK`, `UNLOCK`) mit Raw-Response-Passthrough (207-Multi-Status-XML wird ungeparst zurückgegeben); bei `COPY`/`MOVE` wird die `Destination`-URL vor dem Senden mit denselben Public-Egress-Regeln wie die Request-URL validiert. ([#192](https://github.com/johkoenig/mistralai-workflows/issues/192))
 
 ### Changed
 
