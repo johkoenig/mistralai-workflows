@@ -41,6 +41,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 - `http-request`: das `body_base64`-Groessencap wird jetzt anhand der kodierten Laenge vor dem Dekodieren durchgesetzt, ein uebercap-Payload wird also abgelehnt, ohne die dekodierten Bytes zu allozieren. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
 
 - `http-request`: bei einem Redirect auf eine andere Origin (Scheme + Host + Port) werden Session-Cookie, `Authorization`-Header und Basic-Auth jetzt entfernt, der Request laeuft ab dort anonym weiter, damit Credentials nicht mehr an ein Redirect-Ziel leaken; die oeffentliche Egress-Neupruefung pro Hop bleibt unveraendert. ([#174](https://github.com/johkoenig/mistralai-workflows/issues/174))
+- `http-request`: Logs, Run-Ergebnisse und Fehlermeldungen enthalten die Request-URL jetzt ohne Query-String und Fragment (neuer `_safe_url`-Helfer), sodass signierte URLs (`?sig=...`) nie mehr in Logs oder Ergebnissen auftauchen. ([#175](https://github.com/johkoenig/mistralai-workflows/issues/175))
+ (fix(http): strip query string from URLs in logs, results and errors (#175))
 ## [0.7.0] - 2026-12-08
 
 ### Added

@@ -219,6 +219,25 @@ def _is_public_ip_literal(host: str) -> bool | None:
     return ip.is_global
 
 
+def _safe_url(url: str) -> str:
+    """The URL without query string and fragment, for logs, results and errors.
+
+    Signed URLs carry their token in the query string; the documented rule is that
+    signed URLs never appear in logs, results or error messages, so every URL that
+    leaves the module goes through this helper.
+
+    Args:
+        url: The full request URL.
+
+    Returns:
+        scheme://host[:port]/path — query and fragment stripped.
+    """
+    import urllib.parse
+
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+
+
 def validate_url(url: str) -> str | None:
     """Checks that a URL is absolute with an http/https scheme and a public target.
 
@@ -236,7 +255,7 @@ def validate_url(url: str) -> str | None:
 
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.netloc:
-        return f"url must be absolute with scheme http or https: {url!r}"
+        return f"url must be absolute with scheme http or https: {_safe_url(url)!r}"
     host = parts.hostname or ""
     if _is_public_ip_literal(host) is False:
         return f"url host {host!r} is not a public, globally routable address"
@@ -292,7 +311,9 @@ async def ensure_public_target(
 
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise RequestError(f"url must be absolute with scheme http or https: {url!r}")
+        raise RequestError(
+            f"url must be absolute with scheme http or https: {_safe_url(url)!r}"
+        )
     host = parts.hostname.lower()
     if HTTP_REQUEST_ALLOWED_HOSTS and host not in HTTP_REQUEST_ALLOWED_HOSTS:
         raise RequestError(f"host {host!r} is not in HTTP_REQUEST_ALLOWED_HOSTS")
@@ -759,7 +780,7 @@ async def _stream_response(
                     current_body = None
                 continue
             content_type = response.headers.get("content-type", "")
-            final_url = str(response.url)
+            final_url = _safe_url(str(response.url))
             collected = bytearray()
             async for chunk in response.aiter_bytes(STREAM_CHUNK_BYTES):
                 collected += chunk
@@ -768,7 +789,9 @@ async def _stream_response(
                         f"response exceeds max_response_bytes={max_response_bytes}"
                     )
             if status >= 400:
-                raise RequestError(f"HTTP {status} for {current_method} {current_url}")
+                raise RequestError(
+                    f"HTTP {status} for {current_method} {_safe_url(current_url)}"
+                )
             return {
                 "status": status,
                 "final_url": final_url,
@@ -896,7 +919,7 @@ async def request_inline(
         RequestError: On any failure, or when the body exceeds HTTP_MAX_INLINE_BYTES
             (then write-to-file mode is the right output mode).
     """
-    logger.info("request inline %s %s", method, url)
+    logger.info("request inline %s %s", method, _safe_url(url))
     result = await _request_core(
         url,
         method,
@@ -920,7 +943,7 @@ async def request_inline(
     encoded = encode_body(body_bytes)
     return {
         "action": "fetched",
-        "url": url,
+        "url": _safe_url(url),
         "status": result["status"],
         "final_url": result["final_url"],
         "content_type": result["content_type"],
@@ -978,7 +1001,7 @@ async def request_to_file(
     """
     import shutil
 
-    logger.info("request to file %s %s -> %s", method, url, output_path)
+    logger.info("request to file %s %s -> %s", method, _safe_url(url), output_path)
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="http-request-")
     try:
@@ -1025,7 +1048,7 @@ async def request_to_file(
         )
         return {
             "action": "written",
-            "url": url,
+            "url": _safe_url(url),
             "status": result["status"],
             "final_url": result["final_url"],
             "content_type": result["content_type"],
@@ -1065,10 +1088,14 @@ class HttpRequestWorkflow:
         """
         url_error = validate_url(input.url)
         if url_error:
-            return {"action": "error", "url": input.url, "error": url_error}
+            return {"action": "error", "url": _safe_url(input.url), "error": url_error}
         method, method_error = check_method(input.method)
         if method_error:
-            return {"action": "error", "url": input.url, "error": method_error}
+            return {
+                "action": "error",
+                "url": _safe_url(input.url),
+                "error": method_error,
+            }
         timeout_s, max_request_bytes, max_response_bytes, max_redirects = clamp_limits(
             input.timeout_s,
             input.max_request_bytes,
@@ -1083,14 +1110,14 @@ class HttpRequestWorkflow:
             input.body, input.body_base64, max_request_bytes
         )
         if body_error:
-            return {"action": "error", "url": input.url, "error": body_error}
+            return {"action": "error", "url": _safe_url(input.url), "error": body_error}
         try:
             if input.output_path:
                 connector = input.connector or DEFAULT_FILE_CONNECTOR
                 if connector not in file_connectors:
                     return {
                         "action": "error",
-                        "url": input.url,
+                        "url": _safe_url(input.url),
                         "error": (
                             f"unknown connector {input.connector!r}; available "
                             f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
@@ -1130,4 +1157,7 @@ class HttpRequestWorkflow:
             cause = exc.__cause__
             if cause is not None and str(cause) and str(cause) not in message:
                 message = f"{message}: {cause}"
-            return {"action": "error", "url": input.url, "error": message}
+            # never let a signed query string leak into the result via an
+            # exception message that embeds the full request URL
+            message = message.replace(input.url, _safe_url(input.url))
+            return {"action": "error", "url": _safe_url(input.url), "error": message}
