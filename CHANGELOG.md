@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Entries are one-liners; the ticket is linked manually in parentheses at the end (`.../issues/NN`) — the pull request (`.../pull/NN`) only when there is no ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the bottom.
 
-## Unreleased
+## [0.8.0] - 2026-12-12
 
 ### Added
 
@@ -22,10 +22,6 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 - All documents that list workflows (WORKFLOWS, ARCHITECTURE, README, OPERATIONS, TESTING, AGENTS, worker entrypoint docstring, both language versions) now sort them alphabetically by workflow identity (`email-*` first). ([#157](https://github.com/johkoenig/mistralai-workflows/issues/157))
 - Workflow identity `pdf-alternating-merge` renamed to `pdf-duplex-merge` (module, decorator, child workflow/activity names, `.originals` backup folder, caller and docs); display name `PDF: Duplex Merge` unchanged. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))
 - Adopted the workflow naming convention (#151): kebab-case technical names, `Area: Term` display names and one-sentence descriptions carried per module as `WORKFLOW_META` and applied via the Update Workflow API on deploy; registered workflows absent from the code are archived on reconciliation. ([#151](https://github.com/johkoenig/mistralai-workflows/issues/151))
-
-### Deprecated
-
-### Removed
 
 ### Fixed
 
@@ -183,6 +179,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
 [0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
