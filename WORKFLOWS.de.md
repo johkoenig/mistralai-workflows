@@ -12,7 +12,7 @@ Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orche
 | HTTP (`http-*`) | Step | `http-request` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
 | Open Document (`odf-*`) | Steps | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODF-Datei oder ein Ordner |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
-| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
+| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein Scanner-Eingangsordner, eine einzelne PDF oder `"|"`-getrennte PDF-Dateien (`target_path`, Default `SCAN_INBOX_FOLDER`) |
 | PDF (`pdf-*`) | Steps | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 
 
@@ -176,7 +176,7 @@ Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vo
 
 ```json
 {
-  "folder_path": "/<Scanner-Eingang>",
+  "target_path": "/<Scanner-Eingang> oder /<Datei>.pdf oder /<A>.pdf|/<B>.pdf",
   "apply_changes": true,
   "model": "mistral-small-latest",
   "connector": "",
@@ -188,7 +188,7 @@ Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vo
 }
 ```
 
-- `folder_path`: Scanner-Eingang; fehlt er, gilt das Workspace-Secret `SCAN_INBOX_FOLDER` (Umgebungsvariable im Deployment).
+- `target_path`: Ordner (Scanner-Eingang: nur erste Ebene, Namensfilter `Scan.pdf`/`ScanNNNN.pdf`), einzelne PDF-Datei oder mehrere PDF-Dateien getrennt durch `|` (die Pipe ist in Nextcloud-Dateinamen verboten und damit eindeutig; leere Segmente sind ein sauberer Fehler). Explizite Dateien umgehen den Namensfilter; jede läuft die komplette Pipeline, Backup unter `.originals/pdf-scanner-processor/` neben der Datei, Ausgabe `<stem> processed.pdf` neben der Quelle; bei expliziten Dateien bestimmt die Listenreihenfolge die Duplex-Nachbarschaft, ein fehlendes oder Nicht-PDF-Ziel ist ein Fehler pro Ziel, der die übrigen Ziele nicht abbricht. Fehlt `target_path`, gilt das Workspace-Secret `SCAN_INBOX_FOLDER` (Umgebungsvariable im Deployment).
 - `model`: LLM für die Prüfungen.
 - `compress: false` überspringt den Komprimierungs-Step (2.5), `vision_fallback: false` überspringt den Vision-Fallback (Schritt 2.6), `merge_front_back: false` überspringt Paar-Erkennung/Mischen, `split_parts: false` überspringt den Split-Step; `compress_profile`/`compress_pdfa` gehen an den pdf-compress-Child, `vision_model` überschreibt die Umgebungsvariable `PDF_VISION_MODEL`. `ocr_languages` setzt die OCR-Sprachen für den pdf-ocr-Child (Default `deu+eng`; Scanner-Eingangs-Läufe können `deu` setzen und so die OCR-Zeit etwa halbieren) — die Benennung läuft dann direkt auf jede Einheit.
 

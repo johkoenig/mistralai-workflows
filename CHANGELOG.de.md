@@ -12,7 +12,11 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
+- `pdf-scanner-processor` akzeptiert explizite PDF-Datei-Ziele über die neue Start-Eingabe `target_path`: eine einzelne Datei irgendwo im Speicher oder mehrere Dateien getrennt durch `|` (Ordner, einzelne Datei oder Dateiliste; die Listenreihenfolge bestimmt die Duplex-Nachbarschaft; Zielfehler bei fehlenden oder Nicht-PDF-Zielen brechen die übrigen Ziele nicht ab). ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
+
 ### Changed
+
+- Start-Eingabe `folder_path` von `pdf-scanner-processor` in `target_path` umbenannt (breaking in der 0.x-Phase); leer bleibt Default `SCAN_INBOX_FOLDER`, und ein Ordner-Ziel behält das exakte Scanner-Inbox-Verhalten. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
 
 ### Deprecated
 

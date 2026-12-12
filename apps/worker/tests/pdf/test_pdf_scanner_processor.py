@@ -25,6 +25,7 @@ from worker.workflows.pdf.pdf_scanner_processor import (
     PdfScannerProcessorInput,
     PdfScannerProcessorWorkflow,
     list_scan_files,
+    parse_targets,
 )
 from worker.workflows.pdf.steps.pdf_compress import PdfCompressInput
 from worker.workflows.pdf.steps.pdf_duplex_merge import PdfDuplexMergeInput
@@ -278,13 +279,41 @@ def _make_fakes(
     scans: list[dict[str, Any]],
     naming_by_marker: dict[str, dict[str, Any]],
     front_back: dict[str, Any],
+    file_targets: dict[str, dict[str, Any]] | None = None,
+    folders: tuple[str, ...] = ("SCANNER_INBOX",),
 ) -> list:
+    file_targets = file_targets or {}
+
     @workflows.activity(name="list-scan-files")
     async def fake_list(folder_path: str, connector: str = "") -> dict[str, Any]:
+        # a file target lists only its own entry, a folder target all scans
+        selected = (
+            [s for s in scans if s["path"] == folder_path]
+            if folder_path.lower().endswith(".pdf")
+            else scans
+        )
         return {
             "folder": folder_path,
-            "scans": scans,
-            "existing_names": ["AGENTS.md"] + [s["name"] for s in scans],
+            "scans": selected,
+            "existing_names": ["AGENTS.md"] + [s["name"] for s in selected],
+        }
+
+    @workflows.activity(name="probe-target")
+    async def fake_probe(target: str, connector: str = "") -> dict[str, Any]:
+        _write_calls(record_path, {"activity": "probe", "target": target})
+        if target in file_targets:
+            return file_targets[target]
+        if target in folders:
+            return {
+                "target": target,
+                "kind": "folder",
+                "path": target,
+                "existing_names": ["AGENTS.md"] + [s["name"] for s in scans],
+            }
+        return {
+            "target": target,
+            "kind": "error",
+            "error": f"target {target!r} does not exist",
         }
 
     @workflows.activity(name="analyze-scan-file")
@@ -352,7 +381,10 @@ def _make_fakes(
 
     @workflows.activity(name="backup-scan-file")
     async def fake_backup(from_path: str, connector: str = "") -> dict[str, Any]:
-        backup = f"SCANNER_INBOX/.originals/pdf-scanner-processor/{from_path.rsplit('/', 1)[-1]}"
+        parent = from_path.rsplit("/", 1)[0] if "/" in from_path else ""
+        backup = (
+            f"{parent}/.originals/pdf-scanner-processor/{from_path.rsplit('/', 1)[-1]}"
+        )
         _write_calls(
             record_path, {"activity": "backup", "from": from_path, "backup": backup}
         )
@@ -369,6 +401,7 @@ def _make_fakes(
 
     return [
         fake_list,
+        fake_probe,
         fake_analyze,
         fake_name,
         fake_plan_split,
@@ -386,11 +419,15 @@ async def _run_processor(
     naming_by_marker,
     front_back,
     apply_changes=True,
+    file_targets=None,
+    folders=("SCANNER_INBOX",),
     **input_kwargs,
 ):
     record_path = str(tmp_path / "calls.jsonl")
-    fakes = _make_fakes(record_path, scans, naming_by_marker, front_back)
-    input_kwargs.setdefault("folder_path", "SCANNER_INBOX")
+    fakes = _make_fakes(
+        record_path, scans, naming_by_marker, front_back, file_targets, folders
+    )
+    input_kwargs.setdefault("target_path", "SCANNER_INBOX")
     input_kwargs.setdefault("apply_changes", apply_changes)
     async with create_test_worker(
         temporal_env,
@@ -620,11 +657,11 @@ async def test_merge_front_back_disabled_skips_detection(temporal_env, tmp_path)
     assert len(by_step["name"]) == 2
 
 
-async def test_missing_folder_returns_error(temporal_env, tmp_path):
+async def test_missing_target_returns_error(temporal_env, tmp_path):
     result, _ = await _run_processor(
-        temporal_env, tmp_path, [], {}, FRONT_BACK_NO, folder_path=""
+        temporal_env, tmp_path, [], {}, FRONT_BACK_NO, target_path=""
     )
-    assert "folder_path missing" in result["error"]
+    assert "target_path missing" in result["error"]
     assert result["actions"] == []
 
 
@@ -637,7 +674,7 @@ async def test_unknown_connector_returns_error(temporal_env, tmp_path):
 
 async def test_no_scans_reports_note(temporal_env, tmp_path):
     result, _ = await _run_processor(temporal_env, tmp_path, [], {}, FRONT_BACK_NO)
-    assert result["note"] == "no scan files found"
+    assert result["note"] == "no processable scan targets found"
     assert result["actions"] == []
 
 
@@ -818,3 +855,180 @@ async def test_compress_step_runs_after_ocr_before_vision(temporal_env, tmp_path
     assert "compress" not in _by_step(result2)
     # vision fallback still runs when compress is off
     assert "vision" in _by_step(result2)
+
+
+def _scan_file(
+    path: str,
+    order: int,
+    size: int = 1000,
+    page_count: int = 1,
+    text: str = "",
+    has_text: bool = True,
+) -> dict[str, Any]:
+    return {
+        "name": path.rsplit("/", 1)[-1],
+        "path": path,
+        "size": size,
+        "etag": None,
+        "order": order,
+        "page_count": page_count,
+        "has_text": has_text,
+        "text": text,
+    }
+
+
+def _file_target(path: str) -> dict[str, Any]:
+    name = path.rsplit("/", 1)[-1]
+    return {
+        "target": path,
+        "kind": "file",
+        "path": path,
+        "name": name,
+        "size": 1000,
+        "etag": None,
+        "existing_names": [name],
+    }
+
+
+class TestParseTargets:
+    def test_single_folder(self):
+        assert parse_targets("INBOX") == (["INBOX"], None)
+
+    def test_trailing_slash_stripped(self):
+        assert parse_targets("INBOX/") == (["INBOX"], None)
+
+    def test_multiple_pipe_separated(self):
+        assert parse_targets("A/x.pdf|B/y.pdf") == (["A/x.pdf", "B/y.pdf"], None)
+
+    def test_space_is_not_a_separator(self):
+        # whitespace is a legal file-name character, never a separator
+        assert parse_targets("My Folder/Scan 1.pdf") == (
+            ["My Folder/Scan 1.pdf"],
+            None,
+        )
+
+    @pytest.mark.parametrize("raw", ["a.pdf|", "|a.pdf", "a.pdf||b.pdf", "/"])
+    def test_empty_segments_are_clean_errors(self, raw):
+        targets, error = parse_targets(raw)
+        assert targets == []
+        assert error is not None and "empty segment" in error
+
+
+async def test_single_file_target_full_pipeline(temporal_env, tmp_path):
+    scans = [_scan_file("DOCS/brief.pdf", 0, size=900, page_count=1, text=SINGLE)]
+    targets = {"DOCS/brief.pdf": _file_target("DOCS/brief.pdf")}
+    result, calls = await _run_processor(
+        temporal_env,
+        tmp_path,
+        scans,
+        NAMING,
+        FRONT_BACK_NO,
+        file_targets=targets,
+        folders=(),
+        target_path="DOCS/brief.pdf",
+    )
+    assert result["applied"] is True
+    by_step = _by_step(result)
+    # OCR and compress ran on the single file, not on a folder
+    assert by_step["ocr"][0]["result"]["target"] == "DOCS/brief.pdf"
+    assert by_step["compress"][0]["result"]["target"] == "DOCS/brief.pdf"
+    # no name filter: the file does not match Scan*.pdf and is processed anyway
+    backups = [c for c in calls if c["activity"] == "backup"]
+    assert backups == [
+        {
+            "activity": "backup",
+            "from": "DOCS/brief.pdf",
+            "backup": "DOCS/.originals/pdf-scanner-processor/brief.pdf",
+        }
+    ]
+    renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
+    assert renames == {"DOCS/brief.pdf": "DOCS/brief processed.pdf"}
+
+
+async def test_multiple_file_targets_duplex_adjacency_by_list_order(
+    temporal_env, tmp_path
+):
+    scans = [
+        _scan_file("DOCS/front.pdf", 0, size=1000, page_count=2, text=PAIR_FRONT),
+        _scan_file("DOCS/back.pdf", 1, size=1100, page_count=2, text=PAIR_BACK),
+    ]
+    targets = {
+        "DOCS/front.pdf": _file_target("DOCS/front.pdf"),
+        "DOCS/back.pdf": _file_target("DOCS/back.pdf"),
+    }
+    result, calls = await _run_processor(
+        temporal_env,
+        tmp_path,
+        scans,
+        NAMING,
+        FRONT_BACK_YES,
+        file_targets=targets,
+        folders=(),
+        target_path="DOCS/front.pdf|DOCS/back.pdf",
+    )
+    by_step = _by_step(result)
+    assert [a["result"]["target"] for a in by_step["ocr"]] == [
+        "DOCS/front.pdf",
+        "DOCS/back.pdf",
+    ]
+    pair_actions = [a for a in by_step["front-back"] if a["action"] == "pair"]
+    assert len(pair_actions) == 1
+    assert pair_actions[0]["files"] == ["front.pdf", "back.pdf"]
+    merge = by_step["merge"][0]
+    assert merge["to"] == "DOCS/front Merged.pdf"
+    renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
+    assert renames == {"DOCS/front Merged.pdf": "DOCS/front Merged processed.pdf"}
+
+
+async def test_invalid_targets_error_while_valid_ones_are_processed(
+    temporal_env, tmp_path
+):
+    scans = [_scan_file("DOCS/ok.pdf", 0, size=900, page_count=1, text=SINGLE)]
+    targets = {
+        "DOCS/ok.pdf": _file_target("DOCS/ok.pdf"),
+        "DOCS/notes.txt": {
+            "target": "DOCS/notes.txt",
+            "kind": "error",
+            "error": "explicit target 'DOCS/notes.txt' is not a PDF (.pdf required)",
+        },
+    }
+    result, calls = await _run_processor(
+        temporal_env,
+        tmp_path,
+        scans,
+        NAMING,
+        FRONT_BACK_NO,
+        file_targets=targets,
+        folders=(),
+        target_path="MISSING/gone.pdf|DOCS/ok.pdf|DOCS/notes.txt",
+    )
+    target_errors = [a for a in result["actions"] if a["step"] == "target"]
+    assert {a["target"] for a in target_errors} == {
+        "MISSING/gone.pdf",
+        "DOCS/notes.txt",
+    }
+    assert all(a["action"] == "error" and a["error"] for a in target_errors)
+    # the valid file target was still processed end to end
+    renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
+    assert renames == {"DOCS/ok.pdf": "DOCS/ok processed.pdf"}
+
+
+async def test_dry_run_plans_file_target_without_writing(temporal_env, tmp_path):
+    scans = [_scan_file("DOCS/brief.pdf", 0, size=900, page_count=1, text=SINGLE)]
+    targets = {"DOCS/brief.pdf": _file_target("DOCS/brief.pdf")}
+    result, calls = await _run_processor(
+        temporal_env,
+        tmp_path,
+        scans,
+        NAMING,
+        FRONT_BACK_NO,
+        apply_changes=False,
+        file_targets=targets,
+        folders=(),
+        target_path="DOCS/brief.pdf",
+    )
+    assert result["applied"] is False
+    assert not [c for c in calls if c["activity"] in ("backup", "rename")]
+    name_actions = _by_step(result)["name"]
+    assert name_actions[0]["action"] == "planned"
+    assert name_actions[0]["to"] == "DOCS/brief processed.pdf"

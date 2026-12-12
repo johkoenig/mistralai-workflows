@@ -54,7 +54,7 @@ stabilen Ausfuehrungs-IDs.
 - Der Merge-Step prueft, dass Vorder- und Rueckseite dieselbe Seitenzahl haben;
   bei Abweichung wird das Paar als `error` gemeldet und nichts geschrieben.
   Zum Mischen wird keine Textebene gebraucht.
-- Gescannt wird der Scanner-Eingang (Start-Parameter folder_path; Default aus der Umgebungsvariable SCAN_INBOX_FOLDER, im Deployment als Workspace-Secret gebunden), nie Unterordner.
+- Gescannt werden die Ziele des Start-Parameters target_path: der Scanner-Eingang (Default aus der Umgebungsvariable SCAN_INBOX_FOLDER, im Deployment als Workspace-Secret gebunden, nie Unterordner) oder explizite PDF-Dateien (`"|"`-getrennt) irgendwo im Speicher.
 - pdf-ocr verschiebt das Original mit keep_original=true (Opt-in, Standard false) vor dem
   Ersetzen nach .originals/pdf-ocr/<Name>. Im Ordner-Modus wird .originals nie
   betreten, Backups werden also nie erneut verarbeitet; existiert ein Backup bereits, bleibt die Datei mit

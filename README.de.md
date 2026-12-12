@@ -47,7 +47,7 @@ Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#open-document-wo
 
 ## 📄 PDF-Workflows (`pdf-*`)
 
-**Orchestrator** — führt den kompletten Scanner-Inbox-Prozess durch; der einzige Workflow, der einen Ordnerpfad braucht (`folder_path` / `SCAN_INBOX_FOLDER`):
+**Orchestrator** — führt den kompletten Scanner-Inbox-Prozess durch, auf einem Ordner, einer einzelnen PDF oder `"|"`-getrennten PDF-Dateien (`target_path` / `SCAN_INBOX_FOLDER`):
 
 | Orchestrator | Was er tut |
 |---|---|
