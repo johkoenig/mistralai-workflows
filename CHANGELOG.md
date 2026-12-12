@@ -19,6 +19,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Changed
 
 - `pdf-scanner-processor` start input `folder_path` renamed to `target_path` (breaking in the 0.x phase); empty still defaults to `SCAN_INBOX_FOLDER`, and a folder target keeps the exact scanner-inbox behavior. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
+- All list-valued environment variables (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`, `FILE_CONNECTOR_NAMES`, `FILE_CONNECTOR_URL_HOSTS`, `HTTP_REQUEST_ALLOWED_HOSTS`) now share one uniform parser that accepts comma, semicolon and whitespace (spaces, tabs, line breaks) as separators, strips entries and drops empties, replacing the email-only tolerance and the comma-only splitting elsewhere; every previously valid value parses identically. ([#187](https://github.com/johkoenig/mistralai-workflows/pull/187))
 
 ### Deprecated
 
