@@ -16,7 +16,7 @@ Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/work
 |---|---|---|
 | Banking (`banking-*`) | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` | schreibgeschützte FinTS-Kontodaten für ein Bank-Profil pro Lauf |
 | Email (`email-*`) | `email-smtp-send` | eine reine Text-Statusmail pro Lauf per SMTP, nur an erlaubte Empfänger |
-| HTTP (`http-*`) | `http-fetch` | ein serverseitiger URL-Abruf pro Lauf (Stateless Fetch) |
+| HTTP (`http-*`) | `http-request` | ein serverseitiger HTTP-Request pro Lauf (Stateless Request) |
 | Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` | ODF per LibreOffice headless nach PDF |
 | PDF (`pdf-*`) | Orchestrator `pdf-scanner-processor`; Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` | Scanner-Inbox-Automatisierung |
 

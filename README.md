@@ -40,7 +40,7 @@ Currently one **step** — no orchestrator yet:
 
 | Step | What it does |
 |---|---|
-| 🌍 `http-fetch` | Stateless Fetch: retrieves a URL server-side (configurable method/headers/body, Basic or form-login auth) and returns the body exactly as delivered or writes it to a file |
+| 🌍 `http-request` | Stateless Request: executes one HTTP(S) request server-side (configurable method/headers/text or binary-safe body, Basic or form-login auth) and returns the response exactly as delivered or writes it to a file |
 
 Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http--step).
 

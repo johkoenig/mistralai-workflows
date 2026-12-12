@@ -1,5 +1,5 @@
 # =============================================================================
-# Origin mapping for the http-fetch workflow (Stateless Fetch, issue #138).
+# Origin mapping for the http-request workflow (Stateless Request, issue #138).
 #
 # This file is versioned and contains NO secrets: it only names, per origin,
 # which credential alias is used, which authentication scheme applies, and -
@@ -27,7 +27,7 @@ origins:
   # Classic HTML form login: credentials are POSTed to form_url (urlencoded
   # field names username_field/password_field) and the resulting session
   # cookie is carried for the single retrieval (fresh login per fetch, no
-  # session cache - Stateless Fetch).
+  # session cache - Stateless Request).
   - alias: origin-b
     match: "https://portal.example.org/"
     scheme: form

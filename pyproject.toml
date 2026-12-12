@@ -70,7 +70,7 @@ exclude = ["apps/web"]
 module = "pypdfium2"
 ignore_missing_imports = true
 # pyyaml ships no py.typed marker (types-PyYAML is not a dependency); its only use is
-# yaml.safe_load of the secret-free origin mapping in worker/workflows/http/http_fetch.py,
+# yaml.safe_load of the secret-free origin mapping in worker/workflows/http/http_request.py,
 # whose result is validated entry by entry by parse_origin_mapping.
 [[tool.mypy.overrides]]
 module = "yaml"
