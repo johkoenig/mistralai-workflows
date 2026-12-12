@@ -19,6 +19,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Changed
 
 - Start-Eingabe `folder_path` von `pdf-scanner-processor` in `target_path` umbenannt (breaking in der 0.x-Phase); leer bleibt Default `SCAN_INBOX_FOLDER`, und ein Ordner-Ziel behält das exakte Scanner-Inbox-Verhalten. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
+- Alle listenwertigen Umgebungsvariablen (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`, `FILE_CONNECTOR_NAMES`, `FILE_CONNECTOR_URL_HOSTS`, `HTTP_REQUEST_ALLOWED_HOSTS`) nutzen jetzt einen einheitlichen Parser, der Komma, Semikolon und Whitespace (Leerzeichen, Tabs, Zeilenumbrüche) als Trenner akzeptiert, Einträge stripped und Leereinträge verwirft; ersetzt die bisherige Toleranz nur bei E-Mail und das reine Komma-Splitting anderswo. Jeder bisher gültige Wert parst identisch. ([#187](https://github.com/johkoenig/mistralai-workflows/pull/187))
 
 ### Deprecated
 

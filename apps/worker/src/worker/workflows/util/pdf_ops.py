@@ -25,20 +25,28 @@ from mistralai.workflows.plugins.mistralai.connectors import (
     connector,
 )
 
+# The env package does filesystem work at import time (root .env discovery), which the
+# workflow sandbox forbids; it is first-party and side-effect-safe for workflow code,
+# so its list parser is imported as a passthrough module.
+with workflows.workflow.unsafe.imports_passed_through():
+    from env.lists import parse_env_list
+
 
 def _file_connector_names() -> list[str]:
     """Parses the FILE_CONNECTOR_NAMES env var into a connector list.
 
     Returns:
-        The deduplicated connector names (comma-separated env var, default
-        "nextcloud"); never empty - falls back to ["nextcloud"].
+        The deduplicated connector names (list-separated env var: comma,
+        semicolon or whitespace; default "nextcloud"); never empty - falls back
+        to ["nextcloud"].
     """
     raw = os.environ.get("FILE_CONNECTOR_NAMES", "nextcloud")
-    names = [name.strip() for name in raw.split(",") if name.strip()]
+    names = list(parse_env_list(raw))
     return list(dict.fromkeys(names)) or ["nextcloud"]
 
 
-# file connector names from the FILE_CONNECTOR_NAMES env var (comma-separated); the deployment binds the workspace secret
+# file connector names from the FILE_CONNECTOR_NAMES env var (list-separated:
+# comma, semicolon or whitespace); the deployment binds the workspace secret
 FILE_CONNECTOR_NAMES = _file_connector_names()
 # first configured connector is the default target for empty connector inputs
 DEFAULT_FILE_CONNECTOR = FILE_CONNECTOR_NAMES[0]
@@ -367,13 +375,15 @@ def pick_url(payload: dict[str, Any], *keys: str) -> str:
 
 
 def _allowed_url_hosts() -> frozenset[str]:
-    """Parses FILE_CONNECTOR_URL_HOSTS (comma-separated, case-insensitive) into a set.
+    """Parses FILE_CONNECTOR_URL_HOSTS into a set (case-insensitive).
+
+    The variable accepts list separators: comma, semicolon or whitespace.
 
     Returns:
         The allowed URL hosts; empty frozenset when the variable is unset (https-only mode).
     """
     raw = os.environ.get("FILE_CONNECTOR_URL_HOSTS", "")
-    return frozenset(host.strip().lower() for host in raw.split(",") if host.strip())
+    return frozenset(host.lower() for host in parse_env_list(raw))
 
 
 def check_connector_url(url: str) -> None:
