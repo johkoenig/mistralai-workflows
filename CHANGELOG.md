@@ -13,6 +13,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Added
 
 - `pdf-scanner-processor` accepts explicit PDF file targets via the new `target_path` start input: a single file anywhere in the storage or several files separated by `|` (folder, single file or file list; the list order defines duplex adjacency; per-target errors for missing or non-PDF targets never abort the remaining targets). ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
+- `http-request` gained profile-based, host-bound authentication: the new start input `auth_profile` resolves credentials from `HTTP__<PROFILE>__*` deployment secrets (`SCHEME` = `basic` in the first iteration, `USERNAME`, `PASSWORD`, mandatory fail-closed `ALLOWED_HOSTS`); a URL host outside `ALLOWED_HOSTS` fails before any request is sent, incomplete profiles are logged at startup and refused at call time, and empty `auth_profile` stays anonymous. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
 
 ### Changed
 
@@ -21,6 +22,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ### Deprecated
 
 ### Removed
+
+- The versioned origin mapping `deploy/http-origins.yaml` and the `auth_alias` start input of `http-request` (plus the form-login scheme) are removed in favor of `HTTP__<PROFILE>__*` auth profiles; no origin configuration lives in the repository anymore. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
 
 ### Fixed
 

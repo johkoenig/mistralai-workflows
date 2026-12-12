@@ -4,12 +4,12 @@ The design of `http-request` is the **Stateless Request**: every run is complete
 itself, carries no state between runs, and ends with nothing held. A possible future
 **Stateful** variant (`http-request-stateful`) would keep a session (login cookie)
 alive across a bounded sequence of requests on the same origin; that variant is
-deliberately not part of this workflow - a form-login session cookie is single-use per
-run (fresh login per run, no session cache).
+deliberately not part of this workflow - authentication is a per-request profile lookup
+with no session state (no login POST, no session cache; see the Authentication section).
 
 The workflow runs server-side on the deployment host, where general outbound network
-access exists. Per run it performs exactly one request (plus, for form login, one login
-POST on the configured form endpoint) - no bulk requests, no automated retry loop.
+access exists. Per run it performs exactly one request - no bulk requests, no automated
+retry loop.
 
 **Protocol scope**: the start input requires an absolute http/https URL - this is a
 deliberate boundary, no other scheme (`ftp`, `file`, `smb`, ...) is ever accepted.
@@ -50,21 +50,25 @@ the underlying HTTP library identifies itself honestly (httpx sends its own
 `python-httpx/<version>` identifier). An explicitly configured identity is consistent
 per request, never randomized.
 
-Authentication (two classic schemes, resolved per origin):
+Authentication (profile-based, host-bound): the start input carries `url` plus an
+optional `auth_profile`; empty `auth_profile` is an anonymous request. Credentials
+never live in workflow parameters, logs, results or the repository: they are read from
+per-profile environment variables on the deployment host (declared by name in
+`.env.example`, real values only on the host):
 
-1. HTTP Basic authentication (RFC 7617), and
-2. classic HTML form login: credentials are submitted to the configured form endpoint
-   and the resulting session cookie is carried for the request (single-use).
+- `HTTP__<PROFILE>__SCHEME`: `basic` in the first iteration (HTTP Basic, RFC 7617)
+- `HTTP__<PROFILE>__USERNAME`
+- `HTTP__<PROFILE>__PASSWORD`
+- `HTTP__<PROFILE>__ALLOWED_HOSTS`: comma-separated hostnames this profile may be used
+  with; mandatory, fail-closed
 
-Credentials never live in workflow parameters, logs, results or the repository: they are
-read from environment variables on the deployment host (declared by name in
-`.env.example`, real values only on the host). Which origin uses which credential alias,
-the scheme and the form endpoint live - without secrets - in the versioned origin
-mapping `deploy/http-origins.yaml` (path override: `HTTP_ORIGINS_CONFIG`). Aliases are
-generic (`origin-a`, ...). The start input either names an `auth_alias` explicitly or
-the URL is matched against the mapping's `match` prefixes; without a match the request
-is anonymous. Authentication failures surface as credential-free errors, e.g.
-"authentication rejected for alias `origin-a`".
+The host binding preserves the security property of the former origin mapping (audit
+finding #161): if the URL host is not in the profile's `ALLOWED_HOSTS`, the run fails
+cleanly before any request is sent. Profiles are validated at startup (incomplete
+ones are logged with their reason and refused at call time, mirroring the email
+area); the workflow itself stays registered without any profile (anonymous works).
+Authentication failures surface as credential-free errors, e.g. "auth profile `files`
+is not allowed for host 'attacker.example'".
 
 connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default); only
 used in write-to-file mode.
@@ -85,6 +89,11 @@ import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
+from worker.workflows.http.profiles import (
+    HttpAuthProfile,
+    host_allowed,
+    load_http_profiles,
+)
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
@@ -132,9 +141,6 @@ HTTP_MAX_INLINE_BYTES = int(
 # default bound on followed redirects (env knob); hard cap 10 so redirects stay bounded
 HTTP_MAX_REDIRECTS = int(os.environ.get("HTTP_MAX_REDIRECTS", "5"))
 HTTP_MAX_REDIRECTS_CAP = 10
-# path of the versioned origin mapping (no secrets in it); relative paths resolve
-# against the process working directory, deployments should set an absolute path
-HTTP_ORIGINS_CONFIG = os.environ.get("HTTP_ORIGINS_CONFIG", "deploy/http-origins.yaml")
 # optional egress allowlist (env knob): comma-separated host names the workflow may
 # contact at all; empty (default) allows every public, globally routable host
 HTTP_REQUEST_ALLOWED_HOSTS = frozenset(
@@ -177,9 +183,10 @@ class HttpRequestInput(pydantic.BaseModel):
             HTTP_MAX_RESPONSE_BYTES_CAP); larger responses are an error, never
             truncated silently.
         max_redirects: Bound on followed redirects (clamped to HTTP_MAX_REDIRECTS_CAP).
-        auth_alias: Credential alias from the origin mapping (deploy/http-origins.yaml).
-            Empty: the URL is matched against the mapping's match prefixes; without a
-            match the request is anonymous.
+        auth_profile: Auth profile name (server-side configured via
+            HTTP__<PROFILE>__*). Empty: anonymous request, unchanged behavior. The
+            URL host must be in the profile's ALLOWED_HOSTS, otherwise the run fails
+            before any request is sent.
         output_path: Nextcloud file path for write-to-file mode (text and binary);
             empty (default) returns the body inline in the result.
         connector: File connector name for write-to-file mode (empty = default).
@@ -195,7 +202,7 @@ class HttpRequestInput(pydantic.BaseModel):
     max_request_bytes: int = HTTP_MAX_REQUEST_BYTES
     max_response_bytes: int = HTTP_MAX_RESPONSE_BYTES
     max_redirects: int = HTTP_MAX_REDIRECTS
-    auth_alias: str = ""
+    auth_profile: str = ""
     output_path: str = ""
     connector: str = ""
 
@@ -450,101 +457,47 @@ def build_request_headers(extra: dict[str, str], user_agent: str) -> dict[str, s
     return headers
 
 
-def parse_origin_mapping(text: str) -> list[dict[str, Any]]:
-    """Parses and validates the origin mapping YAML (secret-free configuration).
+def resolve_auth_profile(auth_profile: str, url: str) -> HttpAuthProfile:
+    """Resolves one auth profile for a request URL, fail-closed (runs inside activities).
+
+    Reads the ``HTTP__<PROFILE>__*`` environment variables of the deployment host.
+    A profile disabled at startup (incomplete configuration) is refused here at call
+    time, and a URL host outside the profile's ALLOWED_HOSTS fails before any
+    request is sent - credentials are never sent to an unrelated host.
 
     Args:
-        text: Raw YAML text of the origin mapping file.
+        auth_profile: The profile name from the start input.
+        url: The absolute request URL.
 
     Returns:
-        The list of origin entries (dicts with alias, match, scheme and, depending
-        on the scheme, form_url/username_field/password_field/username_env/password_env).
+        The validated profile.
 
     Raises:
-        RequestError: When the YAML is not a mapping with an "origins" list of valid
-            entries (message never contains credential values).
-    """
-    import yaml
-
-    try:
-        data = yaml.safe_load(text)
-    except yaml.YAMLError as exc:
-        raise RequestError(f"origin mapping is not valid YAML: {exc}") from exc
-    if not isinstance(data, dict) or not isinstance(data.get("origins"), list):
-        raise RequestError('origin mapping must be a mapping with an "origins" list')
-    origins: list[dict[str, Any]] = []
-    for entry in data["origins"]:
-        if not isinstance(entry, dict):
-            raise RequestError("origin mapping entries must be mappings")
-        alias = str(entry.get("alias") or "").strip()
-        match = str(entry.get("match") or "").strip()
-        scheme = str(entry.get("scheme") or "").strip().lower()
-        if not alias or not match:
-            raise RequestError("every origin entry needs a non-empty alias and match")
-        if scheme not in ("basic", "form"):
-            raise RequestError(
-                f"origin alias `{alias}`: scheme must be basic or form, got {scheme!r}"
-            )
-        for key in ("username_env", "password_env"):
-            if not str(entry.get(key) or "").strip():
-                raise RequestError(
-                    f"origin alias `{alias}`: missing {key} (env var name, not a value)"
-                )
-        if scheme == "form":
-            for key in ("form_url", "username_field", "password_field"):
-                if not str(entry.get(key) or "").strip():
-                    raise RequestError(
-                        f"origin alias `{alias}`: form scheme needs {key}"
-                    )
-        origins.append(entry)
-    return origins
-
-
-def find_origin(
-    origins: list[dict[str, Any]], url: str, auth_alias: str
-) -> dict[str, Any] | None:
-    """Selects the origin mapping entry for a request.
-
-    An explicit alias wins, but only when the request URL actually belongs to that
-    entry's origin (scheme + host + port of the entry's `match`): credentials must
-    never be sent to an arbitrary URL. Otherwise the first entry whose `match`
-    origin fits the URL applies (same scheme, host and port — never a raw string
-    prefix, so a lookalike host like `files.example.org.evil.tld` cannot match);
-    without either the request is anonymous.
-
-    Args:
-        origins: Parsed origin mapping entries.
-        url: The request URL.
-        auth_alias: Explicit credential alias from the start input (empty = auto-match).
-
-    Returns:
-        The matching entry dict, or None for an anonymous request.
-
-    Raises:
-        RequestError: When an explicit alias is not present in the mapping, or is not
-            configured for the request URL's origin (message names the alias and the
-            URL's host, never any credential).
+        RequestError: On an unknown or disabled profile, or when the URL host is
+            not in the profile's ALLOWED_HOSTS; the message never contains any
+            credential value.
     """
     import urllib.parse
 
-    if auth_alias:
-        for entry in origins:
-            if str(entry.get("alias")) == auth_alias:
-                if not _url_matches_origin(url, str(entry.get("match", ""))):
-                    host = urllib.parse.urlsplit(url).hostname or ""
-                    raise RequestError(
-                        f"auth alias {auth_alias!r} is not configured for host "
-                        f"{host!r}; request refused, no credentials sent"
-                    )
-                return entry
-        known = sorted(str(entry.get("alias")) for entry in origins)
+    profiles, disabled = load_http_profiles()
+    if auth_profile in disabled:
         raise RequestError(
-            f"unknown auth alias {auth_alias!r}; configured aliases: {known}"
+            f"auth profile {auth_profile!r} is disabled: {disabled[auth_profile]}"
         )
-    for entry in origins:
-        if _url_matches_origin(url, str(entry.get("match", ""))):
-            return entry
-    return None
+    if auth_profile not in profiles:
+        raise RequestError(
+            f"unknown auth profile {auth_profile!r}; configured profiles: "
+            f"{sorted(profiles)}"
+        )
+    profile = profiles[auth_profile]
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    if not host_allowed(profile.allowed_hosts, host):
+        raise RequestError(
+            f"auth profile {auth_profile!r} is not allowed for host {host!r} "
+            f"(ALLOWED_HOSTS: {sorted(profile.allowed_hosts)}); "
+            "request refused, no credentials sent"
+        )
+    return profile
 
 
 def _url_origin(url: str) -> tuple[str, str, int]:
@@ -566,77 +519,6 @@ def _url_origin(url: str) -> tuple[str, str, int]:
         port = None
     default = {"http": 80, "https": 443}.get(parts.scheme.lower(), 0)
     return parts.scheme.lower(), (parts.hostname or "").lower(), port or default
-
-
-def _url_matches_origin(url: str, match: str) -> bool:
-    """Whether a request URL belongs to an origin mapping entry's `match` origin.
-
-    Compares scheme, host and port (with the scheme defaults) of both URLs instead of
-    a raw string prefix, so an entry never applies to a lookalike host.
-
-    Args:
-        url: The request URL.
-        match: The entry's `match` value (an absolute URL of the origin, any path).
-
-    Returns:
-        True when both URLs share scheme, host and effective port.
-    """
-    import urllib.parse
-
-    url_parts = urllib.parse.urlsplit(url)
-    match_parts = urllib.parse.urlsplit(match)
-    try:
-        url_port = url_parts.port
-        match_port = match_parts.port
-    except ValueError:
-        return False
-    if url_parts.scheme.lower() != match_parts.scheme.lower():
-        return False
-    if (url_parts.hostname or "").lower() != (match_parts.hostname or "").lower():
-        return False
-    default = {"http": 80, "https": 443}.get(url_parts.scheme.lower())
-    return (url_port or default) == (match_port or default)
-
-
-def load_origin_mapping(config_path: str) -> list[dict[str, Any]]:
-    """Loads the origin mapping file (file I/O, therefore only called from activities).
-
-    Args:
-        config_path: Path of the origin mapping YAML (HTTP_ORIGINS_CONFIG).
-
-    Returns:
-        The parsed entries; empty list when the file does not exist (anonymous mode).
-
-    Raises:
-        RequestError: When the file exists but is invalid.
-    """
-    if not os.path.exists(config_path):
-        return []
-    with open(config_path, encoding="utf-8") as handle:
-        return parse_origin_mapping(handle.read())
-
-
-def read_credential(env_name: str, alias: str) -> str:
-    """Reads one credential value from a host environment variable.
-
-    Args:
-        env_name: Name of the environment variable (named by the origin mapping).
-        alias: Credential alias, used in the error message instead of any value.
-
-    Returns:
-        The credential value.
-
-    Raises:
-        RequestError: When the variable is unset or empty; the message names the alias
-            and the variable name, never the value.
-    """
-    value = os.environ.get(env_name, "")
-    if not value:
-        raise RequestError(
-            f"credential alias `{alias}` is not configured on the host "
-            f"(environment variable {env_name} is unset)"
-        )
-    return value
 
 
 def _write_file(path: str, data: bytes) -> None:
@@ -669,39 +551,6 @@ def encode_body(body: bytes) -> dict[str, str]:
         }
 
 
-async def _form_login(client: Any, entry: dict[str, Any], alias: str) -> str:
-    """Performs one classic form login and returns the session cookie header value.
-
-    The cookie is single-use per run (Stateless Request): a fresh login happens
-    on every request, nothing is cached between runs.
-
-    Args:
-        client: The httpx.AsyncClient of the current request.
-        entry: Origin mapping entry (scheme "form").
-        alias: Credential alias for credential-free error messages.
-
-    Returns:
-        The Cookie header value carrying the session cookie.
-
-    Raises:
-        RequestError: When credentials are missing or the login is rejected; the
-            message never contains credential values or the cookie.
-    """
-    username = read_credential(str(entry["username_env"]), alias)
-    password = read_credential(str(entry["password_env"]), alias)
-    login_url = str(entry["form_url"])
-    fields = {
-        str(entry["username_field"]): username,
-        str(entry["password_field"]): password,
-    }
-    # no redirect following on the login POST: the Set-Cookie of the direct answer
-    # is the session, a followed redirect would blur which response authenticated
-    response = await client.post(login_url, data=fields, follow_redirects=False)
-    if not 200 <= response.status_code < 400 or not response.cookies:
-        raise RequestError(f"authentication rejected for alias `{alias}`")
-    return "; ".join(f"{name}={value}" for name, value in response.cookies.items())
-
-
 async def _stream_response(
     client: Any,
     method: str,
@@ -717,9 +566,9 @@ async def _stream_response(
     Redirects are followed manually, one hop at a time: every hop's URL passes
     ensure_public_target again, so a redirect cannot lead to an internal target.
     On the first hop to a **different origin** (scheme + host + port), credential
-    material is stripped - the session cookie (Cookie header), an Authorization
-    header and basic auth are not forwarded to the redirect target; the request
-    continues anonymously from there on.
+    material is stripped - an Authorization header, a Cookie header and basic auth
+    are not forwarded to the redirect target; the request continues anonymously
+    from there on.
 
     Args:
         client: The httpx.AsyncClient (timeout already set; redirects NOT followed
@@ -812,15 +661,15 @@ async def _request_core(
     max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
-    auth_alias: str,
+    auth_profile: str,
 ) -> dict[str, Any]:
     """Resolves authentication and performs the one request (runs inside activities).
 
     All I/O and all secret handling happen here, inside the activity: the workflow
-    itself only ever passes the credential alias, so no secret crosses the workflow
+    itself only ever passes the auth profile name, so no secret crosses the workflow
     boundary into the execution history. The body inputs stay JSON-safe strings across
     the activity boundary (raw bytes are not JSON-serializable); they are validated and
-    decoded here, before any request - including a form-login POST - is sent.
+    decoded here, before any request is sent.
 
     Args:
         url: Absolute request URL.
@@ -833,7 +682,7 @@ async def _request_core(
         max_request_bytes: Decoded request-body cap in bytes (already clamped).
         max_response_bytes: Response size cap (already clamped).
         max_redirects: Redirect bound (already clamped).
-        auth_alias: Credential alias (empty = auto-match or anonymous).
+        auth_profile: Auth profile name (empty = anonymous request).
 
     Returns:
         The response metadata plus the body (see _stream_response).
@@ -847,22 +696,14 @@ async def _request_core(
     body_bytes, body_error = resolve_request_body(body, body_base64, max_request_bytes)
     if body_error:
         raise RequestError(body_error)
-    origins = load_origin_mapping(HTTP_ORIGINS_CONFIG)
-    entry = find_origin(origins, url, auth_alias)
     request_headers = build_request_headers(headers, user_agent)
     auth: Any = None
-    if entry is not None and str(entry["scheme"]) == "basic":
-        alias = str(entry["alias"])
-        auth = httpx.BasicAuth(
-            read_credential(str(entry["username_env"]), alias),
-            read_credential(str(entry["password_env"]), alias),
-        )
+    if auth_profile:
+        profile = resolve_auth_profile(auth_profile, url)
+        if profile.scheme == "basic":
+            auth = httpx.BasicAuth(profile.username, profile.password)
     timeout = httpx.Timeout(timeout_s)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-        if entry is not None and entry["scheme"] == "form":
-            alias = str(entry["alias"])
-            cookie = await _form_login(client, entry, alias)
-            request_headers["Cookie"] = cookie
         return await _stream_response(
             client,
             method,
@@ -891,7 +732,7 @@ async def request_inline(
     max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
-    auth_alias: str,
+    auth_profile: str,
 ) -> dict[str, Any]:
     """Executes the request and returns metadata plus the body for the inline result.
 
@@ -909,7 +750,7 @@ async def request_inline(
         max_request_bytes: Decoded request-body cap in bytes.
         max_response_bytes: Response size cap in bytes.
         max_redirects: Redirect bound.
-        auth_alias: Credential alias (empty = auto-match or anonymous).
+        auth_profile: Auth profile name (empty = anonymous request).
 
     Returns:
         Dict with action "fetched", status, final_url, content_type, size and the
@@ -931,7 +772,7 @@ async def request_inline(
         max_request_bytes,
         max_response_bytes,
         max_redirects,
-        auth_alias,
+        auth_profile,
     )
     body_bytes = result.pop("body_bytes")
     if len(body_bytes) > HTTP_MAX_INLINE_BYTES:
@@ -969,7 +810,7 @@ async def request_to_file(
     max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
-    auth_alias: str,
+    auth_profile: str,
     output_path: str,
     connector: str = "",
 ) -> dict[str, Any]:
@@ -991,7 +832,7 @@ async def request_to_file(
         max_request_bytes: Decoded request-body cap in bytes.
         max_response_bytes: Response size cap in bytes.
         max_redirects: Redirect bound.
-        auth_alias: Credential alias (empty = auto-match or anonymous).
+        auth_profile: Auth profile name (empty = anonymous request).
         output_path: Nextcloud target path for the body.
         connector: File connector name (empty = default).
 
@@ -1017,7 +858,7 @@ async def request_to_file(
             max_request_bytes,
             max_response_bytes,
             max_redirects,
-            auth_alias,
+            auth_profile,
         )
         await run_with_heartbeat(
             _write_file,
@@ -1080,7 +921,7 @@ class HttpRequestWorkflow:
         """Validates the start input and performs the single request.
 
         Args:
-            input: The start input (url, request parameters, auth alias, output mode).
+            input: The start input (url, request parameters, auth profile, output mode).
 
         Returns:
             The run result dict: action "fetched" (inline body) / "written" (file
@@ -1134,7 +975,7 @@ class HttpRequestWorkflow:
                     max_request_bytes,
                     max_response_bytes,
                     max_redirects,
-                    input.auth_alias,
+                    input.auth_profile,
                     input.output_path,
                     connector,
                 )
@@ -1149,7 +990,7 @@ class HttpRequestWorkflow:
                 max_request_bytes,
                 max_response_bytes,
                 max_redirects,
-                input.auth_alias,
+                input.auth_profile,
             )
         except Exception as exc:
             logger.info("request failed: %s", exc.__class__.__name__)

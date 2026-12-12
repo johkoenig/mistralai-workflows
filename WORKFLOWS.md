@@ -104,7 +104,7 @@ Executes one request on the deployment host (which has general outbound network 
 
 **Client identity**: the workflow runs as a regular HTTP client with the standard identification headers (`Accept`, `Accept-Language`, `User-Agent`). No curated browser-string list exists in the repository: the identity is either given explicitly per request (`user_agent`, or a `User-Agent` entry in `headers`) or not changed at all — then the underlying HTTP library identifies itself honestly (httpx sends `python-httpx/<version>`). An explicit identity is consistent per request, never randomized.
 
-**Authentication** (two classic schemes, resolved per origin): HTTP Basic (RFC 7617) and classic HTML form login (credentials POSTed to the configured form endpoint, session cookie carried for the single retrieval — fresh login per fetch, no session cache). Credentials live in **environment variables on the deployment host** (declared by name in `.env.example`, real values only on the host) — never in workflow parameters, logs, results or errors. The origin mapping `deploy/http-origins.yaml` (versioned, secret-free; path override `HTTP_ORIGINS_CONFIG`) holds the generic aliases (`origin-a`, ...), the URL prefix each alias applies to, the scheme and, for form login, the form endpoint and field names. `auth_alias` selects an entry explicitly, but only when the request URL belongs to that entry's origin (same scheme, host and port as its `match`) — credentials are never sent to an arbitrary URL, and a mismatch is refused with a credential-free error before any request leaves the host. Without `auth_alias` the URL is matched against the mapping's `match` origins (same scheme, host and port — never a raw string prefix, so lookalike hosts cannot match); without a match the request is anonymous. Authentication failures surface as credential-free errors, e.g. `authentication rejected for alias \`origin-a\``.
+**Authentication** (profile-based, host-bound): every call carries `url` plus an optional `auth_profile`; empty `auth_profile` is an anonymous request (unchanged behavior). Credentials live in **per-profile environment variables on the deployment host** (declared by name in `.env.example`, real values only on the host) — never in workflow parameters, logs, results or errors: `HTTP__<PROFILE>__SCHEME` (`basic`, RFC 7617, in the first iteration), `HTTP__<PROFILE>__USERNAME`, `HTTP__<PROFILE>__PASSWORD`, and the mandatory fail-closed allowlist `HTTP__<PROFILE>__ALLOWED_HOSTS` (comma-separated hostnames this profile may be used with). The URL host must be in `ALLOWED_HOSTS`, otherwise the run fails with a credential-free error **before any request is sent** — credentials never reach an unrelated host. Profiles are validated at startup: incomplete profiles (missing scheme/username/password/allowlist) are logged with their reason and refused at call time; the workflow itself stays registered without any profile. No origin configuration lives in the repository. Authentication failures surface as credential-free errors, e.g. an `auth profile ... is not allowed for host ...` message.
 
 **Input**
 
@@ -120,7 +120,7 @@ Executes one request on the deployment host (which has general outbound network 
   "max_request_bytes": 52428800,
   "max_response_bytes": 52428800,
   "max_redirects": 5,
-  "auth_alias": "",
+  "auth_profile": "",
   "output_path": "",
   "connector": ""
 }
