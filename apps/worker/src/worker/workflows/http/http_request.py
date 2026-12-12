@@ -729,9 +729,11 @@ async def _request_core(
     url: str,
     method: str,
     headers: dict[str, str],
-    body: bytes | None,
+    body: str,
+    body_base64: str,
     user_agent: str,
     timeout_s: int,
+    max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
     auth_alias: str,
@@ -740,15 +742,19 @@ async def _request_core(
 
     All I/O and all secret handling happen here, inside the activity: the workflow
     itself only ever passes the credential alias, so no secret crosses the workflow
-    boundary into the execution history.
+    boundary into the execution history. The body inputs stay JSON-safe strings across
+    the activity boundary (raw bytes are not JSON-serializable); they are validated and
+    decoded here, before any request - including a form-login POST - is sent.
 
     Args:
         url: Absolute request URL.
         method: Normalized HTTP method.
         headers: Per-request header overrides.
-        body: Optional raw request body bytes (already decoded; sent as-is).
+        body: Optional plain-text request body (mutually exclusive with body_base64).
+        body_base64: Optional base64-encoded request body (decoded here, binary-safe).
         user_agent: Explicit client identity (empty = library default).
         timeout_s: Per-request timeout in seconds (already clamped).
+        max_request_bytes: Decoded request-body cap in bytes (already clamped).
         max_response_bytes: Response size cap (already clamped).
         max_redirects: Redirect bound (already clamped).
         auth_alias: Credential alias (empty = auto-match or anonymous).
@@ -757,10 +763,19 @@ async def _request_core(
         The response metadata plus the body (see _stream_response).
 
     Raises:
-        RequestError: On configuration, authentication or retrieval failures.
+        RequestError: On invalid body inputs (before any request), configuration,
+            authentication or request failures.
     """
     import httpx
 
+    body_bytes, body_error = resolve_request_body(body, body_base64)
+    if body_error:
+        raise RequestError(body_error)
+    if body_bytes is not None and len(body_bytes) > max_request_bytes:
+        raise RequestError(
+            f"request body is {len(body_bytes)} bytes, above "
+            f"max_request_bytes={max_request_bytes}"
+        )
     origins = load_origin_mapping(HTTP_ORIGINS_CONFIG)
     entry = find_origin(origins, url, auth_alias)
     request_headers = build_request_headers(headers, user_agent)
@@ -782,7 +797,7 @@ async def _request_core(
             method,
             url,
             request_headers,
-            body,
+            body_bytes,
             auth,
             max_response_bytes,
             max_redirects,
@@ -798,22 +813,29 @@ async def request_inline(
     url: str,
     method: str,
     headers: dict[str, str],
-    body: bytes | None,
+    body: str,
+    body_base64: str,
     user_agent: str,
     timeout_s: int,
+    max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
     auth_alias: str,
 ) -> dict[str, Any]:
     """Executes the request and returns metadata plus the body for the inline result.
 
+    The body inputs are JSON-safe strings across the activity boundary and are
+    validated/decoded inside _request_core, before any request is sent.
+
     Args:
         url: Absolute request URL.
         method: Normalized HTTP method.
         headers: Per-request header overrides.
-        body: Optional raw request body bytes (already decoded; sent as-is).
+        body: Optional plain-text request body (mutually exclusive with body_base64).
+        body_base64: Optional base64-encoded request body (decoded inside, binary-safe).
         user_agent: Explicit client identity (empty = library default).
         timeout_s: Per-request timeout in seconds.
+        max_request_bytes: Decoded request-body cap in bytes.
         max_response_bytes: Response size cap in bytes.
         max_redirects: Redirect bound.
         auth_alias: Credential alias (empty = auto-match or anonymous).
@@ -832,8 +854,10 @@ async def request_inline(
         method,
         headers,
         body,
+        body_base64,
         user_agent,
         timeout_s,
+        max_request_bytes,
         max_response_bytes,
         max_redirects,
         auth_alias,
@@ -867,9 +891,11 @@ async def request_to_file(
     url: str,
     method: str,
     headers: dict[str, str],
-    body: bytes | None,
+    body: str,
+    body_base64: str,
     user_agent: str,
     timeout_s: int,
+    max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
     auth_alias: str,
@@ -880,14 +906,18 @@ async def request_to_file(
 
     Nothing is uploaded when the request fails (no partial silent writes); an
     existing target file is never overwritten (collision suffix _2, _3, ...).
+    The body inputs are JSON-safe strings across the activity boundary and are
+    validated/decoded inside _request_core, before any request is sent.
 
     Args:
         url: Absolute request URL.
         method: Normalized HTTP method.
         headers: Per-request header overrides.
-        body: Optional raw request body bytes (already decoded; sent as-is).
+        body: Optional plain-text request body (mutually exclusive with body_base64).
+        body_base64: Optional base64-encoded request body (decoded inside, binary-safe).
         user_agent: Explicit client identity (empty = library default).
         timeout_s: Per-request timeout in seconds.
+        max_request_bytes: Decoded request-body cap in bytes.
         max_response_bytes: Response size cap in bytes.
         max_redirects: Redirect bound.
         auth_alias: Credential alias (empty = auto-match or anonymous).
@@ -910,8 +940,10 @@ async def request_to_file(
             method,
             headers,
             body,
+            body_base64,
             user_agent,
             timeout_s,
+            max_request_bytes,
             max_response_bytes,
             max_redirects,
             auth_alias,
@@ -989,7 +1021,10 @@ class HttpRequestWorkflow:
         method, method_error = check_method(input.method)
         if method_error:
             return {"action": "error", "url": input.url, "error": method_error}
-        body, body_error = resolve_request_body(input.body, input.body_base64)
+        # fail fast in the workflow (no bytes cross the activity boundary: the
+        # activities receive the JSON-safe strings and validate/decode them again
+        # inside, before any request is sent)
+        body_bytes, body_error = resolve_request_body(input.body, input.body_base64)
         if body_error:
             return {"action": "error", "url": input.url, "error": body_error}
         timeout_s, max_request_bytes, max_response_bytes, max_redirects = clamp_limits(
@@ -998,12 +1033,12 @@ class HttpRequestWorkflow:
             input.max_response_bytes,
             input.max_redirects,
         )
-        if body is not None and len(body) > max_request_bytes:
+        if body_bytes is not None and len(body_bytes) > max_request_bytes:
             return {
                 "action": "error",
                 "url": input.url,
                 "error": (
-                    f"request body is {len(body)} bytes, above "
+                    f"request body is {len(body_bytes)} bytes, above "
                     f"max_request_bytes={max_request_bytes}"
                 ),
             }
@@ -1023,9 +1058,11 @@ class HttpRequestWorkflow:
                     input.url,
                     method,
                     input.headers,
-                    body,
+                    input.body,
+                    input.body_base64,
                     input.user_agent,
                     timeout_s,
+                    max_request_bytes,
                     max_response_bytes,
                     max_redirects,
                     input.auth_alias,
@@ -1036,9 +1073,11 @@ class HttpRequestWorkflow:
                 input.url,
                 method,
                 input.headers,
-                body,
+                input.body,
+                input.body_base64,
                 input.user_agent,
                 timeout_s,
+                max_request_bytes,
                 max_response_bytes,
                 max_redirects,
                 input.auth_alias,

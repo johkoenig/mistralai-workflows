@@ -132,7 +132,17 @@ async def test_request_core_redirect_to_internal_target_blocked(
     seen = _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://unmatched.example.org/redir", "GET", {}, None, "", 30, 1024, 2, ""
+            "https://unmatched.example.org/redir",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
         )
     assert "not a public, globally routable address" in str(excinfo.value)
     assert all("169.254.169.254" not in str(request.url) for request in seen)
@@ -148,7 +158,7 @@ async def test_request_core_redirect_followed_within_public(
 
     _mock_transport(monkeypatch, handler)
     result = await http_request._request_core(
-        "https://unmatched.example.org/a", "GET", {}, None, "", 30, 1024, 2, ""
+        "https://unmatched.example.org/a", "GET", {}, "", "", "", 30, 1024, 1024, 2, ""
     )
     assert result["body_bytes"] == b"ok"
     assert result["final_url"].endswith("/b")
@@ -161,7 +171,17 @@ async def test_request_core_redirect_bound_enforced(origins_config, monkeypatch)
     _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://unmatched.example.org/a", "GET", {}, "", "", 30, 1024, 0, ""
+            "https://unmatched.example.org/a",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            0,
+            "",
         )
     assert "max_redirects=0" in str(excinfo.value)
 
@@ -302,7 +322,17 @@ async def test_request_core_explicit_alias_on_foreign_url_sends_nothing(
     _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://attacker.example/", "GET", {}, "", "", 30, 1024, 2, "origin-a"
+            "https://attacker.example/",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "origin-a",
         )
     message = str(excinfo.value)
     assert "no credentials sent" in message
@@ -366,7 +396,7 @@ async def test_request_core_basic_auth(origins_config, dummy_credentials, monkey
 
     seen = _mock_transport(monkeypatch, handler)
     result = await http_request._request_core(
-        "https://files.example.org/doc", "GET", {}, None, "", 30, 1024, 2, ""
+        "https://files.example.org/doc", "GET", {}, "", "", "", 30, 1024, 1024, 2, ""
     )
     assert result["status"] == 200
     assert result["body_bytes"] == b"<html>ok</html>"
@@ -392,7 +422,7 @@ async def test_request_core_form_login_single_use(
 
     seen = _mock_transport(monkeypatch, handler)
     result = await http_request._request_core(
-        "https://portal.example.org/home", "GET", {}, None, "", 30, 1024, 2, ""
+        "https://portal.example.org/home", "GET", {}, "", "", "", 30, 1024, 1024, 2, ""
     )
     assert result["body_bytes"] == b"portal page"
     assert len(seen) == 2  # fresh login per fetch, exactly one login + one retrieval
@@ -408,7 +438,17 @@ async def test_request_core_form_login_rejected_is_credential_free(
     _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://portal.example.org/home", "GET", {}, None, "", 30, 1024, 2, ""
+            "https://portal.example.org/home",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
         )
     message = str(excinfo.value)
     assert "authentication rejected for alias `origin-b`" in message
@@ -425,7 +465,17 @@ async def test_request_core_missing_credential(origins_config, monkeypatch):
     _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://files.example.org/doc", "GET", {}, "", "", 30, 1024, 2, "origin-a"
+            "https://files.example.org/doc",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "origin-a",
         )
     assert "origin-a" in str(excinfo.value)
 
@@ -437,7 +487,17 @@ async def test_request_core_unknown_alias(origins_config, monkeypatch):
     _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://files.example.org/doc", "GET", {}, "", "", 30, 1024, 2, "nope"
+            "https://files.example.org/doc",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "nope",
         )
     assert "unknown auth alias" in str(excinfo.value)
 
@@ -449,7 +509,17 @@ async def test_request_core_http_error_status(origins_config, monkeypatch):
     _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://unmatched.example.org/x", "GET", {}, None, "", 30, 1024, 2, ""
+            "https://unmatched.example.org/x",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
         )
     assert "HTTP 404" in str(excinfo.value)
 
@@ -461,7 +531,17 @@ async def test_request_core_size_cap(origins_config, monkeypatch):
     _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://unmatched.example.org/x", "GET", {}, None, "", 30, 1024, 2, ""
+            "https://unmatched.example.org/x",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
         )
     assert "max_response_bytes=1024" in str(excinfo.value)
 
@@ -483,15 +563,72 @@ async def test_request_core_binary_body_put_is_byte_identical(
         "https://unmatched.example.org/upload",
         "PUT",
         {"Content-Type": "application/octet-stream"},
-        payload,
+        "",
+        base64.b64encode(payload).decode(),
         "",
         30,
+        len(payload),
         1024,
         2,
         "",
     )
     assert result["status"] == 200
     assert seen[0].content == payload
+
+
+async def test_request_core_rejects_bad_body_before_any_request(
+    origins_config, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request may leave the process")
+
+    seen = _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://unmatched.example.org/x",
+            "PUT",
+            {},
+            "text",
+            "aGk=",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "mutually exclusive" in str(excinfo.value)
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://unmatched.example.org/x",
+            "PUT",
+            {},
+            "",
+            "not!base64!",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "not valid base64" in str(excinfo.value)
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://unmatched.example.org/x",
+            "PUT",
+            {},
+            "",
+            base64.b64encode(b"eight-bytes").decode(),
+            "",
+            30,
+            4,
+            1024,
+            2,
+            "",
+        )
+    assert "max_request_bytes=4" in str(excinfo.value)
+    assert seen == []
 
 
 async def test_workflow_body_and_body_base64_together_rejected(temporal_env, tmp_path):
@@ -549,25 +686,35 @@ async def test_workflow_request_body_over_cap_rejected(temporal_env, tmp_path):
     )
 
 
-async def test_workflow_binary_body_dispatched_as_bytes(temporal_env, tmp_path):
+async def test_workflow_binary_body_crosses_activity_boundary_json_safe(
+    temporal_env, tmp_path
+):
+    # Regression test: raw bytes are not JSON-serializable across the activity
+    # boundary (PydanticSerializationError on non-UTF-8 payloads), so the workflow
+    # must pass the body as strings; the activity decodes them inside.
     record = tmp_path / "calls.txt"
-    payload = os.urandom(128)
+    payload = os.urandom(128)  # contains non-UTF-8 bytes (dummy data)
+    payload_b64 = base64.b64encode(payload).decode()
 
     @workflows.activity(name="http-request-inline")
     async def fake_inline(
         url: str,
         method: str,
         headers: dict[str, str],
-        body: bytes | None,
+        body: str,
+        body_base64: str,
         user_agent: str,
         timeout_s: int,
+        max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
         auth_alias: str,
     ) -> dict[str, Any]:
+        assert body_base64 == payload_b64
+        decoded = base64.b64decode(body_base64, validate=True)
         _write_call(
             record,
-            f"inline {method} {url} body_md5={hashlib.md5(body or b'').hexdigest()}",
+            f"inline {method} {url} body_md5={hashlib.md5(decoded).hexdigest()}",
         )
         return {"action": "fetched", "url": url, "status": 200, "size": 3}
 
@@ -579,7 +726,7 @@ async def test_workflow_binary_body_dispatched_as_bytes(temporal_env, tmp_path):
             HttpRequestInput(
                 url="https://example.org/up",
                 method="PUT",
-                body_base64=base64.b64encode(payload).decode(),
+                body_base64=payload_b64,
             ),
             id="test-http-binary-body",
             task_queue="test-task-queue",
@@ -605,7 +752,7 @@ async def test_request_inline_activity(origins_config, monkeypatch):
 
     _mock_transport(monkeypatch, handler)
     result = await request_inline(
-        "https://unmatched.example.org/", "GET", {}, None, "", 30, 1024, 2, ""
+        "https://unmatched.example.org/", "GET", {}, "", "", "", 30, 1024, 1024, 2, ""
     )
     assert result["action"] == "fetched"
     assert result["body"] == "<html>full page</html>"
@@ -622,7 +769,17 @@ async def test_request_inline_activity_too_large(origins_config, monkeypatch):
     _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await request_inline(
-            "https://unmatched.example.org/", "GET", {}, None, "", 30, 1024, 2, ""
+            "https://unmatched.example.org/",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
         )
     assert "output_path" in str(excinfo.value)
 
@@ -638,9 +795,11 @@ def _make_fakes(record_path):
         url: str,
         method: str,
         headers: dict[str, str],
-        body: bytes | None,
+        body: str,
+        body_base64: str,
         user_agent: str,
         timeout_s: int,
+        max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
         auth_alias: str,
@@ -662,9 +821,11 @@ def _make_fakes(record_path):
         url: str,
         method: str,
         headers: dict[str, str],
-        body: bytes | None,
+        body: str,
+        body_base64: str,
         user_agent: str,
         timeout_s: int,
+        max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
         auth_alias: str,
@@ -774,9 +935,11 @@ async def test_workflow_activity_failure_becomes_error(
         url: str,
         method: str,
         headers: dict[str, str],
-        body: bytes | None,
+        body: str,
+        body_base64: str,
         user_agent: str,
         timeout_s: int,
+        max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
         auth_alias: str,
