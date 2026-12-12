@@ -18,6 +18,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from email.utils import parseaddr
 
+from env.lists import parse_env_list
+
 EMAIL_ENV_PREFIX = "EMAIL"
 
 SMTP_SECURITY_STARTTLS = "starttls"
@@ -84,7 +86,8 @@ class EmailProfile:
 def parse_allowed_recipients(raw: str) -> tuple[str, ...]:
     """Parses the allowed-recipients allowlist into normalized patterns.
 
-    Entries are separated by semicolon, comma or newline and whitespace-tolerant:
+    Entries are separated by comma, semicolon or whitespace (the repository-wide
+    list convention of ``env.lists``):
     an exact address (``name@example.com``) matches only that address; a domain
     pattern (``@example.com``, equivalently ``*@example.com``) matches any local
     part at that domain.
@@ -99,7 +102,7 @@ def parse_allowed_recipients(raw: str) -> tuple[str, ...]:
         EmailProfileError: When any entry is malformed.
     """
     patterns: list[str] = []
-    for entry in re.split(r"[;,\n]", raw):
+    for entry in parse_env_list(raw):
         item = entry.strip()
         if not item:
             continue

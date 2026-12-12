@@ -43,8 +43,8 @@ target URL is restricted to public, globally routable addresses - IP literals ar
 rejected directly, DNS names are resolved per request and rejected when any resolved
 address is not public (loopback, RFC1918, link-local incl. cloud metadata
 169.254.0.0/16, multicast, reserved). Every redirect hop is re-validated the same way.
-An optional host allowlist (`HTTP_REQUEST_ALLOWED_HOSTS`, comma-separated) narrows the
-egress further.
+An optional host allowlist (`HTTP_REQUEST_ALLOWED_HOSTS`, comma-, semicolon- or
+whitespace-separated) narrows the egress further.
 
 Two output modes:
 
@@ -107,6 +107,13 @@ from worker.workflows.http.profiles import (
     host_allowed,
     load_http_profiles,
 )
+
+# The env package does filesystem work at import time (root .env discovery), which the
+# workflow sandbox forbids; it is first-party and side-effect-safe for workflow code,
+# so its list parser is imported as a passthrough module.
+with workflows.workflow.unsafe.imports_passed_through():
+    from env.lists import parse_env_list
+
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
@@ -160,12 +167,12 @@ HTTP_MAX_INLINE_BYTES = int(
 # default bound on followed redirects (env knob); hard cap 10 so redirects stay bounded
 HTTP_MAX_REDIRECTS = int(os.environ.get("HTTP_MAX_REDIRECTS", "5"))
 HTTP_MAX_REDIRECTS_CAP = 10
-# optional egress allowlist (env knob): comma-separated host names the workflow may
-# contact at all; empty (default) allows every public, globally routable host
+# optional egress allowlist (env knob): list-separated host names (comma, semicolon
+# or whitespace) the workflow may contact at all; empty (default) allows every
+# public, globally routable host
 HTTP_REQUEST_ALLOWED_HOSTS = frozenset(
-    host.strip().lower()
-    for host in os.environ.get("HTTP_REQUEST_ALLOWED_HOSTS", "").split(",")
-    if host.strip()
+    host.lower()
+    for host in parse_env_list(os.environ.get("HTTP_REQUEST_ALLOWED_HOSTS", ""))
 )
 # standard client identification headers sent unless overridden per request
 DEFAULT_ACCEPT = "*/*"
