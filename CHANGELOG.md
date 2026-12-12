@@ -12,6 +12,20 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [0.8.0] - 2026-12-12
+
+### Added
+
 - `http-request` (formerly `http-fetch`): new optional input `body_base64` sends a base64-decoded request body binary-safe as raw bytes (PUT/POST of PDFs, images, Office files now arrives byte-identical), mutually exclusive with the text `body`, with invalid base64 rejected before any request and the decoded body capped at `max_request_bytes` (clamped to `HTTP_MAX_REQUEST_BYTES_CAP`). ([#172](https://github.com/johkoenig/mistralai-workflows/issues/172))
 - New workflow area `email` with the step `email-smtp-send`: sends one plain-text status mail per run over SMTP (TLS enforced, certificate verification always on) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` workspace secrets/env vars, with bracketed subject prefix, per-profile hourly cap, dry run and credential-free audit log. ([#81](https://github.com/johkoenig/mistralai-workflows/issues/81))
 
@@ -22,10 +36,6 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 - All documents that list workflows (WORKFLOWS, ARCHITECTURE, README, OPERATIONS, TESTING, AGENTS, worker entrypoint docstring, both language versions) now sort them alphabetically by workflow identity (`email-*` first). ([#157](https://github.com/johkoenig/mistralai-workflows/issues/157))
 - Workflow identity `pdf-alternating-merge` renamed to `pdf-duplex-merge` (module, decorator, child workflow/activity names, `.originals` backup folder, caller and docs); display name `PDF: Duplex Merge` unchanged. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))
 - Adopted the workflow naming convention (#151): kebab-case technical names, `Area: Term` display names and one-sentence descriptions carried per module as `WORKFLOW_META` and applied via the Update Workflow API on deploy; registered workflows absent from the code are archived on reconciliation. ([#151](https://github.com/johkoenig/mistralai-workflows/issues/151))
-
-### Deprecated
-
-### Removed
 
 ### Fixed
 
@@ -183,6 +193,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
 [0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1

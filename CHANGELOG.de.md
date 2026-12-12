@@ -12,6 +12,20 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [0.8.0] - 2026-12-12
+
+### Added
+
 - `http-request` (bisher `http-fetch`): neuer optionaler Input `body_base64` sendet einen base64-dekodierten Request-Body binärsicher als Roh-Bytes (PUT/POST von PDFs, Bildern, Office-Dateien kommt jetzt byte-identisch an), gegenseitig exklusiv zum Text-`body`, ungültiges Base64 wird vor jedem Request abgelehnt und der dekodierte Body ist auf `max_request_bytes` gedeckelt (geclampt auf `HTTP_MAX_REQUEST_BYTES_CAP`). ([#172](https://github.com/johkoenig/mistralai-workflows/issues/172))
 - Neue Workflow-Area `email` mit dem Step `email-smtp-send`: versendet pro Lauf genau eine reine Text-Statusmail über SMTP (TLS erzwungen, Zertifikatsprüfung immer an) ausschließlich an serverseitig erlaubte Empfänger, profilbasiert über `EMAIL__<PROFILE>__*`-Workspace-Secrets/Env-Variablen, mit geklammertem Betreff-Präfix, stündlichem Cap pro Profil, Dry Run und geheimnisfreiem Audit-Log. ([#81](https://github.com/johkoenig/mistralai-workflows/issues/81))
 
@@ -22,10 +36,6 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 - Alle Dokumente, die Workflows auflisten (WORKFLOWS, ARCHITECTURE, README, OPERATIONS, TESTING, AGENTS, Worker-Entrypoint-Docstring, beide Sprachversionen), sortieren diese jetzt alphabetisch nach Workflow-Identity (`email-*` zuerst). ([#157](https://github.com/johkoenig/mistralai-workflows/issues/157))
 - Workflow-Identitaet `pdf-alternating-merge` in `pdf-duplex-merge` umbenannt (Modul, Decorator, Child-Workflow-/Aktivitaetsnamen, `.originals`-Backup-Ordner, Aufrufer und Doku); Anzeigename `PDF: Duplex Merge` unveraendert. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))
 - Benennungskonvention fuer Workflows uebernommen (#151): technische Namen in kebab-case, Anzeige-Namen als `Area: Term`, Beschreibungen als ein Satz, je Modul als `WORKFLOW_META` gepflegt und beim Deploy per Update-Workflow-API einggetragen; registrierte Workflows ohne Gegenstueck im Code werden beim Abgleich archiviert. ([#151](https://github.com/johkoenig/mistralai-workflows/issues/151))
-
-### Deprecated
-
-### Removed
 
 ### Fixed
 
@@ -180,6 +190,7 @@ Erstes öffentliches Release von `mistralai-workflows` — Mistral-Workflows fü
 
 Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffentlichung auf einen Commit squasht; frühere PR-Referenzen lösen nicht mehr auf.
 
+[0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
 [0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
 [0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
