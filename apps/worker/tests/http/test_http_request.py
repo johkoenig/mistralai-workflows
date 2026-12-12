@@ -209,7 +209,7 @@ def test_clamp_limits():
     assert redirects == http_request.HTTP_MAX_REDIRECTS_CAP
 
 
-def test_resolve_request_body():
+def test_resolve_request_body(monkeypatch):
     from worker.workflows.http.http_request import resolve_request_body
 
     assert resolve_request_body("", "") == (None, None)
@@ -223,6 +223,25 @@ def test_resolve_request_body():
     assert body is None and error and "mutually exclusive" in error
     body, error = resolve_request_body("", "not!valid!base64!")
     assert body is None and error and "not valid base64" in error
+    # the decoded-size cap is enforced on the encoded length, before decoding
+    calls = []
+    real_b64decode = base64.b64decode
+
+    def counting_decode(*args, **kwargs):
+        calls.append(args)
+        return real_b64decode(*args, **kwargs)
+
+    monkeypatch.setattr(http_request.base64, "b64decode", counting_decode)
+    body, error = resolve_request_body("", base64.b64encode(b"eight-bytes").decode(), 4)
+    assert body is None and error and "max_request_bytes=4" in error
+    assert calls == []  # rejected without decoding
+    body, error = resolve_request_body(
+        "", base64.b64encode(b"eight-bytes").decode(), 11
+    )
+    assert body == b"eight-bytes" and error is None
+    assert len(calls) == 1
+    body, error = resolve_request_body("way-too-long-text", "", 4)
+    assert body is None and error and "max_request_bytes=4" in error
 
 
 def test_build_request_headers_default_identity():

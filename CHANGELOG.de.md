@@ -38,6 +38,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Security
 
+- `http-request`: das `body_base64`-Groessencap wird jetzt anhand der kodierten Laenge vor dem Dekodieren durchgesetzt, ein uebercap-Payload wird also abgelehnt, ohne die dekodierten Bytes zu allozieren. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
 ## [0.7.0] - 2026-12-08
 
 ### Added
