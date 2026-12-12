@@ -10,11 +10,10 @@ OPERATIONS.md. Hier sind Konventionen und Arbeitsteilung festgehalten.
 
 ## Arbeitsteilung
 
-Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`; Workflow-Namen tragen das Area-Praefix, z. B. `banking-*`, `email-*`, `http-*`, `odf-*`, `pdf-*`). Heute (alphabetisch nach Workflow-Identity): **Banking**, **Email**, **HTTP**, **Open Document** und **PDF**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; die Bereiche Open Document, HTTP, Email und Banking haben aktuell drei bzw. je einen oder zwei Steps und noch keinen Orchestrator.
+Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`; Workflow-Namen tragen das Area-Praefix, z. B. `email-*`, `http-*`, `odf-*`, `pdf-*`). Heute (alphabetisch nach Workflow-Identity): **Email**, **HTTP**, **Open Document** und **PDF**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; die Bereiche Open Document, HTTP und Email haben aktuell drei bzw. je einen Step und noch keinen Orchestrator.
 
 | Area | Workflows | Area-Zusammenfassung |
 |---|---|---|
-| Banking (`banking-*`) | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` | schreibgeschützte FinTS-Kontodaten für ein Bank-Profil pro Lauf |
 | Email (`email-*`) | `email-smtp-send` | eine reine Text-Statusmail pro Lauf per SMTP, nur an erlaubte Empfänger |
 | HTTP (`http-*`) | `http-request` | ein serverseitiger HTTP-Request pro Lauf (Stateless Request) |
 | Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` | ODF per LibreOffice headless nach PDF |
@@ -112,7 +111,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 ## Code-Konventionen
 
 - Ein Workflow = ein Modul im jeweiligen Area-Package apps/worker/src/worker/workflows/<Area>/
-  (heute: pdf/ - Orchestrator plus steps/; odf/ - steps/; http/ - steps/; email/ - steps/; banking/ - steps/), plus
+  (heute: pdf/ - Orchestrator plus steps/; odf/ - steps/; http/ - steps/; email/ - steps/), plus
   Tests in apps/worker/tests/<Area>/ (Dateinamen spiegeln den Workflow-Namen). Der Worker
   entdeckt das Workflows-Package rekursiv (discover_all_workflows_in_package auf
   worker.workflows in worker/entrypoints/worker.py), ein neues Area-Unterpackage braucht

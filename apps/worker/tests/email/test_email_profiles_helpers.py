@@ -26,9 +26,9 @@ def test_profile_env_name_roundtrip():
 
 
 def test_split_profile_env_var_multiword_name_and_key():
-    assert split_profile_env_var("BANKING__MY_BANK__MAX_MAILS_PER_HOUR") == (
-        "BANKING",
-        "MY_BANK",
+    assert split_profile_env_var("EMAIL__MY_MAIL__MAX_MAILS_PER_HOUR") == (
+        "EMAIL",
+        "MY_MAIL",
         "MAX_MAILS_PER_HOUR",
     )
     assert split_profile_env_var("EMAIL_STATUS") is None
@@ -42,7 +42,7 @@ def test_collect_profiles_filters_prefix_and_blanks():
         "EMAIL__STATUS__SMTP_PORT": "587",
         "EMAIL__STATUS__FROM_NAME": "  ",
         "EMAIL__OTHER__SMTP_HOST": "smtp2.example.com",
-        "BANKING__STATUS__SMTP_HOST": "nope",
+        "OTHER__STATUS__SMTP_HOST": "nope",
         "UNRELATED": "x",
     }
     collected = collect_profiles("EMAIL", environ)

@@ -11,18 +11,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top language](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas** (overview in [ARCHITECTURE.md](ARCHITECTURE.md)): **Banking** (read-only FinTS account data), **Email** (status mails), **HTTP** (server-side URL retrieval), **Open Document** (ODF conversion) and **PDF** (scan automation). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
-
-## 🏦 Banking Workflows (`banking-*`)
-
-Currently two **steps** — no orchestrator yet (registered only with at least one configured bank profile, see [OPERATIONS.md](OPERATIONS.md#deployment)):
-
-| Step | What it does |
-|---|---|
-| 🏦 `banking-fints-fetch-accounts` | Read-only FinTS account inventory (with balances) for one bank profile per run, returned as the run result, profile-based via `BANKING__<PROFILE>__*` secrets |
-| 🏦 `banking-fints-fetch-transactions` | Read-only FinTS transaction retrieval for one bank profile per run, all requested accounts in one dialog with 120 s SCA polling, returned as the run result |
-
-Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#banking-workflows-banking--steps).
+One repository, one managed deployment (`mistralai-workflows`) in your Mistral workspace, organized in **areas** (overview in [ARCHITECTURE.md](ARCHITECTURE.md)): **Email** (status mails), **HTTP** (server-side URL retrieval), **Open Document** (ODF conversion) and **PDF** (scan automation). Within an area, one **orchestrator** drives a process end to end and calls the single-purpose **steps** as child workflows — every step can also be started on its own. Nothing leaves your connected storage except the Mistral API calls for vision reading and the LLM-based duplex-pair detection and split planning.
 
 ## ✉️ Email Workflows (`email-*`)
 

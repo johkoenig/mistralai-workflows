@@ -1,6 +1,6 @@
 """Generic ``PREFIX__<PROFILE>__<KEY>`` environment-variable profile resolution.
 
-Shared by every profile-based area (``email`` today, ``banking`` next): a profile is
+Shared by every profile-based area (``email`` today): a profile is
 a named group of environment variables of the form ``<PREFIX>__<PROFILE>__<KEY>``
 (e.g. ``EMAIL__STATUS__SMTP_HOST``). Profile names are uppercase words joined by
 single underscores; keys likewise, so the variable splits unambiguously on the
