@@ -2,7 +2,7 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der vierzehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet): **Banking** (`banking-*`), **Email** (`email-*`), **HTTP** (`http-*`), **Open Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Banking hat aktuell die zwei schreibgeschützten FinTS-Steps `banking-fints-fetch-accounts` und `banking-fints-fetch-transactions` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich Email hat aktuell den einen Step `email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-fetch` (Stateless Fetch) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der vierzehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet): **Banking** (`banking-*`), **Email** (`email-*`), **HTTP** (`http-*`), **Open Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Banking hat aktuell die zwei schreibgeschützten FinTS-Steps `banking-fints-fetch-accounts` und `banking-fints-fetch-transactions` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich Email hat aktuell den einen Step `email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
@@ -10,7 +10,7 @@ Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orche
 |---|---|---|---|
 | Banking (`banking-*`) | Steps | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) | ein Bank-Profilname, optional IBANs und ein Datumsfenster |
 | Email (`email-*`) | Step | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils |
-| HTTP (`http-*`) | Step | `http-fetch` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
+| HTTP (`http-*`) | Step | `http-request` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
 | Open Document (`odf-*`) | Steps | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODF-Datei oder ein Ordner |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
 | PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein ganzer Scanner-Eingangsordner (`folder_path`, Default `SCAN_INBOX_FOLDER`) — der einzige Workflow, der einen Ordnerpfad braucht |
@@ -38,8 +38,8 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 |---|---|---|
 | `fetched` | schreibgeschützter FinTS-Abruf für ein Bank-Profil (Kontoinventar oder Umsätze), als Run-Ergebnis zurückgegeben, keine Dateien geschrieben | banking-fints-fetch-accounts, banking-fints-fetch-transactions |
 | `sent` | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger | email-smtp-send |
-| `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-fetch |
-| `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-fetch |
+| `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-request |
+| `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-request |
 | `converted` | ODF-Datei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-presentation-to-pdf, odf-spreadsheet-to-pdf, odf-text-to-pdf |
 | `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
 | `merged` | Duplex-Paar gemischt | Merge-Step (auch Orchestrator-Step `merge`) |
@@ -129,13 +129,17 @@ Versendet **pro Lauf genau eine reine Text-Statusmail über SMTP**. Der Step ist
 
 ## HTTP-Workflows (`http-*`) — Step
 
-### http-fetch
+### http-request
 
-**Stateless Fetch**: ein serverseitiger Abruf pro Lauf, in sich abgeschlossen, es wird nichts zwischen Läufen gehalten. Eine mögliche künftige **Stateful-Fetch**-Variante (`http-fetch-stateful`, Session-Cookie über eine begrenzte Abrufsequenz auf derselben Origin gehalten) ist bewusst nicht Teil dieses Workflows; die Benennung reserviert nur das Konzept. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+**Stateless Request**: ein serverseitiger Request pro Lauf, in sich abgeschlossen, es wird nichts zwischen Läufen gehalten. Eine mögliche künftige **Stateful-Request**-Variante (`http-request-stateful`, Session-Cookie über eine begrenzte Requestsequenz auf derselben Origin gehalten) ist bewusst nicht Teil dieses Workflows; die Benennung reserviert nur das Konzept. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
 
-Ruft eine URL auf dem Deployment-Host ab (der über allgemeinen ausgehenden Netzwerkzugriff verfügt) — mit konfigurierbarer Methode, Headern, Body, Timeout, maximaler Antwortgröße und begrenzter Redirect-Anzahl; Methode und Body decken auch einfache REST-Calls ab, daher braucht es keine eigene `rest-*`-Area. Der Antwort-Body wird **exakt wie vom Server geliefert** zurückgegeben, ohne Transformation (bei gewöhnlichen Webseiten: das komplette HTML-Dokument); Nachbearbeitung (Text-/Link-Extraktion) ist nicht Teil dieses Workflows. Genau ein Request pro Lauf (plus ggf. ein Login-POST) — kein Massenabruf, keine automatische Retry-Schleife.
+Führt genau einen Request auf dem Deployment-Host aus (der über allgemeinen ausgehenden Netzwerkzugriff verfügt) — mit konfigurierbarer Methode, Headern, Body, Timeout, maximaler Request-/Antwortgröße und begrenzter Redirect-Anzahl; Methode und Bodies decken auch einfache REST-Calls ab, daher braucht es keine eigene `rest-*`-Area. Der Antwort-Body wird **exakt wie vom Server geliefert** zurückgegeben, ohne Transformation (bei gewöhnlichen Webseiten: das komplette HTML-Dokument); Nachbearbeitung (Text-/Link-Extraktion) ist nicht Teil dieses Workflows. Genau ein Request pro Lauf (plus ggf. ein Login-POST) — keine Massen-Requests, keine automatische Retry-Schleife.
 
-**Egress-Guard (SSRF-Schutz)**: weil der Host allgemeinen ausgehenden Zugriff hat, ist das Ziel auf öffentliche, global routbare Adressen beschränkt. IP-Literale werden direkt abgelehnt; DNS-Namen werden pro Request aufgelöst und abgelehnt, sobald eine aufgelöste Adresse nicht öffentlich ist (Loopback, RFC1918, Link-Local inkl. Cloud-Metadaten `169.254.0.0/16`, Multicast, reserviert). Jeder Redirect-Hop wird genauso erneut geprüft, ein Redirect kann also nicht auf ein internes Ziel führen. Die optionale Allowlist `HTTP_FETCH_ALLOWED_HOSTS` (kommagetrennte Hostnamen, leer = jeder öffentliche Host) engt den Egress weiter ein.
+**Protokoll-Scope**: der Input verlangt eine absolute http/https-URL — eine bewusste Grenze; kein anderes Schema (`ftp`, `file`, `smb`, ...) wird jemals akzeptiert. Ein Nicht-HTTP-Transport bekäme einen eigenen Workflow mit eigenem Threat-Model, keine Erweiterung dieses.
+
+**Request-Body**: `body` ist Klartext und wird als UTF-8 gesendet (nur sicher für Payloads, die bereits gültiges UTF-8 sind); `body_base64` wird base64-dekodiert und als Roh-Bytes binärsicher gesendet, sodass PUT/POST beliebiger Binärdaten (PDFs, Bilder, Office-Dateien) byte-identisch ankommt. Genau eines der beiden darf gesetzt sein; ungültiges Base64 wird abgelehnt, bevor irgendein Request gesendet wird, und der dekodierte Body ist auf `max_request_bytes` gedeckelt.
+
+**Egress-Guard (SSRF-Schutz)**: weil der Host allgemeinen ausgehenden Zugriff hat, ist das Ziel auf öffentliche, global routbare Adressen beschränkt. IP-Literale werden direkt abgelehnt; DNS-Namen werden pro Request aufgelöst und abgelehnt, sobald eine aufgelöste Adresse nicht öffentlich ist (Loopback, RFC1918, Link-Local inkl. Cloud-Metadaten `169.254.0.0/16`, Multicast, reserviert). Jeder Redirect-Hop wird genauso erneut geprüft, ein Redirect kann also nicht auf ein internes Ziel führen. Die optionale Allowlist `HTTP_REQUEST_ALLOWED_HOSTS` (kommagetrennte Hostnamen, leer = jeder öffentliche Host) engt den Egress weiter ein.
 
 **Ausgabemodi**
 
@@ -154,8 +158,10 @@ Ruft eine URL auf dem Deployment-Host ab (der über allgemeinen ausgehenden Netz
   "method": "GET",
   "headers": {},
   "body": "",
+  "body_base64": "",
   "user_agent": "",
   "timeout_s": 60,
+  "max_request_bytes": 52428800,
   "max_response_bytes": 52428800,
   "max_redirects": 5,
   "auth_alias": "",
@@ -164,7 +170,8 @@ Ruft eine URL auf dem Deployment-Host ab (der über allgemeinen ausgehenden Netz
 }
 ```
 
-- `timeout_s` wird auf `HTTP_TIMEOUT_MAX_S` (Default 300) begrenzt, `max_response_bytes` auf `HTTP_MAX_RESPONSE_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_RESPONSE_BYTES` = 50 MiB), `max_redirects` auf 10 — überlimitierte Antworten sind ein `error`, nie heimlich gekürzt. HTTP-Status >= 400 ist ein `error` (`HTTP <Status>`).
+- `body` / `body_base64`: gegenseitig exklusiv; `body_base64` muss gültiges Base64 sein und wird abgelehnt, bevor irgendein Request gesendet wird, wenn nicht. Beispiel binärsicherer Upload: `{"method": "PUT", "url": "https://files.example.org/inbox/bericht.pdf", "body_base64": "<Base64 der Datei>"}`.
+- `timeout_s` wird auf `HTTP_TIMEOUT_MAX_S` (Default 300) begrenzt, `max_request_bytes` auf `HTTP_MAX_REQUEST_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_REQUEST_BYTES` = 50 MiB), `max_response_bytes` auf `HTTP_MAX_RESPONSE_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_RESPONSE_BYTES` = 50 MiB), `max_redirects` auf 10 — überlimitierte Bodies/Antworten sind ein `error`, nie heimlich gekürzt. HTTP-Status >= 400 ist ein `error` (`HTTP <Status>`). Die erlaubten Methoden sind die geschlossene REST-Menge `GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS` (kein CONNECT, kein TRACE).
 - `output_path` leer = inline; gesetzt = write-to-file (`connector` wählt dann den Datei-Connector aus `FILE_CONNECTOR_NAMES`).
 
 **Ergebnis**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (Datei-Modus: plus `to`, der tatsächliche Zielpfad) / `error` (mit geheimnisfreier `error`-Meldung). Antwort-Header werden nie zurückgegeben (ein Form-Login-Session-Cookie darf nicht in Ergebnisse gelangen).

@@ -1,29 +1,36 @@
-"""Stateless server-side HTTP fetch (http-fetch): retrieves a URL and returns or stores the body.
+"""Stateless server-side HTTP request (http-request): executes one request and returns or stores the body.
 
-The design of `http-fetch` is the **Stateless Fetch**: every retrieval is complete in
+The design of `http-request` is the **Stateless Request**: every run is complete in
 itself, carries no state between runs, and ends with nothing held. A possible future
-**Stateful Fetch** variant (`http-fetch-stateful`) would keep a session (login cookie)
-alive across a bounded sequence of retrievals on the same origin; that variant is
+**Stateful** variant (`http-request-stateful`) would keep a session (login cookie)
+alive across a bounded sequence of requests on the same origin; that variant is
 deliberately not part of this workflow - a form-login session cookie is single-use per
-retrieval (fresh login per fetch, no session cache).
+run (fresh login per run, no session cache).
 
 The workflow runs server-side on the deployment host, where general outbound network
 access exists. Per run it performs exactly one request (plus, for form login, one login
-POST on the configured form endpoint) - no bulk retrieval, no automated retry loop.
+POST on the configured form endpoint) - no bulk requests, no automated retry loop.
 
-Request parameters are configurable: method, headers, body, timeout, maximum response
-size and a bounded redirect count. The configurable method and body also cover plain
-REST calls, so no separate `rest-*` area is needed. The response body is returned
-**exactly as delivered by the server**, without transformation (for ordinary web pages
-the complete HTML document); post-processing (text/link extraction) is not part of
-this workflow.
+**Protocol scope**: the start input requires an absolute http/https URL - this is a
+deliberate boundary, no other scheme (`ftp`, `file`, `smb`, ...) is ever accepted.
+If a non-HTTP transport is needed, it gets its own workflow with its own threat model.
+
+Request parameters are configurable: method, headers, a text body (`body`) or a
+binary-safe base64 body (`body_base64`), timeout, maximum request/response size and a
+bounded redirect count. The configurable method and bodies also cover plain REST calls,
+so no separate `rest-*` area is needed. `body_base64` is decoded to raw bytes before
+sending, so PUT/POST of arbitrary binary (PDFs, images, Office files) is byte-identical
+end to end; the plain text `body` is sent as UTF-8 and is only safe for payloads that
+are already valid UTF-8. The response body is returned **exactly as delivered by the
+server**, without transformation (for ordinary web pages the complete HTML document);
+post-processing (text/link extraction) is not part of this workflow.
 
 **Egress guard (SSRF protection)**: the worker host has general outbound access, so the
 target URL is restricted to public, globally routable addresses - IP literals are
 rejected directly, DNS names are resolved per request and rejected when any resolved
 address is not public (loopback, RFC1918, link-local incl. cloud metadata
 169.254.0.0/16, multicast, reserved). Every redirect hop is re-validated the same way.
-An optional host allowlist (`HTTP_FETCH_ALLOWED_HOSTS`, comma-separated) narrows the
+An optional host allowlist (`HTTP_REQUEST_ALLOWED_HOSTS`, comma-separated) narrows the
 egress further.
 
 Two output modes:
@@ -47,7 +54,7 @@ Authentication (two classic schemes, resolved per origin):
 
 1. HTTP Basic authentication (RFC 7617), and
 2. classic HTML form login: credentials are submitted to the configured form endpoint
-   and the resulting session cookie is carried for the retrieval (single-use).
+   and the resulting session cookie is carried for the request (single-use).
 
 Credentials never live in workflow parameters, logs, results or the repository: they are
 read from environment variables on the deployment host (declared by name in
@@ -91,7 +98,7 @@ from worker.workflows.util.pdf_ops import (
     unique_filename,
 )
 
-logger = logging.getLogger("worker.http_fetch")
+logger = logging.getLogger("worker.http_request")
 
 # HTTP methods the workflow accepts (configurable method covers plain REST calls)
 ALLOWED_METHODS = frozenset(
@@ -109,6 +116,15 @@ HTTP_MAX_RESPONSE_BYTES = int(
 HTTP_MAX_RESPONSE_BYTES_CAP = int(
     os.environ.get("HTTP_MAX_RESPONSE_BYTES_CAP", str(500 * 1024 * 1024))
 )
+# default maximum decoded request-body size in bytes (env knob; bounds what a start
+# input can push towards the target in one request)
+HTTP_MAX_REQUEST_BYTES = int(
+    os.environ.get("HTTP_MAX_REQUEST_BYTES", str(50 * 1024 * 1024))
+)
+# hard cap for max_request_bytes, so a start input cannot disable the request-size cap
+HTTP_MAX_REQUEST_BYTES_CAP = int(
+    os.environ.get("HTTP_MAX_REQUEST_BYTES_CAP", str(500 * 1024 * 1024))
+)
 # cap for bodies returned inline in the run result (env knob); larger bodies use file mode
 HTTP_MAX_INLINE_BYTES = int(
     os.environ.get("HTTP_MAX_INLINE_BYTES", str(5 * 1024 * 1024))
@@ -121,9 +137,9 @@ HTTP_MAX_REDIRECTS_CAP = 10
 HTTP_ORIGINS_CONFIG = os.environ.get("HTTP_ORIGINS_CONFIG", "deploy/http-origins.yaml")
 # optional egress allowlist (env knob): comma-separated host names the workflow may
 # contact at all; empty (default) allows every public, globally routable host
-HTTP_FETCH_ALLOWED_HOSTS = frozenset(
+HTTP_REQUEST_ALLOWED_HOSTS = frozenset(
     host.strip().lower()
-    for host in os.environ.get("HTTP_FETCH_ALLOWED_HOSTS", "").split(",")
+    for host in os.environ.get("HTTP_REQUEST_ALLOWED_HOSTS", "").split(",")
     if host.strip()
 )
 # standard client identification headers sent unless overridden per request
@@ -133,23 +149,30 @@ DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9"
 STREAM_CHUNK_BYTES = 1024 * 1024
 
 
-class FetchError(Exception):
+class RequestError(Exception):
     """Retrieval failure with a credential-free message (surfaces as action "error")."""
 
 
-class HttpFetchInput(pydantic.BaseModel):
-    """Start input of the http-fetch workflow.
+class HttpRequestInput(pydantic.BaseModel):
+    """Start input of the http-request workflow.
 
     Attributes:
-        url: Absolute http/https URL to retrieve (exactly one request per run).
+        url: Absolute http/https URL of the single request per run; no other scheme is
+            accepted (protocol scope: HTTP(S) only, ever).
         method: HTTP method (default GET; the set ALLOWED_METHODS also covers REST).
         headers: Additional request headers; entries override the standard
             identification headers (Accept, Accept-Language, User-Agent).
-        body: Optional request body (text, sent as UTF-8).
+        body: Optional request body (text, sent as UTF-8); only safe for payloads
+            that are already valid UTF-8. Mutually exclusive with body_base64.
+        body_base64: Optional request body as base64; decoded to raw bytes and sent
+            binary-safe (exactly one of body / body_base64 may be set).
         user_agent: Explicit client identity. Empty (default) leaves the User-Agent
             unset, so the underlying HTTP library identifies itself honestly; no
             browser-string list is maintained in the repository.
         timeout_s: Per-request timeout in seconds (clamped to HTTP_TIMEOUT_MAX_S).
+        max_request_bytes: Maximum decoded request-body size in bytes (clamped to
+            HTTP_MAX_REQUEST_BYTES_CAP); a larger body is an error before any request
+            is sent, never truncated silently.
         max_response_bytes: Maximum response body size in bytes (clamped to
             HTTP_MAX_RESPONSE_BYTES_CAP); larger responses are an error, never
             truncated silently.
@@ -166,8 +189,10 @@ class HttpFetchInput(pydantic.BaseModel):
     method: str = "GET"
     headers: dict[str, str] = pydantic.Field(default_factory=dict)
     body: str = ""
+    body_base64: str = ""
     user_agent: str = ""
     timeout_s: int = HTTP_TIMEOUT_S
+    max_request_bytes: int = HTTP_MAX_REQUEST_BYTES
     max_response_bytes: int = HTTP_MAX_RESPONSE_BYTES
     max_redirects: int = HTTP_MAX_REDIRECTS
     auth_alias: str = ""
@@ -247,7 +272,7 @@ async def ensure_public_target(
     """Rejects a request URL whose target may not be contacted from the worker host.
 
     Runs inside activities only (DNS resolution is I/O). A URL is rejected when its
-    scheme is not http/https, when its host is not in HTTP_FETCH_ALLOWED_HOSTS (when
+    scheme is not http/https, when its host is not in HTTP_REQUEST_ALLOWED_HOSTS (when
     that allowlist is set), or when it is or resolves to a non-public address
     (loopback, private, link-local incl. cloud metadata 169.254.0.0/16, multicast,
     reserved, unspecified) - so internal services are unreachable even via a
@@ -259,7 +284,7 @@ async def ensure_public_target(
             DNS via :func:`_resolve_host`.
 
     Raises:
-        FetchError: When the target is not allowed; the message names the host and
+        RequestError: When the target is not allowed; the message names the host and
             the reason, never any credential.
     """
     import ipaddress
@@ -267,27 +292,27 @@ async def ensure_public_target(
 
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise FetchError(f"url must be absolute with scheme http or https: {url!r}")
+        raise RequestError(f"url must be absolute with scheme http or https: {url!r}")
     host = parts.hostname.lower()
-    if HTTP_FETCH_ALLOWED_HOSTS and host not in HTTP_FETCH_ALLOWED_HOSTS:
-        raise FetchError(f"host {host!r} is not in HTTP_FETCH_ALLOWED_HOSTS")
+    if HTTP_REQUEST_ALLOWED_HOSTS and host not in HTTP_REQUEST_ALLOWED_HOSTS:
+        raise RequestError(f"host {host!r} is not in HTTP_REQUEST_ALLOWED_HOSTS")
     literal = _is_public_ip_literal(host)
     if literal is False:
-        raise FetchError(f"host {host!r} is not a public, globally routable address")
+        raise RequestError(f"host {host!r} is not a public, globally routable address")
     if literal is None:
         port = parts.port or (443 if parts.scheme == "https" else 80)
         resolve = resolver or _resolve_host
         try:
             addresses = await asyncio.to_thread(resolve, host, port)
         except OSError as exc:
-            raise FetchError(
+            raise RequestError(
                 f"host {host!r} does not resolve: {exc.__class__.__name__}"
             ) from exc
         if not addresses:
-            raise FetchError(f"host {host!r} does not resolve")
+            raise RequestError(f"host {host!r} does not resolve")
         for address in addresses:
             if not ipaddress.ip_address(address).is_global:
-                raise FetchError(
+                raise RequestError(
                     f"host {host!r} resolves to a non-public address; request blocked"
                 )
 
@@ -311,24 +336,56 @@ def check_method(method: str) -> tuple[str, str | None]:
 
 
 def clamp_limits(
-    timeout_s: int, max_response_bytes: int, max_redirects: int
-) -> tuple[int, int, int]:
+    timeout_s: int,
+    max_request_bytes: int,
+    max_response_bytes: int,
+    max_redirects: int,
+) -> tuple[int, int, int, int]:
     """Clamps the request limits to their hard caps.
 
     Args:
         timeout_s: Requested per-request timeout in seconds.
+        max_request_bytes: Requested maximum decoded request-body size in bytes.
         max_response_bytes: Requested maximum response size in bytes.
         max_redirects: Requested redirect bound.
 
     Returns:
-        Tuple (timeout_s, max_response_bytes, max_redirects) clamped into
-        [1, HTTP_TIMEOUT_MAX_S], [1, HTTP_MAX_RESPONSE_BYTES_CAP] and
-        [0, HTTP_MAX_REDIRECTS_CAP].
+        Tuple (timeout_s, max_request_bytes, max_response_bytes, max_redirects) clamped
+        into [1, HTTP_TIMEOUT_MAX_S], [1, HTTP_MAX_REQUEST_BYTES_CAP],
+        [1, HTTP_MAX_RESPONSE_BYTES_CAP] and [0, HTTP_MAX_REDIRECTS_CAP].
     """
     timeout = max(1, min(timeout_s, HTTP_TIMEOUT_MAX_S))
+    request_size = max(1, min(max_request_bytes, HTTP_MAX_REQUEST_BYTES_CAP))
     size = max(1, min(max_response_bytes, HTTP_MAX_RESPONSE_BYTES_CAP))
     redirects = max(0, min(max_redirects, HTTP_MAX_REDIRECTS_CAP))
-    return timeout, size, redirects
+    return timeout, request_size, size, redirects
+
+
+def resolve_request_body(
+    body: str, body_base64: str
+) -> tuple[bytes | None, str | None]:
+    """Validates the body inputs and returns the raw request body bytes.
+
+    Exactly one of `body` (UTF-8 text) and `body_base64` (base64 of the raw bytes) may
+    be set; the base64 is decoded strictly, so invalid input is rejected here, before
+    any request is sent.
+
+    Args:
+        body: Optional plain-text request body.
+        body_base64: Optional base64-encoded request body.
+
+    Returns:
+        Tuple (body bytes or None when no body, error): the encoded/decoded body and
+        None when valid, otherwise None and a human-readable error message.
+    """
+    if body and body_base64:
+        return None, "body and body_base64 are mutually exclusive; set exactly one"
+    if body_base64:
+        try:
+            return base64.b64decode(body_base64, validate=True), None
+        except (ValueError, TypeError):
+            return None, "body_base64 is not valid base64"
+    return body.encode("utf-8") if body else None, None
 
 
 def build_request_headers(extra: dict[str, str], user_agent: str) -> dict[str, str]:
@@ -365,7 +422,7 @@ def parse_origin_mapping(text: str) -> list[dict[str, Any]]:
         on the scheme, form_url/username_field/password_field/username_env/password_env).
 
     Raises:
-        FetchError: When the YAML is not a mapping with an "origins" list of valid
+        RequestError: When the YAML is not a mapping with an "origins" list of valid
             entries (message never contains credential values).
     """
     import yaml
@@ -373,31 +430,33 @@ def parse_origin_mapping(text: str) -> list[dict[str, Any]]:
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise FetchError(f"origin mapping is not valid YAML: {exc}") from exc
+        raise RequestError(f"origin mapping is not valid YAML: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("origins"), list):
-        raise FetchError('origin mapping must be a mapping with an "origins" list')
+        raise RequestError('origin mapping must be a mapping with an "origins" list')
     origins: list[dict[str, Any]] = []
     for entry in data["origins"]:
         if not isinstance(entry, dict):
-            raise FetchError("origin mapping entries must be mappings")
+            raise RequestError("origin mapping entries must be mappings")
         alias = str(entry.get("alias") or "").strip()
         match = str(entry.get("match") or "").strip()
         scheme = str(entry.get("scheme") or "").strip().lower()
         if not alias or not match:
-            raise FetchError("every origin entry needs a non-empty alias and match")
+            raise RequestError("every origin entry needs a non-empty alias and match")
         if scheme not in ("basic", "form"):
-            raise FetchError(
+            raise RequestError(
                 f"origin alias `{alias}`: scheme must be basic or form, got {scheme!r}"
             )
         for key in ("username_env", "password_env"):
             if not str(entry.get(key) or "").strip():
-                raise FetchError(
+                raise RequestError(
                     f"origin alias `{alias}`: missing {key} (env var name, not a value)"
                 )
         if scheme == "form":
             for key in ("form_url", "username_field", "password_field"):
                 if not str(entry.get(key) or "").strip():
-                    raise FetchError(f"origin alias `{alias}`: form scheme needs {key}")
+                    raise RequestError(
+                        f"origin alias `{alias}`: form scheme needs {key}"
+                    )
         origins.append(entry)
     return origins
 
@@ -423,7 +482,7 @@ def find_origin(
         The matching entry dict, or None for an anonymous request.
 
     Raises:
-        FetchError: When an explicit alias is not present in the mapping, or is not
+        RequestError: When an explicit alias is not present in the mapping, or is not
             configured for the request URL's origin (message names the alias and the
             URL's host, never any credential).
     """
@@ -434,13 +493,13 @@ def find_origin(
             if str(entry.get("alias")) == auth_alias:
                 if not _url_matches_origin(url, str(entry.get("match", ""))):
                     host = urllib.parse.urlsplit(url).hostname or ""
-                    raise FetchError(
+                    raise RequestError(
                         f"auth alias {auth_alias!r} is not configured for host "
                         f"{host!r}; request refused, no credentials sent"
                     )
                 return entry
         known = sorted(str(entry.get("alias")) for entry in origins)
-        raise FetchError(
+        raise RequestError(
             f"unknown auth alias {auth_alias!r}; configured aliases: {known}"
         )
     for entry in origins:
@@ -489,7 +548,7 @@ def load_origin_mapping(config_path: str) -> list[dict[str, Any]]:
         The parsed entries; empty list when the file does not exist (anonymous mode).
 
     Raises:
-        FetchError: When the file exists but is invalid.
+        RequestError: When the file exists but is invalid.
     """
     if not os.path.exists(config_path):
         return []
@@ -508,12 +567,12 @@ def read_credential(env_name: str, alias: str) -> str:
         The credential value.
 
     Raises:
-        FetchError: When the variable is unset or empty; the message names the alias
+        RequestError: When the variable is unset or empty; the message names the alias
             and the variable name, never the value.
     """
     value = os.environ.get(env_name, "")
     if not value:
-        raise FetchError(
+        raise RequestError(
             f"credential alias `{alias}` is not configured on the host "
             f"(environment variable {env_name} is unset)"
         )
@@ -553,11 +612,11 @@ def encode_body(body: bytes) -> dict[str, str]:
 async def _form_login(client: Any, entry: dict[str, Any], alias: str) -> str:
     """Performs one classic form login and returns the session cookie header value.
 
-    The cookie is single-use per retrieval (Stateless Fetch): a fresh login happens
-    on every fetch, nothing is cached between runs.
+    The cookie is single-use per run (Stateless Request): a fresh login happens
+    on every request, nothing is cached between runs.
 
     Args:
-        client: The httpx.AsyncClient of the current retrieval.
+        client: The httpx.AsyncClient of the current request.
         entry: Origin mapping entry (scheme "form").
         alias: Credential alias for credential-free error messages.
 
@@ -565,7 +624,7 @@ async def _form_login(client: Any, entry: dict[str, Any], alias: str) -> str:
         The Cookie header value carrying the session cookie.
 
     Raises:
-        FetchError: When credentials are missing or the login is rejected; the
+        RequestError: When credentials are missing or the login is rejected; the
             message never contains credential values or the cookie.
     """
     username = read_credential(str(entry["username_env"]), alias)
@@ -579,7 +638,7 @@ async def _form_login(client: Any, entry: dict[str, Any], alias: str) -> str:
     # is the session, a followed redirect would blur which response authenticated
     response = await client.post(login_url, data=fields, follow_redirects=False)
     if not 200 <= response.status_code < 400 or not response.cookies:
-        raise FetchError(f"authentication rejected for alias `{alias}`")
+        raise RequestError(f"authentication rejected for alias `{alias}`")
     return "; ".join(f"{name}={value}" for name, value in response.cookies.items())
 
 
@@ -588,7 +647,7 @@ async def _stream_response(
     method: str,
     url: str,
     headers: dict[str, str],
-    body: str,
+    body: bytes | None,
     auth: Any,
     max_response_bytes: int,
     max_redirects: int,
@@ -604,7 +663,7 @@ async def _stream_response(
         method: Normalized HTTP method.
         url: Absolute request URL.
         headers: Request headers (never logged, may carry the session cookie).
-        body: Optional request body text.
+        body: Optional raw request body bytes (already decoded; sent as-is, binary-safe).
         auth: httpx auth object for basic authentication, or None.
         max_response_bytes: Hard cap on the response body size.
         max_redirects: Bound on followed redirects (already clamped).
@@ -613,7 +672,7 @@ async def _stream_response(
         Dict with status, final_url, content_type, size and body_bytes.
 
     Raises:
-        FetchError: On over-limit responses, HTTP status >= 400, too many redirects
+        RequestError: On over-limit responses, HTTP status >= 400, too many redirects
             or a redirect/initial target outside the public egress (credential-free).
     """
     import urllib.parse
@@ -624,7 +683,7 @@ async def _stream_response(
     redirects_left = max_redirects
     while True:
         await ensure_public_target(current_url)
-        content = current_body.encode() if current_body else None
+        content = current_body or None
         async with client.stream(
             current_method,
             current_url,
@@ -637,14 +696,14 @@ async def _stream_response(
             location = response.headers.get("location")
             if response.is_redirect and location:
                 if redirects_left <= 0:
-                    raise FetchError(
+                    raise RequestError(
                         f"more than max_redirects={max_redirects} redirects"
                     )
                 redirects_left -= 1
                 current_url = urllib.parse.urljoin(current_url, location)
                 if status == 303 or (status in (301, 302) and current_method == "POST"):
                     current_method = "GET"
-                    current_body = ""
+                    current_body = None
                 continue
             content_type = response.headers.get("content-type", "")
             final_url = str(response.url)
@@ -652,11 +711,11 @@ async def _stream_response(
             async for chunk in response.aiter_bytes(STREAM_CHUNK_BYTES):
                 collected += chunk
                 if len(collected) > max_response_bytes:
-                    raise FetchError(
+                    raise RequestError(
                         f"response exceeds max_response_bytes={max_response_bytes}"
                     )
             if status >= 400:
-                raise FetchError(f"HTTP {status} for {current_method} {current_url}")
+                raise RequestError(f"HTTP {status} for {current_method} {current_url}")
             return {
                 "status": status,
                 "final_url": final_url,
@@ -666,18 +725,18 @@ async def _stream_response(
             }
 
 
-async def _fetch_core(
+async def _request_core(
     url: str,
     method: str,
     headers: dict[str, str],
-    body: str,
+    body: bytes | None,
     user_agent: str,
     timeout_s: int,
     max_response_bytes: int,
     max_redirects: int,
     auth_alias: str,
 ) -> dict[str, Any]:
-    """Resolves authentication and performs the one retrieval (runs inside activities).
+    """Resolves authentication and performs the one request (runs inside activities).
 
     All I/O and all secret handling happen here, inside the activity: the workflow
     itself only ever passes the credential alias, so no secret crosses the workflow
@@ -687,7 +746,7 @@ async def _fetch_core(
         url: Absolute request URL.
         method: Normalized HTTP method.
         headers: Per-request header overrides.
-        body: Optional request body text.
+        body: Optional raw request body bytes (already decoded; sent as-is).
         user_agent: Explicit client identity (empty = library default).
         timeout_s: Per-request timeout in seconds (already clamped).
         max_response_bytes: Response size cap (already clamped).
@@ -698,7 +757,7 @@ async def _fetch_core(
         The response metadata plus the body (see _stream_response).
 
     Raises:
-        FetchError: On configuration, authentication or retrieval failures.
+        RequestError: On configuration, authentication or retrieval failures.
     """
     import httpx
 
@@ -731,28 +790,28 @@ async def _fetch_core(
 
 
 @workflows.activity(
-    name="http-fetch-inline",
+    name="http-request-inline",
     start_to_close_timeout=timedelta(minutes=10),
     retry_policy_max_attempts=1,
 )
-async def fetch_inline(
+async def request_inline(
     url: str,
     method: str,
     headers: dict[str, str],
-    body: str,
+    body: bytes | None,
     user_agent: str,
     timeout_s: int,
     max_response_bytes: int,
     max_redirects: int,
     auth_alias: str,
 ) -> dict[str, Any]:
-    """Retrieves a URL and returns metadata plus the body for the inline result.
+    """Executes the request and returns metadata plus the body for the inline result.
 
     Args:
         url: Absolute request URL.
         method: Normalized HTTP method.
         headers: Per-request header overrides.
-        body: Optional request body text.
+        body: Optional raw request body bytes (already decoded; sent as-is).
         user_agent: Explicit client identity (empty = library default).
         timeout_s: Per-request timeout in seconds.
         max_response_bytes: Response size cap in bytes.
@@ -764,11 +823,11 @@ async def fetch_inline(
         encoded body (see encode_body).
 
     Raises:
-        FetchError: On any failure, or when the body exceeds HTTP_MAX_INLINE_BYTES
+        RequestError: On any failure, or when the body exceeds HTTP_MAX_INLINE_BYTES
             (then write-to-file mode is the right output mode).
     """
-    logger.info("fetching inline %s %s", method, url)
-    result = await _fetch_core(
+    logger.info("request inline %s %s", method, url)
+    result = await _request_core(
         url,
         method,
         headers,
@@ -781,7 +840,7 @@ async def fetch_inline(
     )
     body_bytes = result.pop("body_bytes")
     if len(body_bytes) > HTTP_MAX_INLINE_BYTES:
-        raise FetchError(
+        raise RequestError(
             f"response body is {len(body_bytes)} bytes, above the inline limit "
             f"HTTP_MAX_INLINE_BYTES={HTTP_MAX_INLINE_BYTES}; "
             "use output_path (write-to-file mode) for larger bodies"
@@ -800,15 +859,15 @@ async def fetch_inline(
 
 
 @workflows.activity(
-    name="http-fetch-to-file",
+    name="http-request-to-file",
     start_to_close_timeout=timedelta(minutes=30),
     retry_policy_max_attempts=1,
 )
-async def fetch_to_file(
+async def request_to_file(
     url: str,
     method: str,
     headers: dict[str, str],
-    body: str,
+    body: bytes | None,
     user_agent: str,
     timeout_s: int,
     max_response_bytes: int,
@@ -817,16 +876,16 @@ async def fetch_to_file(
     output_path: str,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Retrieves a URL and writes the body to a Nextcloud file path (text and binary).
+    """Executes the request and writes the response body to a Nextcloud file path.
 
-    Nothing is uploaded when the retrieval fails (no partial silent writes); an
+    Nothing is uploaded when the request fails (no partial silent writes); an
     existing target file is never overwritten (collision suffix _2, _3, ...).
 
     Args:
         url: Absolute request URL.
         method: Normalized HTTP method.
         headers: Per-request header overrides.
-        body: Optional request body text.
+        body: Optional raw request body bytes (already decoded; sent as-is).
         user_agent: Explicit client identity (empty = library default).
         timeout_s: Per-request timeout in seconds.
         max_response_bytes: Response size cap in bytes.
@@ -841,12 +900,12 @@ async def fetch_to_file(
     """
     import shutil
 
-    logger.info("fetching to file %s %s -> %s", method, url, output_path)
+    logger.info("request to file %s %s -> %s", method, url, output_path)
     nc = file_client(connector)
-    workdir = tempfile.mkdtemp(prefix="http-fetch-")
+    workdir = tempfile.mkdtemp(prefix="http-request-")
     try:
         local = os.path.join(workdir, "body")
-        result = await _fetch_core(
+        result = await _request_core(
             url,
             method,
             headers,
@@ -899,23 +958,23 @@ async def fetch_to_file(
 
 # Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
 WORKFLOW_META = {
-    "display_name": "HTTP: Fetch",
-    "description": "Performs exactly one HTTP request per run and returns the body, optionally written to a file.",
+    "display_name": "HTTP: Request",
+    "description": "Executes exactly one HTTP(S) request per run (text or binary-safe body) and returns the response, optionally written to a file.",
 }
 
 
 @workflows.workflow.define(
-    name="http-fetch",
+    name="http-request",
     on_behalf_of=True,
     execution_timeout=timedelta(hours=1),
 )
 @uses_connectors(*file_connectors.values())
-class HttpFetchWorkflow:
-    """Stateless Fetch: one server-side retrieval per run, returned inline or written to a file."""
+class HttpRequestWorkflow:
+    """Stateless Request: one server-side HTTP request per run, returned inline or written to a file."""
 
     @workflows.workflow.entrypoint
-    async def run(self, input: HttpFetchInput) -> dict[str, Any]:
-        """Validates the start input and performs the single retrieval.
+    async def run(self, input: HttpRequestInput) -> dict[str, Any]:
+        """Validates the start input and performs the single request.
 
         Args:
             input: The start input (url, request parameters, auth alias, output mode).
@@ -930,9 +989,24 @@ class HttpFetchWorkflow:
         method, method_error = check_method(input.method)
         if method_error:
             return {"action": "error", "url": input.url, "error": method_error}
-        timeout_s, max_response_bytes, max_redirects = clamp_limits(
-            input.timeout_s, input.max_response_bytes, input.max_redirects
+        body, body_error = resolve_request_body(input.body, input.body_base64)
+        if body_error:
+            return {"action": "error", "url": input.url, "error": body_error}
+        timeout_s, max_request_bytes, max_response_bytes, max_redirects = clamp_limits(
+            input.timeout_s,
+            input.max_request_bytes,
+            input.max_response_bytes,
+            input.max_redirects,
         )
+        if body is not None and len(body) > max_request_bytes:
+            return {
+                "action": "error",
+                "url": input.url,
+                "error": (
+                    f"request body is {len(body)} bytes, above "
+                    f"max_request_bytes={max_request_bytes}"
+                ),
+            }
         try:
             if input.output_path:
                 connector = input.connector or DEFAULT_FILE_CONNECTOR
@@ -945,11 +1019,11 @@ class HttpFetchWorkflow:
                             f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
                         ),
                     }
-                return await fetch_to_file(
+                return await request_to_file(
                     input.url,
                     method,
                     input.headers,
-                    input.body,
+                    body,
                     input.user_agent,
                     timeout_s,
                     max_response_bytes,
@@ -958,11 +1032,11 @@ class HttpFetchWorkflow:
                     input.output_path,
                     connector,
                 )
-            return await fetch_inline(
+            return await request_inline(
                 input.url,
                 method,
                 input.headers,
-                input.body,
+                body,
                 input.user_agent,
                 timeout_s,
                 max_response_bytes,
@@ -970,7 +1044,7 @@ class HttpFetchWorkflow:
                 input.auth_alias,
             )
         except Exception as exc:
-            logger.info("fetch failed: %s", exc.__class__.__name__)
+            logger.info("request failed: %s", exc.__class__.__name__)
             message = str(exc) or exc.__class__.__name__
             cause = exc.__cause__
             if cause is not None and str(cause) and str(cause) not in message:

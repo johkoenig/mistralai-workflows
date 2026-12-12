@@ -40,7 +40,7 @@ Aktuell ein **Step** — noch kein Orchestrator:
 
 | Step | Was er tut |
 |---|---|
-| 🌍 `http-fetch` | Stateless Fetch: ein serverseitiger URL-Abruf pro Lauf (konfigurierbare Methode/Header/Body, Basic- oder Form-Login-Auth), Body exakt wie geliefert inline zurückgegeben oder auf eine Datei geschrieben |
+| 🌍 `http-request` | Stateless Request: genau ein serverseitiger HTTP(S)-Request pro Lauf (konfigurierbare Methode/Header/Text- oder binärsicherer Body, Basic- oder Form-Login-Auth), Antwort exakt wie geliefert inline zurückgegeben oder auf eine Datei geschrieben |
 
 Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#http-workflows-http--step).
 

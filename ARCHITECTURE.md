@@ -17,7 +17,7 @@ The project is organized in **areas** (code: `apps/worker/src/worker/workflows/`
 |---|---|---|
 | Banking (`banking-*`) | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` | read-only FinTS account data for one bank profile per run |
 | Email (`email-*`) | `email-smtp-send` | one plain-text status mail per run over SMTP to allowed recipients only |
-| HTTP (`http-*`) | `http-fetch` | one server-side URL retrieval per run (Stateless Fetch) |
+| HTTP (`http-*`) | `http-request` | one server-side HTTP request per run (Stateless Request) |
 | Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` | ODF to PDF via LibreOffice headless |
 | PDF (`pdf-*`) | orchestrator `pdf-scanner-processor`; steps `pdf-compress`, `pdf-duplex-merge`, `pdf-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` | scan-inbox automation |
 
