@@ -164,6 +164,68 @@ async def test_request_core_redirect_followed_within_public(
     assert result["final_url"].endswith("/b")
 
 
+async def test_request_core_same_origin_redirect_keeps_credentials(
+    origins_config, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/a":
+            return _response(302, str(request.url), headers={"location": "/b"})
+        assert request.headers.get("Cookie") == "session=abc123"
+        assert request.headers.get("Authorization") == "Bearer dummy-token"
+        return _response(200, str(request.url), b"ok")
+
+    seen = _mock_transport(monkeypatch, handler)
+    result = await http_request._request_core(
+        "https://unmatched.example.org/a",
+        "GET",
+        {"Cookie": "session=abc123", "Authorization": "Bearer dummy-token"},
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "",
+    )
+    assert result["body_bytes"] == b"ok"
+    assert seen[1].headers.get("Cookie") == "session=abc123"
+
+
+async def test_request_core_cross_origin_redirect_strips_credentials(
+    origins_config, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "unmatched.example.org":
+            return _response(
+                302,
+                str(request.url),
+                headers={"location": "https://other-public.example.org/x"},
+            )
+        return _response(200, str(request.url), b"ok")
+
+    seen = _mock_transport(monkeypatch, handler)
+    result = await http_request._request_core(
+        "https://unmatched.example.org/a",
+        "GET",
+        {"Cookie": "session=abc123", "Authorization": "Bearer dummy-token"},
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "",
+    )
+    assert result["body_bytes"] == b"ok"
+    assert len(seen) == 2
+    assert seen[0].headers.get("Cookie") == "session=abc123"
+    # the cross-origin hop must be anonymous: no cookie, no authorization header
+    assert "Cookie" not in seen[1].headers
+    assert "Authorization" not in seen[1].headers
+
+
 async def test_request_core_redirect_bound_enforced(origins_config, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(302, str(request.url), headers={"location": "/loop"})
@@ -423,6 +485,28 @@ async def test_request_core_basic_auth(origins_config, dummy_credentials, monkey
     assert auth_header.startswith("Basic ")
     decoded = base64.b64decode(auth_header.removeprefix("Basic ")).decode()
     assert decoded == "dummy-user-a:dummy-pass-a"
+
+
+async def test_request_core_cross_origin_redirect_drops_basic_auth(
+    origins_config, dummy_credentials, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "files.example.org":
+            return _response(
+                302,
+                str(request.url),
+                headers={"location": "https://other-public.example.org/x"},
+            )
+        return _response(200, str(request.url), b"ok")
+
+    seen = _mock_transport(monkeypatch, handler)
+    result = await http_request._request_core(
+        "https://files.example.org/doc", "GET", {}, "", "", "", 30, 1024, 1024, 2, ""
+    )
+    assert result["body_bytes"] == b"ok"
+    assert len(seen) == 2
+    assert seen[0].headers.get("Authorization", "").startswith("Basic ")
+    assert "Authorization" not in seen[1].headers
 
 
 async def test_request_core_form_login_single_use(

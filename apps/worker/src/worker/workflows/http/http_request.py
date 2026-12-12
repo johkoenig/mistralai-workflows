@@ -526,6 +526,27 @@ def find_origin(
     return None
 
 
+def _url_origin(url: str) -> tuple[str, str, int]:
+    """The origin (scheme, host, effective port) of a URL, for cross-origin checks.
+
+    Args:
+        url: An absolute URL.
+
+    Returns:
+        Tuple (scheme, lowercase host, effective port with scheme defaults); the port
+        is 0 when the URL has no parseable port.
+    """
+    import urllib.parse
+
+    parts = urllib.parse.urlsplit(url)
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    default = {"http": 80, "https": 443}.get(parts.scheme.lower(), 0)
+    return parts.scheme.lower(), (parts.hostname or "").lower(), port or default
+
+
 def _url_matches_origin(url: str, match: str) -> bool:
     """Whether a request URL belongs to an origin mapping entry's `match` origin.
 
@@ -674,6 +695,10 @@ async def _stream_response(
 
     Redirects are followed manually, one hop at a time: every hop's URL passes
     ensure_public_target again, so a redirect cannot lead to an internal target.
+    On the first hop to a **different origin** (scheme + host + port), credential
+    material is stripped - the session cookie (Cookie header), an Authorization
+    header and basic auth are not forwarded to the redirect target; the request
+    continues anonymously from there on.
 
     Args:
         client: The httpx.AsyncClient (timeout already set; redirects NOT followed
@@ -698,6 +723,8 @@ async def _stream_response(
     current_url = url
     current_method = method
     current_body = body
+    current_headers = dict(headers)
+    current_auth = auth
     redirects_left = max_redirects
     while True:
         await ensure_public_target(current_url)
@@ -705,9 +732,9 @@ async def _stream_response(
         async with client.stream(
             current_method,
             current_url,
-            headers=headers,
+            headers=current_headers,
             content=content,
-            auth=auth,
+            auth=current_auth,
             follow_redirects=False,
         ) as response:
             status = response.status_code
@@ -718,7 +745,15 @@ async def _stream_response(
                         f"more than max_redirects={max_redirects} redirects"
                     )
                 redirects_left -= 1
-                current_url = urllib.parse.urljoin(current_url, location)
+                next_url = urllib.parse.urljoin(current_url, location)
+                if _url_origin(next_url) != _url_origin(current_url):
+                    current_headers = {
+                        key: value
+                        for key, value in current_headers.items()
+                        if key.lower() not in ("cookie", "authorization")
+                    }
+                    current_auth = None
+                current_url = next_url
                 if status == 303 or (status in (301, 302) and current_method == "POST"):
                     current_method = "GET"
                     current_body = None
