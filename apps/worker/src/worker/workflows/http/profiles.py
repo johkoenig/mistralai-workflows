@@ -18,7 +18,15 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from mistralai import workflows
+
 from worker.workflows.util.profiles import collect_profiles
+
+# The env package does filesystem work at import time (root .env discovery), which the
+# workflow sandbox forbids; it is first-party and side-effect-safe for workflow code,
+# so its list parser is imported as a passthrough module.
+with workflows.workflow.unsafe.imports_passed_through():
+    from env.lists import parse_env_list
 
 HTTP_ENV_PREFIX = "HTTP"
 
@@ -65,7 +73,8 @@ def parse_allowed_hosts(raw: str) -> frozenset[str]:
     """Parses the ALLOWED_HOSTS allowlist into a normalized host set.
 
     Args:
-        raw: The raw ``HTTP__<PROFILE>__ALLOWED_HOSTS`` value (comma-separated).
+        raw: The raw ``HTTP__<PROFILE>__ALLOWED_HOSTS`` value (list-separated:
+            comma, semicolon or whitespace).
 
     Returns:
         The lowercased, validated hostnames as a frozenset.
@@ -74,10 +83,8 @@ def parse_allowed_hosts(raw: str) -> frozenset[str]:
         HttpProfileError: When any entry is malformed or the list is empty.
     """
     hosts: set[str] = set()
-    for entry in raw.split(","):
-        host = entry.strip().lower()
-        if not host:
-            continue
+    for entry in parse_env_list(raw):
+        host = entry.lower()
         if not _HOST_PATTERN.match(host) or ".." in host:
             raise HttpProfileError(f"malformed allowed host entry: {entry!r}")
         hosts.add(host)

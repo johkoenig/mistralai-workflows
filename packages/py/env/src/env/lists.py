@@ -23,5 +23,7 @@ def parse_env_list(raw: str) -> tuple[str, ...]:
         The stripped, non-empty entries in the given order.
     """
     return tuple(
-        entry for entry in (item.strip() for item in _LIST_SEPARATOR.split(raw)) if entry
+        entry
+        for entry in (item.strip() for item in _LIST_SEPARATOR.split(raw))
+        if entry
     )

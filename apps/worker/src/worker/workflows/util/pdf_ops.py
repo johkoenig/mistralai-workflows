@@ -375,8 +375,9 @@ def pick_url(payload: dict[str, Any], *keys: str) -> str:
 
 
 def _allowed_url_hosts() -> frozenset[str]:
-    """Parses FILE_CONNECTOR_URL_HOSTS (list-separated: comma, semicolon or
-    whitespace; case-insensitive) into a set.
+    """Parses FILE_CONNECTOR_URL_HOSTS into a set (case-insensitive).
+
+    The variable accepts list separators: comma, semicolon or whitespace.
 
     Returns:
         The allowed URL hosts; empty frozenset when the variable is unset (https-only mode).

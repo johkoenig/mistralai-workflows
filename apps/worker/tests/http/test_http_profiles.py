@@ -30,7 +30,7 @@ def test_parse_allowed_hosts_normalizes_and_validates():
     with pytest.raises(HttpProfileError):
         parse_allowed_hosts("   ")
     with pytest.raises(HttpProfileError):
-        parse_allowed_hosts("bad host.example.org")
+        parse_allowed_hosts("-invalid-.example.org")
     with pytest.raises(HttpProfileError):
         parse_allowed_hosts("evil..example.org")
 
