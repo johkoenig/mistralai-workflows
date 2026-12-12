@@ -39,6 +39,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Security
 
 - `http-request`: das `body_base64`-Groessencap wird jetzt anhand der kodierten Laenge vor dem Dekodieren durchgesetzt, ein uebercap-Payload wird also abgelehnt, ohne die dekodierten Bytes zu allozieren. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
+
+- `http-request`: bei einem Redirect auf eine andere Origin (Scheme + Host + Port) werden Session-Cookie, `Authorization`-Header und Basic-Auth jetzt entfernt, der Request laeuft ab dort anonym weiter, damit Credentials nicht mehr an ein Redirect-Ziel leaken; die oeffentliche Egress-Neupruefung pro Hop bleibt unveraendert. ([#174](https://github.com/johkoenig/mistralai-workflows/issues/174))
 ## [0.7.0] - 2026-12-08
 
 ### Added
