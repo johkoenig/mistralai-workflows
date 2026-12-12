@@ -11,18 +11,7 @@
 [![Letzter Commit](https://img.shields.io/github/last-commit/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows/commits/main)
 [![Top-Sprache](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
-Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche, Übersicht in [ARCHITECTURE.de.md](ARCHITECTURE.de.md)): **Banking** (schreibgeschützter FinTS-Kontodaten-Abruf), **Email** (Status-Mails), **HTTP** (serverseitiger URL-Abruf), **Open Document** (ODF-Konvertierung) und **PDF** (Scan-Automatisierung). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
-
-## 🏦 Banking-Workflows (`banking-*`)
-
-Aktuell zwei **Steps** — noch kein Orchestrator (nur registriert, wenn mindestens ein Bank-Profil konfiguriert ist, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)):
-
-| Step | Was er tut |
-|---|---|
-| 🏦 `banking-fints-fetch-accounts` | Schreibgeschütztes FinTS-Kontoinventar (mit Salden) für ein Bank-Profil pro Lauf, als Run-Ergebnis zurückgegeben, profilbasiert über `BANKING__<PROFILE>__*`-Secrets |
-| 🏦 `banking-fints-fetch-transactions` | Schreibgeschützter FinTS-Umsatzabruf für ein Bank-Profil pro Lauf, alle angefragten Konten in einem Dialog mit 120 s SCA-Polling, als Run-Ergebnis zurückgegeben |
-
-Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#banking-workflows-banking--steps).
+Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche, Übersicht in [ARCHITECTURE.de.md](ARCHITECTURE.de.md)): **Email** (Status-Mails), **HTTP** (serverseitiger URL-Abruf), **Open Document** (ODF-Konvertierung) und **PDF** (Scan-Automatisierung). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte Duplex-Paar-Erkennung und Trennstellenplanung).
 
 ## ✉️ Email-Workflows (`email-*`)
 

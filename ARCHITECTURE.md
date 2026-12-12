@@ -11,11 +11,10 @@ This file records conventions and the division of work.
 
 ## Division of work
 
-The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `banking-*`, `email-*`, `http-*`, `odf-*`, `pdf-*`). Today (alphabetical by workflow identity): **Banking**, **Email**, **HTTP**, **Open Document** and **PDF**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has three steps, the HTTP area one step, the Email area one step and the Banking area two steps — none of the four has an orchestrator yet.
+The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the area prefix, e.g. `email-*`, `http-*`, `odf-*`, `pdf-*`). Today (alphabetical by workflow identity): **Email**, **HTTP**, **Open Document** and **PDF**. Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also startable standalone). The PDF area has one orchestrator and six steps; the Open Document area currently has three steps, the HTTP area one step and the Email area one step — none of the four has an orchestrator yet.
 
 | Area | Workflows | Area summary |
 |---|---|---|
-| Banking (`banking-*`) | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` | read-only FinTS account data for one bank profile per run |
 | Email (`email-*`) | `email-smtp-send` | one plain-text status mail per run over SMTP to allowed recipients only |
 | HTTP (`http-*`) | `http-request` | one server-side HTTP request per run (Stateless Request) |
 | Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` | ODF to PDF via LibreOffice headless |
@@ -107,7 +106,7 @@ pdf-split has two AI steps, both individually switchable:
 ## Code conventions
 
 - One workflow = one module in its area package apps/worker/src/worker/workflows/<area>/
-  (today: pdf/ - orchestrator plus steps/; odf/ - steps/; http/ - steps/; email/ - steps/; banking/ - steps/), plus
+  (today: pdf/ - orchestrator plus steps/; odf/ - steps/; http/ - steps/; email/ - steps/), plus
   tests in apps/worker/tests/<area>/ (file names mirror the workflow name). The worker
   discovers the workflows package recursively (discover_all_workflows_in_package on
   worker.workflows in worker/entrypoints/worker.py), so a new area subpackage needs no

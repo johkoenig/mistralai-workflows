@@ -2,13 +2,12 @@
 
 # Workflow-Referenz
 
-Vollständige Referenz der vierzehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet): **Banking** (`banking-*`), **Email** (`email-*`), **HTTP** (`http-*`), **Open Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Banking hat aktuell die zwei schreibgeschützten FinTS-Steps `banking-fints-fetch-accounts` und `banking-fints-fetch-transactions` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich Email hat aktuell den einen Step `email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+Vollständige Referenz der zwölf Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet): **Email** (`email-*`), **HTTP** (`http-*`), **Open Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Email hat aktuell den einen Step `email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTOR_NAMES` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
 | Area | Rolle | Workflows | Typischer Input |
 |---|---|---|---|
-| Banking (`banking-*`) | Steps | `banking-fints-fetch-accounts`, `banking-fints-fetch-transactions` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) | ein Bank-Profilname, optional IBANs und ein Datumsfenster |
 | Email (`email-*`) | Step | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils |
 | HTTP (`http-*`) | Step | `http-request` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
 | Open Document (`odf-*`) | Steps | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODF-Datei oder ein Ordner |
@@ -36,7 +35,6 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 
 | Action | Bedeutung | Workflow |
 |---|---|---|
-| `fetched` | schreibgeschützter FinTS-Abruf für ein Bank-Profil (Kontoinventar oder Umsätze), als Run-Ergebnis zurückgegeben, keine Dateien geschrieben | banking-fints-fetch-accounts, banking-fints-fetch-transactions |
 | `sent` | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger | email-smtp-send |
 | `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-request |
 | `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-request |
@@ -56,48 +54,6 @@ Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur gepl
 | `vision_pass` | Vision-OCR-Fallback lief (Sidecar-txt + PDF-Metadaten-Flag, Textebene unangetastet) | vision (auch Orchestrator-Step `vision`) |
 | `planned` | Dry-Run: dies würde passieren | alle |
 | `error` | Fehler mit `error`-Meldung | alle |
-
-## Banking-Workflows (`banking-*`) — Steps
-
-Die Area Banking ist bewusst generisch gehalten (nicht `fints`): Künftige Datenquellen ohne FinTS-Schnittstelle (z. B. Datei-Importe) können als weitere Steps derselben Area ergänzt werden. Beide Steps sind **deterministisch** (kein LLM), **schreibgeschützt**, schreiben **keine Dateien** und geben ihre Ergebnisse ausschließlich als Run-Ergebnis zurück; was mit den Daten geschieht, entscheidet der Aufrufer. Jeder Lauf zielt auf **genau ein Bank-Profil** (`profile`, ein einzelner Name) — Multi-Profil-Batching ist Orchestrator-Sache, nicht Step-Sache. Die Credentials liegen serverseitig in `BANKING__<PROFILE>__*`-Umgebungsvariablen (Workspace-Secrets auf dem Deployment-Host); eine neue Bank = ein neues Profil in den Secrets, keine Code-Änderung, und die PIN wird niemals geloggt. Die maßgebliche Key-Referenz und das fail-closed-Registrierungsverhalten sind in [OPERATIONS.de.md](OPERATIONS.de.md#known-limitations) dokumentiert. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
-
-Bei einer SCA-Challenge (heute meist eine Freigabe in der Decoupled-App) pollen beide Steps **120 Sekunden** auf die Freigabe (Fortschritt als Execution Events sichtbar); keine Freigabe im Fenster = sauberer Abbruch mit klarer Meldung, keine Partialzustände, keine Retry-Schleifen. Wiederholte Challenges mitten im Dialog werden vom selben Mechanismus abgedeckt.
-
-### banking-fints-fetch-accounts
-
-Reines **Kontoinventar** pro Profil, ohne Umsatzdaten anzufassen.
-
-**Input**
-
-```json
-{
-  "profile": "primary"
-}
-```
-
-- `profile`: einzelner Bank-Profilname. Injizierte Zusatzfelder werden abgelehnt (`extra="forbid"`).
-
-**Ergebnis**: `{action, profile, accounts, sca, ...}`; pro Konto: `iban`, `bic` (falls geliefert), `account_type`, `product_name`, `currency`, `balance`, `holder`, `owners`/`authorized` (`null`, wenn das Endpoint sie nicht meldet — ein Profil kann über gewährten Zugriff Konten mehrerer Kontoinhaber halten), `bank_profile`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (mit geheimnisfreier `error`-Meldung). Umsatzdaten, Mikro-Sonden und Verfügbarkeitsfelder sind bewusst ausgeschlossen.
-
-### banking-fints-fetch-transactions
-
-**Umsatzabruf** pro Profil; alle angefragten Konten werden in **einem** FinTS-Dialog des Profils gebündelt (sequenziell abgefragt, damit die SCA-Last bei einer Challenge pro Profil statt pro Konto bleibt). Kein pauschales Fenster-Cap — die Fenstergröße verantwortet der Aufrufer. Keine Datei-Schreibzugriffe, keine Formatkonvertierung (CSV etc. ist Aufrufer-Sache).
-
-**Input**
-
-```json
-{
-  "profile": "primary",
-  "ibans": [],
-  "date_from": "",
-  "date_to": ""
-}
-```
-
-- `ibans`: optional; leer = alle dem Profil zugänglichen Konten (Sicht gewährter Zugriffe); angegeben = nur diese Liste.
-- `date_from` / `date_to` (JJJJ-MM-TT): beide leer = Default 90 Tage bis heute; nur `from` = ab diesem Datum bis heute; nur `to` = ab Verfügbarkeitsbeginn bis zu diesem Datum (HKKAZ-Request mit nurem Enddatum); beide = das exakte Fenster.
-
-**Ergebnis**: `{action, profile, window, ibans_requested, sca, accounts, ...}`; pro Konto ein Block: `iban`, `status` (`ok` oder `error` mit Grund), Umsätze mit Buchungsdatum, Valuta, Gegenpartei, strukturierten Verwendungszweck, Betrag, Währung, Kundenreferenz (zur Dubletten-Erkennung bei überlappenden Fenstern) sowie `closing_balance`. `sca` = `{challenges, timed_out}`. `action` = `fetched` / `error` (sauberer Abbruch bei SCA-Timeout, geheimnisfreie `error`-Meldung).
 
 ## Email-Workflows (`email-*`) — Step
 
