@@ -8,7 +8,7 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und d
 
 Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`.../issues/NN`) — der Pull-Request (`.../pull/NN`) nur, wenn es kein Ticket gibt. `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende auf Tag oder PR.
 
-## Unreleased
+## [0.8.1] - 2026-12-12
 
 ### Added
 
@@ -21,15 +21,9 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 - Start-Eingabe `folder_path` von `pdf-scanner-processor` in `target_path` umbenannt (breaking in der 0.x-Phase); leer bleibt Default `SCAN_INBOX_FOLDER`, und ein Ordner-Ziel behält das exakte Scanner-Inbox-Verhalten. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
 - Alle listenwertigen Umgebungsvariablen (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`, `FILE_CONNECTOR_NAMES`, `FILE_CONNECTOR_URL_HOSTS`, `HTTP_REQUEST_ALLOWED_HOSTS`) nutzen jetzt einen einheitlichen Parser, der Komma, Semikolon und Whitespace (Leerzeichen, Tabs, Zeilenumbrüche) als Trenner akzeptiert, Einträge stripped und Leereinträge verwirft; ersetzt die bisherige Toleranz nur bei E-Mail und das reine Komma-Splitting anderswo. Jeder bisher gültige Wert parst identisch. ([#187](https://github.com/johkoenig/mistralai-workflows/pull/187))
 
-### Deprecated
-
 ### Removed
 
 - Die versionierte Origin-Mapping `deploy/http-origins.yaml` und die Start-Eingabe `auth_alias` von `http-request` (samt Form-Login-Verfahren) entfallen zugunsten der `HTTP__<PROFILE>__*`-Auth-Profile; es liegt keine Origin-Konfiguration mehr im Repository. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
-
-### Fixed
-
-### Security
 
 ## [0.8.0] - 2026-12-12
 
@@ -199,6 +193,7 @@ Erstes öffentliches Release von `mistralai-workflows` — Mistral-Workflows fü
 
 Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffentlichung auf einen Commit squasht; frühere PR-Referenzen lösen nicht mehr auf.
 
+[0.8.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.1
 [0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
 [0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0

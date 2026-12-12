@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Entries are one-liners; the ticket is linked manually in parentheses at the end (`.../issues/NN`) — the pull request (`.../pull/NN`) only when there is no ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the bottom.
 
-## Unreleased
+## [0.8.1] - 2026-12-12
 
 ### Added
 
@@ -21,15 +21,9 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 - `pdf-scanner-processor` start input `folder_path` renamed to `target_path` (breaking in the 0.x phase); empty still defaults to `SCAN_INBOX_FOLDER`, and a folder target keeps the exact scanner-inbox behavior. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
 - All list-valued environment variables (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`, `FILE_CONNECTOR_NAMES`, `FILE_CONNECTOR_URL_HOSTS`, `HTTP_REQUEST_ALLOWED_HOSTS`) now share one uniform parser that accepts comma, semicolon and whitespace (spaces, tabs, line breaks) as separators, strips entries and drops empties, replacing the email-only tolerance and the comma-only splitting elsewhere; every previously valid value parses identically. ([#187](https://github.com/johkoenig/mistralai-workflows/pull/187))
 
-### Deprecated
-
 ### Removed
 
 - The versioned origin mapping `deploy/http-origins.yaml` and the `auth_alias` start input of `http-request` (plus the form-login scheme) are removed in favor of `HTTP__<PROFILE>__*` auth profiles; no origin configuration lives in the repository anymore. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
-
-### Fixed
-
-### Security
 
 ## [0.8.0] - 2026-12-12
 
@@ -202,6 +196,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.8.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.1
 [0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
 [0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
