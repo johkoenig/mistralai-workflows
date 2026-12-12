@@ -41,6 +41,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 - `http-request`: the `body_base64` decoded-size cap is now enforced on the encoded length before decoding, so an over-cap payload is rejected without allocating the decoded bytes. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
 
 - `http-request`: on a redirect to a different origin (scheme + host + port), the session cookie, `Authorization` header and basic auth are now stripped and the request continues anonymously, so credentials can no longer leak to a redirect target; per-hop public-egress re-validation unchanged. ([#174](https://github.com/johkoenig/mistralai-workflows/issues/174))
+- `http-request`: logs, run results and error messages now carry the request URL without query string and fragment (new `_safe_url` helper), so signed URLs (`?sig=...`) never appear in logs or results anymore. ([#175](https://github.com/johkoenig/mistralai-workflows/issues/175))
+ (fix(http): strip query string from URLs in logs, results and errors (#175))
 ## [0.7.0] - 2026-12-08
 
 ### Added

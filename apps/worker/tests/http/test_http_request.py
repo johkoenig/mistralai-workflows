@@ -80,6 +80,70 @@ def test_validate_url():
     assert validate_url("https://") is not None
 
 
+def test_safe_url_strips_query_and_fragment():
+    from worker.workflows.http.http_request import _safe_url
+
+    assert (
+        _safe_url("https://files.example.org/dl?sig=dummy-secret&x=1#frag")
+        == "https://files.example.org/dl"
+    )
+    assert _safe_url("https://example.org") == "https://example.org"
+
+
+def test_validate_url_error_never_contains_query_string():
+    error = validate_url("ftp://example.org/x?sig=dummy-secret")
+    assert error is not None
+    assert "dummy-secret" not in error
+
+
+async def test_request_core_error_and_result_never_contain_query_string(
+    origins_config, monkeypatch, caplog
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/x":
+            return _response(404, str(request.url), b"not found")
+        return _response(200, str(request.url), b"ok")
+
+    _mock_transport(monkeypatch, handler)
+    with (
+        caplog.at_level("INFO", logger="worker.http_request"),
+        pytest.raises(http_request.RequestError) as excinfo,
+    ):
+        await http_request._request_core(
+            "https://unmatched.example.org/x?sig=dummy-secret",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "dummy-secret" not in str(excinfo.value)
+
+    result = await http_request.request_inline(
+        "https://unmatched.example.org/y?sig=dummy-secret",
+        "GET",
+        {},
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "",
+    )
+    assert "dummy-secret" not in str(result)
+    assert result["url"] == "https://unmatched.example.org/y"
+    assert result["final_url"] == "https://unmatched.example.org/y"
+    for record in caplog.records:
+        assert "dummy-secret" not in record.getMessage()
+
+
 def test_validate_url_rejects_non_public_ip_literals():
     for url in (
         "http://127.0.0.1/",
