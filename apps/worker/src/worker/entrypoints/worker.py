@@ -24,6 +24,7 @@ from worker.workflows.email.steps.email_smtp_send import (
     EmailSmtpSendWorkflow,
     load_email_profiles,
 )
+from worker.workflows.http.profiles import load_http_profiles
 
 logger = structlog.get_logger("workflows")
 
@@ -47,6 +48,16 @@ async def main() -> None:
     for profile_name, reason in sorted(disabled_email_profiles.items()):
         logger.warning(
             "email profile disabled at startup", profile=profile_name, reason=reason
+        )
+    # Startup validation of the HTTP auth profiles (issue #186): incomplete profiles
+    # are logged with their reason and refused at call time. http-request stays
+    # registered without any profile - anonymous requests always work.
+    _http_profiles, disabled_http_profiles = load_http_profiles()
+    for profile_name, reason in sorted(disabled_http_profiles.items()):
+        logger.warning(
+            "http auth profile disabled at startup",
+            profile=profile_name,
+            reason=reason,
         )
     names = [workflows.get_workflow_definition(c).name for c in workflow_classes]
     logger.info("workflow discovery complete", total=len(names), workflows=names)

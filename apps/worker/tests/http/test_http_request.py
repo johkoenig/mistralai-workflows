@@ -4,7 +4,6 @@ import base64
 import hashlib
 import os
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -20,56 +19,30 @@ from worker.workflows.http.http_request import (
     clamp_limits,
     encode_body,
     ensure_public_target,
-    find_origin,
-    parse_origin_mapping,
-    read_credential,
     request_inline,
+    resolve_auth_profile,
     validate_url,
 )
 
 pytestmark = pytest.mark.integration
 
-DUMMY_MAPPING = """
-origins:
-  - alias: origin-a
-    match: "https://files.example.org/"
-    scheme: basic
-    username_env: HTTP_ORIGIN_A_USERNAME
-    password_env: HTTP_ORIGIN_A_PASSWORD
-  - alias: origin-b
-    match: "https://portal.example.org/"
-    scheme: form
-    form_url: "https://portal.example.org/login"
-    username_field: username
-    password_field: password
-    username_env: HTTP_ORIGIN_B_USERNAME
-    password_env: HTTP_ORIGIN_B_PASSWORD
-"""
-
 
 @pytest.fixture
-def origins_config(tmp_path, monkeypatch):
-    """Writes the dummy origin mapping to a temp file and points the module at it.
-
-    Also stubs DNS resolution to one public address, so the egress guard runs
-    hermetically (no request or lookup leaves the test process).
-    """
-    config = tmp_path / "http-origins.yaml"
-    config.write_text(DUMMY_MAPPING, encoding="utf-8")
-    monkeypatch.setattr(http_request, "HTTP_ORIGINS_CONFIG", str(config))
+def dns_stub(monkeypatch):
+    """Stubs DNS resolution to one public address, so the egress guard runs
+    hermetically (no request or lookup leaves the test process)."""
     monkeypatch.setattr(
         http_request, "_resolve_host", lambda host, port: ["93.184.216.34"]
     )
-    return config
 
 
 @pytest.fixture
-def dummy_credentials(monkeypatch):
-    """Dummy credential store in env vars (values never appear in errors)."""
-    monkeypatch.setenv("HTTP_ORIGIN_A_USERNAME", "dummy-user-a")
-    monkeypatch.setenv("HTTP_ORIGIN_A_PASSWORD", "dummy-pass-a")
-    monkeypatch.setenv("HTTP_ORIGIN_B_USERNAME", "dummy-user-b")
-    monkeypatch.setenv("HTTP_ORIGIN_B_PASSWORD", "dummy-pass-b")
+def http_files_profile(monkeypatch):
+    """One complete dummy auth profile in env vars (values never appear in errors)."""
+    monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
+    monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
+    monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
+    monkeypatch.setenv("HTTP__FILES__ALLOWED_HOSTS", "files.example.org")
 
 
 def test_validate_url():
@@ -97,7 +70,7 @@ def test_validate_url_error_never_contains_query_string():
 
 
 async def test_request_core_error_and_result_never_contain_query_string(
-    origins_config, monkeypatch, caplog
+    dns_stub, monkeypatch, caplog
 ):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/x":
@@ -181,9 +154,7 @@ async def test_ensure_public_target_allowlist(monkeypatch):
     assert "HTTP_REQUEST_ALLOWED_HOSTS" in str(excinfo.value)
 
 
-async def test_request_core_redirect_to_internal_target_blocked(
-    origins_config, monkeypatch
-):
+async def test_request_core_redirect_to_internal_target_blocked(dns_stub, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/redir":
             return _response(
@@ -212,9 +183,7 @@ async def test_request_core_redirect_to_internal_target_blocked(
     assert all("169.254.169.254" not in str(request.url) for request in seen)
 
 
-async def test_request_core_redirect_followed_within_public(
-    origins_config, monkeypatch
-):
+async def test_request_core_redirect_followed_within_public(dns_stub, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/a":
             return _response(302, str(request.url), headers={"location": "/b"})
@@ -229,7 +198,7 @@ async def test_request_core_redirect_followed_within_public(
 
 
 async def test_request_core_same_origin_redirect_keeps_credentials(
-    origins_config, monkeypatch
+    dns_stub, monkeypatch
 ):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/a":
@@ -257,7 +226,7 @@ async def test_request_core_same_origin_redirect_keeps_credentials(
 
 
 async def test_request_core_cross_origin_redirect_strips_credentials(
-    origins_config, monkeypatch
+    dns_stub, monkeypatch
 ):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "unmatched.example.org":
@@ -290,7 +259,7 @@ async def test_request_core_cross_origin_redirect_strips_credentials(
     assert "Authorization" not in seen[1].headers
 
 
-async def test_request_core_redirect_bound_enforced(origins_config, monkeypatch):
+async def test_request_core_redirect_bound_enforced(dns_stub, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(302, str(request.url), headers={"location": "/loop"})
 
@@ -386,113 +355,51 @@ def test_build_request_headers_explicit_identity():
     )
 
 
-def test_parse_origin_mapping_valid():
-    origins = parse_origin_mapping(DUMMY_MAPPING)
-    assert [entry["alias"] for entry in origins] == ["origin-a", "origin-b"]
-    assert origins[1]["form_url"] == "https://portal.example.org/login"
+def test_resolve_auth_profile_valid(monkeypatch):
+    monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
+    monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
+    monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
+    monkeypatch.setenv("HTTP__FILES__ALLOWED_HOSTS", "files.example.org")
+    profile = resolve_auth_profile("files", "https://files.example.org/doc?x=1")
+    assert profile.name == "files"
+    assert profile.scheme == "basic"
+    assert profile.allowed_hosts == frozenset({"files.example.org"})
 
 
-def test_parse_origin_mapping_invalid():
-    with pytest.raises(http_request.RequestError):
-        parse_origin_mapping("not: a mapping with origins")
-    with pytest.raises(http_request.RequestError):
-        parse_origin_mapping(
-            "origins:\n  - alias: x\n    match: https://x/\n    scheme: weird\n    username_env: U\n    password_env: P\n"
-        )
-    with pytest.raises(http_request.RequestError):
-        parse_origin_mapping(
-            "origins:\n  - alias: x\n    match: https://x/\n    scheme: form\n    username_env: U\n    password_env: P\n"
-        )
-
-
-def test_find_origin():
-    origins = parse_origin_mapping(DUMMY_MAPPING)
-    assert find_origin(origins, "https://files.example.org/f", "") is origins[0]
-    assert find_origin(origins, "https://other.example.org/", "") is None
-    assert find_origin(origins, "https://portal.example.org/home", "") is origins[1]
+def test_resolve_auth_profile_unknown():
     with pytest.raises(http_request.RequestError) as excinfo:
-        find_origin(origins, "https://x.example.org/", "origin-z")
-    assert "origin-z" in str(excinfo.value)
+        resolve_auth_profile("nope", "https://files.example.org/")
+    assert "unknown auth profile" in str(excinfo.value)
+    assert "nope" in str(excinfo.value)
 
 
-def test_find_origin_auto_match_never_matches_lookalike_hosts():
-    # mapping entry without trailing slash: a raw prefix match would leak to lookalikes
-    mapping = """
-origins:
-  - alias: origin-a
-    match: "https://files.example.org"
-    scheme: basic
-    username_env: HTTP_ORIGIN_A_USERNAME
-    password_env: HTTP_ORIGIN_A_PASSWORD
-"""
-    origins = parse_origin_mapping(mapping)
-    assert find_origin(origins, "https://files.example.org/f", "") is origins[0]
-    assert find_origin(origins, "https://files.example.org:443/f", "") is origins[0]
+def test_resolve_auth_profile_disabled_at_call_time(monkeypatch):
+    # PASSWORD missing -> disabled at startup, refused at call time with the reason
+    monkeypatch.setenv("HTTP__BROKEN__SCHEME", "basic")
+    monkeypatch.setenv("HTTP__BROKEN__USERNAME", "dummy-user")
+    monkeypatch.setenv("HTTP__BROKEN__ALLOWED_HOSTS", "files.example.org")
+    with pytest.raises(http_request.RequestError) as excinfo:
+        resolve_auth_profile("broken", "https://files.example.org/")
+    message = str(excinfo.value)
+    assert "disabled" in message and "HTTP__BROKEN__PASSWORD" in message
+    assert "dummy-user" not in message
+
+
+def test_resolve_auth_profile_host_not_in_allowed_hosts(monkeypatch):
+    monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
+    monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
+    monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
+    monkeypatch.setenv("HTTP__FILES__ALLOWED_HOSTS", "files.example.org")
     for url in (
-        "https://files.example.org.evil.example/f",
-        "https://files.example.org@evil.example/f",
-        "http://files.example.org/f",  # different scheme
-        "https://files.example.org:8443/f",  # different port
-    ):
-        assert find_origin(origins, url, "") is None, url
-
-
-def test_find_origin_explicit_alias_bound_to_origin():
-    origins = parse_origin_mapping(DUMMY_MAPPING)
-    # alias bound to its own origin works, any path and any port-default scheme
-    assert find_origin(origins, "https://files.example.org/f", "origin-a") is origins[0]
-    assert (
-        find_origin(origins, "https://portal.example.org/home", "origin-b")
-        is origins[1]
-    )
-    # an explicit alias must never apply to a different URL: no credentials may leak
-    for url in (
-        "https://anything.example.org/",
-        "https://files.example.org.evil.example/",
-        "http://files.example.org/",  # different scheme
-        "https://files.example.org:8443/",  # different port
+        "https://attacker.example/",
+        "https://files.example.org.evil.example/",  # lookalike host
     ):
         with pytest.raises(http_request.RequestError) as excinfo:
-            find_origin(origins, url, "origin-a")
+            resolve_auth_profile("files", url)
         message = str(excinfo.value)
-        assert "origin-a" in message and "no credentials sent" in message
-
-
-async def test_request_core_explicit_alias_on_foreign_url_sends_nothing(
-    origins_config, dummy_credentials, monkeypatch
-):
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise AssertionError("no request may leave the process")
-
-    _mock_transport(monkeypatch, handler)
-    with pytest.raises(http_request.RequestError) as excinfo:
-        await http_request._request_core(
-            "https://attacker.example/",
-            "GET",
-            {},
-            "",
-            "",
-            "",
-            30,
-            1024,
-            1024,
-            2,
-            "origin-a",
-        )
-    message = str(excinfo.value)
-    assert "no credentials sent" in message
-    assert "dummy-pass-a" not in message
-
-
-def test_read_credential(monkeypatch):
-    monkeypatch.setenv("DUMMY_CRED", "s3cr3t-value")
-    assert read_credential("DUMMY_CRED", "origin-a") == "s3cr3t-value"
-    monkeypatch.delenv("DUMMY_CRED")
-    with pytest.raises(http_request.RequestError) as excinfo:
-        read_credential("DUMMY_CRED", "origin-a")
-    message = str(excinfo.value)
-    assert "origin-a" in message and "DUMMY_CRED" in message
-    assert "s3cr3t-value" not in message
+        assert "no credentials sent" in message
+        assert "dummy-pass-a" not in message
+        assert "dummy-user-a" not in message
 
 
 def test_encode_body():
@@ -533,7 +440,9 @@ def _mock_transport(monkeypatch, handler) -> list[httpx.Request]:
     return seen
 
 
-async def test_request_core_basic_auth(origins_config, dummy_credentials, monkeypatch):
+async def test_request_core_basic_auth_with_profile(
+    http_files_profile, dns_stub, monkeypatch
+):
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(
             200, str(request.url), b"<html>ok</html>", {"content-type": "text/html"}
@@ -541,7 +450,17 @@ async def test_request_core_basic_auth(origins_config, dummy_credentials, monkey
 
     seen = _mock_transport(monkeypatch, handler)
     result = await http_request._request_core(
-        "https://files.example.org/doc", "GET", {}, "", "", "", 30, 1024, 1024, 2, ""
+        "https://files.example.org/doc",
+        "GET",
+        {},
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "files",
     )
     assert result["status"] == 200
     assert result["body_bytes"] == b"<html>ok</html>"
@@ -551,8 +470,88 @@ async def test_request_core_basic_auth(origins_config, dummy_credentials, monkey
     assert decoded == "dummy-user-a:dummy-pass-a"
 
 
+async def test_request_core_anonymous_when_profile_empty(dns_stub, monkeypatch):
+    # regression: empty auth_profile = anonymous request, unchanged behavior
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(200, str(request.url), b"ok")
+
+    seen = _mock_transport(monkeypatch, handler)
+    result = await http_request._request_core(
+        "https://unmatched.example.org/doc",
+        "GET",
+        {},
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "",
+    )
+    assert result["status"] == 200
+    assert "Authorization" not in seen[0].headers
+
+
+async def test_request_core_profile_on_foreign_host_sends_nothing(
+    http_files_profile, dns_stub, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request may leave the process")
+
+    seen = _mock_transport(monkeypatch, handler)
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://attacker.example/",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "files",
+        )
+    message = str(excinfo.value)
+    assert "no credentials sent" in message
+    assert "dummy-pass-a" not in message
+    assert seen == []
+
+
+async def test_request_core_credentials_never_in_logs_or_results(
+    http_files_profile, dns_stub, monkeypatch, caplog
+):
+    # audit-style: Authorization header and credentials appear nowhere in logs/results
+    def handler(request: httpx.Request) -> httpx.Response:
+        return _response(200, str(request.url), b"secret-page")
+
+    _mock_transport(monkeypatch, handler)
+    with caplog.at_level("INFO", logger="worker.http_request"):
+        result = await http_request.request_inline(
+            "https://files.example.org/doc",
+            "GET",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "files",
+        )
+    assert result["action"] == "fetched"
+    assert result["body"] == "secret-page"
+    for record in caplog.records:
+        assert "dummy-pass-a" not in record.getMessage()
+        assert "dummy-user-a" not in record.getMessage()
+    assert "dummy-pass-a" not in str(result)
+
+
 async def test_request_core_cross_origin_redirect_drops_basic_auth(
-    origins_config, dummy_credentials, monkeypatch
+    http_files_profile, dns_stub, monkeypatch
 ):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "files.example.org":
@@ -565,7 +564,17 @@ async def test_request_core_cross_origin_redirect_drops_basic_auth(
 
     seen = _mock_transport(monkeypatch, handler)
     result = await http_request._request_core(
-        "https://files.example.org/doc", "GET", {}, "", "", "", 30, 1024, 1024, 2, ""
+        "https://files.example.org/doc",
+        "GET",
+        {},
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "files",
     )
     assert result["body_bytes"] == b"ok"
     assert len(seen) == 2
@@ -573,63 +582,17 @@ async def test_request_core_cross_origin_redirect_drops_basic_auth(
     assert "Authorization" not in seen[1].headers
 
 
-async def test_request_core_form_login_single_use(
-    origins_config, dummy_credentials, monkeypatch
+async def test_request_core_disabled_profile_refused_before_any_request(
+    dns_stub, monkeypatch
 ):
-    def handler(request: httpx.Request) -> httpx.Response:
-        if str(request.url) == "https://portal.example.org/login":
-            assert request.method == "POST"
-            body = request.content.decode()
-            assert "username=dummy-user-b" in body and "password=dummy-pass-b" in body
-            return _response(
-                302, str(request.url), headers={"set-cookie": "session=abc123; Path=/"}
-            )
-        assert request.headers.get("Cookie") == "session=abc123"
-        return _response(200, str(request.url), b"portal page")
-
-    seen = _mock_transport(monkeypatch, handler)
-    result = await http_request._request_core(
-        "https://portal.example.org/home", "GET", {}, "", "", "", 30, 1024, 1024, 2, ""
-    )
-    assert result["body_bytes"] == b"portal page"
-    assert len(seen) == 2  # fresh login per fetch, exactly one login + one retrieval
-    assert "Cookie" not in str(result)
-
-
-async def test_request_core_form_login_rejected_is_credential_free(
-    origins_config, dummy_credentials, monkeypatch
-):
-    def handler(request: httpx.Request) -> httpx.Response:
-        return _response(403, str(request.url))
-
-    _mock_transport(monkeypatch, handler)
-    with pytest.raises(http_request.RequestError) as excinfo:
-        await http_request._request_core(
-            "https://portal.example.org/home",
-            "GET",
-            {},
-            "",
-            "",
-            "",
-            30,
-            1024,
-            1024,
-            2,
-            "",
-        )
-    message = str(excinfo.value)
-    assert "authentication rejected for alias `origin-b`" in message
-    assert "dummy-pass-b" not in message and "abc123" not in message
-
-
-async def test_request_core_missing_credential(origins_config, monkeypatch):
-    monkeypatch.delenv("HTTP_ORIGIN_A_USERNAME", raising=False)
-    monkeypatch.delenv("HTTP_ORIGIN_A_PASSWORD", raising=False)
+    monkeypatch.setenv("HTTP__BROKEN__SCHEME", "basic")
+    monkeypatch.setenv("HTTP__BROKEN__USERNAME", "dummy-user")
+    monkeypatch.setenv("HTTP__BROKEN__ALLOWED_HOSTS", "files.example.org")
 
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request may leave the process")
 
-    _mock_transport(monkeypatch, handler)
+    seen = _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
             "https://files.example.org/doc",
@@ -642,16 +605,19 @@ async def test_request_core_missing_credential(origins_config, monkeypatch):
             1024,
             1024,
             2,
-            "origin-a",
+            "broken",
         )
-    assert "origin-a" in str(excinfo.value)
+    message = str(excinfo.value)
+    assert "disabled" in message
+    assert "dummy-user" not in message
+    assert seen == []
 
 
-async def test_request_core_unknown_alias(origins_config, monkeypatch):
+async def test_request_core_unknown_profile(dns_stub, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request may leave the process")
 
-    _mock_transport(monkeypatch, handler)
+    seen = _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
             "https://files.example.org/doc",
@@ -666,10 +632,11 @@ async def test_request_core_unknown_alias(origins_config, monkeypatch):
             2,
             "nope",
         )
-    assert "unknown auth alias" in str(excinfo.value)
+    assert "unknown auth profile" in str(excinfo.value)
+    assert seen == []
 
 
-async def test_request_core_http_error_status(origins_config, monkeypatch):
+async def test_request_core_http_error_status(dns_stub, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(404, str(request.url), b"not found")
 
@@ -691,7 +658,7 @@ async def test_request_core_http_error_status(origins_config, monkeypatch):
     assert "HTTP 404" in str(excinfo.value)
 
 
-async def test_request_core_size_cap(origins_config, monkeypatch):
+async def test_request_core_size_cap(dns_stub, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(200, str(request.url), b"x" * 2048)
 
@@ -713,9 +680,7 @@ async def test_request_core_size_cap(origins_config, monkeypatch):
     assert "max_response_bytes=1024" in str(excinfo.value)
 
 
-async def test_request_core_binary_body_put_is_byte_identical(
-    origins_config, monkeypatch
-):
+async def test_request_core_binary_body_put_is_byte_identical(dns_stub, monkeypatch):
     payload = os.urandom(1024 * 1024)  # 1 MiB random binary (dummy data)
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -743,9 +708,7 @@ async def test_request_core_binary_body_put_is_byte_identical(
     assert seen[0].content == payload
 
 
-async def test_request_core_rejects_bad_body_before_any_request(
-    origins_config, monkeypatch
-):
+async def test_request_core_rejects_bad_body_before_any_request(dns_stub, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request may leave the process")
 
@@ -875,7 +838,7 @@ async def test_workflow_binary_body_crosses_activity_boundary_json_safe(
         max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
-        auth_alias: str,
+        auth_profile: str,
     ) -> dict[str, Any]:
         assert body_base64 == payload_b64
         decoded = base64.b64decode(body_base64, validate=True)
@@ -908,7 +871,7 @@ async def test_workflow_binary_body_crosses_activity_boundary_json_safe(
     )
 
 
-async def test_request_inline_activity(origins_config, monkeypatch):
+async def test_request_inline_activity(dns_stub, monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(
             200,
@@ -927,7 +890,7 @@ async def test_request_inline_activity(origins_config, monkeypatch):
     assert result["size"] == len("<html>full page</html>")
 
 
-async def test_request_inline_activity_too_large(origins_config, monkeypatch):
+async def test_request_inline_activity_too_large(dns_stub, monkeypatch):
     monkeypatch.setattr(http_request, "HTTP_MAX_INLINE_BYTES", 4)
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -969,9 +932,9 @@ def _make_fakes(record_path):
         max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
-        auth_alias: str,
+        auth_profile: str,
     ) -> dict[str, Any]:
-        _write_call(record_path, f"inline {method} {url} alias={auth_alias}")
+        _write_call(record_path, f"inline {method} {url} profile={auth_profile}")
         return {
             "action": "fetched",
             "url": url,
@@ -995,7 +958,7 @@ def _make_fakes(record_path):
         max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
-        auth_alias: str,
+        auth_profile: str,
         output_path: str,
         connector: str = "",
     ) -> dict[str, Any]:
@@ -1040,7 +1003,7 @@ async def test_workflow_inline_dispatch(temporal_env, tmp_path):
     )
     assert result["action"] == "fetched"
     assert result["body"] == "abc"
-    assert record.read_text().strip() == "inline GET https://example.org/page alias="
+    assert record.read_text().strip() == "inline GET https://example.org/page profile="
 
 
 async def test_workflow_file_mode_dispatch(temporal_env, tmp_path):
@@ -1109,23 +1072,25 @@ async def test_workflow_activity_failure_becomes_error(
         max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
-        auth_alias: str,
+        auth_profile: str,
     ) -> dict[str, Any]:
-        raise http_request.RequestError("authentication rejected for alias `origin-a`")
+        raise http_request.RequestError(
+            "auth profile `files` is not allowed for host 'attacker.example'"
+        )
 
     async with create_test_worker(
         temporal_env, [HttpRequestWorkflow], activities=[failing]
     ):
         raw = await temporal_env.client.execute_workflow(
             HttpRequestWorkflow.run,
-            HttpRequestInput(url="https://files.example.org/x", auth_alias="origin-a"),
+            HttpRequestInput(url="https://files.example.org/x", auth_profile="files"),
             id="test-http-activity-error",
             task_queue="test-task-queue",
             execution_timeout=timedelta(seconds=60),
         )
         result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
     assert result["action"] == "error"
-    assert "authentication rejected for alias `origin-a`" in result["error"]
+    assert "auth profile `files` is not allowed for host" in result["error"]
     assert "dummy" not in result["error"]
 
 
@@ -1134,15 +1099,176 @@ def test_workflow_registered_name():
     assert definition.name == "http-request"
 
 
-def test_deploy_origin_mapping_is_valid_and_secret_free():
-    repo_root = Path(__file__).resolve().parents[4]
-    text = (repo_root / "deploy" / "http-origins.yaml").read_text(encoding="utf-8")
-    origins = parse_origin_mapping(text)
-    assert [entry["alias"] for entry in origins] == ["origin-a", "origin-b"]
-    assert [entry["scheme"] for entry in origins] == ["basic", "form"]
-    # the mapping names environment variables only; no credential value appears anywhere
-    import re as _re
+WEBDAV_MULTISTATUS = (
+    b'<?xml version="1.0" encoding="utf-8"?>'
+    b'<d:multistatus xmlns:d="DAV:"><d:response><d:href>/folder/</d:href></d:response></d:multistatus>'
+)
 
-    for entry in origins:
-        assert _re.fullmatch(r"[A-Z][A-Z0-9_]*", str(entry["username_env"]))
-        assert _re.fullmatch(r"[A-Z][A-Z0-9_]*", str(entry["password_env"]))
+
+async def test_request_core_propfind_returns_raw_207_multistatus(dns_stub, monkeypatch):
+    # 207 Multi-Status XML is passed through raw, never parsed into a listing
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "PROPFIND"
+        assert request.headers.get("Depth") == "1"
+        return _response(
+            207,
+            str(request.url),
+            WEBDAV_MULTISTATUS,
+            {"content-type": "application/xml; charset=utf-8"},
+        )
+
+    _mock_transport(monkeypatch, handler)
+    result = await http_request._request_core(
+        "https://dav.example.org/folder",
+        "PROPFIND",
+        {"Depth": "1"},
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "",
+    )
+    assert result["status"] == 207
+    assert result["body_bytes"] == WEBDAV_MULTISTATUS
+
+
+async def test_request_core_all_webdav_methods_dispatched(dns_stub, monkeypatch):
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.method)
+        if request.method in ("MKCOL", "COPY", "MOVE", "LOCK"):
+            return _response(201, str(request.url))
+        return _response(204, str(request.url))
+
+    _mock_transport(monkeypatch, handler)
+    for method in ("PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"):
+        headers = (
+            {"Destination": "https://dav.example.org/dst"}
+            if method in ("COPY", "MOVE")
+            else {}
+        )
+        await http_request._request_core(
+            "https://dav.example.org/src",
+            method,
+            headers,
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert seen == ["PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"]
+
+
+async def test_request_core_webdav_headers_pass_through_unchanged(
+    dns_stub, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "COPY"
+        assert request.headers.get("Depth") == "infinity"
+        assert request.headers.get("Destination") == "https://dav.example.org/dst.pdf"
+        assert request.headers.get("Overwrite") == "F"
+        assert request.headers.get("If") == "(<opaquelocktoken:abc>)"
+        assert request.headers.get("Timeout") == "Second-60"
+        return _response(201, str(request.url))
+
+    _mock_transport(monkeypatch, handler)
+    await http_request._request_core(
+        "https://dav.example.org/src.pdf",
+        "COPY",
+        {
+            "Depth": "infinity",
+            "Destination": "https://dav.example.org/dst.pdf",
+            "Overwrite": "F",
+            "If": "(<opaquelocktoken:abc>)",
+            "Timeout": "Second-60",
+        },
+        "",
+        "",
+        "",
+        30,
+        1024,
+        1024,
+        2,
+        "",
+    )
+
+
+async def test_request_core_copy_move_validate_destination_egress(
+    dns_stub, monkeypatch
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no request may leave the process")
+
+    seen = _mock_transport(monkeypatch, handler)
+    # non-public destination (cloud metadata) -> refused before any request
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://dav.example.org/src.pdf",
+            "COPY",
+            {"Destination": "http://169.254.169.254/latest/meta-data/"},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "not a public, globally routable address" in str(excinfo.value)
+    assert seen == []
+    # destination host not in the egress allowlist -> refused before any request
+    monkeypatch.setattr(
+        http_request, "HTTP_REQUEST_ALLOWED_HOSTS", frozenset({"dav.example.org"})
+    )
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://dav.example.org/src.pdf",
+            "MOVE",
+            {"Destination": "https://other-public.example.org/x"},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "HTTP_REQUEST_ALLOWED_HOSTS" in str(excinfo.value)
+    assert seen == []
+    # missing Destination -> clean error before any request
+    with pytest.raises(http_request.RequestError) as excinfo:
+        await http_request._request_core(
+            "https://dav.example.org/src.pdf",
+            "COPY",
+            {},
+            "",
+            "",
+            "",
+            30,
+            1024,
+            1024,
+            2,
+            "",
+        )
+    assert "Destination" in str(excinfo.value)
+    assert seen == []
+
+
+def test_check_method_lists_webdav_methods_in_rejection():
+    method, error = check_method("TRACE")
+    assert method == "TRACE"
+    assert error is not None
+    for webdav in ("PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"):
+        assert webdav in error
+    for webdav in ("PROPFIND", "MKCOL", "LOCK"):
+        assert check_method(webdav.lower()) == (webdav, None)
