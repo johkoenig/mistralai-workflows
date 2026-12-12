@@ -12,6 +12,20 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [0.8.1] - 2026-12-12
+
+### Added
+
 - `pdf-scanner-processor` akzeptiert explizite PDF-Datei-Ziele über die neue Start-Eingabe `target_path`: eine einzelne Datei irgendwo im Speicher oder mehrere Dateien getrennt durch `|` (Ordner, einzelne Datei oder Dateiliste; die Listenreihenfolge bestimmt die Duplex-Nachbarschaft; Zielfehler bei fehlenden oder Nicht-PDF-Zielen brechen die übrigen Ziele nicht ab). ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
 - `http-request` erhält eine profilbasierte, host-gebundene Authentifizierung: die neue Start-Eingabe `auth_profile` löst Credentials aus Deployment-Secrets `HTTP__<PROFILE>__*` auf (`SCHEME` = `basic` in der ersten Iteration, `USERNAME`, `PASSWORD`, verpflichtende Fail-Closed-`ALLOWED_HOSTS`); ein URL-Host außerhalb von `ALLOWED_HOSTS` schlägt fehl, bevor ein Request gesendet wird, unvollständige Profile werden beim Start geloggt und zur Laufzeit abgelehnt, leeres `auth_profile` bleibt anonym. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
 - `http-request` akzeptiert den vollen RFC-4918-WebDAV-Methodensatz (`PROPFIND`, `PROPPATCH`, `MKCOL`, `COPY`, `MOVE`, `LOCK`, `UNLOCK`) mit Raw-Response-Passthrough (207-Multi-Status-XML wird ungeparst zurückgegeben); bei `COPY`/`MOVE` wird die `Destination`-URL vor dem Senden mit denselben Public-Egress-Regeln wie die Request-URL validiert. ([#192](https://github.com/johkoenig/mistralai-workflows/issues/192))
@@ -21,15 +35,9 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 - Start-Eingabe `folder_path` von `pdf-scanner-processor` in `target_path` umbenannt (breaking in der 0.x-Phase); leer bleibt Default `SCAN_INBOX_FOLDER`, und ein Ordner-Ziel behält das exakte Scanner-Inbox-Verhalten. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
 - Alle listenwertigen Umgebungsvariablen (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`, `FILE_CONNECTOR_NAMES`, `FILE_CONNECTOR_URL_HOSTS`, `HTTP_REQUEST_ALLOWED_HOSTS`) nutzen jetzt einen einheitlichen Parser, der Komma, Semikolon und Whitespace (Leerzeichen, Tabs, Zeilenumbrüche) als Trenner akzeptiert, Einträge stripped und Leereinträge verwirft; ersetzt die bisherige Toleranz nur bei E-Mail und das reine Komma-Splitting anderswo. Jeder bisher gültige Wert parst identisch. ([#187](https://github.com/johkoenig/mistralai-workflows/pull/187))
 
-### Deprecated
-
 ### Removed
 
 - Die versionierte Origin-Mapping `deploy/http-origins.yaml` und die Start-Eingabe `auth_alias` von `http-request` (samt Form-Login-Verfahren) entfallen zugunsten der `HTTP__<PROFILE>__*`-Auth-Profile; es liegt keine Origin-Konfiguration mehr im Repository. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
-
-### Fixed
-
-### Security
 
 ## [0.8.0] - 2026-12-12
 
@@ -199,6 +207,7 @@ Erstes öffentliches Release von `mistralai-workflows` — Mistral-Workflows fü
 
 Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffentlichung auf einen Commit squasht; frühere PR-Referenzen lösen nicht mehr auf.
 
+[0.8.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.1
 [0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
 [0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
 [0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
