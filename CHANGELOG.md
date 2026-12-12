@@ -38,6 +38,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Security
 
+- `http-request`: the `body_base64` decoded-size cap is now enforced on the encoded length before decoding, so an over-cap payload is rejected without allocating the decoded bytes. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
 ## [0.7.0] - 2026-12-08
 
 ### Added

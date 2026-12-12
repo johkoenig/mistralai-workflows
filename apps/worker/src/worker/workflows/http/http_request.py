@@ -362,17 +362,21 @@ def clamp_limits(
 
 
 def resolve_request_body(
-    body: str, body_base64: str
+    body: str, body_base64: str, max_decoded_bytes: int | None = None
 ) -> tuple[bytes | None, str | None]:
     """Validates the body inputs and returns the raw request body bytes.
 
     Exactly one of `body` (UTF-8 text) and `body_base64` (base64 of the raw bytes) may
     be set; the base64 is decoded strictly, so invalid input is rejected here, before
-    any request is sent.
+    any request is sent. When max_decoded_bytes is given, the size cap is enforced on
+    the **encoded** length before decoding (base64 decodes to at most 3/4 of the
+    encoded length), so an over-cap payload is rejected without allocating the
+    decoded bytes.
 
     Args:
         body: Optional plain-text request body.
         body_base64: Optional base64-encoded request body.
+        max_decoded_bytes: Optional cap on the decoded body size in bytes.
 
     Returns:
         Tuple (body bytes or None when no body, error): the encoded/decoded body and
@@ -381,10 +385,24 @@ def resolve_request_body(
     if body and body_base64:
         return None, "body and body_base64 are mutually exclusive; set exactly one"
     if body_base64:
+        if (
+            max_decoded_bytes is not None
+            and len(body_base64) // 4 * 3 - 2
+            > max_decoded_bytes  # minus up to 2 padding bytes
+        ):
+            return (
+                None,
+                f"body_base64 exceeds the decoded-size cap max_request_bytes={max_decoded_bytes}",
+            )
         try:
             return base64.b64decode(body_base64, validate=True), None
         except (ValueError, TypeError):
             return None, "body_base64 is not valid base64"
+    if body and max_decoded_bytes is not None and len(body) > max_decoded_bytes:
+        return (
+            None,
+            f"body exceeds the size cap max_request_bytes={max_decoded_bytes}",
+        )
     return body.encode("utf-8") if body else None, None
 
 
@@ -768,14 +786,9 @@ async def _request_core(
     """
     import httpx
 
-    body_bytes, body_error = resolve_request_body(body, body_base64)
+    body_bytes, body_error = resolve_request_body(body, body_base64, max_request_bytes)
     if body_error:
         raise RequestError(body_error)
-    if body_bytes is not None and len(body_bytes) > max_request_bytes:
-        raise RequestError(
-            f"request body is {len(body_bytes)} bytes, above "
-            f"max_request_bytes={max_request_bytes}"
-        )
     origins = load_origin_mapping(HTTP_ORIGINS_CONFIG)
     entry = find_origin(origins, url, auth_alias)
     request_headers = build_request_headers(headers, user_agent)
@@ -1021,27 +1034,21 @@ class HttpRequestWorkflow:
         method, method_error = check_method(input.method)
         if method_error:
             return {"action": "error", "url": input.url, "error": method_error}
-        # fail fast in the workflow (no bytes cross the activity boundary: the
-        # activities receive the JSON-safe strings and validate/decode them again
-        # inside, before any request is sent)
-        body_bytes, body_error = resolve_request_body(input.body, input.body_base64)
-        if body_error:
-            return {"action": "error", "url": input.url, "error": body_error}
         timeout_s, max_request_bytes, max_response_bytes, max_redirects = clamp_limits(
             input.timeout_s,
             input.max_request_bytes,
             input.max_response_bytes,
             input.max_redirects,
         )
-        if body_bytes is not None and len(body_bytes) > max_request_bytes:
-            return {
-                "action": "error",
-                "url": input.url,
-                "error": (
-                    f"request body is {len(body_bytes)} bytes, above "
-                    f"max_request_bytes={max_request_bytes}"
-                ),
-            }
+        # fail fast in the workflow (no bytes cross the activity boundary: the
+        # activities receive the JSON-safe strings and validate/decode them again
+        # inside, before any request is sent); the decoded-size cap is enforced on
+        # the encoded length, before any decoding
+        _, body_error = resolve_request_body(
+            input.body, input.body_base64, max_request_bytes
+        )
+        if body_error:
+            return {"action": "error", "url": input.url, "error": body_error}
         try:
             if input.output_path:
                 connector = input.connector or DEFAULT_FILE_CONNECTOR
