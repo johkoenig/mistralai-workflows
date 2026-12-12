@@ -12,7 +12,7 @@ Areas and roles at a glance — each area has workflows in the roles orchestrato
 | HTTP (`http-*`) | Step | `http-request` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
 | Open Document (`odf-*`) | Steps | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODF file or a folder |
 | Open Document (`odf-*`) | Step | `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODT/OTT file or a folder |
-| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | a whole scanner-inbox folder (`folder_path`, default `SCAN_INBOX_FOLDER`) — the only workflow that needs a folder path |
+| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | a scanner-inbox folder, a single PDF, or `"|"`-separated PDF files (`target_path`, default `SCAN_INBOX_FOLDER`) |
 | PDF (`pdf-*`) | Steps | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (called by the orchestrator as children) and `pdf-merge` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
 
 
@@ -170,13 +170,13 @@ Converts ODF text documents (`.odt`/`.ott`, case insensitive) to PDF with LibreO
 
 ### pdf-scanner-processor
 
-Orchestrator over a scanner inbox folder (top folder level only): OCR, front/back detection + duplex merge, and a confidence-checked split per file — end to end, built from the steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split` and `pdf-vision` (called as child workflows with stable execution IDs `{run}-{step}-{item}`).
+Orchestrator over a scanner inbox folder (top folder level only) or over explicit PDF files anywhere in your storage: OCR, front/back detection + duplex merge, and a confidence-checked split per file — end to end, built from the steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split` and `pdf-vision` (called as child workflows with stable execution IDs `{run}-{step}-{item}`).
 
 **Input**
 
 ```json
 {
-  "folder_path": "/<scanner inbox>",
+  "target_path": "/<scanner inbox> or /<file>.pdf or /<a>.pdf|/<b>.pdf",
   "apply_changes": true,
   "model": "mistral-small-latest",
   "connector": "",
@@ -187,7 +187,7 @@ Orchestrator over a scanner inbox folder (top folder level only): OCR, front/bac
   "ocr_languages": "deu+eng"
 }
 ```
-(The workspace secret `SCAN_INBOX_FOLDER` (environment variable in the deployment) applies when `folder_path` is omitted; `model` selects the LLM for the checks; `compress: false` skips the compression step (2.5), `vision_fallback: false` skips the vision fallback (step 2.6), `merge_front_back: false` skips the pair detection/merge, `split_parts: false` skips the split step; `compress_profile`/`compress_pdfa` are passed to the pdf-compress child, `vision_model` overrides the `PDF_VISION_MODEL` env knob. `ocr_languages` sets the OCR languages for the pdf-ocr child (default `deu+eng`; scanner-inbox runs can use `deu` to roughly halve OCR time).)
+`target_path` accepts a folder (scanner-inbox semantics: first level only, `Scan.pdf`/`ScanNNNN.pdf` name filter), a single PDF file, or several PDF files separated by `|` (the pipe is forbidden in Nextcloud file names, so it is unambiguous; empty segments are a clean error). Explicit files bypass the name filter; each runs the full pipeline with the backup under `.originals/pdf-scanner-processor/` next to the file and the output `<stem> processed.pdf` next to the source; for explicit files the list order defines duplex adjacency, and a missing or non-PDF target is a per-target error that does not abort the remaining targets. (The workspace secret `SCAN_INBOX_FOLDER` (environment variable in the deployment) applies when `target_path` is omitted; `model` selects the LLM for the checks; `compress: false` skips the compression step (2.5), `vision_fallback: false` skips the vision fallback (step 2.6), `merge_front_back: false` skips the pair detection/merge, `split_parts: false` skips the split step; `compress_profile`/`compress_pdfa` are passed to the pdf-compress child, `vision_model` overrides the `PDF_VISION_MODEL` env knob. `ocr_languages` sets the OCR languages for the pdf-ocr child (default `deu+eng`; scanner-inbox runs can use `deu` to roughly halve OCR time).)
 
 **Pipeline** (steps run in this order; `compress: false` skips 2.5, `vision_fallback: false` skips 2.6, `merge_front_back: false` skips 3-4, `split_parts: false` skips 5):
 

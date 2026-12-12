@@ -53,9 +53,10 @@ workflows with stable execution IDs.
 - The merge step checks that front and back have the same page count; a
   mismatch reports the pair as `error` and nothing is written. Merging needs
   no text layer.
-- Scanned is the scanner inbox (start parameter folder_path; default from
-  the environment variable SCAN_INBOX_FOLDER, bound as a workspace secret
-  in the deployment), never subfolders.
+- Scanned are the targets of the start parameter target_path: the scanner
+  inbox folder (default from the environment variable SCAN_INBOX_FOLDER,
+  bound as a workspace secret in the deployment, never subfolders) or
+  explicit PDF files ("|"-separated) anywhere in the storage.
 - pdf-ocr with keep_original=true (opt-in, default false) moves the original
   to .originals/pdf-ocr/<name> before replacing it. In folder mode .originals
   is never descended into, so backups are never reprocessed; if a backup

@@ -12,7 +12,11 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
+- `pdf-scanner-processor` accepts explicit PDF file targets via the new `target_path` start input: a single file anywhere in the storage or several files separated by `|` (folder, single file or file list; the list order defines duplex adjacency; per-target errors for missing or non-PDF targets never abort the remaining targets). ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
+
 ### Changed
+
+- `pdf-scanner-processor` start input `folder_path` renamed to `target_path` (breaking in the 0.x phase); empty still defaults to `SCAN_INBOX_FOLDER`, and a folder target keeps the exact scanner-inbox behavior. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
 
 ### Deprecated
 

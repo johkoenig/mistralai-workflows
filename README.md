@@ -47,7 +47,7 @@ Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#open-document-workflow
 
 ## 📄 PDF Workflows (`pdf-*`)
 
-**Orchestrator** — drives the whole scanner-inbox process end to end; the only workflow that needs a folder path (`folder_path` / `SCAN_INBOX_FOLDER`):
+**Orchestrator** — drives the whole scanner-inbox process end to end on a folder, a single PDF, or `"|"`-separated PDF files (`target_path` / `SCAN_INBOX_FOLDER`):
 
 | Orchestrator | What it does |
 |---|---|
