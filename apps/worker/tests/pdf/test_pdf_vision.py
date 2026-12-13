@@ -1,11 +1,16 @@
-"""Tests for the pdf-vision step workflow (roadmap G).
+"""Tests for the pdf-vision step workflow (#218 rework).
 
 The per-file I/O activities (vision-load-file, vision-ocr-pass,
 vision-store-result) and the target listing are faked by activity name; the
-workflow itself runs in the test worker.
+workflow itself runs in the test worker. The real-fixture test at the bottom
+runs the actual vision_load_file against the CC0 lorem-ipsum PDF (faked
+connector/HTTP only) to prove that a PDF with an existing text layer is
+processed on all pages and that invalid ranges error out.
 """
 
+import asyncio
 import json
+import shutil
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -14,9 +19,16 @@ from typing import Any
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
-from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
+from worker.workflows.pdf.steps import pdf_vision
+from worker.workflows.pdf.steps.pdf_vision import (
+    PdfVisionInput,
+    PdfVisionWorkflow,
+    vision_load_file,
+)
 
 pytestmark = pytest.mark.integration
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def _write_calls(record_path: str, entry: dict) -> None:
@@ -31,7 +43,7 @@ def _read_calls(record_path: str) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
-def _make_fakes(record_path: str, load_action: str = "vision_pass") -> list:
+def _make_fakes(record_path: str) -> list:
     @workflows.activity(name="ocr-list-targets")
     async def fake_list(
         target_path: str, recursive: bool, connector: str = ""
@@ -49,20 +61,19 @@ def _make_fakes(record_path: str, load_action: str = "vision_pass") -> list:
     @workflows.activity(name="vision-load-file")
     async def fake_load(
         entry: dict[str, Any],
-        pages: list[int] | None,
-        force: bool,
+        start_page: int | None,
+        end_page: int | None,
         connector: str = "",
     ) -> dict[str, Any]:
         _write_calls(
-            record_path, {"activity": "load", "path": entry["path"], "pages": pages}
-        )
-        if load_action == "skipped":
-            return {
+            record_path,
+            {
+                "activity": "load",
                 "path": entry["path"],
-                "action": "skipped",
-                "reason": "OCR quality ok",
-                "ocr_quality": {"confidence": 0.95, "low_confidence": False},
-            }
+                "start_page": start_page,
+                "end_page": end_page,
+            },
+        )
         return {
             "path": entry["path"],
             "name": entry["name"],
@@ -72,6 +83,7 @@ def _make_fakes(record_path: str, load_action: str = "vision_pass") -> list:
             "page_count": 2,
             "has_text": False,
             "render_pages": [1, 2],
+            "page_range": {"start": 1, "end": 2},
             "ocr_quality": {"confidence": 0.3, "low_confidence": True},
         }
 
@@ -122,25 +134,24 @@ def _make_fakes(record_path: str, load_action: str = "vision_pass") -> list:
             "path": entry["path"],
             "action": "vision_pass" if apply_changes else "planned",
             "pages": vision.get("pages", []),
+            "page_range": entry.get("page_range"),
             "model": vision.get("model"),
             "confidence": vision.get("confidence"),
             "low_confidence": vision.get("low_confidence"),
             "text": vision.get("text", ""),
-            "sidecar": "/D/Scan0001.txt",
+            "sidecar": "/D/Scan0001.md",
         }
 
     return [fake_list, fake_load, fake_vision, fake_store]
 
 
-async def _run_vision(
-    temporal_env, tmp_path, apply_changes=True, load_action="vision_pass"
-):
+async def _run_vision(temporal_env, tmp_path, **input_kwargs):
     record_path = str(tmp_path / "calls.jsonl")
-    fakes = _make_fakes(record_path, load_action)
+    fakes = _make_fakes(record_path)
     async with create_test_worker(temporal_env, [PdfVisionWorkflow], activities=fakes):
         raw = await temporal_env.client.execute_workflow(
             PdfVisionWorkflow.run,
-            PdfVisionInput(target_path="/D", apply_changes=apply_changes),
+            PdfVisionInput(target_path="/D", **input_kwargs),
             id=f"test-vision-{uuid.uuid4().hex[:8]}",
             task_queue="test-task-queue",
             execution_timeout=timedelta(seconds=60),
@@ -149,12 +160,12 @@ async def _run_vision(
     return result, _read_calls(record_path)
 
 
-async def test_vision_pass_runs_and_stores(temporal_env, tmp_path):
+async def test_vision_pass_runs_and_stores_markdown_sidecar(temporal_env, tmp_path):
     result, calls = await _run_vision(temporal_env, tmp_path, apply_changes=True)
     assert result["applied"] is True
     action = result["actions"][0]
     assert action["action"] == "vision_pass"
-    assert action["sidecar"] == "/D/Scan0001.txt"
+    assert action["sidecar"] == "/D/Scan0001.md"
     assert action["text"].startswith("Vision Text Seite Eins")
     activities = [c["activity"] for c in calls]
     assert activities == ["list", "load", "vision", "store"]
@@ -171,10 +182,64 @@ async def test_dry_run_plans_without_writes(temporal_env, tmp_path):
     assert calls[-1]["apply_changes"] is False
 
 
-async def test_quality_ok_skips_vision(temporal_env, tmp_path):
-    result, calls = await _run_vision(temporal_env, tmp_path, load_action="skipped")
-    assert result["actions"][0]["action"] == "skipped"
-    assert [c["activity"] for c in calls] == ["list", "load"]  # no vision, no store
+async def test_page_range_is_passed_to_the_load_activity(temporal_env, tmp_path):
+    result, calls = await _run_vision(temporal_env, tmp_path, start_page=2, end_page=3)
+    load_call = next(c for c in calls if c["activity"] == "load")
+    assert load_call["start_page"] == 2
+    assert load_call["end_page"] == 3
+    assert result["actions"][0]["page_range"] == {"start": 1, "end": 2}
+
+
+class _LoadFakeIo:
+    """Faked connector/HTTP for the real vision_load_file against a fixture."""
+
+    def __init__(self, monkeypatch, fixture: Path):
+        async def fake_nc_call(nc: Any, tool: str, arguments: dict[str, Any]) -> Any:
+            if tool == "files_checkout":
+                return {"download_url": "https://files.example.invalid/checkout"}
+            raise AssertionError(f"unexpected tool call: {tool}")
+
+        def fake_http_get(url: str, dest: str) -> None:
+            shutil.copyfile(fixture, dest)
+
+        from worker.workflows.util import ocr as ocr_util
+
+        monkeypatch.setattr(ocr_util, "activity_heartbeat", lambda payload: None)
+        monkeypatch.setattr(pdf_vision, "nc_call", fake_nc_call)
+        monkeypatch.setattr(pdf_vision, "http_get", fake_http_get)
+
+
+def _entry(name: str) -> dict[str, Any]:
+    return {"name": name, "path": f"/D/{name}", "size": 1000}
+
+
+def test_load_reads_all_pages_of_a_text_layer_pdf(monkeypatch):
+    # lorem-ipsum-2pages.pdf carries a (usable) text layer on both pages: the
+    # vision pass must still process every page (#218, no more skip logic)
+    _LoadFakeIo(monkeypatch, FIXTURES / "lorem-ipsum-2pages.pdf")
+    loaded = asyncio.run(vision_load_file(_entry("lorem-ipsum-2pages.pdf"), None, None))
+    assert loaded["action"] == "vision_pass"
+    assert loaded["page_count"] == 2
+    assert loaded["has_text"] is True
+    assert loaded["render_pages"] == [1, 2]
+    assert loaded["page_range"] == {"start": 1, "end": 2}
+    shutil.rmtree(loaded["workdir"], ignore_errors=True)
+
+
+def test_load_applies_the_inclusive_page_range(monkeypatch):
+    _LoadFakeIo(monkeypatch, FIXTURES / "lorem-ipsum-2pages.pdf")
+    loaded = asyncio.run(vision_load_file(_entry("lorem-ipsum-2pages.pdf"), 2, 2))
+    assert loaded["action"] == "vision_pass"
+    assert loaded["render_pages"] == [2]
+    assert loaded["page_range"] == {"start": 2, "end": 2}
+    shutil.rmtree(loaded["workdir"], ignore_errors=True)
+
+
+def test_load_rejects_a_range_beyond_the_page_count(monkeypatch):
+    _LoadFakeIo(monkeypatch, FIXTURES / "lorem-ipsum-2pages.pdf")
+    loaded = asyncio.run(vision_load_file(_entry("lorem-ipsum-2pages.pdf"), 1, 5))
+    assert loaded["action"] == "error"
+    assert "invalid page range" in loaded["error"]
 
 
 def test_workflow_is_discovered():

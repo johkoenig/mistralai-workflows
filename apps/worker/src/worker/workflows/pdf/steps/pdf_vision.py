@@ -1,34 +1,37 @@
-"""Vision OCR fallback step (pdf-vision) - roadmap point G.
+"""Vision OCR step (pdf-vision) - roadmap point G, reworked in #218.
 
 Renders pages of a scanned PDF (300 dpi JPEG by default, see
 vision-ocr-pass in pdf_ops.py) and reads them with a vision-capable chat
-model (base64 JPEG parts). Besides the printed transcription the model also
-reports the document type and non-printed elements (handwriting, stamps,
-signatures, checkboxes with position and verbatim content); those go into the
-/VisionOcrPass metadata flag and the run report only. The vision text feeds
-duplex detection, split planning and naming in the orchestrator - it never
-replaces the PDF's searchable text layer (that stays Tesseract's job; chat
-vision returns no coordinates, so no vision-based text layer, non-goal).
+model (base64 JPEG parts). Besides the printed transcription (Markdown,
+tables as pipe tables) the model also reports the document type and
+non-printed elements (handwriting, stamps, signatures, checkboxes with
+position and verbatim content); those land in the sidecar and the run
+report only. The vision text feeds duplex detection, split planning and
+naming in the orchestrator - it never replaces the PDF's searchable text
+layer (that stays Tesseract's job; chat vision returns no coordinates, so
+no vision-based text layer, non-goal).
 
-Standalone use: target_path (single PDF or folder), optional explicit pages,
-force, apply_changes (dry run plans everything and writes nothing), model
-(empty = PDF_VISION_MODEL env, default mistral-small-latest).
+Standalone use: target_path (single PDF or folder), optional inclusive
+1-based page range (start_page/end_page), apply_changes (dry run plans
+everything and writes nothing), model (empty = PDF_VISION_MODEL env, default
+mistral-small-latest).
 
-Result storage (apply_changes=true): a sidecar <name>.txt next to the PDF
-plus a processing flag in the PDF metadata (model, confidence, date, pages,
-document_type, elements). Never overwrites: sidecar name collisions get _2,
-_3, ... suffixes. The original PDF is only rewritten to add the metadata flag.
+The vision pass reads all pages of the range by default: a present-but-broken
+text layer is exactly the case pdf-vision exists for, so pages with an
+existing text layer are no longer skipped (#218). The page count per file
+is capped by MAX_VISION_PAGES.
 
-Without explicit pages, the vision pass is selective per page: only pages
-whose per-page OCR confidence is below OCR_QUALITY_MIN_CONFIDENCE are
-rendered (files without any text layer and force=true read all pages);
-page count per file is capped by MAX_VISION_PAGES.
+Result storage (apply_changes=true): a single Markdown sidecar <name>.md
+next to the PDF with a metadata header (source file, model, confidence, run
+date, processed page range), one "## Page N" section per processed page and
+a trailing "## Detected elements" section. Never overwrites: sidecar name
+collisions get _2, _3, ... suffixes. The source PDF is never modified - the
+sidecar is the only output.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import os
 import shutil
@@ -53,12 +56,10 @@ from worker.workflows.util.pdf_ops import (
     file_client,
     file_connectors,
     http_get,
-    http_put,
     list_names,
     nc_call,
     ocr_quality_metrics,
     pick_url,
-    select_vision_pages,
     unique_filename,
     vision_ocr_pass,
 )
@@ -75,8 +76,8 @@ class PdfVisionInput(pydantic.BaseModel):
     Attributes:
         target_path: Single PDF or folder to process.
         recursive: Also process subfolders (folder mode).
-        pages: Explicit 1-based page numbers to read; None = decide per file.
-        force: Read all pages even when the OCR quality looks ok.
+        start_page: First page to read (1-based, inclusive); None = 1.
+        end_page: Last page to read (1-based, inclusive); None = last page.
         apply_changes: False = dry run (report as planned, write nothing).
         model: Vision model override (empty = PDF_VISION_MODEL env knob).
         languages: Interface compatibility with pdf-ocr; the vision model reads
@@ -86,12 +87,98 @@ class PdfVisionInput(pydantic.BaseModel):
 
     target_path: str
     recursive: bool = False
-    pages: list[int] | None = None
-    force: bool = False
+    start_page: int | None = None
+    end_page: int | None = None
     apply_changes: bool = True
     model: str = ""  # empty -> PDF_VISION_MODEL env knob
     languages: str = OCR_LANGUAGES  # interface compatibility; vision reads the document language itself
     connector: str = ""
+
+
+def resolve_page_range(
+    page_count: int, start_page: int | None, end_page: int | None
+) -> tuple[list[int], str | None]:
+    """Resolves the inclusive 1-based page range to vision-read.
+
+    Args:
+        page_count: Total page count of the PDF.
+        start_page: First page to read (1-based); None means 1.
+        end_page: Last page to read (inclusive); None means page_count.
+
+    Returns:
+        Tuple (pages, error): pages is the list of 1-based page numbers to
+        read; error is a message when the range is invalid (pages then empty).
+    """
+    start = start_page if start_page is not None else 1
+    end = end_page if end_page is not None else page_count
+    if not 1 <= start <= end <= page_count:
+        return [], (
+            f"invalid page range start_page={start_page} end_page={end_page} "
+            f"for a {page_count}-page document (need 1 <= start <= end <= {page_count})"
+        )
+    return list(range(start, end + 1)), None
+
+
+def build_vision_markdown(
+    source_name: str,
+    vision: dict[str, Any],
+    page_range: dict[str, int] | None = None,
+    run_date: str | None = None,
+) -> str:
+    """Builds the Markdown sidecar document for one vision pass result.
+
+    Layout: a metadata header table (source file, model, confidence, run date,
+    processed page range), one "## Page N" section per processed page with
+    the page transcription (Markdown, tables as pipe tables, as returned by
+    the model), and a trailing "## Detected elements" section listing
+    handwriting, stamps, signatures and checkboxes with page, position and
+    verbatim content.
+
+    Args:
+        source_name: File name of the source PDF.
+        vision: The vision_ocr_pass result (pages, pages_text, model,
+            confidence, elements, ...).
+        page_range: Optional {"start", "end"} of the processed 1-based range.
+        run_date: ISO timestamp; defaults to now.
+
+    Returns:
+        The sidecar document as a Markdown string.
+    """
+    pages: list[int] = list(vision.get("pages") or [])
+    pages_text: dict[str, str] = vision.get("pages_text") or {}
+    date = run_date or datetime.now().astimezone().isoformat(timespec="seconds")
+    lines = [
+        f"# Vision OCR: {source_name}",
+        "",
+        "| Field | Value |",
+        "|---|---|",
+        f"| Source file | `{source_name}` |",
+        f"| Model | {vision.get('model') or ''} |",
+        f"| Confidence | {vision.get('confidence')} |",
+        f"| Run date | {date} |",
+    ]
+    if page_range:
+        lines.append(f"| Pages processed | {page_range['start']}-{page_range['end']} |")
+    lines.append("")
+    for page in pages:
+        lines.append(f"## Page {page}")
+        lines.append("")
+        lines.append(str(pages_text.get(str(page), "") or ""))
+        lines.append("")
+    elements: list[dict[str, Any]] = list(vision.get("elements") or [])
+    lines.append("## Detected elements")
+    lines.append("")
+    if elements:
+        for element in elements:
+            lines.append(
+                f"- **{element.get('kind') or 'element'}** (page "
+                f"{element.get('page')}, {element.get('position') or 'position unknown'}): "
+                f"{element.get('content') or ''}"
+            )
+    else:
+        lines.append("None detected.")
+    lines.append("")
+    return "\n".join(lines)
 
 
 @workflows.activity(
@@ -102,27 +189,26 @@ class PdfVisionInput(pydantic.BaseModel):
 )
 async def vision_load_file(
     entry: dict[str, Any],
-    pages: list[int] | None,
-    force: bool,
+    start_page: int | None,
+    end_page: int | None,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Downloads one PDF and decides which pages to vision-read.
+    """Downloads one PDF and resolves the inclusive page range to vision-read.
 
-    Explicit pages win; otherwise force=true or a file without any text layer
-    reads all pages, and without force only pages whose per-page OCR
-    confidence is below the quality threshold are selected (pages with good
-    OCR are not rendered).
+    All pages of the range are read: pages with an existing (even broken) text
+    layer are no longer skipped (#218). The range is validated against the
+    real page count; an invalid range is a per-file error.
 
     Args:
         entry: File dict with name and path (as built by list_targets).
-        pages: Explicit 1-based page numbers, or None.
-        force: Read all pages regardless of the OCR quality.
+        start_page: First page to read (1-based, inclusive); None = 1.
+        end_page: Last page to read (inclusive); None = last page.
         connector: File connector name (empty = default).
 
     Returns:
-        Dict with action ("vision_pass" | "skipped"), path, name, local_path,
-        workdir, page_count, has_text, render_pages and ocr_quality; "skipped"
-        carries only path, action, reason and ocr_quality.
+        Dict with action ("vision_pass" | "error"), path, name, local_path,
+        workdir, page_count, has_text, render_pages, page_range and
+        ocr_quality; "error" carries only path, action, error and ocr_quality.
     """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="pdfvision-")
@@ -141,31 +227,27 @@ async def vision_load_file(
         )
         info = await read_text_info_bounded(local)
         quality = ocr_quality_metrics(info["pages"])
-        render_pages = select_vision_pages(
-            quality["page_confidences"],
-            info["page_count"],
-            pages,
-            force,
-            info["has_text"],
+        render_pages, range_error = resolve_page_range(
+            info["page_count"], start_page, end_page
         )
-        if render_pages is None:
+        if range_error:
             shutil.rmtree(workdir, ignore_errors=True)
             return {
                 "path": entry["path"],
-                "action": "skipped",
-                "reason": "OCR quality ok",
+                "action": "error",
+                "error": range_error,
                 "ocr_quality": quality,
             }
-        action = "vision_pass"
         return {
             "path": entry["path"],
             "name": entry["name"],
-            "action": action,
+            "action": "vision_pass",
             "local_path": local,
             "workdir": workdir,
             "page_count": info["page_count"],
             "has_text": info["has_text"],
             "render_pages": render_pages,
+            "page_range": {"start": render_pages[0], "end": render_pages[-1]},
             "ocr_quality": quality,
         }
     except Exception:
@@ -187,13 +269,13 @@ async def vision_store_result(
     apply_changes: bool,
     connector: str = "",
 ) -> dict[str, Any]:
-    """Stores a vision result: sidecar plus PDF metadata flag.
+    """Stores a vision result as a Markdown sidecar next to the PDF.
 
-    With apply_changes=true a sidecar <name>.txt is written next to the PDF
-    and a processing flag (model, confidence, date, pages, document_type,
-    elements) is set in the PDF metadata; the searchable text layer is never
-    replaced. With apply_changes=false (dry run) only the plan is reported.
-    Cleans up the workdir.
+    With apply_changes=true a single sidecar <name>.md is written next to the
+    PDF (metadata header, one section per processed page, detected-elements
+    section); the source PDF is never modified - the sidecar is the only output
+    and never replaces the PDF's text layer. With apply_changes=false (dry
+    run) only the plan is reported. Cleans up the workdir.
 
     Args:
         entry: The loaded file dict (from vision_load_file).
@@ -204,19 +286,20 @@ async def vision_store_result(
         connector: File connector name (empty = default).
 
     Returns:
-        The report dict with path, action (vision_pass | planned), pages, model,
-        confidence, low_confidence, text, sidecar, document_type, elements and
-        metadata_flag.
+        The report dict with path, action (vision_pass | planned), pages,
+        page_range, model, confidence, low_confidence, text, sidecar,
+        document_type and elements.
     """
     nc = file_client(connector)
     try:
         folder = os.path.dirname(entry["path"])
         stem = entry["name"].rsplit(".", 1)[0]
-        sidecar = f"{folder}/{stem}.txt"
+        sidecar = f"{folder}/{stem}.md"
         report: dict[str, Any] = {
             "path": entry["path"],
             "action": "planned" if not apply_changes else "vision_pass",
             "pages": vision.get("pages", []),
+            "page_range": entry.get("page_range"),
             "model": vision.get("model"),
             "confidence": vision.get("confidence"),
             "low_confidence": vision.get("low_confidence"),
@@ -227,6 +310,7 @@ async def vision_store_result(
         }
         if not apply_changes:
             return report
+        markdown = build_vision_markdown(entry["name"], vision, entry.get("page_range"))
         taken = await list_names(nc, folder)
         sidecar = f"{folder}/{unique_filename(os.path.basename(sidecar), taken)}"
         await nc_call(
@@ -234,63 +318,21 @@ async def vision_store_result(
             "files_create",
             {
                 "path": sidecar,
-                "content": vision.get("text", ""),
+                "content": markdown,
                 "confirm": True,
                 "confirm_shared": True,
             },
         )
         report["sidecar"] = sidecar
-        # Processing flag in the PDF metadata (model, confidence, date, pages,
-        # document_type, elements); the searchable text layer is untouched.
-        flag = {
-            "model": vision.get("model"),
-            "confidence": vision.get("confidence"),
-            "date": datetime.now().astimezone().isoformat(timespec="seconds"),
-            "pages": vision.get("pages", []),
-            "document_type": vision.get("document_type", ""),
-            "elements": vision.get("elements", []),
-        }
-        out_path = os.path.join(workdir, "flagged.pdf")
-        await asyncio.to_thread(_write_metadata_flag, local_path, out_path, flag)
-        checkout = await nc_call(
-            nc,
-            "files_checkout",
-            {"path": entry["path"], "confirm": True, "confirm_shared": True},
-        )
-        await run_with_heartbeat(
-            http_put,
-            pick_url(checkout, "upload_url", "uploadUrl"),
-            out_path,
-            detail={"phase": "upload", "file": entry["name"]},
-        )
-        report["metadata_flag"] = flag
         return report
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
 
-def _write_metadata_flag(pdf_path: str, out_path: str, flag: dict[str, Any]) -> None:
-    """Writes the /VisionOcrPass processing flag into a copy of the PDF.
-
-    Args:
-        pdf_path: Local source PDF (not modified).
-        out_path: Local output path for the flagged copy.
-        flag: The flag value (serialized as JSON into the PDF docinfo).
-
-    Returns:
-        None; the flagged PDF is written to out_path.
-    """
-    import pikepdf
-
-    with pikepdf.open(pdf_path) as pdf:
-        pdf.docinfo["/VisionOcrPass"] = json.dumps(flag, ensure_ascii=False)
-        pdf.save(out_path)
-
-
 # Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
 WORKFLOW_META = {
     "display_name": "PDF: Vision OCR",
-    "description": "Vision fallback for scanned PDFs: renders pages and reads them with a vision model.",
+    "description": "Reads PDF pages with a vision model and writes a Markdown sidecar next to the PDF.",
 }
 
 
@@ -308,7 +350,7 @@ class PdfVisionWorkflow:
         """Runs the vision pass over the target file/folder.
 
         Args:
-            input: The start input (target, page selection, force, dry run, model,
+            input: The start input (target, page range, dry run, model,
                 connector).
 
         Returns:
@@ -336,9 +378,9 @@ class PdfVisionWorkflow:
         async def handle(file: dict[str, Any]) -> dict[str, Any]:
             async with semaphore:
                 loaded = await vision_load_file(
-                    file, input.pages, input.force, connector
+                    file, input.start_page, input.end_page, connector
                 )
-                if loaded.get("action") == "skipped":
+                if loaded.get("action") == "error":
                     return loaded
                 try:
                     vision = await vision_ocr_pass(

@@ -30,10 +30,10 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
 2.5. Step pdf-compress on the whole folder with keep_original=false
    (step switch compress, default true for the scanner-inbox flow): scans are
    recompressed with Ghostscript, never downsampled below 300 dpi, replaced
-   only above min_savings. Runs BEFORE the vision fallback, so the
-   /VisionOcrPass flag written by pdf-vision is applied after compression and
-   survives; merged/split artifacts inherit the compression from their
-   sources. keep_original=false because step 1 already parked the raw scans.
+   only above min_savings. Runs BEFORE the vision fallback, so the Markdown
+   sidecar written by pdf-vision lands on the compressed file; merged/split
+   artifacts inherit the compression from their sources. keep_original=false
+   because step 1 already parked the raw scans.
 2.6. Vision fallback (roadmap G): results flagged low_confidence go through
    the pdf-vision step (pages rendered and read by a vision model, capped by
    MAX_VISION_PAGES). In pipeline mode pdf-ocr also assesses the existing text
@@ -608,9 +608,10 @@ class PdfScannerProcessorWorkflow:
 
         # 2.5) Compression (default on for the scanner-inbox flow): shrink the
         #      scans right after OCR, before the vision fallback (so the
-        #      /VisionOcrPass flag written by pdf-vision survives). The 300 dpi
-        #      floor keeps every file OCR/vision-capable. keep_original=false is
-        #      passed explicitly: step 1 already parked the raw scans.
+        #      Markdown sidecar written by pdf-vision lands on the compressed
+        #      file). The 300 dpi floor keeps every file OCR/vision-capable.
+        #      keep_original=false is passed explicitly: step 1 already parked
+        #      the raw scans.
         if input.compress:
             for index, compress_target in enumerate(ocr_targets):
                 compress_result = await workflows.workflow.execute_workflow(
@@ -628,10 +629,12 @@ class PdfScannerProcessorWorkflow:
                 )
                 actions.append({"step": "compress", "result": compress_result})
 
-        # 2.6) Vision fallback (roadmap G): OCR results flagged low_confidence
-        #      go through the pdf-vision step (page-capped via MAX_VISION_PAGES);
-        #      the vision text then feeds detection, split planning and naming -
-        #      it never replaces the PDF text layer.
+        # 2.6) Vision fallback (roadmap G): only OCR results flagged
+        #      low_confidence go through the pdf-vision step (all pages of the
+        #      file, page-capped via MAX_VISION_PAGES; #218) - not every scan,
+        #      to keep vision cost bounded. The vision text then feeds
+        #      detection, split planning and naming - it never replaces the
+        #      PDF text layer.
         vision_map: dict[str, dict[str, Any]] = {}
         if input.vision_fallback:
             flagged = [

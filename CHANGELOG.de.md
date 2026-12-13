@@ -23,6 +23,9 @@ auf Tag oder PR.
   bei fehlendem Glyph mit einer `missing_glyphs`-Liste (Zeichen, Codepoint, Schriftart) fehl (fail closed) und bieten mit der streng validierten
   `replace_missing_glyphs`-Map eine Arbeitskopie-basierte Ersetzung, die als `glyph_substitutions` berichtet wird.
   ([#214](https://github.com/johkoenig/mistralai-workflows/issues/214))
+- `pdf-vision` schreibt ein einzelnes Markdown-Sidecar `<Stamm>.md` (Metadaten-Header, ein Abschnitt `## Page N` pro Seite, abschließender Abschnitt mit
+  erkannten Elementen), liest standardmäßig alle Seiten des optionalen inklusiven Bereichs `start_page`/`end_page` (Seiten mit Textebene werden nicht mehr
+  übersprungen, #218) und verändert die Quell-PDF nie. ([#218](https://github.com/johkoenig/mistralai-workflows/issues/218))
 
 ### Changed
 

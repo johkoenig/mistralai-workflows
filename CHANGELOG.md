@@ -24,6 +24,10 @@ bottom.
   `missing_glyphs` list (character, codepoint, font) when a glyph is missing, and support a strictly validated `replace_missing_glyphs` escape hatch applied to
   a working copy and reported as `glyph_substitutions`. ([#214](https://github.com/johkoenig/mistralai-workflows/issues/214))
 
+- `pdf-vision` writes a single Markdown sidecar `<stem>.md` (metadata header, one `## Page N` section per page, trailing detected-elements section), reads all
+  pages of the optional inclusive `start_page`/`end_page` range by default (no more skipping of pages with a text layer, #218), and never modifies the source
+  PDF. ([#218](https://github.com/johkoenig/mistralai-workflows/issues/218))
+
 ### Changed
 
 ### Deprecated

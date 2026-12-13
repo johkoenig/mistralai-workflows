@@ -1310,42 +1310,6 @@ def ocr_quality_metrics(pages: list[str]) -> dict[str, Any]:
     }
 
 
-def select_vision_pages(
-    page_confidences: list[float],
-    page_count: int,
-    explicit_pages: list[int] | None,
-    force: bool,
-    has_text: bool,
-) -> list[int] | None:
-    """Decides which 1-based pages of a file go to the vision pass.
-
-    Explicit pages win over the heuristic; force or a file without any text
-    layer reads all pages; otherwise only pages whose per-page OCR confidence
-    is below OCR_QUALITY_MIN_CONFIDENCE are selected (pages with good OCR are
-    not rendered, which cuts payload and cost).
-
-    Args:
-        page_confidences: Per-page confidences from ocr_quality_metrics.
-        page_count: Total page count of the PDF.
-        explicit_pages: Explicitly given 1-based page numbers, or None.
-        force: Read all pages regardless of the OCR quality.
-        has_text: True when at least one page has non-whitespace text.
-
-    Returns:
-        Sorted 1-based page numbers to render, or None when the file is skipped.
-    """
-    if explicit_pages:
-        return sorted({p for p in explicit_pages if 1 <= p <= page_count})
-    if force or not has_text:
-        return list(range(1, page_count + 1))
-    low = [
-        number
-        for number, confidence in enumerate(page_confidences, start=1)
-        if confidence < OCR_QUALITY_MIN_CONFIDENCE
-    ]
-    return sorted(low) or None
-
-
 @workflows.activity(
     name="assess-ocr-quality",
     start_to_close_timeout=timedelta(minutes=2),
@@ -1364,19 +1328,22 @@ async def assess_ocr_quality(pages: list[str]) -> dict[str, Any]:
 
 
 # prompt for the vision OCR pass (reads page images, returns structured JSON per
-# page: printed transcription plus document type and non-printed elements such as
-# handwriting, stamps, signatures and checkboxes)
+# page: printed transcription in Markdown plus document type and non-printed
+# elements such as handwriting, stamps, signatures and checkboxes; the Markdown
+# transcription lands in the .md sidecar, tables as pipe tables)
 VISION_OCR_SYSTEM_PROMPT = (
     "You receive the rendered page images of a scanned PDF (page numbers are "
     "given). For every page: classify the document type (letter, invoice, "
     "form, receipt, certificate, ...), list the notable non-printed elements "
     "(handwriting, stamps, signatures, checkboxes) with kind, position on the "
     "page and the content read verbatim, then transcribe the printed text "
-    "exactly, in the language of the document. Do not invent content; say "
-    '"unreadable" instead of guessing. Do not normalize or complete numbers or '
-    "names. Empty pages stay empty. Answer with JSON only: "
-    '{"pages": {"<page number as string>": {"text": "<full transcription of the '
-    'printed text>", "document_type": "<type>", "elements": [{"kind": '
+    "exactly, in the language of the document, formatted as Markdown: "
+    "tables as pipe-separated Markdown tables with a header separator row, "
+    "lists as Markdown lists, headings as Markdown headings. Do not invent "
+    'content; say "unreadable" instead of guessing. Do not normalize or '
+    "complete numbers or names. Empty pages stay empty. Answer with JSON only: "
+    '{"pages": {"<page number as string>": {"text": "<full Markdown transcription '
+    'of the printed text>", "document_type": "<type>", "elements": [{"kind": '
     '"handwriting", "position": "top right", "content": "1234"}]}}}. '
     "A plain string as page value (transcription only) is also accepted."
 )
@@ -1437,7 +1404,7 @@ async def vision_ocr_pass(
     VISION_JPEG_QUALITY, longest edge capped at VISION_MAX_RENDER_PX) and reads
     them with a vision-capable chat model (base64 JPEG parts, at most
     VISION_MAX_IMAGES_PER_REQUEST images per request). Never writes anything -
-    the caller stores the result (sidecar txt / metadata flag).
+    the caller stores the result (Markdown sidecar next to the PDF).
 
     Args:
         pdf_path: Local path of the PDF.
