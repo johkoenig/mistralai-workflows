@@ -373,6 +373,102 @@ async def ensure_public_target(
                 )
 
 
+def _public_ip_network_backend() -> Any:
+    """Builds the network backend that pins connections to validated public IPs (#203).
+
+    ensure_public_target validates the DNS answers of a URL, but httpx resolves again
+    independently when connecting - a rebinding DNS name could pass the check with a
+    public address and connect to a private one. The backend returned here performs a
+    single getaddrinfo in connect_tcp, rejects non-public answers and connects to a
+    validated address, so validation and connection share one resolution (TLS
+    SNI/cert verification still use the original hostname).
+
+    Returns:
+        An httpcore AnyIOBackend subclass instance with the pinning connect_tcp.
+    """
+    import httpcore
+    from httpcore._backends.anyio import AnyIOBackend
+
+    class _PublicIPNetworkBackend(AnyIOBackend):
+        """Network backend that resolves, validates and connects in one step (#203)."""
+
+        async def connect_tcp(
+            self,
+            host: str,
+            port: int,
+            timeout: float | None = None,
+            local_address: str | None = None,
+            socket_options: Any = None,
+        ) -> Any:
+            """Resolves host once, rejects non-public answers, connects to a validated IP.
+
+            Args:
+                host: The origin hostname (or an IP literal) to connect to.
+                port: The origin port.
+                timeout: Connect timeout in seconds.
+                local_address: Optional local bind address.
+                socket_options: Optional socket options.
+
+            Returns:
+                The connected network stream.
+
+            Raises:
+                httpcore.ConnectError: When the host is or resolves to a non-public
+                    address, or does not resolve.
+            """
+            import ipaddress
+
+            literal = _is_public_ip_literal(host)
+            if literal is True:
+                pass  # public IP literal: connect directly
+            elif literal is False:
+                raise httpcore.ConnectError(
+                    f"host {host!r} is not a public, globally routable address"
+                )
+            else:
+                addresses = await asyncio.to_thread(_resolve_host, host, port)
+                if not addresses:
+                    raise httpcore.ConnectError(f"host {host!r} does not resolve")
+                for address in addresses:
+                    if not ipaddress.ip_address(address).is_global:
+                        raise httpcore.ConnectError(
+                            f"host {host!r} resolves to a non-public address; "
+                            "connection blocked"
+                        )
+                host = addresses[0]
+            return await super().connect_tcp(
+                host,
+                port,
+                timeout=timeout,
+                local_address=local_address,
+                socket_options=socket_options,
+            )
+
+    return _PublicIPNetworkBackend()
+
+
+def _pinned_transport() -> Any:
+    """Builds an httpx transport whose connection pool uses the pinning backend (#203).
+
+    Returns:
+        An httpx.AsyncHTTPTransport with the pinning network backend in its pool.
+    """
+    import httpcore
+    import httpx
+
+    class _PinnedAsyncTransport(httpx.AsyncHTTPTransport):
+        """httpx transport whose connection pool uses the pinning network backend."""
+
+        def __init__(self) -> None:
+            """Builds the default transport, then swaps in the pinned pool."""
+            super().__init__()
+            self._pool = httpcore.AsyncConnectionPool(
+                network_backend=_public_ip_network_backend()
+            )
+
+    return _PinnedAsyncTransport()
+
+
 def check_method(method: str) -> tuple[str, str | None]:
     """Checks the request method against ALLOWED_METHODS.
 
@@ -746,7 +842,9 @@ async def _request_core(
         if profile.scheme == "basic":
             auth = httpx.BasicAuth(profile.username, profile.password)
     timeout = httpx.Timeout(timeout_s)
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+    async with httpx.AsyncClient(
+        transport=_pinned_transport(), timeout=timeout, follow_redirects=False
+    ) as client:
         return await _stream_response(
             client,
             method,
