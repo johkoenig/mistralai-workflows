@@ -122,11 +122,18 @@ PDF_VISION_MODEL = os.environ.get("PDF_VISION_MODEL", "mistral-small-latest")
 PDF_VISION_THRESHOLD = float(os.environ.get("PDF_VISION_THRESHOLD", "0.6"))
 # page cap per vision pass (env knob); also the max images per Mistral request
 MAX_VISION_PAGES = int(os.environ.get("MAX_VISION_PAGES", "8"))
-# Vision API: max images per chat request (API limit), max render edge in px
-# (vision models downscale to ~1540x1540 anyway).
-VISION_MAX_IMAGES_PER_REQUEST = 8
-# page render edge cap in px for vision input (~3025 tokens per image at 1540 px)
-VISION_MAX_RENDER_PX = 1540
+# Vision API: max images per chat request; 3 keeps the worst-case request payload
+# bounded now that images render at 300 dpi (8 would be too large per request)
+VISION_MAX_IMAGES_PER_REQUEST = 3
+# page render edge cap in px for vision input (safety cap for oversized pages;
+# 300 dpi A4 is 3508 px, so the cap only binds on pages larger than A4)
+VISION_MAX_RENDER_PX = 4000
+# render resolution of the vision input in dpi (env knob); 300 dpi makes
+# handwriting readable, 72 dpi (PDF points) did not
+VISION_RENDER_DPI = int(os.environ.get("VISION_RENDER_DPI", "300"))
+# JPEG quality of the rendered vision input (env knob); q85 keeps 300 dpi scans
+# small without practical loss for scans
+VISION_JPEG_QUALITY = int(os.environ.get("VISION_JPEG_QUALITY", "85"))
 # max bytes streamed from one connector download URL (env knob); bounds disk use of the worker on untrusted input
 MAX_DOWNLOAD_BYTES = int(os.environ.get("MAX_DOWNLOAD_BYTES", str(500 * 1024 * 1024)))
 # max pages parsed per untrusted PDF (env knob); bounds pypdf CPU/memory on crafted files
@@ -1088,20 +1095,61 @@ async def plan_split(
     )
 
 
+def _page_confidence(text: str) -> float:
+    """Confidence of a single page text, same weights as ocr_quality_metrics.
+
+    Args:
+        text: The text of one page.
+
+    Returns:
+        Confidence in [0, 1] for this page alone (rounded to 3 decimals).
+    """
+    stripped = (text or "").strip()
+    empty_score = 0.0 if len(stripped) < OCR_EMPTY_PAGE_CHARS else 1.0
+    non_space = [ch for ch in (text or "") if not ch.isspace()]
+    alnum_ratio = (
+        sum(1 for ch in non_space if ch.isalnum()) / len(non_space)
+        if non_space
+        else 0.0
+    )
+    words = [w for w in re.split(r"\s+", text or "") if w]
+    vowels = set("aeiouyäöüAEIOUYÄÖÜ")
+    if words:
+        mean_len = sum(len(w) for w in words) / len(words)
+        # real words: 2-15 chars and contain a vowel; OCR garbage is mostly
+        # 1-char tokens or very long runs without vowels
+        reasonable = sum(
+            1 for w in words if 2 <= len(w) <= 15 and any(c in vowels for c in w)
+        )
+        word_score = reasonable / len(words)
+    else:
+        mean_len = 0.0
+        word_score = 0.0
+    # alnum ratio ~0.75+ is normal for real text; mean word length 3-9 typical
+    alnum_score = min(1.0, alnum_ratio / 0.75)
+    len_score = min(1.0, max(0.0, (12.0 - mean_len) / 9.0)) if mean_len else 0.0
+    confidence = (
+        0.30 * empty_score + 0.20 * alnum_score + 0.35 * word_score + 0.15 * len_score
+    )
+    return round(max(0.0, min(1.0, confidence)), 3)
+
+
 def ocr_quality_metrics(pages: list[str]) -> dict[str, Any]:
     """Pure OCR-quality heuristic (no LLM, no vision).
 
     Signals: empty pages (below OCR_EMPTY_PAGE_CHARS non-space chars), the
     alphanumeric ratio of the non-space text, and the word-length distribution
     (real words are typically 2-15 chars with a vowel; OCR garbage is a pile of
-    1-char or very long tokens). Weighted into a confidence in [0, 1].
+    1-char or very long tokens). Weighted into a confidence in [0, 1]; the
+    per-page confidences (page_confidences) drive the selective vision pass.
 
     Args:
         pages: Per-page texts of the PDF.
 
     Returns:
         Dict with confidence (0.0-1.0), low_confidence (confidence below
-        OCR_QUALITY_MIN_CONFIDENCE) and metrics (pages, empty_pages,
+        OCR_QUALITY_MIN_CONFIDENCE), page_confidences (per-page confidence,
+        list aligned with pages) and metrics (pages, empty_pages,
         alnum_ratio, mean_word_length, reasonable_word_ratio).
     """
     page_count = max(1, len(pages))
@@ -1139,6 +1187,7 @@ def ocr_quality_metrics(pages: list[str]) -> dict[str, Any]:
     return {
         "confidence": max(0.0, min(1.0, confidence)),
         "low_confidence": confidence < OCR_QUALITY_MIN_CONFIDENCE,
+        "page_confidences": [_page_confidence(page) for page in pages],
         "metrics": {
             "pages": page_count,
             "empty_pages": empty_pages,
@@ -1147,6 +1196,42 @@ def ocr_quality_metrics(pages: list[str]) -> dict[str, Any]:
             "reasonable_word_ratio": round(word_score, 3),
         },
     }
+
+
+def select_vision_pages(
+    page_confidences: list[float],
+    page_count: int,
+    explicit_pages: list[int] | None,
+    force: bool,
+    has_text: bool,
+) -> list[int] | None:
+    """Decides which 1-based pages of a file go to the vision pass.
+
+    Explicit pages win over the heuristic; force or a file without any text
+    layer reads all pages; otherwise only pages whose per-page OCR confidence
+    is below OCR_QUALITY_MIN_CONFIDENCE are selected (pages with good OCR are
+    not rendered, which cuts payload and cost).
+
+    Args:
+        page_confidences: Per-page confidences from ocr_quality_metrics.
+        page_count: Total page count of the PDF.
+        explicit_pages: Explicitly given 1-based page numbers, or None.
+        force: Read all pages regardless of the OCR quality.
+        has_text: True when at least one page has non-whitespace text.
+
+    Returns:
+        Sorted 1-based page numbers to render, or None when the file is skipped.
+    """
+    if explicit_pages:
+        return sorted({p for p in explicit_pages if 1 <= p <= page_count})
+    if force or not has_text:
+        return list(range(1, page_count + 1))
+    low = [
+        number
+        for number, confidence in enumerate(page_confidences, start=1)
+        if confidence < OCR_QUALITY_MIN_CONFIDENCE
+    ]
+    return sorted(low) or None
 
 
 @workflows.activity(
@@ -1166,14 +1251,63 @@ async def assess_ocr_quality(pages: list[str]) -> dict[str, Any]:
     return ocr_quality_metrics(pages)
 
 
-# prompt for the vision OCR pass (reads page images, returns JSON page texts)
+# prompt for the vision OCR pass (reads page images, returns structured JSON per
+# page: printed transcription plus document type and non-printed elements such as
+# handwriting, stamps, signatures and checkboxes)
 VISION_OCR_SYSTEM_PROMPT = (
     "You receive the rendered page images of a scanned PDF (page numbers are "
-    "given). Transcribe the visible text of every page exactly, in the "
-    "language of the document. Do not describe the images, do not invent "
-    "content; empty pages stay empty. Answer with JSON only: "
-    '{"pages": {"<page number as string>": "<transcribed text>"}}.'
+    "given). For every page: classify the document type (letter, invoice, "
+    "form, receipt, certificate, ...), list the notable non-printed elements "
+    "(handwriting, stamps, signatures, checkboxes) with kind, position on the "
+    "page and the content read verbatim, then transcribe the printed text "
+    "exactly, in the language of the document. Do not invent content; say "
+    '"unreadable" instead of guessing. Do not normalize or complete numbers or '
+    "names. Empty pages stay empty. Answer with JSON only: "
+    '{"pages": {"<page number as string>": {"text": "<full transcription of the '
+    'printed text>", "document_type": "<type>", "elements": [{"kind": '
+    '"handwriting", "position": "top right", "content": "1234"}]}}}. '
+    "A plain string as page value (transcription only) is also accepted."
 )
+
+
+def parse_vision_pages(data: Any) -> dict[str, dict[str, Any]]:
+    """Normalizes the vision model's pages object into per-page detail dicts.
+
+    Accepts both the old page value (plain string = transcription only) and
+    the new object form (text / document_type / elements); malformed entries
+    degrade to empty text instead of raising.
+
+    Args:
+        data: The decoded "pages" value of the vision response
+            (dict mapping page number string to str | dict), or anything else.
+
+    Returns:
+        Dict mapping page number (str) to {"text": str, "document_type": str,
+        "elements": list of {"kind": str, "position": str, "content": str}}.
+    """
+    pages: dict[str, dict[str, Any]] = {}
+    if not isinstance(data, dict):
+        return pages
+    for key, value in data.items():
+        page: dict[str, Any] = {"text": "", "document_type": "", "elements": []}
+        if isinstance(value, str):
+            page["text"] = value
+        elif isinstance(value, dict):
+            page["text"] = str(value.get("text") or "")
+            page["document_type"] = str(value.get("document_type") or "")
+            elements = value.get("elements")
+            if isinstance(elements, list):
+                page["elements"] = [
+                    {
+                        "kind": str(element.get("kind") or ""),
+                        "position": str(element.get("position") or ""),
+                        "content": str(element.get("content") or ""),
+                    }
+                    for element in elements
+                    if isinstance(element, dict)
+                ]
+        pages[str(key)] = page
+    return pages
 
 
 @workflows.activity(
@@ -1187,8 +1321,9 @@ async def vision_ocr_pass(
 ) -> dict[str, Any]:
     """Vision fallback: renders pages and reads them with a vision model.
 
-    Renders the given pages of a local PDF and transcribes them with a
-    vision-capable chat model (base64 image parts, at most
+    Renders the given pages of a local PDF (VISION_RENDER_DPI dpi, JPEG
+    VISION_JPEG_QUALITY, longest edge capped at VISION_MAX_RENDER_PX) and reads
+    them with a vision-capable chat model (base64 JPEG parts, at most
     VISION_MAX_IMAGES_PER_REQUEST images per request). Never writes anything -
     the caller stores the result (sidecar txt / metadata flag).
 
@@ -1198,9 +1333,12 @@ async def vision_ocr_pass(
         model: Vision model; empty selects the PDF_VISION_MODEL env knob.
 
     Returns:
-        Dict with pages_text (per-page transcription), text (combined), model,
-        confidence and low_confidence (quality of the vision text, threshold
-        PDF_VISION_THRESHOLD) and pages; on failure an additional error key.
+        Dict with pages_text (per-page transcription only), text (combined),
+        model, confidence and low_confidence (quality of the vision text,
+        threshold PDF_VISION_THRESHOLD), pages, plus document_type and elements
+        (non-printed content such as handwriting/stamps with position, for the
+        metadata flag and the run report only); on failure an additional error
+        key.
     """
     if TYPE_CHECKING:
         # Types only; the vendored semgrep import rules exempt function bodies.
@@ -1223,28 +1361,34 @@ async def vision_ocr_pass(
             "error": "no pages",
         }
     renders = await asyncio.to_thread(
-        render_pdf_pages, pdf_path, pages, VISION_MAX_RENDER_PX
+        render_pdf_pages,
+        pdf_path,
+        pages,
+        VISION_MAX_RENDER_PX,
+        dpi=VISION_RENDER_DPI,
+        jpeg_quality=VISION_JPEG_QUALITY,
     )
     client = get_mistral_client()
     pages_text: dict[str, str] = {}
+    page_details: dict[str, dict[str, Any]] = {}
     for start in range(0, len(pages), VISION_MAX_IMAGES_PER_REQUEST):
         batch = pages[start : start + VISION_MAX_IMAGES_PER_REQUEST]
         content: list[ContentChunkTypedDict] = [
             {
                 "type": "text",
-                "text": "Transcribe these PDF pages. Page numbers: "
+                "text": "Read these PDF pages. Page numbers: "
                 + ", ".join(str(p) for p in batch),
             }
         ]
         for page in batch:
-            png = renders.get(page)
-            if png is None:
+            image = renders.get(page)
+            if image is None:
                 continue
             content.append(
                 {
                     "type": "image_url",
-                    "image_url": "data:image/png;base64,"
-                    + base64.b64encode(png).decode("ascii"),
+                    "image_url": "data:image/jpeg;base64,"
+                    + base64.b64encode(image).decode("ascii"),
                 }
             )
         messages: list[ChatCompletionRequestMessageTypedDict] = [
@@ -1261,8 +1405,12 @@ async def vision_ocr_pass(
         message = cast("AssistantMessage", response.choices[0].message).content
         try:
             data: Any = json.loads(message) if isinstance(message, str) else message
-            for key, value in (data.get("pages") or {}).items():
-                pages_text[str(key)] = str(value or "")
+            parsed = parse_vision_pages(
+                data.get("pages") if isinstance(data, dict) else None
+            )
+            for key, detail in parsed.items():
+                pages_text[key] = detail["text"]
+                page_details[key] = detail
         except (json.JSONDecodeError, TypeError, ValueError, AttributeError):
             return {
                 "pages_text": pages_text,
@@ -1272,6 +1420,19 @@ async def vision_ocr_pass(
                 "error": "vision model returned no JSON",
             }
     ordered = [pages_text.get(str(p), "") for p in pages]
+    document_type = next(
+        (
+            page_details[str(p)]["document_type"]
+            for p in pages
+            if page_details.get(str(p), {}).get("document_type")
+        ),
+        "",
+    )
+    elements = [
+        {"page": p, **element}
+        for p in pages
+        for element in page_details.get(str(p), {}).get("elements", [])
+    ]
     quality = ocr_quality_metrics(ordered)
     return {
         "pages_text": {str(p): t for p, t in zip(pages, ordered, strict=True)},
@@ -1281,4 +1442,6 @@ async def vision_ocr_pass(
         "low_confidence": quality["low_confidence"]
         or quality["confidence"] < PDF_VISION_THRESHOLD,
         "pages": pages,
+        "document_type": document_type,
+        "elements": elements,
     }

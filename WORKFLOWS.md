@@ -350,7 +350,7 @@ AI planning heuristics (in the split prompt): a NEW document is assumed when the
 
 ### pdf-vision
 
-Vision OCR fallback for scanned PDFs: renders pages (pypdfium2, max edge 1540 px) and reads them with a vision-capable chat model (base64 PNG parts, max 8 images per request). The vision text feeds duplex detection and split planning in the orchestrator - it never replaces the PDF's searchable text layer.
+Vision OCR fallback for scanned PDFs: renders pages (pypdfium2, 300 dpi JPEG by default - `VISION_RENDER_DPI`/`VISION_JPEG_QUALITY` env knobs - with the longest edge capped at `VISION_MAX_RENDER_PX` = 4000 px for oversized pages) and reads them with a vision-capable chat model (base64 JPEG parts, max 3 images per request). Besides the printed transcription the model classifies the document type and lists non-printed elements (handwriting, stamps, signatures, checkboxes) with kind, position and verbatim content - these land in the metadata flag and the run report only. The vision text feeds duplex detection and split planning in the orchestrator - it never replaces the PDF's searchable text layer.
 
 **Input**
 
@@ -367,10 +367,10 @@ Vision OCR fallback for scanned PDFs: renders pages (pypdfium2, max edge 1540 px
 }
 ```
 
-- `pages`: explicit 1-based page numbers to read; when empty, `force=true` reads all pages, otherwise only files flagged `low_confidence` by the OCR quality heuristic (assess-ocr-quality). Per file the page count is capped by `MAX_VISION_PAGES` (default 8).
+- `pages`: explicit 1-based page numbers to read (they win over the heuristic); when empty, `force=true` or a file without any text layer reads all pages, otherwise only pages whose per-page OCR confidence is below `OCR_QUALITY_MIN_CONFIDENCE` are rendered - pages with good OCR are not sent to the vision model. Per file the page count is capped by `MAX_VISION_PAGES` (default 8).
 - `model`: empty = `PDF_VISION_MODEL` env knob (default `mistral-small-latest`, vision-capable).
 - `apply_changes=false` (dry run) plans everything and writes nothing.
 
-**Result storage** (`apply_changes=true`): sidecar `<name>.txt` next to the PDF (never overwrites - collision gets a `_2` suffix) plus a processing flag in the PDF metadata (`/VisionOcrPass`: model, confidence, date, pages); the text layer is untouched.
+**Result storage** (`apply_changes=true`): sidecar `<name>.txt` next to the PDF (never overwrites - collision gets a `_2` suffix) plus a processing flag in the PDF metadata (`/VisionOcrPass`: model, confidence, date, pages, document_type, elements); the text layer is untouched.
 
-**Result**: `{target, kind, applied, actions[]}`; `action` per file from `vision_pass` / `planned` / `skipped` / `error`, with `pages`, `model`, `confidence`, `low_confidence`, `text`, `sidecar`.
+**Result**: `{target, kind, applied, actions[]}`; `action` per file from `vision_pass` / `planned` / `skipped` / `error`, with `pages`, `model`, `confidence`, `low_confidence`, `text`, `document_type`, `elements`, `sidecar`.

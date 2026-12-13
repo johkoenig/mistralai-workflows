@@ -352,7 +352,7 @@ Heuristiken der AI-Planung (im Split-Prompt): Ein NEUES Dokument wird angenommen
 
 ### pdf-vision
 
-Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, max. Kante 1540 px) und liest sie mit einem vision-fähigen Chat-Modell (base64-PNG-Teile, max. 8 Bilder pro Request). Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Orchestrator ein - die durchsuchbare Textebene der PDF wird nie ersetzt.
+Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, standardmäßig 300 dpi JPEG - Umgebungsvariablen `VISION_RENDER_DPI`/`VISION_JPEG_QUALITY` - mit der längsten Kante bei `VISION_MAX_RENDER_PX` = 4000 px gedeckelt für übergroße Seiten) und liest sie mit einem vision-fähigen Chat-Modell (base64-JPEG-Teile, max. 3 Bilder pro Request). Neben der Transkription des gedruckten Textes klassifiziert das Modell außerdem den Dokumenttyp und listet nicht-gedruckte Elemente (Handschrift, Stempel, Unterschriften, Checkboxen) mit Art, Position und wörtlichem Inhalt - diese landen nur im Metadaten-Flag und im Lauf-Report. Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Orchestrator ein - die durchsuchbare Textebene der PDF wird nie ersetzt.
 
 **Input**
 
@@ -369,10 +369,10 @@ Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, max. Kante 1
 }
 ```
 
-- `pages`: explizite 1-basierte Seitenzahlen; leer = bei `force=true` alle Seiten, sonst nur Dateien mit `low_confidence` laut OCR-Quality-Heuristik (assess-ocr-quality). Pro Datei gedeckelt durch `MAX_VISION_PAGES` (Default 8).
+- `pages`: explizite 1-basierte Seitenzahlen (sie haben Vorrang vor der Heuristik); leer = bei `force=true` oder einer Datei ohne Textebene alle Seiten, sonst nur Seiten, deren seitenweise OCR-Confidence unter `OCR_QUALITY_MIN_CONFIDENCE` liegt - Seiten mit guter OCR werden nicht an das Vision-Modell geschickt. Pro Datei gedeckelt durch `MAX_VISION_PAGES` (Default 8).
 - `model`: leer = Umgebungsvariable `PDF_VISION_MODEL` (Default `mistral-small-latest`, vision-fähig).
 - `apply_changes=false` (Dry-Run) plant alles und schreibt nichts.
 
-**Ergebnis-Speicherung** (`apply_changes=true`): Sidecar `<Name>.txt` neben der PDF (nie überschreiben - Kollision bekommt `_2`-Suffix) plus Verarbeitungs-Flag in den PDF-Metadaten (`/VisionOcrPass`: Modell, Confidence, Datum, Seiten); die Textebene bleibt unangetastet.
+**Ergebnis-Speicherung** (`apply_changes=true`): Sidecar `<Name>.txt` neben der PDF (nie überschreiben - Kollision bekommt `_2`-Suffix) plus Verarbeitungs-Flag in den PDF-Metadaten (`/VisionOcrPass`: Modell, Confidence, Datum, Seiten, Dokumenttyp, Elemente); die Textebene bleibt unangetastet.
 
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `vision_pass` / `planned` / `skipped` / `error`, mit `pages`, `model`, `confidence`, `low_confidence`, `text`, `sidecar`.
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `vision_pass` / `planned` / `skipped` / `error`, mit `pages`, `model`, `confidence`, `low_confidence`, `text`, `document_type`, `elements`, `sidecar`.

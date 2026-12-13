@@ -12,10 +12,13 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Added
 
+- `pdf-vision` meldet den Dokumenttyp und nicht-gedruckte Elemente (Handschrift, Stempel, Unterschriften, Checkboxen mit Position und wörtlichem Inhalt) im Metadaten-Flag `/VisionOcrPass` und im Lauf-Report. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
+
 ### Changed
 
 - Start-Eingabe `target_path` von `pdf-scanner-processor` ist jetzt eine Pflicht-Start-Eingabe; es gibt keinen Deployment-seitigen Default mehr (breaking in der 0.x-Phase). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
 - Die Umgebungsvariable `FILE_CONNECTOR_NAMES` (Deployment-Secret `file_connector_names`) heißt jetzt `FILE_CONNECTORS_NEXTCLOUD_MCP` (Secret `file_connectors_nextcloud_mcp`), und der Fallback `nextcloud` entfällt: nicht gesetzt oder leer wird kein Datei-Connector eingebunden, und jeder Datei-Workflow schlägt dann deterministisch an seiner ersten Datei-Operation fehl, wobei die Fehlermeldung die Variable nennt; die konfigurierten Connectors müssen die Datei-Tool-Schnittstelle von MCP for Cloud (mcp-for-nextcloud) implementieren (App Store: https://apps.nextcloud.com/apps/mcp, Version >= 1.0.0). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
+- `pdf-vision` rendert Seiten mit 300 dpi als JPEG (neue Umgebungsvariablen `VISION_RENDER_DPI`, `VISION_JPEG_QUALITY`; Render-Kanten-Cap auf 4000 px erhöht, max. 3 Bilder pro Request) und schickt nur Seiten mit niedriger seitenweiser OCR-Confidence in den Vision-Pass statt ganzer Dateien. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
 
 ### Deprecated
 
