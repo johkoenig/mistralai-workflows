@@ -29,6 +29,8 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Fixed
 
+- Connector-returned download/upload URLs are now also checked against non-public targets (IP literals and DNS results, incl. redirect hops), closing an SSRF gap towards internal/metadata addresses. ([#202](https://github.com/johkoenig/mistralai-workflows/issues/202))
+- `http-request` pins connections to the validated public IP of a single DNS resolution, closing a DNS-rebinding (TOCTOU) bypass of the egress guard. ([#203](https://github.com/johkoenig/mistralai-workflows/issues/203))
 ### Security
 
 ## [0.8.1] - 2026-12-12

@@ -29,6 +29,8 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Fixed
 
+- Von Connectoren gelieferte Download-/Upload-URLs werden jetzt zusätzlich auf nicht-öffentliche Ziele geprüft (IP-Literale und DNS-Ergebnisse, inkl. Redirect-Hops) und schließen damit eine SSRF-Lücke zu internen/Metadaten-Adressen. ([#202](https://github.com/johkoenig/mistralai-workflows/issues/202))
+- `http-request` pinnt Verbindungen auf die validierte öffentliche IP einer einzigen DNS-Auflösung und schließt damit einen DNS-Rebinding-Bypass (TOCTOU) des Egress-Guards. ([#203](https://github.com/johkoenig/mistralai-workflows/issues/203))
 ### Security
 
 ## [0.8.1] - 2026-12-12

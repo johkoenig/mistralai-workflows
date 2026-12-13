@@ -374,9 +374,15 @@ class TestRealPdfOps:
 
 
 class TestHttpIo:
+    @pytest.fixture(autouse=True)
+    def _dns_stub(self, monkeypatch):
+        """No real DNS in tests: the public-host check resolves via a stub (#202)."""
+        monkeypatch.setattr(
+            pdf_ops, "_resolve_host", lambda host, port: ["93.184.216.34"]
+        )
+
     def test_http_get_streams_url_to_file(self, monkeypatch, tmp_path):
         import io
-        import urllib.request
 
         class _Resp:
             def __enter__(self):
@@ -385,14 +391,16 @@ class TestHttpIo:
             def __exit__(self, *args):
                 return False
 
-        monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: _Resp())
+        class _Opener:
+            def open(self, url, timeout=None):
+                return _Resp()
+
+        monkeypatch.setattr(pdf_ops, "_connector_opener", lambda: _Opener())
         dest = tmp_path / "dl.pdf"
         pdf_ops.http_get("https://x/dl", str(dest))
         assert dest.read_bytes() == b"pdf-bytes"
 
     def test_http_put_sends_file_as_octet_stream(self, monkeypatch, tmp_path):
-        import urllib.request
-
         captured: dict[str, Any] = {}
 
         class _Resp:
@@ -405,13 +413,14 @@ class TestHttpIo:
             def read(self):
                 return b""
 
-        def fake_urlopen(request, timeout):
-            captured["data"] = request.data
-            captured["method"] = request.get_method()
-            captured["content_type"] = request.headers.get("Content-type")
-            return _Resp()
+        class _Opener:
+            def open(self, request, timeout=None):
+                captured["data"] = request.data
+                captured["method"] = request.get_method()
+                captured["content_type"] = request.headers.get("Content-type")
+                return _Resp()
 
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(pdf_ops, "_connector_opener", lambda: _Opener())
         src = tmp_path / "up.pdf"
         src.write_bytes(b"up-content")
         pdf_ops.http_put("https://x/up", str(src))

@@ -1272,3 +1272,55 @@ def test_check_method_lists_webdav_methods_in_rejection():
         assert webdav in error
     for webdav in ("PROPFIND", "MKCOL", "LOCK"):
         assert check_method(webdav.lower()) == (webdav, None)
+
+
+async def test_pinned_backend_connects_to_validated_public_ip(monkeypatch):
+    """connect_tcp resolves once and connects to the validated public address (#203)."""
+    from httpcore._backends.anyio import AnyIOBackend
+
+    monkeypatch.setattr(
+        http_request, "_resolve_host", lambda host, port: ["93.184.216.34"]
+    )
+    captured: dict[str, Any] = {}
+
+    async def fake_connect(
+        self, host, port, timeout=None, local_address=None, socket_options=None
+    ):
+        captured["host"] = host
+        return "stream"
+
+    monkeypatch.setattr(AnyIOBackend, "connect_tcp", fake_connect)
+    backend = http_request._public_ip_network_backend()
+    assert await backend.connect_tcp("rebind.example", 443) == "stream"
+    assert captured["host"] == "93.184.216.34"
+
+
+async def test_pinned_backend_rejects_private_dns_answer(monkeypatch):
+    """A rebinding answer with any non-public address blocks the connection (#203)."""
+    import httpcore
+    from httpcore._backends.anyio import AnyIOBackend
+
+    monkeypatch.setattr(
+        http_request,
+        "_resolve_host",
+        lambda host, port: ["93.184.216.34", "10.0.0.5"],
+    )
+
+    async def fake_connect(
+        self, host, port, timeout=None, local_address=None, socket_options=None
+    ):
+        raise AssertionError("must not connect to a non-public answer")
+
+    monkeypatch.setattr(AnyIOBackend, "connect_tcp", fake_connect)
+    backend = http_request._public_ip_network_backend()
+    with pytest.raises(httpcore.ConnectError, match="non-public"):
+        await backend.connect_tcp("rebind.example", 443)
+
+
+async def test_pinned_backend_rejects_non_public_ip_literal():
+    """Non-public IP literals are refused before any connection attempt (#203)."""
+    import httpcore
+
+    backend = http_request._public_ip_network_backend()
+    with pytest.raises(httpcore.ConnectError, match="not a public"):
+        await backend.connect_tcp("169.254.169.254", 443)
