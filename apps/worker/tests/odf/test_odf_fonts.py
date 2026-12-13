@@ -63,10 +63,10 @@ def _make_odf(path: Path, name: str = "doc.odt") -> Path:
 
 def test_parse_fc_list_families():
     output = (
-        'Liberation Sans,Liberation Sans Narrow\n'
+        "Liberation Sans,Liberation Sans Narrow\n"
         '"DejaVu Sans",DejaVu Sans Condensed\n'
-        'Selawik\n'
-        '\n'
+        "Selawik\n"
+        "\n"
     )
     assert parse_fc_list_families(output) == {
         "Liberation Sans",

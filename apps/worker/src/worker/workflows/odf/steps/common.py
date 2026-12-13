@@ -276,8 +276,8 @@ async def convert_file_inner(
             errors = validate_substitution_map(mapping, requested, installed)
             if errors:
                 report["action"] = "error"
-                report["error"] = (
-                    "invalid substitute_missing_fonts: " + "; ".join(errors)
+                report["error"] = "invalid substitute_missing_fonts: " + "; ".join(
+                    errors
                 )
                 return report
         substitutions: list[dict[str, str]] = []

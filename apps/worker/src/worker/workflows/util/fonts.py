@@ -167,7 +167,9 @@ def validate_substitution_map(
     return errors
 
 
-def apply_font_substitutions(path: str, mapping: dict[str, str]) -> list[dict[str, str]]:
+def apply_font_substitutions(
+    path: str, mapping: dict[str, str]
+) -> list[dict[str, str]]:
     """Rewrites the font names of an ODF working copy according to a validated map.
 
     Replaces the values of style:font-name* attributes in content.xml and
@@ -185,7 +187,9 @@ def apply_font_substitutions(path: str, mapping: dict[str, str]) -> list[dict[st
     """
     normalized = {key.strip(): value.strip() for key, value in mapping.items()}
     with zipfile.ZipFile(path) as archive:
-        entries = {info.filename: archive.read(info.filename) for info in archive.infolist()}
+        entries = {
+            info.filename: archive.read(info.filename) for info in archive.infolist()
+        }
     applied: set[str] = set()
     for part in ODF_XML_PARTS:
         if part not in entries:
