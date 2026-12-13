@@ -203,13 +203,14 @@ def test_convert_with_valid_map_reports_substitutions(monkeypatch, tmp_path):
     assert odf.read_bytes() == original_bytes
 
 
-def test_convert_with_all_fonts_installed_has_empty_substitutions(monkeypatch, tmp_path):
+def test_convert_all_fonts_installed_has_empty_substitutions(monkeypatch, tmp_path):
     odf = _make_odf(tmp_path)
     installed = INSTALLED | {"FancyMissing", "Noto Sans CJK"}
     fake = _FontFakeIo(monkeypatch, installed, odf)
     report = asyncio.run(convert_file_inner(_entry(), True, object()))
     assert report["action"] == "converted", report
     assert report["substitutions"] == []
+    assert "/Docs/doc.pdf" in fake.uploads
 
 
 def test_convert_rejects_invalid_map_before_conversion(monkeypatch, tmp_path):

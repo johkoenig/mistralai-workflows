@@ -42,10 +42,10 @@ def _localname(attribute: str) -> str:
 
 
 def parse_fc_list_families(output: str) -> set[str]:
-    """Parses fc-list family output into a set of font family names.
+    r"""Parses fc-list family output into a set of font family names.
 
     Args:
-        output: Raw stdout of `fc-list --format=%{family}\\n`; one font per line,
+        output: Raw stdout of `fc-list --format=%{family}\n`; one font per line,
             families of one font comma-separated, possibly quoted.
 
     Returns:

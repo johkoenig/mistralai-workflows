@@ -37,12 +37,6 @@ from typing import Any
 import pydantic
 from mistralai import workflows
 
-from worker.workflows.util.fonts import (
-    apply_font_substitutions,
-    list_installed_fonts,
-    requested_fonts_from_odf,
-    validate_substitution_map,
-)
 from worker.workflows.util.convert import (
     build_soffice_command,
     is_odf_presentation_name,
@@ -51,6 +45,12 @@ from worker.workflows.util.convert import (
     looks_like_pdf,
     pdf_target_name,
     run_soffice,
+)
+from worker.workflows.util.fonts import (
+    apply_font_substitutions,
+    list_installed_fonts,
+    requested_fonts_from_odf,
+    validate_substitution_map,
 )
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
@@ -358,7 +358,9 @@ async def convert_file(
     """
     nc = file_client(connector)
     logger.info("converting %s (apply=%s)", entry["path"], apply_changes)
-    report = await convert_file_inner(entry, apply_changes, nc, substitute_missing_fonts)
+    report = await convert_file_inner(
+        entry, apply_changes, nc, substitute_missing_fonts
+    )
     logger.info(
         "%s -> %s (%s)",
         entry["path"],
