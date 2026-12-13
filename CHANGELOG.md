@@ -12,6 +12,20 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [0.9.0] - 2026-12-13
+
+### Added
+
 - `pdf-vision` reports the document type and non-printed elements (handwriting, stamps, signatures, checkboxes with position and verbatim content) in the `/VisionOcrPass` metadata flag and the run report. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
 - The worker image ships free Tier 1 fonts (Liberation, Carlito, Caladea, DejaVu, URW base35, Selawik) for ODF-to-PDF, optional MS Core Fonts via the build flag `ACCEPT_MS_CORE_FONTS_EULA`, and the `odf-*-to-pdf` steps check requested fonts against the installed inventory, fail with a `missing_fonts` list, or apply a strictly validated caller-provided `substitute_missing_fonts` map to a working copy and report it as `substitutions`. ([#197](https://github.com/johkoenig/mistralai-workflows/issues/197))
 
@@ -21,8 +35,6 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 - The env var `FILE_CONNECTOR_NAMES` (deployment secret `file_connector_names`) is renamed to `FILE_CONNECTORS_NEXTCLOUD_MCP` (secret `file_connectors_nextcloud_mcp`) and the `nextcloud` fallback is removed: unset or empty mounts no file connector, and every file workflow then fails deterministically at its first file operation with an error naming the variable; the configured connectors must implement the MCP for Cloud (mcp-for-nextcloud) file tool interface (app store: https://apps.nextcloud.com/apps/mcp, version >= 1.0.0). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
 - `pdf-vision` renders pages at 300 dpi as JPEG (new env knobs `VISION_RENDER_DPI`, `VISION_JPEG_QUALITY`; render edge cap raised to 4000 px, max 3 images per request) and selects only pages with low per-page OCR confidence for the vision pass instead of whole files. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
 
-### Deprecated
-
 ### Removed
 
 - The workspace secret `scan_inbox_folder` (env `SCAN_INBOX_FOLDER`) is removed from the deployment and the repo; `target_path` of `pdf-scanner-processor` is mandatory. ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
@@ -31,8 +43,6 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 - Connector-returned download/upload URLs are now also checked against non-public targets (IP literals and DNS results, incl. redirect hops), closing an SSRF gap towards internal/metadata addresses. ([#202](https://github.com/johkoenig/mistralai-workflows/issues/202))
 - `http-request` pins connections to the validated public IP of a single DNS resolution, closing a DNS-rebinding (TOCTOU) bypass of the egress guard. ([#203](https://github.com/johkoenig/mistralai-workflows/issues/203))
-### Security
-
 ## [0.8.1] - 2026-12-12
 
 ### Added
@@ -221,6 +231,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
+[0.9.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.9.0
 [0.8.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.1
 [0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
 [0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
