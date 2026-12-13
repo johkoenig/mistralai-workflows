@@ -558,8 +558,6 @@ def http_get(url: str, dest: str) -> None:
         ValueError: When the download exceeds MAX_DOWNLOAD_BYTES; dest is removed again.
         ValueError: When check_connector_url rejects the URL or a redirect target.
     """
-    import urllib.request
-
     check_connector_url(url)
     try:
         with (
