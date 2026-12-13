@@ -29,11 +29,11 @@ FC_LIST_COMMAND = ["fc-list", "--format=%{family}\\n"]
 FC_LIST_TIMEOUT_S = 60
 
 
-def _localname(attribute: str) -> str:
-    """Returns the local part of an attribute name, namespace prefix stripped.
+def xml_localname(attribute: str) -> str:
+    """Returns the local part of a tag or attribute name, namespace prefix stripped.
 
     Args:
-        attribute: Attribute name, Clark notation ("{ns}name") or plain ("name").
+        attribute: Name in Clark notation ("{ns}name") or plain ("name").
 
     Returns:
         The local name, e.g. "font-name" for "{...style...}font-name".
@@ -105,7 +105,7 @@ def requested_fonts_from_odf(path: str) -> set[str]:
             root = etree.fromstring(payload)
             for element in root.iter():
                 for attr, value in element.attrib.items():
-                    if _localname(attr) in FONT_NAME_ATTRS:
+                    if xml_localname(attr) in FONT_NAME_ATTRS:
                         name = value.strip()
                         if name:
                             requested.add(name)
@@ -198,7 +198,7 @@ def apply_font_substitutions(
         changed = False
         for element in root.iter():
             for attr in list(element.attrib):
-                if _localname(attr) in FONT_NAME_ATTRS:
+                if xml_localname(attr) in FONT_NAME_ATTRS:
                     value = element.attrib[attr].strip()
                     if value in normalized:
                         element.attrib[attr] = normalized[value]

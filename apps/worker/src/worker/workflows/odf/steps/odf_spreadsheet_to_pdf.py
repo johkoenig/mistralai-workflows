@@ -73,4 +73,5 @@ class OdfSpreadsheetToPdfWorkflow:
             input.connector,
             "spreadsheet",
             input.substitute_missing_fonts,
+            input.replace_missing_glyphs,
         )

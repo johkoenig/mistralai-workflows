@@ -170,6 +170,13 @@ class _FontFakeIo:
         monkeypatch.setattr(common, "list_names", fake_list_names)
         monkeypatch.setattr(common, "run_soffice", fake_run_soffice)
         monkeypatch.setattr(common, "list_installed_fonts", lambda: set(installed))
+        # glyph coverage (#214): the font fixtures use only ASCII text, which the
+        # installed fake fonts cover
+        monkeypatch.setattr(
+            common,
+            "families_covering_codepoint",
+            lambda codepoint: set(installed) if 0x20 <= codepoint <= 0x7E else set(),
+        )
 
 
 def _entry(name: str = "doc.odt") -> dict[str, Any]:

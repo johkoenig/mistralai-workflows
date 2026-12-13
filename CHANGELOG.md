@@ -20,6 +20,10 @@ bottom.
   `mdformat-tight-table-sep` plugin); the language banner in the ten bilingual docs moved below the H1 and all existing violations resolved.
   ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
 
+- The `odf-*-to-pdf` steps check every non-trivial document character for glyph coverage in its effective font (`fc-list :charset=...`), fail closed with a
+  `missing_glyphs` list (character, codepoint, font) when a glyph is missing, and support a strictly validated `replace_missing_glyphs` escape hatch applied to
+  a working copy and reported as `glyph_substitutions`. ([#214](https://github.com/johkoenig/mistralai-workflows/issues/214))
+
 ### Changed
 
 ### Deprecated

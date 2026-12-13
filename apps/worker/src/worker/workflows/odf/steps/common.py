@@ -21,6 +21,13 @@ authored. Missing and no substitute_missing_fonts map: the file fails with the
 missing-font list and no PDF is produced. A given map is validated strictly
 and applied by rewriting the downloaded working copy; the report then carries
 the factual substitutions list. The workflow never substitutes on its own.
+
+Glyphs (#214): after font resolution, every non-trivial character of the
+document is checked for glyph coverage in its effective font (fc-list charset
+query). A character without a glyph fails the file with the missing-glyph
+list (character, codepoint, font) unless the caller passes a strictly
+validated replace_missing_glyphs map, which is applied to the working copy
+only; the report then carries the glyph_substitutions list.
 """
 
 from __future__ import annotations
@@ -51,6 +58,12 @@ from worker.workflows.util.fonts import (
     list_installed_fonts,
     requested_fonts_from_odf,
     validate_substitution_map,
+)
+from worker.workflows.util.glyphs import (
+    apply_glyph_substitutions,
+    families_covering_codepoint,
+    find_missing_glyphs,
+    validate_glyph_substitution_map,
 )
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
@@ -108,6 +121,10 @@ class OdfConvertInput(pydantic.BaseModel):
         substitute_missing_fonts: Caller-ordered font substitution map
             (requested font -> replacement font); strictly validated and applied
             to a working copy only when fonts are missing (#197).
+        replace_missing_glyphs: Caller-ordered glyph substitution map
+            (character or U+XXXX codepoint -> replacement character or
+            codepoint); strictly validated and applied to a working copy only
+            when characters lack a glyph in their effective font (#214).
     """
 
     target_path: str
@@ -115,6 +132,7 @@ class OdfConvertInput(pydantic.BaseModel):
     apply_changes: bool = True
     connector: str = ""
     substitute_missing_fonts: dict[str, str] = pydantic.Field(default_factory=dict)
+    replace_missing_glyphs: dict[str, str] = pydantic.Field(default_factory=dict)
 
 
 def split_entries(
@@ -222,6 +240,7 @@ async def convert_file_inner(
     apply_changes: bool,
     nc: Any,
     substitute_missing_fonts: dict[str, str] | None = None,
+    replace_missing_glyphs: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Downloads an ODF file, converts it to PDF and uploads the result (or plans).
 
@@ -229,6 +248,10 @@ async def convert_file_inner(
     the installed inventory (#197): missing fonts without a substitution map
     fail the file with the missing-font list; a given map is strictly validated
     and applied to the downloaded working copy (the source is never modified).
+    Then every non-trivial character is checked for glyph coverage in its
+    effective font (#214): missing glyphs without a replace_missing_glyphs map
+    fail the file with the missing-glyph list; a given map is strictly
+    validated and applied to the working copy.
 
     Args:
         entry: File dict with name and path (as built by list_targets).
@@ -236,13 +259,16 @@ async def convert_file_inner(
         nc: ConnectorClient of the file connector.
         substitute_missing_fonts: Caller-ordered substitution map (requested ->
             replacement); empty = fail on missing fonts instead of substituting.
+        replace_missing_glyphs: Caller-ordered glyph substitution map (character
+            or codepoint -> replacement); empty = fail on missing glyphs.
 
     Returns:
         The per-file report dict with path, to, size and action
         (converted | planned | error). Successful runs carry substitutions
-        ([{requested, replacement}], empty when nothing was substituted);
-        missing-font failures carry missing_fonts. The source file is never
-        modified.
+        ([{requested, replacement}], empty when nothing was substituted) and
+        glyph_substitutions (empty when nothing was replaced); missing-font
+        failures carry missing_fonts, missing-glyph failures carry
+        missing_glyphs. The source file is never modified.
     """
     workdir = tempfile.mkdtemp(prefix="odfconvert-")
     try:
@@ -284,6 +310,35 @@ async def convert_file_inner(
         if mapping:
             substitutions = apply_font_substitutions(local, mapping)
         report["substitutions"] = substitutions
+
+        glyph_map = replace_missing_glyphs or {}
+        missing_glyphs = find_missing_glyphs(local, families_covering_codepoint)
+        if missing_glyphs and not glyph_map:
+            report["action"] = "error"
+            report["error"] = (
+                "missing glyphs (no glyph in the effective font): "
+                + "; ".join(
+                    f"{entry_glyph['codepoint']} ({entry_glyph['character']!r}) "
+                    f"in {entry_glyph['font']}"
+                    for entry_glyph in missing_glyphs
+                )
+            )
+            report["missing_glyphs"] = missing_glyphs
+            return report
+        glyph_substitutions: list[dict[str, str]] = []
+        if glyph_map:
+            glyph_errors = validate_glyph_substitution_map(
+                glyph_map, missing_glyphs, families_covering_codepoint
+            )
+            if glyph_errors:
+                report["action"] = "error"
+                report["error"] = "invalid replace_missing_glyphs: " + "; ".join(
+                    glyph_errors
+                )
+                return report
+            if missing_glyphs:
+                glyph_substitutions = apply_glyph_substitutions(local, glyph_map)
+        report["glyph_substitutions"] = glyph_substitutions
 
         out_dir = os.path.join(workdir, "out")
         os.mkdir(out_dir)
@@ -342,6 +397,7 @@ async def convert_file(
     apply_changes: bool,
     connector: str = "",
     substitute_missing_fonts: dict[str, str] | None = None,
+    replace_missing_glyphs: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Converts one ODF file completely (activity odf-convert-file).
 
@@ -352,6 +408,7 @@ async def convert_file(
         apply_changes: False = dry run.
         connector: File connector name (empty = default).
         substitute_missing_fonts: Caller-ordered font substitution map (#197).
+        replace_missing_glyphs: Caller-ordered glyph substitution map (#214).
 
     Returns:
         The per-file report dict (see convert_file_inner).
@@ -359,7 +416,7 @@ async def convert_file(
     nc = file_client(connector)
     logger.info("converting %s (apply=%s)", entry["path"], apply_changes)
     report = await convert_file_inner(
-        entry, apply_changes, nc, substitute_missing_fonts
+        entry, apply_changes, nc, substitute_missing_fonts, replace_missing_glyphs
     )
     logger.info(
         "%s -> %s (%s)",
@@ -377,6 +434,7 @@ async def run_conversion(
     connector: str,
     format: str,
     substitute_missing_fonts: dict[str, str] | None = None,
+    replace_missing_glyphs: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Entrypoint body shared by all odf-*-to-pdf workflows.
 
@@ -390,6 +448,7 @@ async def run_conversion(
         connector: File connector name (empty = default).
         format: ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
         substitute_missing_fonts: Caller-ordered font substitution map (#197).
+        replace_missing_glyphs: Caller-ordered glyph substitution map (#214).
 
     Returns:
         The run report dict: target, kind (file | folder | error), applied,
@@ -432,7 +491,11 @@ async def run_conversion(
         async with semaphore:
             try:
                 return await convert_file(
-                    file, apply_changes, connector, substitute_missing_fonts
+                    file,
+                    apply_changes,
+                    connector,
+                    substitute_missing_fonts,
+                    replace_missing_glyphs,
                 )
             except Exception as exc:
                 return {
