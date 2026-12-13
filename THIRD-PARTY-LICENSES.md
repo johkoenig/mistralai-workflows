@@ -55,6 +55,15 @@ Transitive dependencies by license group:
 - `tesseract-ocr`, `tesseract-ocr-deu`, `tesseract-ocr-eng`, `tesseract-ocr-osd` — Apache-2.0
 - `jbig2dec` — **AGPL-3.0-or-later**
 - `libreoffice-writer`, `libreoffice-calc`, `libreoffice-impress` (pull in `libreoffice-core`) — **MPL-2.0**
+- Font coverage for the odf-*-to-pdf steps (#197), all in the default image and fully redistributable:
+  - `fontconfig` — MIT-style (fontconfig license)
+  - `fonts-liberation`, `fonts-liberation2` (Liberation Sans/Serif/Mono, metric-compatible with Arial/Times New Roman/Courier New) — **SIL OFL 1.1**
+  - `fonts-crosextra-carlito` (Carlito, metric-compatible with Calibri) — **SIL OFL 1.1**
+  - `fonts-crosextra-caladea` (Caladea, metric-compatible with Cambria) — **SIL OFL 1.1** / Apache-2.0
+  - `fonts-dejavu` (DejaVu family) — Bitstream Vera license / public-domain-style terms
+  - `fonts-urw-base35` (URW base35, Nimbus Sans etc., metric-compatible with PostScript Level 1 names like Helvetica/Times) — URW license (AGPL-style, see package `COPYING`)
+  - Selawik (metric-compatible with Segoe UI) — **SIL OFL 1.1**; no Debian package exists, so the image installs the pinned upstream release `microsoft/Selawik` tag `1.01` (`Selawik_Release.zip`, sha256 `3f62c51e05e3b5a1e6241cf92a371f0be2ea1183aa87b30718bbd40832a8d423`) via `deploy/docker/worker-packages/install-fonts.sh`, license text: <https://github.com/microsoft/Selawik/blob/master/LICENSE.txt>
+- **Only in builds with `ACCEPT_MS_CORE_FONTS_EULA=true`** (never in the default image, never in any published image): `ttf-mscorefonts-installer` (contrib) installs the MS Core Fonts for the Web (Arial, Times New Roman, Verdana, Georgia, ...). License: the MS Core Fonts EULA, <https://corefonts.sourceforge.net/eula.htm>. Acceptance mechanism: the build flag itself — the operator who builds the image declares by setting it that they personally accept the EULA and take responsibility for its conditions, in particular no profitable or product distribution of the fonts or of an image containing them and no modification beyond document subsetting (subsetting/embedding into generated PDFs is explicitly licensed). Flag-enabled images are private to that operator's deployment and must never be pushed to a public registry.
 
 These run as separate processes invoked by OCRmyPDF; they are not linked into the Python code.
 The AGPL-3.0 obligations therefore attach to the image/service, which is why the repository

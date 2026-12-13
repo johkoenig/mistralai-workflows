@@ -160,11 +160,14 @@ Converts ODF text documents (`.odt`/`.ott`, case insensitive) to PDF with LibreO
   "target_path": "/folder/Letter.odt",
   "recursive": false,
   "apply_changes": true,
-  "connector": ""
+  "connector": "",
+  "substitute_missing_fonts": {}
 }
 ```
 
-**Result**: `{target, kind, applied, actions[]}`; `action` per file from `converted` / `planned` / `error`, with `to` (target path) and `size_after`.
+`substitute_missing_fonts` is the caller-ordered font substitution map (requested font name -> replacement font name), used only when the document requests fonts that are not installed in the worker image (#197). The workflow never substitutes on its own: before conversion it compares the font names requested by the document (`content.xml`/`styles.xml`) against the installed inventory (`fc-list`). If all are installed, the file converts as authored. If fonts are missing and no map is given, the file fails with `action: "error"` and a `missing_fonts` list, and no PDF is produced. A given map is validated strictly (installed key, uninstalled value, self-substitution, duplicate or inapplicable key, malformed entry, or a missing font not covered: each is an error and rejects the run before conversion) and then applied by rewriting a working copy of the downloaded file — the uploaded original is never modified.
+
+**Result**: `{target, kind, applied, actions[]}`; `action` per file from `converted` / `planned` / `error`, with `to` (target path) and `size_after`. Successful per-file reports carry `substitutions` (a list of `{requested, replacement}`, empty when nothing was substituted); missing-font failures carry `missing_fonts`.
 
 ## PDF Workflows (`pdf-*`) — orchestrator
 
