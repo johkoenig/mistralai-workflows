@@ -39,7 +39,7 @@ pdf-scanner-processor (the duplex case is covered by pdf-duplex-merge).
 Long activities (reading, uploading) send activity heartbeats and are
 retried automatically on worker restart.
 
-connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
+connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
 with several active Nextcloud connectors the caller selects the target connector.
 """
 
@@ -60,7 +60,7 @@ from worker.workflows.pdf.steps.pdf_ocr import is_pdf_name
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
-    FILE_CONNECTOR_NAMES,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
     concat_pdf_files,
     extract_texts_bounded,
     file_client,
@@ -330,7 +330,7 @@ class PdfMergeWorkflow:
                 "action": "error",
                 "error": (
                     f"unknown connector {input.connector!r}; available "
-                    f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                    f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
                 ),
                 "inputs": [],
             }

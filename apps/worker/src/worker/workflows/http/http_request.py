@@ -83,7 +83,7 @@ area); the workflow itself stays registered without any profile (anonymous works
 Authentication failures surface as credential-free errors, e.g. "auth profile `files`
 is not allowed for host 'attacker.example'".
 
-connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default); only
+connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default); only
 used in write-to-file mode.
 """
 
@@ -117,7 +117,7 @@ with workflows.workflow.unsafe.imports_passed_through():
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
-    FILE_CONNECTOR_NAMES,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
     file_client,
     file_connectors,
     http_put,
@@ -1004,7 +1004,7 @@ class HttpRequestWorkflow:
                         "url": _safe_url(input.url),
                         "error": (
                             f"unknown connector {input.connector!r}; available "
-                            f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                            f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
                         ),
                     }
                 return await request_to_file(

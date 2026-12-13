@@ -19,7 +19,7 @@ is not called by any other workflow (standalone step of the odf area, #94).
 The listing/conversion machinery is shared with the sibling converters in
 common.py.
 
-connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
+connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
 with several active Nextcloud connectors the caller selects the target connector.
 """
 

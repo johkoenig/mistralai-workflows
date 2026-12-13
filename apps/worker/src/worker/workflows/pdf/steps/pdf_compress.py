@@ -31,7 +31,7 @@ apply_changes=false (dry run) compresses fully and reports the plan
 The workflow is started directly (Studio or chat) or called by
 pdf-scanner-processor as a child workflow.
 
-connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
+connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
 with several active Nextcloud connectors the caller selects the target connector.
 """
 
@@ -62,7 +62,7 @@ from worker.workflows.util.compress import (
 from worker.workflows.util.ocr import read_text_info_bounded, run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
-    FILE_CONNECTOR_NAMES,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
     MAX_CONCURRENT_COMPRESS,
     ensure_folder,
     file_client,
@@ -374,7 +374,7 @@ class PdfCompressWorkflow:
                 "actions": [],
                 "error": (
                     f"unknown connector {input.connector!r}; available "
-                    f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                    f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
                 ),
             }
         if input.profile not in ("archive", "web"):

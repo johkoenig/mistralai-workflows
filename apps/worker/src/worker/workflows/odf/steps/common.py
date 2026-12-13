@@ -42,7 +42,7 @@ from worker.workflows.util.convert import (
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
-    FILE_CONNECTOR_NAMES,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
     ORIGINALS_DIR_NAME,
     file_client,
     file_connectors,
@@ -347,7 +347,7 @@ async def run_conversion(
             "actions": [],
             "error": (
                 f"unknown connector {connector!r}; available "
-                f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
             ),
         }
     listing = await list_targets(target_path, recursive, connector, format)
