@@ -8,7 +8,7 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und d
 
 Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`.../issues/NN`) — der Pull-Request (`.../pull/NN`) nur, wenn es kein Ticket gibt. `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende auf Tag oder PR.
 
-## Unreleased
+## [0.9.0] - 2026-12-13
 
 ### Added
 
@@ -21,8 +21,6 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 - Die Umgebungsvariable `FILE_CONNECTOR_NAMES` (Deployment-Secret `file_connector_names`) heißt jetzt `FILE_CONNECTORS_NEXTCLOUD_MCP` (Secret `file_connectors_nextcloud_mcp`), und der Fallback `nextcloud` entfällt: nicht gesetzt oder leer wird kein Datei-Connector eingebunden, und jeder Datei-Workflow schlägt dann deterministisch an seiner ersten Datei-Operation fehl, wobei die Fehlermeldung die Variable nennt; die konfigurierten Connectors müssen die Datei-Tool-Schnittstelle von MCP for Cloud (mcp-for-nextcloud) implementieren (App Store: https://apps.nextcloud.com/apps/mcp, Version >= 1.0.0). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
 - `pdf-vision` rendert Seiten mit 300 dpi als JPEG (neue Umgebungsvariablen `VISION_RENDER_DPI`, `VISION_JPEG_QUALITY`; Render-Kanten-Cap auf 4000 px erhöht, max. 3 Bilder pro Request) und schickt nur Seiten mit niedriger seitenweiser OCR-Confidence in den Vision-Pass statt ganzer Dateien. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
 
-### Deprecated
-
 ### Removed
 
 - Das Workspace-Secret `scan_inbox_folder` (Umgebungsvariable `SCAN_INBOX_FOLDER`) entfällt aus Deployment und Repo; `target_path` von `pdf-scanner-processor` ist Pflicht. ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
@@ -31,8 +29,6 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 - Von Connectoren gelieferte Download-/Upload-URLs werden jetzt zusätzlich auf nicht-öffentliche Ziele geprüft (IP-Literale und DNS-Ergebnisse, inkl. Redirect-Hops) und schließen damit eine SSRF-Lücke zu internen/Metadaten-Adressen. ([#202](https://github.com/johkoenig/mistralai-workflows/issues/202))
 - `http-request` pinnt Verbindungen auf die validierte öffentliche IP einer einzigen DNS-Auflösung und schließt damit einen DNS-Rebinding-Bypass (TOCTOU) des Egress-Guards. ([#203](https://github.com/johkoenig/mistralai-workflows/issues/203))
-### Security
-
 ## [0.8.1] - 2026-12-12
 
 ### Added
@@ -218,6 +214,7 @@ Erstes öffentliches Release von `mistralai-workflows` — Mistral-Workflows fü
 
 Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffentlichung auf einen Commit squasht; frühere PR-Referenzen lösen nicht mehr auf.
 
+[0.9.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.9.0
 [0.8.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.1
 [0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
 [0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
