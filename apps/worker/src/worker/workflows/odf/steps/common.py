@@ -14,6 +14,13 @@ collision the target gets a counter suffix (_2, _3, ...).
 
 apply_changes=false (dry run) converts fully and reports the plan
 (action "planned" with the target name), but writes nothing back.
+
+Fonts (#197): before conversion the font names requested by the document are
+compared against the installed inventory (fc-list). All installed: convert as
+authored. Missing and no substitute_missing_fonts map: the file fails with the
+missing-font list and no PDF is produced. A given map is validated strictly
+and applied by rewriting the downloaded working copy; the report then carries
+the factual substitutions list. The workflow never substitutes on its own.
 """
 
 from __future__ import annotations
@@ -38,6 +45,12 @@ from worker.workflows.util.convert import (
     looks_like_pdf,
     pdf_target_name,
     run_soffice,
+)
+from worker.workflows.util.fonts import (
+    apply_font_substitutions,
+    list_installed_fonts,
+    requested_fonts_from_odf,
+    validate_substitution_map,
 )
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
@@ -92,12 +105,16 @@ class OdfConvertInput(pydantic.BaseModel):
         recursive: Also process subfolders (folder mode).
         apply_changes: False = dry run (report as planned, write nothing).
         connector: File connector name (empty = default).
+        substitute_missing_fonts: Caller-ordered font substitution map
+            (requested font -> replacement font); strictly validated and applied
+            to a working copy only when fonts are missing (#197).
     """
 
     target_path: str
     recursive: bool = False
     apply_changes: bool = True
     connector: str = ""
+    substitute_missing_fonts: dict[str, str] = pydantic.Field(default_factory=dict)
 
 
 def split_entries(
@@ -204,17 +221,28 @@ async def convert_file_inner(
     entry: dict[str, Any],
     apply_changes: bool,
     nc: Any,
+    substitute_missing_fonts: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Downloads an ODF file, converts it to PDF and uploads the result (or plans).
+
+    Before conversion the requested fonts of the document are checked against
+    the installed inventory (#197): missing fonts without a substitution map
+    fail the file with the missing-font list; a given map is strictly validated
+    and applied to the downloaded working copy (the source is never modified).
 
     Args:
         entry: File dict with name and path (as built by list_targets).
         apply_changes: False = dry run.
         nc: ConnectorClient of the file connector.
+        substitute_missing_fonts: Caller-ordered substitution map (requested ->
+            replacement); empty = fail on missing fonts instead of substituting.
 
     Returns:
         The per-file report dict with path, to, size and action
-        (converted | planned | error). The source file is never modified.
+        (converted | planned | error). Successful runs carry substitutions
+        ([{requested, replacement}], empty when nothing was substituted);
+        missing-font failures carry missing_fonts. The source file is never
+        modified.
     """
     workdir = tempfile.mkdtemp(prefix="odfconvert-")
     try:
@@ -231,13 +259,38 @@ async def convert_file_inner(
             detail={"phase": "download", "file": entry["name"]},
         )
 
+        mapping = substitute_missing_fonts or {}
+        requested = requested_fonts_from_odf(local)
+        installed = list_installed_fonts()
+        missing = sorted(requested - installed)
+        report: dict[str, Any] = {"path": entry["path"], "size": entry.get("size", 0)}
+        if missing and not mapping:
+            report["action"] = "error"
+            report["error"] = (
+                "missing fonts (not installed in the worker image): "
+                + ", ".join(missing)
+            )
+            report["missing_fonts"] = missing
+            return report
+        if mapping:
+            errors = validate_substitution_map(mapping, requested, installed)
+            if errors:
+                report["action"] = "error"
+                report["error"] = "invalid substitute_missing_fonts: " + "; ".join(
+                    errors
+                )
+                return report
+        substitutions: list[dict[str, str]] = []
+        if mapping:
+            substitutions = apply_font_substitutions(local, mapping)
+        report["substitutions"] = substitutions
+
         out_dir = os.path.join(workdir, "out")
         os.mkdir(out_dir)
         out_path = os.path.join(out_dir, pdf_target_name(entry["name"]))
         run = await run_soffice(
             build_soffice_command(local, out_dir), out_path, base=entry["name"]
         )
-        report: dict[str, Any] = {"path": entry["path"], "size": entry.get("size", 0)}
         if not run["ok"] or not looks_like_pdf(out_path):
             report["action"] = "error"
             report["error"] = (
@@ -288,6 +341,7 @@ async def convert_file(
     entry: dict[str, Any],
     apply_changes: bool,
     connector: str = "",
+    substitute_missing_fonts: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Converts one ODF file completely (activity odf-convert-file).
 
@@ -297,13 +351,16 @@ async def convert_file(
         entry: File dict with name and path (as built by list_targets).
         apply_changes: False = dry run.
         connector: File connector name (empty = default).
+        substitute_missing_fonts: Caller-ordered font substitution map (#197).
 
     Returns:
         The per-file report dict (see convert_file_inner).
     """
     nc = file_client(connector)
     logger.info("converting %s (apply=%s)", entry["path"], apply_changes)
-    report = await convert_file_inner(entry, apply_changes, nc)
+    report = await convert_file_inner(
+        entry, apply_changes, nc, substitute_missing_fonts
+    )
     logger.info(
         "%s -> %s (%s)",
         entry["path"],
@@ -319,6 +376,7 @@ async def run_conversion(
     apply_changes: bool,
     connector: str,
     format: str,
+    substitute_missing_fonts: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Entrypoint body shared by all odf-*-to-pdf workflows.
 
@@ -331,6 +389,7 @@ async def run_conversion(
         apply_changes: False = dry run.
         connector: File connector name (empty = default).
         format: ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
+        substitute_missing_fonts: Caller-ordered font substitution map (#197).
 
     Returns:
         The run report dict: target, kind (file | folder | error), applied,
@@ -372,7 +431,9 @@ async def run_conversion(
     async def handle(file: dict[str, Any]) -> dict[str, Any]:
         async with semaphore:
             try:
-                return await convert_file(file, apply_changes, connector)
+                return await convert_file(
+                    file, apply_changes, connector, substitute_missing_fonts
+                )
             except Exception as exc:
                 return {
                     "path": file["path"],

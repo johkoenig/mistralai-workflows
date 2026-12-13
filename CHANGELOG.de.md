@@ -13,6 +13,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 ### Added
 
 - `pdf-vision` meldet den Dokumenttyp und nicht-gedruckte Elemente (Handschrift, Stempel, Unterschriften, Checkboxen mit Position und wörtlichem Inhalt) im Metadaten-Flag `/VisionOcrPass` und im Lauf-Report. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
+- Das Worker-Image bringt freie Tier-1-Schriftarten (Liberation, Carlito, Caladea, DejaVu, URW base35, Selawik) für ODF-zu-PDF mit, optionale MS Core Fonts über das Build-Flag `ACCEPT_MS_CORE_FONTS_EULA`, und die Steps `odf-*-to-pdf` prüfen angeforderte Schriftarten gegen den installierten Bestand, schlagen mit einer `missing_fonts`-Liste fehl oder wenden eine streng validierte, vom Aufrufer gelieferte `substitute_missing_fonts`-Map auf eine Arbeitskopie an und melden sie als `substitutions`. ([#197](https://github.com/johkoenig/mistralai-workflows/issues/197))
 
 ### Changed
 

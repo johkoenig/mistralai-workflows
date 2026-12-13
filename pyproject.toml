@@ -75,6 +75,11 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = "yaml"
 ignore_missing_imports = true
+# lxml ships no py.typed marker and types-lxml is not a dependency; its use is confined to
+# worker/workflows/util/fonts.py, which only uses the fromstring/iter/attrib surface.
+[[tool.mypy.overrides]]
+module = "lxml"
+ignore_missing_imports = true
 [tool.ruff]
 # The capability scaffold under .agents is vendored from the @mistralai-capabilities/backend-workflows
 # npm package template (pinned in package.json/bun.lock) and maintained outside this repo; the repo's

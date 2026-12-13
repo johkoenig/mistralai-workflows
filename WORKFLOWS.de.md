@@ -160,11 +160,14 @@ Konvertiert ODF-Textdokumente (`.odt`/`.ott`, Groß-/Kleinschreibung egal) per L
   "target_path": "/Ordner/Brief.odt",
   "recursive": false,
   "apply_changes": true,
-  "connector": ""
+  "connector": "",
+  "substitute_missing_fonts": {}
 }
 ```
 
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`.
+`substitute_missing_fonts` ist die vom Aufrufer angeordnete Schriftarten-Ersetzungsmap (angeforderte Schriftart -> Ersatzschriftart), nur relevant, wenn das Dokument Schriftarten anfordert, die im Worker-Image nicht installiert sind (#197). Der Workflow ersetzt nie von selbst: Vor der Konvertierung werden die vom Dokument angeforderten Schriftarten (`content.xml`/`styles.xml`) mit dem installierten Bestand (`fc-list`) verglichen. Sind alle installiert, wird die Datei wie verfasst konvertiert. Fehlen Schriftarten und ist keine Map angegeben, schlägt die Datei mit `action: "error"` und einer `missing_fonts`-Liste fehl, und es wird keine PDF erzeugt. Eine angegebene Map wird streng validiert (installierter Key, nicht installierter Wert, Selbst-Ersetzung, doppelter oder nicht zutreffender Key, fehlerhafter Eintrag oder eine nicht abgedeckte fehlende Schriftart: jeder Fall ist ein Fehler und verwirft den Lauf vor der Konvertierung) und dann angewendet, indem eine Arbeitskopie der heruntergeladenen Datei umgeschrieben wird — das hochgeladene Original wird nie verändert.
+
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`. Erfolgreiche Datei-Reports enthalten `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde); Fehlende-Schriftarten-Fehler enthalten `missing_fonts`.
 
 ## PDF-Workflows (`pdf-*`) — Orchestrator
 

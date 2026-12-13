@@ -13,3 +13,16 @@ jbig2dec
 libreoffice-writer
 libreoffice-calc
 libreoffice-impress
+# Tier 1 font coverage for the odf-*-to-pdf steps (#197): metric-compatible free fonts
+# (Liberation for Arial/Times/Courier, Carlito for Calibri, Caladea for Cambria, DejaVu,
+# URW base35 for PostScript names) so conversions keep the intended typography.
+# fontconfig provides fc-list/fc-cache, the inventory the font check reads.
+# Selawik (Segoe UI replacement) has no Debian package and is installed by the pinned
+# download in install-fonts.sh; MS Core Fonts only via ACCEPT_MS_CORE_FONTS_EULA=true.
+fontconfig
+fonts-liberation
+fonts-liberation2
+fonts-crosextra-carlito
+fonts-crosextra-caladea
+fonts-dejavu
+fonts-urw-base35

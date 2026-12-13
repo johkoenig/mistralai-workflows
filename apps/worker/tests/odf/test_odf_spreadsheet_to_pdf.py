@@ -56,6 +56,7 @@ def _make_fakes(record_path, listing):
         entry: dict[str, Any],
         apply_changes: bool,
         connector: str = "",
+        substitute_missing_fonts: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         _write_calls(
             record_path,
