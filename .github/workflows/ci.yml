@@ -132,9 +132,9 @@ jobs:
         # (wrap = 160) at the repo root is picked up automatically. Same .agents/
         # exclusion as above, via the git-tracked file list.
         run: |
-          bash tools/uv.sh tool run --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 \
-            mdformat --check $(git ls-files '*.md' | grep -v '^\.agents/') 2>&1 | tee -a .ci-reports/markdown-lint.log
-          test "${PIPESTATUS[0]}" -eq 0
+          git ls-files '*.md' ':(exclude).agents/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 \
+            mdformat --check 2>&1 | tee -a .ci-reports/markdown-lint.log
+          test "${PIPESTATUS[1]}" -eq 0
 
       - name: Upload the job log for the quality report
         if: always()
