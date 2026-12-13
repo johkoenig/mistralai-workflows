@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mdformat-tight-table-sep"
+version = "0.1.0"
+description = "mdformat parser extension: table separator rows without spaces (|----| style)"
+license = "AGPL-3.0-only"
+requires-python = ">=3.9"
+dependencies = ["mdformat>=0.7.5"]
+
+[project.entry-points."mdformat.parser_extension"]
+tight_table_sep = "mdformat_tight_table_sep"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mdformat_tight_table_sep"]

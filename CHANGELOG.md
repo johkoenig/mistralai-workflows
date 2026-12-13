@@ -1,16 +1,24 @@
-> Language: English · [Deutsche Version](CHANGELOG.de.md)
-
 # Changelog
+
+> Language: English · [Deutsche Version](CHANGELOG.de.md)
 
 All notable changes to this project are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). License: AGPL-3.0-only, see [LICENSE](LICENSE).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). License: AGPL-3.0-only, see [LICENSE](LICENSE).
 
-Entries are one-liners; the ticket is linked manually in parentheses at the end (`.../issues/NN`) — the pull request (`.../pull/NN`) only when there is no ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the bottom.
+Entries are one-liners; the ticket is linked manually in parentheses at the end (`.../issues/NN`) — the pull request (`.../pull/NN`) only when there is no
+ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the
+bottom.
 
 ## Unreleased
 
 ### Added
+
+- Blocking Markdown quality gate in CI (`markdown-lint` job): `markdownlint-cli2` and `mdformat --check` on all Markdown files with pinned configs
+  (`.markdownlint.yaml`, `.mdformat.toml`) and pinned tool versions; table separator rows use the space-free `|----|` style (enforced via the repo-local
+  `mdformat-tight-table-sep` plugin); the language banner in the ten bilingual docs moved below the H1 and all existing violations resolved.
+  ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
 
 ### Changed
 
@@ -26,170 +34,283 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Added
 
-- `pdf-vision` reports the document type and non-printed elements (handwriting, stamps, signatures, checkboxes with position and verbatim content) in the `/VisionOcrPass` metadata flag and the run report. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
-- The worker image ships free Tier 1 fonts (Liberation, Carlito, Caladea, DejaVu, URW base35, Selawik) for ODF-to-PDF, optional MS Core Fonts via the build flag `ACCEPT_MS_CORE_FONTS_EULA`, and the `odf-*-to-pdf` steps check requested fonts against the installed inventory, fail with a `missing_fonts` list, or apply a strictly validated caller-provided `substitute_missing_fonts` map to a working copy and report it as `substitutions`. ([#197](https://github.com/johkoenig/mistralai-workflows/issues/197))
+- `pdf-vision` reports the document type and non-printed elements (handwriting, stamps, signatures, checkboxes with position and verbatim content) in the
+  `/VisionOcrPass` metadata flag and the run report. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
+- The worker image ships free Tier 1 fonts (Liberation, Carlito, Caladea, DejaVu, URW base35, Selawik) for ODF-to-PDF, optional MS Core Fonts via the build flag
+  `ACCEPT_MS_CORE_FONTS_EULA`, and the `odf-*-to-pdf` steps check requested fonts against the installed inventory, fail with a `missing_fonts` list, or apply a
+  strictly validated caller-provided `substitute_missing_fonts` map to a working copy and report it as `substitutions`.
+  ([#197](https://github.com/johkoenig/mistralai-workflows/issues/197))
 
 ### Changed
 
-- `pdf-scanner-processor` start input `target_path` is now a required start input; there is no deployment-side default anymore (breaking in the 0.x phase). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
-- The env var `FILE_CONNECTOR_NAMES` (deployment secret `file_connector_names`) is renamed to `FILE_CONNECTORS_NEXTCLOUD_MCP` (secret `file_connectors_nextcloud_mcp`) and the `nextcloud` fallback is removed: unset or empty mounts no file connector, and every file workflow then fails deterministically at its first file operation with an error naming the variable; the configured connectors must implement the MCP for Cloud (mcp-for-nextcloud) file tool interface (app store: https://apps.nextcloud.com/apps/mcp, version >= 1.0.0). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
-- `pdf-vision` renders pages at 300 dpi as JPEG (new env knobs `VISION_RENDER_DPI`, `VISION_JPEG_QUALITY`; render edge cap raised to 4000 px, max 3 images per request) and selects only pages with low per-page OCR confidence for the vision pass instead of whole files. ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
+- `pdf-scanner-processor` start input `target_path` is now a required start input; there is no deployment-side default anymore (breaking in the 0.x phase).
+  ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
+- The env var `FILE_CONNECTOR_NAMES` (deployment secret `file_connector_names`) is renamed to `FILE_CONNECTORS_NEXTCLOUD_MCP` (secret
+  `file_connectors_nextcloud_mcp`) and the `nextcloud` fallback is removed: unset or empty mounts no file connector, and every file workflow then fails
+  deterministically at its first file operation with an error naming the variable; the configured connectors must implement the MCP for Cloud
+  (mcp-for-nextcloud) file tool interface (app store: [Nextcloud App Store](https://apps.nextcloud.com/apps/mcp), version >= 1.0.0).
+  ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
+- `pdf-vision` renders pages at 300 dpi as JPEG (new env knobs `VISION_RENDER_DPI`, `VISION_JPEG_QUALITY`; render edge cap raised to 4000 px, max 3 images per
+  request) and selects only pages with low per-page OCR confidence for the vision pass instead of whole files.
+  ([#195](https://github.com/johkoenig/mistralai-workflows/issues/195))
 
 ### Removed
 
-- The workspace secret `scan_inbox_folder` (env `SCAN_INBOX_FOLDER`) is removed from the deployment and the repo; `target_path` of `pdf-scanner-processor` is mandatory. ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
+- The workspace secret `scan_inbox_folder` (env `SCAN_INBOX_FOLDER`) is removed from the deployment and the repo; `target_path` of `pdf-scanner-processor` is
+  mandatory. ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
 
 ### Fixed
 
-- Connector-returned download/upload URLs are now also checked against non-public targets (IP literals and DNS results, incl. redirect hops), closing an SSRF gap towards internal/metadata addresses. ([#202](https://github.com/johkoenig/mistralai-workflows/issues/202))
-- `http-request` pins connections to the validated public IP of a single DNS resolution, closing a DNS-rebinding (TOCTOU) bypass of the egress guard. ([#203](https://github.com/johkoenig/mistralai-workflows/issues/203))
+- Connector-returned download/upload URLs are now also checked against non-public targets (IP literals and DNS results, incl. redirect hops), closing an SSRF
+  gap towards internal/metadata addresses. ([#202](https://github.com/johkoenig/mistralai-workflows/issues/202))
+- `http-request` pins connections to the validated public IP of a single DNS resolution, closing a DNS-rebinding (TOCTOU) bypass of the egress guard.
+  ([#203](https://github.com/johkoenig/mistralai-workflows/issues/203))
+
 ## [0.8.1] - 2026-12-12
 
 ### Added
 
-- `pdf-scanner-processor` accepts explicit PDF file targets via the new `target_path` start input: a single file anywhere in the storage or several files separated by `|` (folder, single file or file list; the list order defines duplex adjacency; per-target errors for missing or non-PDF targets never abort the remaining targets). ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
-- `http-request` gained profile-based, host-bound authentication: the new start input `auth_profile` resolves credentials from `HTTP__<PROFILE>__*` deployment secrets (`SCHEME` = `basic` in the first iteration, `USERNAME`, `PASSWORD`, mandatory fail-closed `ALLOWED_HOSTS`); a URL host outside `ALLOWED_HOSTS` fails before any request is sent, incomplete profiles are logged at startup and refused at call time, and empty `auth_profile` stays anonymous. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
-- `http-request` accepts the full RFC 4918 WebDAV method set (`PROPFIND`, `PROPPATCH`, `MKCOL`, `COPY`, `MOVE`, `LOCK`, `UNLOCK`) with raw response passthrough (207 Multi-Status XML is returned unparsed); `COPY`/`MOVE` validate the `Destination` URL with the same public-egress rules as the request URL before anything is sent. ([#192](https://github.com/johkoenig/mistralai-workflows/issues/192))
+- `pdf-scanner-processor` accepts explicit PDF file targets via the new `target_path` start input: a single file anywhere in the storage or several files
+  separated by `|` (folder, single file or file list; the list order defines duplex adjacency; per-target errors for missing or non-PDF targets never abort the
+  remaining targets). ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
+- `http-request` gained profile-based, host-bound authentication: the new start input `auth_profile` resolves credentials from `HTTP__<PROFILE>__*` deployment
+  secrets (`SCHEME` = `basic` in the first iteration, `USERNAME`, `PASSWORD`, mandatory fail-closed `ALLOWED_HOSTS`); a URL host outside `ALLOWED_HOSTS` fails
+  before any request is sent, incomplete profiles are logged at startup and refused at call time, and empty `auth_profile` stays anonymous.
+  ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
+- `http-request` accepts the full RFC 4918 WebDAV method set (`PROPFIND`, `PROPPATCH`, `MKCOL`, `COPY`, `MOVE`, `LOCK`, `UNLOCK`) with raw response passthrough
+  (207 Multi-Status XML is returned unparsed); `COPY`/`MOVE` validate the `Destination` URL with the same public-egress rules as the request URL before anything
+  is sent. ([#192](https://github.com/johkoenig/mistralai-workflows/issues/192))
 
 ### Changed
 
-- `pdf-scanner-processor` start input `folder_path` renamed to `target_path` (breaking in the 0.x phase); empty still defaults to `SCAN_INBOX_FOLDER`, and a folder target keeps the exact scanner-inbox behavior. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
-- All list-valued environment variables (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`, `FILE_CONNECTOR_NAMES`, `FILE_CONNECTOR_URL_HOSTS`, `HTTP_REQUEST_ALLOWED_HOSTS`) now share one uniform parser that accepts comma, semicolon and whitespace (spaces, tabs, line breaks) as separators, strips entries and drops empties, replacing the email-only tolerance and the comma-only splitting elsewhere; every previously valid value parses identically. ([#187](https://github.com/johkoenig/mistralai-workflows/pull/187))
+- `pdf-scanner-processor` start input `folder_path` renamed to `target_path` (breaking in the 0.x phase); empty still defaults to `SCAN_INBOX_FOLDER`, and a
+  folder target keeps the exact scanner-inbox behavior. ([#189](https://github.com/johkoenig/mistralai-workflows/issues/189))
+- All list-valued environment variables (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`, `FILE_CONNECTOR_NAMES`, `FILE_CONNECTOR_URL_HOSTS`,
+  `HTTP_REQUEST_ALLOWED_HOSTS`) now share one uniform parser that accepts comma, semicolon and whitespace (spaces, tabs, line breaks) as separators, strips
+  entries and drops empties, replacing the email-only tolerance and the comma-only splitting elsewhere; every previously valid value parses identically.
+  ([#187](https://github.com/johkoenig/mistralai-workflows/pull/187))
 
 ### Removed
 
-- The versioned origin mapping `deploy/http-origins.yaml` and the `auth_alias` start input of `http-request` (plus the form-login scheme) are removed in favor of `HTTP__<PROFILE>__*` auth profiles; no origin configuration lives in the repository anymore. ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
+- The versioned origin mapping `deploy/http-origins.yaml` and the `auth_alias` start input of `http-request` (plus the form-login scheme) are removed in favor
+  of `HTTP__<PROFILE>__*` auth profiles; no origin configuration lives in the repository anymore.
+  ([#186](https://github.com/johkoenig/mistralai-workflows/issues/186))
 
 ## [0.8.0] - 2026-12-12
 
 ### Added
 
-- `http-request` (formerly `http-fetch`): new optional input `body_base64` sends a base64-decoded request body binary-safe as raw bytes (PUT/POST of PDFs, images, Office files now arrives byte-identical), mutually exclusive with the text `body`, with invalid base64 rejected before any request and the decoded body capped at `max_request_bytes` (clamped to `HTTP_MAX_REQUEST_BYTES_CAP`). ([#172](https://github.com/johkoenig/mistralai-workflows/issues/172))
-- New workflow area `email` with the step `email-smtp-send`: sends one plain-text status mail per run over SMTP (TLS enforced, certificate verification always on) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` workspace secrets/env vars, with bracketed subject prefix, per-profile hourly cap, dry run and credential-free audit log. ([#81](https://github.com/johkoenig/mistralai-workflows/issues/81))
+- `http-request` (formerly `http-fetch`): new optional input `body_base64` sends a base64-decoded request body binary-safe as raw bytes (PUT/POST of PDFs,
+  images, Office files now arrives byte-identical), mutually exclusive with the text `body`, with invalid base64 rejected before any request and the decoded
+  body capped at `max_request_bytes` (clamped to `HTTP_MAX_REQUEST_BYTES_CAP`). ([#172](https://github.com/johkoenig/mistralai-workflows/issues/172))
+- New workflow area `email` with the step `email-smtp-send`: sends one plain-text status mail per run over SMTP (TLS enforced, certificate verification always
+  on) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` workspace secrets/env vars, with bracketed subject prefix, per-profile
+  hourly cap, dry run and credential-free audit log. ([#81](https://github.com/johkoenig/mistralai-workflows/issues/81))
 
 ### Changed
 
-- Workflow `http-fetch` renamed to `http-request` (registration, activities, docs; display name `HTTP: Request`) to match its actual contract of arbitrary single HTTP requests; existing executions keep their historical workflow name, the old name is archived on deploy reconciliation. ([#172](https://github.com/johkoenig/mistralai-workflows/issues/172))
-- Documentation deduplicated per #149: one canonical path notation (`apps/worker/src/worker/workflows/<area>/`) for the workflows tree in all docs, docstrings and comments; WORKFLOWS.md is the developer-facing per-workflow reference (README keeps its user-facing tables, ARCHITECTURE keeps area one-liners plus links), OPERATIONS.md is the single home for profile/secret keys, registration and discovery behavior, and ARCHITECTURE.md is the single list of areas (all other area enumerations just link there). ([#149](https://github.com/johkoenig/mistralai-workflows/issues/149))
-- All documents that list workflows (WORKFLOWS, ARCHITECTURE, README, OPERATIONS, TESTING, AGENTS, worker entrypoint docstring, both language versions) now sort them alphabetically by workflow identity (`email-*` first). ([#157](https://github.com/johkoenig/mistralai-workflows/issues/157))
-- Workflow identity `pdf-alternating-merge` renamed to `pdf-duplex-merge` (module, decorator, child workflow/activity names, `.originals` backup folder, caller and docs); display name `PDF: Duplex Merge` unchanged. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))
-- Adopted the workflow naming convention (#151): kebab-case technical names, `Area: Term` display names and one-sentence descriptions carried per module as `WORKFLOW_META` and applied via the Update Workflow API on deploy; registered workflows absent from the code are archived on reconciliation. ([#151](https://github.com/johkoenig/mistralai-workflows/issues/151))
+- Workflow `http-fetch` renamed to `http-request` (registration, activities, docs; display name `HTTP: Request`) to match its actual contract of arbitrary
+  single HTTP requests; existing executions keep their historical workflow name, the old name is archived on deploy reconciliation.
+  ([#172](https://github.com/johkoenig/mistralai-workflows/issues/172))
+- Documentation deduplicated per #149: one canonical path notation (`apps/worker/src/worker/workflows/<area>/`) for the workflows tree in all docs, docstrings
+  and comments; WORKFLOWS.md is the developer-facing per-workflow reference (README keeps its user-facing tables, ARCHITECTURE keeps area one-liners plus
+  links), OPERATIONS.md is the single home for profile/secret keys, registration and discovery behavior, and ARCHITECTURE.md is the single list of areas (all
+  other area enumerations just link there). ([#149](https://github.com/johkoenig/mistralai-workflows/issues/149))
+- All documents that list workflows (WORKFLOWS, ARCHITECTURE, README, OPERATIONS, TESTING, AGENTS, worker entrypoint docstring, both language versions) now sort
+  them alphabetically by workflow identity (`email-*` first). ([#157](https://github.com/johkoenig/mistralai-workflows/issues/157))
+- Workflow identity `pdf-alternating-merge` renamed to `pdf-duplex-merge` (module, decorator, child workflow/activity names, `.originals` backup folder, caller
+  and docs); display name `PDF: Duplex Merge` unchanged. ([#152](https://github.com/johkoenig/mistralai-workflows/issues/152))
+- Adopted the workflow naming convention (#151): kebab-case technical names, `Area: Term` display names and one-sentence descriptions carried per module as
+  `WORKFLOW_META` and applied via the Update Workflow API on deploy; registered workflows absent from the code are archived on reconciliation.
+  ([#151](https://github.com/johkoenig/mistralai-workflows/issues/151))
 
 ### Fixed
 
-- `http-request`: PUT/POST with a text `body` no longer corrupts arbitrary binary payloads (bytes above 0x7F were expanded to multi-byte UTF-8); use `body_base64` for binary-safe uploads. ([#172](https://github.com/johkoenig/mistralai-workflows/issues/172))
-- `http-fetch` now restricts egress to public, globally routable addresses (SSRF protection): non-public IP literals are rejected directly, DNS names are resolved per request and rejected when any resolved address is not public (loopback, RFC1918, link-local incl. cloud metadata `169.254.0.0/16`), and every redirect hop is re-validated; optional host allowlist via `HTTP_FETCH_ALLOWED_HOSTS`. ([#160](https://github.com/johkoenig/mistralai-workflows/issues/160))
-- `http-fetch`: an explicit `auth_alias` now only applies when the request URL belongs to that alias's origin (scheme + host + port of its `match`); otherwise the request is refused with a credential-free error before any credentials or session cookie can leave the host. ([#161](https://github.com/johkoenig/mistralai-workflows/issues/161))
-- `http-fetch`: origin auto-match now compares scheme + host + port of the URL against each entry's `match` instead of a raw string prefix, so a mapping entry without trailing slash can no longer match lookalike hosts (e.g. `files.example.org.evil.tld`). ([#162](https://github.com/johkoenig/mistralai-workflows/issues/162))
-- The `dependencies` CI gate now classifies audit findings via `tools/audit_gate.py` against the committed `known-unfixed-vulnerabilities.yaml`: an advisory with an available fix fails the gate (even when listed), an unlisted advisory without a fix fails, and a listed advisory without a fix only warns — fix availability is re-checked on every run, so the gate goes red again as soon as upstream ships a fix. Each list entry references an open security-labeled issue tracking the lock bump. ([#166](https://github.com/johkoenig/mistralai-workflows/issues/166))
+- `http-request`: PUT/POST with a text `body` no longer corrupts arbitrary binary payloads (bytes above 0x7F were expanded to multi-byte UTF-8); use
+  `body_base64` for binary-safe uploads. ([#172](https://github.com/johkoenig/mistralai-workflows/issues/172))
+- `http-fetch` now restricts egress to public, globally routable addresses (SSRF protection): non-public IP literals are rejected directly, DNS names are
+  resolved per request and rejected when any resolved address is not public (loopback, RFC1918, link-local incl. cloud metadata `169.254.0.0/16`), and every
+  redirect hop is re-validated; optional host allowlist via `HTTP_FETCH_ALLOWED_HOSTS`. ([#160](https://github.com/johkoenig/mistralai-workflows/issues/160))
+- `http-fetch`: an explicit `auth_alias` now only applies when the request URL belongs to that alias's origin (scheme + host + port of its `match`); otherwise
+  the request is refused with a credential-free error before any credentials or session cookie can leave the host.
+  ([#161](https://github.com/johkoenig/mistralai-workflows/issues/161))
+- `http-fetch`: origin auto-match now compares scheme + host + port of the URL against each entry's `match` instead of a raw string prefix, so a mapping entry
+  without trailing slash can no longer match lookalike hosts (e.g. `files.example.org.evil.tld`).
+  ([#162](https://github.com/johkoenig/mistralai-workflows/issues/162))
+- The `dependencies` CI gate now classifies audit findings via `tools/audit_gate.py` against the committed `known-unfixed-vulnerabilities.yaml`: an advisory
+  with an available fix fails the gate (even when listed), an unlisted advisory without a fix fails, and a listed advisory without a fix only warns — fix
+  availability is re-checked on every run, so the gate goes red again as soon as upstream ships a fix. Each list entry references an open security-labeled issue
+  tracking the lock bump. ([#166](https://github.com/johkoenig/mistralai-workflows/issues/166))
 
 ### Security
 
-- `http-request`: the `body_base64` decoded-size cap is now enforced on the encoded length before decoding, so an over-cap payload is rejected without allocating the decoded bytes. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
+- `http-request`: the `body_base64` decoded-size cap is now enforced on the encoded length before decoding, so an over-cap payload is rejected without
+  allocating the decoded bytes. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
 
-- `http-request`: on a redirect to a different origin (scheme + host + port), the session cookie, `Authorization` header and basic auth are now stripped and the request continues anonymously, so credentials can no longer leak to a redirect target; per-hop public-egress re-validation unchanged. ([#174](https://github.com/johkoenig/mistralai-workflows/issues/174))
-- `http-request`: logs, run results and error messages now carry the request URL without query string and fragment (new `_safe_url` helper), so signed URLs (`?sig=...`) never appear in logs or results anymore. ([#175](https://github.com/johkoenig/mistralai-workflows/issues/175))
- (fix(http): strip query string from URLs in logs, results and errors (#175))
+- `http-request`: on a redirect to a different origin (scheme + host + port), the session cookie, `Authorization` header and basic auth are now stripped and the
+  request continues anonymously, so credentials can no longer leak to a redirect target; per-hop public-egress re-validation unchanged.
+  ([#174](https://github.com/johkoenig/mistralai-workflows/issues/174))
+
+- `http-request`: logs, run results and error messages now carry the request URL without query string and fragment (new `_safe_url` helper), so signed URLs
+  (`?sig=...`) never appear in logs or results anymore. ([#175](https://github.com/johkoenig/mistralai-workflows/issues/175)) (fix(http): strip query string
+  from URLs in logs, results and errors (#175))
+
 ## [0.7.0] - 2026-12-08
 
 ### Added
 
-- New workflow area `http` with the step `http-fetch` (Stateless Fetch): one server-side URL retrieval per run with configurable method/headers/body/timeout/size cap, bounded redirects, explicit-or-library-default client identity, and HTTP Basic or form-login authentication resolved from host environment variables via the secret-free origin mapping `deploy/http-origins.yaml`; the response body is returned inline exactly as delivered or written to a Nextcloud file path (text and binary). ([#138](https://github.com/johkoenig/mistralai-workflows/issues/138))
-- New step workflows `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf`: convert ODF spreadsheets (ODS/OTS) and presentations (ODP/OTP) to PDF with LibreOffice headless in the worker image (Calc/Impress components added), same guarantees as `odf-text-to-pdf` (output `<stem>.pdf` next to the source, collision-safe, sources read-only, dry run via `apply_changes=false`). ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
+- New workflow area `http` with the step `http-fetch` (Stateless Fetch): one server-side URL retrieval per run with configurable
+  method/headers/body/timeout/size cap, bounded redirects, explicit-or-library-default client identity, and HTTP Basic or form-login authentication resolved
+  from host environment variables via the secret-free origin mapping `deploy/http-origins.yaml`; the response body is returned inline exactly as delivered or
+  written to a Nextcloud file path (text and binary). ([#138](https://github.com/johkoenig/mistralai-workflows/issues/138))
+- New step workflows `odf-spreadsheet-to-pdf` and `odf-presentation-to-pdf`: convert ODF spreadsheets (ODS/OTS) and presentations (ODP/OTP) to PDF with
+  LibreOffice headless in the worker image (Calc/Impress components added), same guarantees as `odf-text-to-pdf` (output `<stem>.pdf` next to the source,
+  collision-safe, sources read-only, dry run via `apply_changes=false`). ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
 
 ### Changed
 
-- CI and tests restructured per #140: `ci.yml` runs one named parallel job per gate (shared setup in a composite action), the worker suite runs as separate `unit`/`integration` marker passes with JUnit PR annotations and coverage artifacts (floor 75% unchanged), the CLI/utils suites got measured coverage floors (70%/55%), the test map follows `test_<step-name>.py` / `test_<module>_helpers.py`, and new content tests run real CC0-licensed PDF fixtures; see `TESTING.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
+- CI and tests restructured per #140: `ci.yml` runs one named parallel job per gate (shared setup in a composite action), the worker suite runs as separate
+  `unit`/`integration` marker passes with JUnit PR annotations and coverage artifacts (floor 75% unchanged), the CLI/utils suites got measured coverage floors
+  (70%/55%), the test map follows `test_<step-name>.py` / `test_<module>_helpers.py`, and new content tests run real CC0-licensed PDF fixtures; see
+  `TESTING.md`. ([#140](https://github.com/johkoenig/mistralai-workflows/issues/140))
 
 ## [0.6.0] - 2026-12-06
 
 ### Added
 
-- Documentation: README/WORKFLOWS/ARCHITECTURE now structure the project by areas (PDF, Open Document) and roles (orchestrator, steps) consistently, EN+DE. ([#122](https://github.com/johkoenig/mistralai-workflows/pull/122))
-- New step workflow `odf-text-to-pdf` (new `odf` area, standalone - not called by the orchestrator): converts ODF text documents (ODT/OTT) to PDF with LibreOffice headless in the worker image; output `<stem>.pdf` next to the source, collision-safe (`_2`, ...), sources read-only, dry run via `apply_changes=false`. ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
+- Documentation: README/WORKFLOWS/ARCHITECTURE now structure the project by areas (PDF, Open Document) and roles (orchestrator, steps) consistently, EN+DE.
+  ([#122](https://github.com/johkoenig/mistralai-workflows/pull/122))
+- New step workflow `odf-text-to-pdf` (new `odf` area, standalone - not called by the orchestrator): converts ODF text documents (ODT/OTT) to PDF with
+  LibreOffice headless in the worker image; output `<stem>.pdf` next to the source, collision-safe (`_2`, ...), sources read-only, dry run via
+  `apply_changes=false`. ([#94](https://github.com/johkoenig/mistralai-workflows/issues/94))
 
 ### Fixed
 
-- Documentation: README/WORKFLOWS/ARCHITECTURE now describe file naming and the external Mistral API calls consistently with the implemented behavior (no more LLM/folder-AGENTS.md naming claims). ([#117](https://github.com/johkoenig/mistralai-workflows/pull/117))
+- Documentation: README/WORKFLOWS/ARCHITECTURE now describe file naming and the external Mistral API calls consistently with the implemented behavior (no more
+  LLM/folder-AGENTS.md naming claims). ([#117](https://github.com/johkoenig/mistralai-workflows/pull/117))
 
 ## [0.5.1] - 2026-12-06
 
 ### Changed
 
-- Release automation: pushing the annotated tag `vX.Y.Z` now triggers `.github/workflows/post_release.yaml`, which creates the GitHub release with SBOM asset and pushes the "Bump to Next Version" commit to `main` automatically (AGENTS.md/OPERATIONS.md updated accordingly). ([#68](https://github.com/johkoenig/mistralai-workflows/pull/68))
-- Worker image hardening: the base image, the build frontend and the uv image in `deploy/docker/Dockerfile.worker` are now digest-pinned (Dependabot's docker ecosystem keeps the digests current), and Tesseract ships only the default `deu`+`eng` packs plus `osd` instead of `tesseract-ocr-all` (~160 language packs); further languages can be added per deployment in `deploy/docker/worker-packages/workflows.txt`. ([#89](https://github.com/johkoenig/mistralai-workflows/issues/89))
+- Release automation: pushing the annotated tag `vX.Y.Z` now triggers `.github/workflows/post_release.yaml`, which creates the GitHub release with SBOM asset
+  and pushes the "Bump to Next Version" commit to `main` automatically (AGENTS.md/OPERATIONS.md updated accordingly).
+  ([#68](https://github.com/johkoenig/mistralai-workflows/pull/68))
+- Worker image hardening: the base image, the build frontend and the uv image in `deploy/docker/Dockerfile.worker` are now digest-pinned (Dependabot's docker
+  ecosystem keeps the digests current), and Tesseract ships only the default `deu`+`eng` packs plus `osd` instead of `tesseract-ocr-all` (~160 language packs);
+  further languages can be added per deployment in `deploy/docker/worker-packages/workflows.txt`.
+  ([#89](https://github.com/johkoenig/mistralai-workflows/issues/89))
 
 ### Removed
 
-- `pdf-split` no longer names parts via LLM or folder `AGENTS.md`: parts get deterministic `<stem>_pages_<start>-<end>.pdf` names (zero-padded to 2 digits, 3 for >= 100 pages); explicit `titles` still win. ([#99](https://github.com/johkoenig/mistralai-workflows/issues/99))
-- `pdf-alternating-merge` no longer names via LLM or folder `AGENTS.md`: an explicit `title` becomes `<title>.pdf`, otherwise the merged file is `<front stem>_merged.pdf` (collision suffix `_2`, ...); the page-count check is now a pure page parse without text extraction. With this, no workflow reads a folder AGENTS.md into a prompt anymore - the last AI-naming path is gone. The `name-document`/`load-naming-rules` activities and the `model`/`naming_rules` inputs of the merge step were removed. ([#100](https://github.com/johkoenig/mistralai-workflows/issues/100))
-- `pdf-scanner-processor` no longer renames via LLM or folder `AGENTS.md`: naming is deterministic (original name + ` processed` suffix; merged pairs `<stem> Merged processed.pdf`; split parts `<stem> processed.pdf`, `_2`, ...), so folder AGENTS.md content never reaches an orchestrator prompt anymore. ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
+- `pdf-split` no longer names parts via LLM or folder `AGENTS.md`: parts get deterministic `<stem>_pages_<start>-<end>.pdf` names (zero-padded to 2 digits, 3
+  for >= 100 pages); explicit `titles` still win. ([#99](https://github.com/johkoenig/mistralai-workflows/issues/99))
+- `pdf-alternating-merge` no longer names via LLM or folder `AGENTS.md`: an explicit `title` becomes `<title>.pdf`, otherwise the merged file is
+  `<front stem>_merged.pdf` (collision suffix `_2`, ...); the page-count check is now a pure page parse without text extraction. With this, no workflow reads a
+  folder AGENTS.md into a prompt anymore - the last AI-naming path is gone. The `name-document`/`load-naming-rules` activities and the `model`/`naming_rules`
+  inputs of the merge step were removed. ([#100](https://github.com/johkoenig/mistralai-workflows/issues/100))
+- `pdf-scanner-processor` no longer renames via LLM or folder `AGENTS.md`: naming is deterministic (original name + ` processed` suffix; merged pairs
+  `<stem> Merged processed.pdf`; split parts `<stem> processed.pdf`, `_2`, ...), so folder AGENTS.md content never reaches an orchestrator prompt anymore.
+  ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
 
 ### Security
 
-- `pdf-compress` no longer disables the Ghostscript sandbox on untrusted downloads: `pdfa=true` keeps SAFER on (only the bundled ICC profiles are read-permitted) and a PDF header magic check rejects non-PDF input before gs runs. ([#86](https://github.com/johkoenig/mistralai-workflows/issues/86))
-- Untrusted PDFs are now bounded per file: downloads capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parsing at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline, offloaded to a thread so the worker event loop keeps heartbeating; over-limit files are reported as `error`. ([#87](https://github.com/johkoenig/mistralai-workflows/issues/87))
-- Connector-returned download/upload URLs are now validated before fetching: https scheme required, and when `FILE_CONNECTOR_URL_HOSTS` is set the host must be allowlisted (`http_get`/`http_put` in `worker/pdf_ops.py`). ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
+- `pdf-compress` no longer disables the Ghostscript sandbox on untrusted downloads: `pdfa=true` keeps SAFER on (only the bundled ICC profiles are
+  read-permitted) and a PDF header magic check rejects non-PDF input before gs runs. ([#86](https://github.com/johkoenig/mistralai-workflows/issues/86))
+- Untrusted PDFs are now bounded per file: downloads capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parsing at `MAX_PAGES` (2000) pages,
+  `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline, offloaded to a thread so the worker event loop keeps
+  heartbeating; over-limit files are reported as `error`. ([#87](https://github.com/johkoenig/mistralai-workflows/issues/87))
+- Connector-returned download/upload URLs are now validated before fetching: https scheme required, and when `FILE_CONNECTOR_URL_HOSTS` is set the host must be
+  allowlisted (`http_get`/`http_put` in `worker/pdf_ops.py`). ([#88](https://github.com/johkoenig/mistralai-workflows/issues/88))
 
 ## [0.5.0] - 2026-12-01
 
 ### Added
 
-- New step workflow `pdf-merge`: concatenates an ordered list of PDFs into one new PDF (inputs stay read-only, collision suffix on the output, per-input page ranges in the result, dry run via `apply_changes: false`). ([#63](https://github.com/johkoenig/mistralai-workflows/issues/63))
-- New step workflow `pdf-compress`: Ghostscript compression of scanned PDFs (single file or folder) with a hard 300 dpi downsampling floor, profiles `archive`/`web`, optional PDF/A-3, `min_savings` threshold, and `keep_original` (default `false`); the orchestrator runs it as step 2.5 right after OCR, so the vision fallback moves to step 2.6 (`compress: false` skips it). ([#59](https://github.com/johkoenig/mistralai-workflows/issues/59))
+- New step workflow `pdf-merge`: concatenates an ordered list of PDFs into one new PDF (inputs stay read-only, collision suffix on the output, per-input page
+  ranges in the result, dry run via `apply_changes: false`). ([#63](https://github.com/johkoenig/mistralai-workflows/issues/63))
+- New step workflow `pdf-compress`: Ghostscript compression of scanned PDFs (single file or folder) with a hard 300 dpi downsampling floor, profiles
+  `archive`/`web`, optional PDF/A-3, `min_savings` threshold, and `keep_original` (default `false`); the orchestrator runs it as step 2.5 right after OCR, so
+  the vision fallback moves to step 2.6 (`compress: false` skips it). ([#59](https://github.com/johkoenig/mistralai-workflows/issues/59))
 
 ### Changed
 
-- Documentation housekeeping: the README is now a human-friendly start page (badges, workflow overview, doc map) with the technical depth in WORKFLOWS/ARCHITECTURE/OPERATIONS; WORKFLOWS.md visualizes the pipeline and the duplex interleave with Mermaid; the changelog links tickets instead of PRs down to 0.2.0; AGENTS.md records the general documentation rules; worker docstrings now document all parameters and every module-level constant carries a one-line explanation. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
-- README/WORKFLOWS separate the orchestrator (only workflow that needs a folder path) from the step workflows (standalone on any single PDF); input JSON examples are multi-line, the pipeline diagram flows left-to-right in two rows, and the README gets a real headline plus a Security section linking SECURITY.md. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
-- README headline is now "Workflows for Mistral AI" (not PDF-specific, more document types can follow), plus CodeQL / last-commit / language badges; SECURITY.md clarifies that releases are version markers on `main` and only the newest release is supported and served — no contradiction with "latest main". ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
-- Consistent backup strategy: `pdf-ocr` now defaults to `keep_original: false` (replace in place; Nextcloud file versioning keeps the pre-OCR state), and `pdf-alternating-merge`/`pdf-split` gain `keep_original` (default `false`, opt-in archiving under `.originals/<workflow>/`); the orchestrator passes `keep_original=false` explicitly on every child call, so the raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic backup. ([#60](https://github.com/johkoenig/mistralai-workflows/issues/60))
+- Documentation housekeeping: the README is now a human-friendly start page (badges, workflow overview, doc map) with the technical depth in
+  WORKFLOWS/ARCHITECTURE/OPERATIONS; WORKFLOWS.md visualizes the pipeline and the duplex interleave with Mermaid; the changelog links tickets instead of PRs
+  down to 0.2.0; AGENTS.md records the general documentation rules; worker docstrings now document all parameters and every module-level constant carries a
+  one-line explanation. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
+- README/WORKFLOWS separate the orchestrator (only workflow that needs a folder path) from the step workflows (standalone on any single PDF); input JSON
+  examples are multi-line, the pipeline diagram flows left-to-right in two rows, and the README gets a real headline plus a Security section linking
+  SECURITY.md. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
+- README headline is now "Workflows for Mistral AI" (not PDF-specific, more document types can follow), plus CodeQL / last-commit / language badges; SECURITY.md
+  clarifies that releases are version markers on `main` and only the newest release is supported and served — no contradiction with "latest main".
+  ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
+- Consistent backup strategy: `pdf-ocr` now defaults to `keep_original: false` (replace in place; Nextcloud file versioning keeps the pre-OCR state), and
+  `pdf-alternating-merge`/`pdf-split` gain `keep_original` (default `false`, opt-in archiving under `.originals/<workflow>/`); the orchestrator passes
+  `keep_original=false` explicitly on every child call, so the raw-scan backup under `.originals/pdf-scanner-processor/` is the only automatic backup.
+  ([#60](https://github.com/johkoenig/mistralai-workflows/issues/60))
 
 ### Removed
 
-- `pdf-alternating-merge` no longer supports the JSON control-file variant (`control_file`, per-entry status write-back, resume-by-status); `pairs` in the start input is the only input shape. ([#62](https://github.com/johkoenig/mistralai-workflows/issues/62))
+- `pdf-alternating-merge` no longer supports the JSON control-file variant (`control_file`, per-entry status write-back, resume-by-status); `pairs` in the start
+  input is the only input shape. ([#62](https://github.com/johkoenig/mistralai-workflows/issues/62))
 
 ### Fixed
 
-- CI quality report is published to the PR again: the comment body is now capped below GitHub's size limit (log tails shrink stepwise) instead of the upsert failing with HTTP 422. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
-- `pdf-ocr` in pipeline mode (`with_pages_text=true`) now also quality-assesses skipped files with an existing text layer, so a garbage text layer is flagged `low_confidence` and routed to the `pdf-vision` fallback. ([#44](https://github.com/johkoenig/mistralai-workflows/issues/44))
+- CI quality report is published to the PR again: the comment body is now capped below GitHub's size limit (log tails shrink stepwise) instead of the upsert
+  failing with HTTP 422. ([#66](https://github.com/johkoenig/mistralai-workflows/pull/66))
+- `pdf-ocr` in pipeline mode (`with_pages_text=true`) now also quality-assesses skipped files with an existing text layer, so a garbage text layer is flagged
+  `low_confidence` and routed to the `pdf-vision` fallback. ([#44](https://github.com/johkoenig/mistralai-workflows/issues/44))
 - `pdf-ocr` now reprocesses PDFs with an existing text layer when `force: true` is set. ([#43](https://github.com/johkoenig/mistralai-workflows/issues/43))
-- `pdf-vision` now runs `on_behalf_of=True` like all other workflows; without it the connector resolve failed with 404 on the managed deployment. ([#42](https://github.com/johkoenig/mistralai-workflows/pull/42))
+- `pdf-vision` now runs `on_behalf_of=True` like all other workflows; without it the connector resolve failed with 404 on the managed deployment.
+  ([#42](https://github.com/johkoenig/mistralai-workflows/pull/42))
 
 ## [0.4.0] - 2026-11-27
 
 ### Added
 
-- New step workflow `pdf-vision`: vision OCR fallback (pages rendered via pypdfium2, read by a vision model), sidecar `<name>.txt` + `/VisionOcrPass` PDF metadata flag, text layer untouched; orchestrator step 2.5 routes `low_confidence` OCR results through it (`vision_fallback` / `vision_model` inputs). ([#35](https://github.com/johkoenig/mistralai-workflows/issues/35))
+- New step workflow `pdf-vision`: vision OCR fallback (pages rendered via pypdfium2, read by a vision model), sidecar `<name>.txt` + `/VisionOcrPass` PDF
+  metadata flag, text layer untouched; orchestrator step 2.5 routes `low_confidence` OCR results through it (`vision_fallback` / `vision_model` inputs).
+  ([#35](https://github.com/johkoenig/mistralai-workflows/issues/35))
 
 ### Changed
 
-- `pdf-ocr` results carry `ocr_quality` (`confidence` / `low_confidence` / `metrics`) from the new `assess-ocr-quality` heuristic; the orchestrator flags weak OCR results as `low_confidence` in the run report (env knob `OCR_QUALITY_MIN_CONFIDENCE`, default `0.6`). ([#34](https://github.com/johkoenig/mistralai-workflows/issues/34))
+- `pdf-ocr` results carry `ocr_quality` (`confidence` / `low_confidence` / `metrics`) from the new `assess-ocr-quality` heuristic; the orchestrator flags weak
+  OCR results as `low_confidence` in the run report (env knob `OCR_QUALITY_MIN_CONFIDENCE`, default `0.6`).
+  ([#34](https://github.com/johkoenig/mistralai-workflows/issues/34))
 
 ## [0.3.0] - 2026-11-27
 
 ### Changed
 
-- Release and changelog process codified in `AGENTS.md`: content PRs, six standard categories, dedicated release PR, "Bump to Next Version" commit, annotated tags on `main`, no dev suffix. ([#37](https://github.com/johkoenig/mistralai-workflows/pull/37))
-- Changelog entries are one-liners with the PR linked in parentheses; existing entries reworked accordingly. ([#37](https://github.com/johkoenig/mistralai-workflows/pull/37))
-- Pipeline speed-up (roadmap point A): text metadata flows from the `pdf-ocr` result through the orchestrator (no re-download per scan), split planning runs inline and the `pdf-split` child is spawned only on a confirmed split. ([#29](https://github.com/johkoenig/mistralai-workflows/issues/29))
-- Orchestrator backup loop and `name-document` LLM calls now run in parallel via the shared semaphore (roadmap point B). ([#30](https://github.com/johkoenig/mistralai-workflows/issues/30))
-- Child workflows (`pdf-split`, `pdf-alternating-merge`) accept caller-provided `naming_rules`; the orchestrator passes its loaded rules down instead of re-downloading the AGENTS.md per child. ([#31](https://github.com/johkoenig/mistralai-workflows/issues/31))
-- New orchestrator input `ocr_languages` (default `deu+eng`) is passed to the `pdf-ocr` child; scanner-inbox runs can use `deu`. ([#32](https://github.com/johkoenig/mistralai-workflows/issues/32))
+- Release and changelog process codified in `AGENTS.md`: content PRs, six standard categories, dedicated release PR, "Bump to Next Version" commit, annotated
+  tags on `main`, no dev suffix. ([#37](https://github.com/johkoenig/mistralai-workflows/pull/37))
+- Changelog entries are one-liners with the PR linked in parentheses; existing entries reworked accordingly.
+  ([#37](https://github.com/johkoenig/mistralai-workflows/pull/37))
+- Pipeline speed-up (roadmap point A): text metadata flows from the `pdf-ocr` result through the orchestrator (no re-download per scan), split planning runs
+  inline and the `pdf-split` child is spawned only on a confirmed split. ([#29](https://github.com/johkoenig/mistralai-workflows/issues/29))
+- Orchestrator backup loop and `name-document` LLM calls now run in parallel via the shared semaphore (roadmap point B).
+  ([#30](https://github.com/johkoenig/mistralai-workflows/issues/30))
+- Child workflows (`pdf-split`, `pdf-alternating-merge`) accept caller-provided `naming_rules`; the orchestrator passes its loaded rules down instead of
+  re-downloading the AGENTS.md per child. ([#31](https://github.com/johkoenig/mistralai-workflows/issues/31))
+- New orchestrator input `ocr_languages` (default `deu+eng`) is passed to the `pdf-ocr` child; scanner-inbox runs can use `deu`.
+  ([#32](https://github.com/johkoenig/mistralai-workflows/issues/32))
 - `MAX_CONCURRENT_OCR` is now an environment variable (default `2`, OOM guard). ([#33](https://github.com/johkoenig/mistralai-workflows/issues/33))
 
 ## [0.2.1] - 2026-11-24
 
 ### Changed
 
-- `pdf-scanner-processor` runs `pdf-split` before naming; only units that were not split are renamed. ([#26](https://github.com/johkoenig/mistralai-workflows/issues/26))
+- `pdf-scanner-processor` runs `pdf-split` before naming; only units that were not split are renamed.
+  ([#26](https://github.com/johkoenig/mistralai-workflows/issues/26))
 - `pdf-split` parks the original directly under `.originals/pdf-split/<name>`. ([#27](https://github.com/johkoenig/mistralai-workflows/pull/27))
 - Changelogs follow Keep a Changelog with versioned sections and link definitions. ([#25](https://github.com/johkoenig/mistralai-workflows/pull/25))
 - Product packages (`workflows-app`, `cli`, `env`, `utils`) bumped to 0.2.1. ([#27](https://github.com/johkoenig/mistralai-workflows/pull/27))
 
 ### Fixed
 
-- `pdf-split` AI planning prompt carries explicit document-boundary heuristics (date, running page number, letterhead; third-party billing names excepted). ([#28](https://github.com/johkoenig/mistralai-workflows/pull/28))
+- `pdf-split` AI planning prompt carries explicit document-boundary heuristics (date, running page number, letterhead; third-party billing names excepted).
+  ([#28](https://github.com/johkoenig/mistralai-workflows/pull/28))
 
 ## [0.2.0] - 2026-11-24
 
@@ -197,10 +318,13 @@ Two-level architecture: three single-purpose step workflows plus one orchestrato
 
 ### Added
 
-- `pdf-scanner-processor` orchestrator: backups, OCR, front/back detection, alternating merge, naming, split; child workflows with deterministic IDs; full dry run. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
-- Step workflows under `workflows/steps/`: `pdf-ocr`, `pdf-split`, `pdf-alternating-merge`, single-purpose and standalone triggerable. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
+- `pdf-scanner-processor` orchestrator: backups, OCR, front/back detection, alternating merge, naming, split; child workflows with deterministic IDs; full dry
+  run. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
+- Step workflows under `workflows/steps/`: `pdf-ocr`, `pdf-split`, `pdf-alternating-merge`, single-purpose and standalone triggerable.
+  ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
 - LLM activity `front-back-check`: name-independent content check for front/back candidates. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
-- `load-naming-rules` reads the nearest `AGENTS.md`; without one, the LLM picks a suitable name. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
+- `load-naming-rules` reads the nearest `AGENTS.md`; without one, the LLM picks a suitable name.
+  ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
 - Uniform originals backups under `.originals/<workflow>`. ([#23](https://github.com/johkoenig/mistralai-workflows/pull/23))
 
 ### Changed
@@ -208,17 +332,20 @@ Two-level architecture: three single-purpose step workflows plus one orchestrato
 - `pdf-merge-duplex` renamed to `pdf-alternating-merge`. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
 - Naming conventions moved out of the project; AGENTS.md rules take precedence. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
 - Studio-facing titles and descriptions no longer contain "manual". ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
-- README reworked: orchestrator/steps split, options table, conventions and AGPL §13 license note. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
+- README reworked: orchestrator/steps split, options table, conventions and AGPL §13 license note.
+  ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
 - Product packages bumped to 0.2.0. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
 
 ### Removed
 
-- `pdf-scan-inbox-triage`, replaced by `pdf-scanner-processor` (old Studio entries disappear on redeploy). ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
+- `pdf-scan-inbox-triage`, replaced by `pdf-scanner-processor` (old Studio entries disappear on redeploy).
+  ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
 - Lexical text-similarity pair detection and front/back name suffixes. ([#24](https://github.com/johkoenig/mistralai-workflows/pull/24))
 
 ## [0.1.0] - 2026-11-22
 
-First public release of `mistralai-workflows` — Mistral workflows for scanner and PDF automation on Nextcloud: `pdf-scan-inbox-triage`, `pdf-merge-duplex`, `pdf-ocr`, `pdf-split` in one managed deployment.
+First public release of `mistralai-workflows` — Mistral workflows for scanner and PDF automation on Nextcloud: `pdf-scan-inbox-triage`, `pdf-merge-duplex`,
+`pdf-ocr`, `pdf-split` in one managed deployment.
 
 ### Added
 
@@ -231,15 +358,15 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
-[0.9.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.9.0
-[0.8.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.1
-[0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
-[0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
-[0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
-[0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
-[0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
-[0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
-[0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
-[0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
-[0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
 [0.1.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.1.0
+[0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
+[0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
+[0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
+[0.4.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.4.0
+[0.5.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.0
+[0.5.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.5.1
+[0.6.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.6.0
+[0.7.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.7.0
+[0.8.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.0
+[0.8.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.8.1
+[0.9.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.9.0

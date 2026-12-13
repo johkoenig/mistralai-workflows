@@ -6,8 +6,9 @@ name: CI
 # category (issue #140), so a PR shows exactly which gate is red; all jobs run in parallel
 # under the same concurrency guard. All quality checks stay blocking gates (enforcement
 # phase): lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
-# docker-base compatibility, ruff lint, ruff format, semgrep, vendored-skill drift vs the
-# pinned capability package, strict mypy, and all test suites with coverage floors. The
+# docker-base compatibility, ruff lint, ruff format, markdownlint-cli2 + mdformat on all
+# Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
+# mypy, and all test suites with coverage floors. The
 # `quality-report` job collects the per-job outcomes and publishes the same aggregated report
 # as one upserted PR comment (and as the job summary on main). CodeQL runs as a separate
 # workflow (codeql.yml) and its analyze check is required in the main ruleset.
@@ -100,6 +101,51 @@ jobs:
         with:
           name: ci-log-lint
           path: .ci-reports/lint.log
+          if-no-files-found: ignore
+
+  markdown-lint:
+    name: markdown-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # A local composite action is resolved from the workspace before its steps
+      # run, so every job checks out the repo itself first (pinned SHA, no
+      # persisted credentials: tokens go via env, never into .git).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: markdownlint-cli2 on all Markdown files (gate)
+        # Pinned via npm (markdownlint-cli2 0.24.2, executed through the pinned bun);
+        # the binding rule set is the pinned .markdownlint.yaml at the repo root. The
+        # vendored skill under .agents/ is excluded (documented deviation, AGENTS.md:
+        # vendored byte-identical to the pinned package template, the skill-drift gate
+        # forbids editing it); node_modules is ignored by default.
+        run: |
+          bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**" 2>&1 | tee .ci-reports/markdown-lint.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: mdformat --check on all Markdown files (gate)
+        # Pinned via PyPI (mdformat 1.0.0 + mdformat-gfm 1.0.0); the pinned .mdformat.toml
+        # (wrap = 160) at the repo root is picked up automatically. The repo-local
+        # mdformat-tight-table-sep plugin (tools/mdformat_tight_table_sep) makes the
+        # formatter emit table separator rows without spaces (`|----|`), so --check
+        # enforces that style too. Same .agents/ exclusion as above, via the
+        # git-tracked file list.
+        run: |
+          git ls-files '*.md' ':(exclude).agents/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
+            --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
+            mdformat --check 2>&1 | tee -a .ci-reports/markdown-lint.log
+          test "${PIPESTATUS[1]}" -eq 0
+
+      - name: Upload the job log for the quality report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-log-markdown-lint
+          path: .ci-reports/markdown-lint.log
           if-no-files-found: ignore
 
   type-check:
@@ -464,6 +510,7 @@ jobs:
     needs:
       - dependencies
       - lint
+      - markdown-lint
       - type-check
       - workflow-lints
       - static-security
@@ -477,6 +524,7 @@ jobs:
       REPOSITORY: ${{ github.repository }}
       DEPENDENCIES: ${{ needs.dependencies.result }}
       LINT: ${{ needs.lint.result }}
+      MARKDOWN_LINT: ${{ needs.markdown-lint.result }}
       TYPE_CHECK: ${{ needs.type-check.result }}
       WORKFLOW_LINTS: ${{ needs.workflow-lints.result }}
       STATIC_SECURITY: ${{ needs.static-security.result }}

@@ -1,0 +1,70 @@
+# Pinned markdownlint rules, enforced in CI via markdownlint-cli2.
+default: false
+# Heading levels must increment by one, never skip a level
+MD001: true
+# ATX-style headings only, never underlined headings
+MD003:
+  style: atx
+# Dash as the only bullet marker
+MD004:
+  style: dash
+# Nested list items are indented by 2 spaces
+MD007:
+  indent: 2
+# No trailing spaces, except two spaces for a hard line break
+MD009:
+  br_spaces: 2
+# No hard tabs
+MD010: true
+# No multiple consecutive blank lines
+MD012: true
+# Line length 160; tables, code blocks, and long links excepted
+MD013:
+  line_length: 160
+  heading_line_length: 160
+  code_block_line_length: 160
+  tables: false
+  code_blocks: false
+  strict: false
+  stern: false
+# Blank lines around headings
+MD022: true
+# Exactly one H1 heading per file
+MD025: true
+# No trailing punctuation in headings
+MD026: true
+# Ordered lists either use 1. for every item or are numbered sequentially
+MD029:
+  style: one_or_ordered
+# Blank lines around fenced code blocks
+MD031: true
+# Blank lines around lists
+MD032: true
+# No bare URLs, use link syntax with descriptive text
+MD034: true
+# No emphasis used as a heading replacement
+MD036: true
+# Fenced code blocks must declare a language
+MD040: true
+# The first line of a file must be an H1 heading
+MD041: true
+# No empty links
+MD042: true
+# Images must have alt text
+MD045: true
+# Fenced code blocks only, never indented code blocks
+MD046:
+  style: fenced
+# Files end with a single trailing newline
+MD047: true
+# Backtick code fences, not tildes
+MD048:
+  style: backtick
+# Emphasis uses asterisks, not underscores
+MD049:
+  style: asterisk
+# Strong text uses asterisks, not underscores
+MD050:
+  style: asterisk
+# Link fragments must reference existing headings
+MD051: true
