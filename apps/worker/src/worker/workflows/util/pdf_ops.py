@@ -427,9 +427,7 @@ def _resolve_host(host: str, port: int) -> list[str]:
     )
 
 
-def _check_public_host(
-    host: str, port: int, resolver: Any = None
-) -> None:
+def _check_public_host(host: str, port: int, resolver: Any = None) -> None:
     """Rejects a host that is or resolves to a non-public address (SSRF guard, #202).
 
     IP literals are checked directly; DNS names are resolved once and rejected when

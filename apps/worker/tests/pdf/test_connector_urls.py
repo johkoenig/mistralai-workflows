@@ -79,7 +79,9 @@ def test_check_connector_url_rejects_unresolvable_host(monkeypatch):
 def test_redirect_handler_revalidates_hops():
     handler = _ConnectorRedirectHandler()
     with pytest.raises(ValueError, match="https"):
-        handler.redirect_request(None, None, 302, "Found", {}, "http://169.254.169.254/x")
+        handler.redirect_request(
+            None, None, 302, "Found", {}, "http://169.254.169.254/x"
+        )
     with pytest.raises(ValueError, match="not a public"):
         handler.redirect_request(
             None, None, 302, "Found", {}, "https://169.254.169.254/latest"
