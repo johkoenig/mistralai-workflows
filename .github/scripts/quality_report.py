@@ -95,6 +95,11 @@ SECTIONS = [
         "dependencies.log",
     ),
     ("LINT", "lint: ruff check + ruff format (gate)", "lint.log"),
+    (
+        "MARKDOWN_LINT",
+        "markdown-lint: markdownlint-cli2 + mdformat --check (gate)",
+        "markdown-lint.log",
+    ),
     ("TYPE_CHECK", "type-check: mypy strict (gate)", "type-check.log"),
     (
         "WORKFLOW_LINTS",

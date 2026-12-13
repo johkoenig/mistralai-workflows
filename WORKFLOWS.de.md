@@ -1,71 +1,96 @@
-> Sprache: Deutsch · [English version](WORKFLOWS.md)
-
 # Workflow-Referenz
 
-Vollständige Referenz der zwölf Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas** (Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet): **Email** (`email-*`), **HTTP** (`http-*`), **Open Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Email hat aktuell den einen Step `email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step `http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus `FILE_CONNECTORS_NEXTCLOUD_MCP` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
+> Sprache: Deutsch · [English version](WORKFLOWS.md)
+
+Vollständige Referenz der zwölf Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas**
+(Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet): **Email** (`email-*`), **HTTP** (`http-*`), **Open
+Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und
+ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Email hat aktuell den einen Step
+`email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell
+den einen Step `http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`,
+`odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps
+`pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` ist ein eigenständiger manueller Step. Die
+Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der Sprache des Dokuments.
+Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in [README.md](README.de.md) und
+[OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines Datei-Connectors aus
+`FILE_CONNECTORS_NEXTCLOUD_MCP` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
-| Area | Rolle | Workflows | Typischer Input |
-|---|---|---|---|
-| Email (`email-*`) | Step | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils |
-| HTTP (`http-*`) | Step | `http-request` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
-| Open Document (`odf-*`) | Steps | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODF-Datei oder ein Ordner |
-| Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
-| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein Scanner-Eingangsordner, eine einzelne PDF oder `"|"`-getrennte PDF-Dateien (`target_path`, Pflicht) |
-| PDF (`pdf-*`) | Steps | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
+| Area                    | Rolle        | Workflows                                                                                                                                                       | Typischer Input                                                                                          |
+| ----------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Email (`email-*`)       | Step         | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment))                     | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils                               |
+| HTTP (`http-*`)         | Step         | `http-request` (in dieser Area noch kein Orchestrator)                                                                                                          | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben                  |
+| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                  | eine einzelne ODF-Datei oder ein Ordner                                                                  |
+| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                                                       | eine einzelne ODT/OTT-Datei oder ein Ordner                                                              |
+| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                         | ein Scanner-Eingangsordner, eine einzelne PDF oder \`"                                                   |
+| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 
-
-Registry-Metadaten: `display_name` und `description` stehen nur in den Workflow-Modulen als `WORKFLOW_META` (Konvention in [AGENTS.md](AGENTS.md), Issue #151); der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.de.md), Update-Prozess). Diese Referenz wiederholt sie absichtlich nicht.
+Registry-Metadaten: `display_name` und `description` stehen nur in den Workflow-Modulen als `WORKFLOW_META` (Konvention in [AGENTS.md](AGENTS.md), Issue #151);
+der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.de.md), Update-Prozess). Diese Referenz wiederholt sie
+absichtlich nicht.
 
 Gemeinsame Konventionen aller Workflows:
 
-| Konvention | Detail |
-|---|---|
-| Start | manuell (Studio, Chat oder MCP `execute_workflow`); die Steps werden zusätzlich von `pdf-scanner-processor` als Child-Workflows aufgerufen |
-| Dry-Run | `apply_changes: false` liest, plant und prüft alles, schreibt aber nichts |
-| Dateinamen | aus einem expliziten `title` oder nach Konvention; das Projekt bereinigt Titel nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und überschreibt nie (Kollisionen erhalten `_2`, `_3`, ...) |
-| Benennung | der Orchestrator benennt Originalname + Suffix ` processed` (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `<Stamm> processed_2.pdf`, ...); das standalone-Merge nutzt einen expliziten `title` (`<Titel>.pdf`) oder `<Stamm-der-Vorderseite>_merged.pdf`; `pdf-split`-Teile heissen `<Stamm>_pages_<Start>-<Ende>.pdf` oder bekommen explizite `titles` |
-| Backups | nur auf explizites Opt-in (`keep_original: true`) unter `<Ordner>/.originals/<Workflow>/` (`pdf-duplex-merge` legt pro Misch-Ziel einen Unterordner an, die anderen parken die Datei direkt); Default ist kein Backup — die Nextcloud-Dateiversionierung deckt Zwischenstände ab und das Roh-Scan-Backup des Orchestrators unter `.originals/pdf-scanner-processor/` ist das einzige automatische (Backup-Strategie: siehe ARCHITECTURE.md). `.originals` wird nie durchsucht oder erneut verarbeitet |
-| Eingabe-Limits | je Datei: Download gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parse gedeckelt auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` gemeldet, nie unbegrenzt geparst |
+| Konvention     | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start          | manuell (Studio, Chat oder MCP `execute_workflow`); die Steps werden zusätzlich von `pdf-scanner-processor` als Child-Workflows aufgerufen                                                                                                                                                                                                                                                                                                                                                            |
+| Dry-Run        | `apply_changes: false` liest, plant und prüft alles, schreibt aber nichts                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Dateinamen     | aus einem expliziten `title` oder nach Konvention; das Projekt bereinigt Titel nur technisch (ASCII, Umlaute transliteriert, max. 80 Zeichen) und überschreibt nie (Kollisionen erhalten `_2`, `_3`, ...)                                                                                                                                                                                                                                                                                             |
+| Benennung      | der Orchestrator benennt Originalname + Suffix ` processed` (`Scan.pdf` -> `Scan processed.pdf`, gemischtes Paar -> `<Stamm> Merged processed.pdf`, Split-Teile -> `<Stamm> processed.pdf`, `<Stamm> processed_2.pdf`, ...); das standalone-Merge nutzt einen expliziten `title` (`<Titel>.pdf`) oder `<Stamm-der-Vorderseite>_merged.pdf`; `pdf-split`-Teile heissen `<Stamm>_pages_<Start>-<Ende>.pdf` oder bekommen explizite `titles`                                                             |
+| Backups        | nur auf explizites Opt-in (`keep_original: true`) unter `<Ordner>/.originals/<Workflow>/` (`pdf-duplex-merge` legt pro Misch-Ziel einen Unterordner an, die anderen parken die Datei direkt); Default ist kein Backup — die Nextcloud-Dateiversionierung deckt Zwischenstände ab und das Roh-Scan-Backup des Orchestrators unter `.originals/pdf-scanner-processor/` ist das einzige automatische (Backup-Strategie: siehe ARCHITECTURE.md). `.originals` wird nie durchsucht oder erneut verarbeitet |
+| Eingabe-Limits | je Datei: Download gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parse gedeckelt auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` gemeldet, nie unbegrenzt geparst                                                                                                                                                                                                |
 
 ## Ergebnis- und Action-Glossar
 
-Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur geplant/gelesen). Sammel-Workflows melden eine `actions`-Liste, Ein-Datei-Workflows ein einzelnes `action`-Feld. Die `actions`-Einträge des Orchestrators tragen zusätzlich ein `step`-Feld (`backup`, `ocr`, `compress`, `vision`, `front-back`, `merge`, `name`, `split`). Einheitliches Action-Vokabular:
+Jedes Laufergebnis enthält oben `applied` (true = geschrieben, false = nur geplant/gelesen). Sammel-Workflows melden eine `actions`-Liste, Ein-Datei-Workflows
+ein einzelnes `action`-Feld. Die `actions`-Einträge des Orchestrators tragen zusätzlich ein `step`-Feld (`backup`, `ocr`, `compress`, `vision`, `front-back`,
+`merge`, `name`, `split`). Einheitliches Action-Vokabular:
 
-| Action | Bedeutung | Workflow |
-|---|---|---|
-| `sent` | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger | email-smtp-send |
-| `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-request |
-| `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-request |
-| `converted` | ODF-Datei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-presentation-to-pdf, odf-spreadsheet-to-pdf, odf-text-to-pdf |
-| `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
-| `merged` | Duplex-Paar gemischt | Merge-Step (auch Orchestrator-Step `merge`) |
-| `replaced` | PDF wurde (per OCR) ersetzt | ocr |
-| `skipped` | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei) | ocr |
-| `renamed` | Datei nach `<Name> processed.pdf` umbenannt | Orchestrator (Step `name`) |
-| `renamed_parts` | Split-Teile nach `<Stamm> processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen) | Orchestrator (Step `name`) |
-| `planned_parts` | Dry-Run: Teile bekämen die processed-Namen | Orchestrator (Step `name`) |
-| `pair` / `no_pair` | Vorder-/Rückseiten-Entscheidung des LLM-Checks | Orchestrator (Step `front-back`) |
-| `deferred` | Dry-Run: gemischte Datei ist nur geplant, Split käme nach einem echten Merge | Orchestrator (Step `split`) |
-| `split` | PDF wurde aufgeteilt | split |
-| `no_split` | alles ein zusammenhängendes Dokument, kein Split | split |
-| `clarification` | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben | split |
-| `vision_pass` | Vision-OCR-Fallback lief (Sidecar-txt + PDF-Metadaten-Flag, Textebene unangetastet) | vision (auch Orchestrator-Step `vision`) |
-| `planned` | Dry-Run: dies würde passieren | alle |
-| `error` | Fehler mit `error`-Meldung | alle |
+| Action             | Bedeutung                                                                                          | Workflow                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `sent`             | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger                | email-smtp-send                                                  |
+| `fetched`          | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-request                                                     |
+| `written`          | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär)        | http-request                                                     |
+| `converted`        | ODF-Datei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen                     | odf-presentation-to-pdf, odf-spreadsheet-to-pdf, odf-text-to-pdf |
+| `converted`        | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen                 | odf-text-to-pdf                                                  |
+| `merged`           | Duplex-Paar gemischt                                                                               | Merge-Step (auch Orchestrator-Step `merge`)                      |
+| `replaced`         | PDF wurde (per OCR) ersetzt                                                                        | ocr                                                              |
+| `skipped`          | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei)                      | ocr                                                              |
+| `renamed`          | Datei nach `<Name> processed.pdf` umbenannt                                                        | Orchestrator (Step `name`)                                       |
+| `renamed_parts`    | Split-Teile nach `<Stamm> processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen)            | Orchestrator (Step `name`)                                       |
+| `planned_parts`    | Dry-Run: Teile bekämen die processed-Namen                                                         | Orchestrator (Step `name`)                                       |
+| `pair` / `no_pair` | Vorder-/Rückseiten-Entscheidung des LLM-Checks                                                     | Orchestrator (Step `front-back`)                                 |
+| `deferred`         | Dry-Run: gemischte Datei ist nur geplant, Split käme nach einem echten Merge                       | Orchestrator (Step `split`)                                      |
+| `split`            | PDF wurde aufgeteilt                                                                               | split                                                            |
+| `no_split`         | alles ein zusammenhängendes Dokument, kein Split                                                   | split                                                            |
+| `clarification`    | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben                              | split                                                            |
+| `vision_pass`      | Vision-OCR-Fallback lief (Sidecar-txt + PDF-Metadaten-Flag, Textebene unangetastet)                | vision (auch Orchestrator-Step `vision`)                         |
+| `planned`          | Dry-Run: dies würde passieren                                                                      | alle                                                             |
+| `error`            | Fehler mit `error`-Meldung                                                                         | alle                                                             |
 
 ## Email-Workflows (`email-*`) — Step
 
 ### email-smtp-send
 
-Versendet **pro Lauf genau eine reine Text-Statusmail über SMTP**. Der Step ist **profilbasiert**: Jeder Lauf zielt auf genau ein Mail-Profil (`profile`, ein einzelner Name), und alles, was die Mail steuert, liegt **serverseitig und profilspezifisch** in `EMAIL__<PROFILE>__*`-Umgebungsvariablen (als Workspace-Secrets auf dem Deployment-Host gebunden): SMTP-Postfach und Credentials, fester Absender (Adresse + Anzeigename), optionaler Reply-To, die **erlaubten Empfänger**, der Betreff-Präfix und das stündliche Cap pro Profil. Die KI kann nie einen Empfänger, Absender oder Präfix erfinden — sie kann nur innerhalb serverseitig definierter Kreise wählen. Der Step ist nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); der Aufruf eines unbekannten oder unvollständigen Profils zur Laufzeit schlägt sauber fehl. Die maßgebliche Referenz für Profil-Keys, Defaults und Registrierungsverhalten ist [OPERATIONS.de.md](OPERATIONS.de.md#known-limitations). Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+Versendet **pro Lauf genau eine reine Text-Statusmail über SMTP**. Der Step ist **profilbasiert**: Jeder Lauf zielt auf genau ein Mail-Profil (`profile`, ein
+einzelner Name), und alles, was die Mail steuert, liegt **serverseitig und profilspezifisch** in `EMAIL__<PROFILE>__*`-Umgebungsvariablen (als Workspace-Secrets
+auf dem Deployment-Host gebunden): SMTP-Postfach und Credentials, fester Absender (Adresse + Anzeigename), optionaler Reply-To, die **erlaubten Empfänger**, der
+Betreff-Präfix und das stündliche Cap pro Profil. Die KI kann nie einen Empfänger, Absender oder Präfix erfinden — sie kann nur innerhalb serverseitig
+definierter Kreise wählen. Der Step ist nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); der Aufruf eines unbekannten
+oder unvollständigen Profils zur Laufzeit schlägt sauber fehl. Die maßgebliche Referenz für Profil-Keys, Defaults und Registrierungsverhalten ist
+[OPERATIONS.de.md](OPERATIONS.de.md#known-limitations). Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
 
-**Erlaubte Empfänger** (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`): Einträge getrennt durch Komma, Semikolon oder Leerzeichen; eine exakte Adresse (`name@example.com`) matcht nur diese Adresse, ein Domain-Muster (`@example.com`, äquivalent `*@example.com`) matcht jeden Local-Part dieser Domain. Jede `to`-Adresse muss matchen, sonst schlägt der Lauf **vor jeglichem SMTP-I/O** fehl. Ein fehlerhafter Eintrag deaktiviert das Profil (fail-closed).
+**Erlaubte Empfänger** (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`): Einträge getrennt durch Komma, Semikolon oder Leerzeichen; eine exakte Adresse
+(`name@example.com`) matcht nur diese Adresse, ein Domain-Muster (`@example.com`, äquivalent `*@example.com`) matcht jeden Local-Part dieser Domain. Jede
+`to`-Adresse muss matchen, sonst schlägt der Lauf **vor jeglichem SMTP-I/O** fehl. Ein fehlerhafter Eintrag deaktiviert das Profil (fail-closed).
 
-**Ablauf pro Lauf**: Profil auflösen → alle Empfänger gegen die Allowlist prüfen → stündliches Cap pro Profil durchsetzen (`EMAIL__<PROFILE>__MAX_MAILS_PER_HOUR`, Default 20; in-memory pro Worker, siehe OPERATIONS.md) → Mail bauen (`Subject: [{prefix}] {subject}`, Klammern vom Code gesetzt; nur reiner Text, kein HTML/Anhänge in v1) → senden mit erzwungenem TLS (`starttls` Default / `ssl`; Klartext verweigert, Zertifikatsprüfung immer an) → Audit-Log des Versuchs (Zeitstempel, Run-ID, Profil, Empfänger, Ergebnis — nie Credentials).
+**Ablauf pro Lauf**: Profil auflösen → alle Empfänger gegen die Allowlist prüfen → stündliches Cap pro Profil durchsetzen
+(`EMAIL__<PROFILE>__MAX_MAILS_PER_HOUR`, Default 20; in-memory pro Worker, siehe OPERATIONS.md) → Mail bauen (`Subject: [{prefix}] {subject}`, Klammern vom Code
+gesetzt; nur reiner Text, kein HTML/Anhänge in v1) → senden mit erzwungenem TLS (`starttls` Default / `ssl`; Klartext verweigert, Zertifikatsprüfung immer an) →
+Audit-Log des Versuchs (Zeitstempel, Run-ID, Profil, Empfänger, Ergebnis — nie Credentials).
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -78,35 +103,65 @@ Versendet **pro Lauf genau eine reine Text-Statusmail über SMTP**. Der Step ist
 ```
 
 - `to` akzeptiert eine Adresse oder eine Liste; jede Adresse muss in den erlaubten Empfängern des Profils sein.
-- `subject` max. 500 Zeichen (nach dem Präfix), `body` max. 100 000 Zeichen — Überlauf ist ein `error`, nie heimlich gekürzt. Injizierte Extrafelder werden abgelehnt (`extra="forbid"`); es gibt keine `from`-, `reply_to`-, `prefix`- oder `bcc`-Eingabe — alles serverseitig.
+- `subject` max. 500 Zeichen (nach dem Präfix), `body` max. 100 000 Zeichen — Überlauf ist ein `error`, nie heimlich gekürzt. Injizierte Extrafelder werden
+  abgelehnt (`extra="forbid"`); es gibt keine `from`-, `reply_to`-, `prefix`- oder `bcc`-Eingabe — alles serverseitig.
 - `apply_changes: false` = Dry Run: validiert und baut die Mail, sendet nichts und meldet, was gesendet worden wäre (`action: "planned"`).
 
-**Ergebnis**: `{applied, action, sent, profile, recipients, subject, ...}`; `action` = `sent` (plus `message_id`, `subject` mit Präfix) / `planned` (Dry Run) / `error` (mit geheimnisfreier `error`-Meldung).
+**Ergebnis**: `{applied, action, sent, profile, recipients, subject, ...}`; `action` = `sent` (plus `message_id`, `subject` mit Präfix) / `planned` (Dry Run) /
+`error` (mit geheimnisfreier `error`-Meldung).
 
 ## HTTP-Workflows (`http-*`) — Step
 
 ### http-request
 
-**Stateless Request**: ein serverseitiger Request pro Lauf, in sich abgeschlossen, es wird nichts zwischen Läufen gehalten. Eine mögliche künftige **Stateful-Request**-Variante (`http-request-stateful`, Session-Cookie über eine begrenzte Requestsequenz auf derselben Origin gehalten) ist bewusst nicht Teil dieses Workflows; die Benennung reserviert nur das Konzept. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+**Stateless Request**: ein serverseitiger Request pro Lauf, in sich abgeschlossen, es wird nichts zwischen Läufen gehalten. Eine mögliche künftige
+**Stateful-Request**-Variante (`http-request-stateful`, Session-Cookie über eine begrenzte Requestsequenz auf derselben Origin gehalten) ist bewusst nicht Teil
+dieses Workflows; die Benennung reserviert nur das Konzept. Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
 
-Führt genau einen Request auf dem Deployment-Host aus (der über allgemeinen ausgehenden Netzwerkzugriff verfügt) — mit konfigurierbarer Methode, Headern, Body, Timeout, maximaler Request-/Antwortgröße und begrenzter Redirect-Anzahl; Methode und Bodies decken auch einfache REST-Calls ab, daher braucht es keine eigene `rest-*`-Area. Der Antwort-Body wird **exakt wie vom Server geliefert** zurückgegeben, ohne Transformation (bei gewöhnlichen Webseiten: das komplette HTML-Dokument); Nachbearbeitung (Text-/Link-Extraktion) ist nicht Teil dieses Workflows. Genau ein Request pro Lauf (plus ggf. ein Login-POST) — keine Massen-Requests, keine automatische Retry-Schleife.
+Führt genau einen Request auf dem Deployment-Host aus (der über allgemeinen ausgehenden Netzwerkzugriff verfügt) — mit konfigurierbarer Methode, Headern, Body,
+Timeout, maximaler Request-/Antwortgröße und begrenzter Redirect-Anzahl; Methode und Bodies decken auch einfache REST-Calls ab, daher braucht es keine eigene
+`rest-*`-Area. Der Antwort-Body wird **exakt wie vom Server geliefert** zurückgegeben, ohne Transformation (bei gewöhnlichen Webseiten: das komplette
+HTML-Dokument); Nachbearbeitung (Text-/Link-Extraktion) ist nicht Teil dieses Workflows. Genau ein Request pro Lauf (plus ggf. ein Login-POST) — keine
+Massen-Requests, keine automatische Retry-Schleife.
 
-**Protokoll-Scope**: der Input verlangt eine absolute http/https-URL — eine bewusste Grenze; kein anderes Schema (`ftp`, `file`, `smb`, ...) wird jemals akzeptiert. Ein Nicht-HTTP-Transport bekäme einen eigenen Workflow mit eigenem Threat-Model, keine Erweiterung dieses.
+**Protokoll-Scope**: der Input verlangt eine absolute http/https-URL — eine bewusste Grenze; kein anderes Schema (`ftp`, `file`, `smb`, ...) wird jemals
+akzeptiert. Ein Nicht-HTTP-Transport bekäme einen eigenen Workflow mit eigenem Threat-Model, keine Erweiterung dieses.
 
-**Request-Body**: `body` ist Klartext und wird als UTF-8 gesendet (nur sicher für Payloads, die bereits gültiges UTF-8 sind); `body_base64` wird base64-dekodiert und als Roh-Bytes binärsicher gesendet, sodass PUT/POST beliebiger Binärdaten (PDFs, Bilder, Office-Dateien) byte-identisch ankommt. Genau eines der beiden darf gesetzt sein; ungültiges Base64 wird abgelehnt, bevor irgendein Request gesendet wird, und der dekodierte Body ist auf `max_request_bytes` gedeckelt.
+**Request-Body**: `body` ist Klartext und wird als UTF-8 gesendet (nur sicher für Payloads, die bereits gültiges UTF-8 sind); `body_base64` wird
+base64-dekodiert und als Roh-Bytes binärsicher gesendet, sodass PUT/POST beliebiger Binärdaten (PDFs, Bilder, Office-Dateien) byte-identisch ankommt. Genau
+eines der beiden darf gesetzt sein; ungültiges Base64 wird abgelehnt, bevor irgendein Request gesendet wird, und der dekodierte Body ist auf `max_request_bytes`
+gedeckelt.
 
-**Egress-Guard (SSRF-Schutz)**: weil der Host allgemeinen ausgehenden Zugriff hat, ist das Ziel auf öffentliche, global routbare Adressen beschränkt. IP-Literale werden direkt abgelehnt; DNS-Namen werden pro Request aufgelöst und abgelehnt, sobald eine aufgelöste Adresse nicht öffentlich ist (Loopback, RFC1918, Link-Local inkl. Cloud-Metadaten `169.254.0.0/16`, Multicast, reserviert). Jeder Redirect-Hop wird genauso erneut geprüft, ein Redirect kann also nicht auf ein internes Ziel führen. Beim ersten Hop auf eine andere Origin (Scheme + Host + Port) werden Session-Cookie, `Authorization`-Header und Basic-Auth entfernt — der Request läuft ab dort anonym weiter, Credentials gelangen so nie an ein Redirect-Ziel. Die optionale Allowlist `HTTP_REQUEST_ALLOWED_HOSTS` (durch Komma, Semikolon oder Leerzeichen getrennte Hostnamen, leer = jeder öffentliche Host) engt den Egress weiter ein.
+**Egress-Guard (SSRF-Schutz)**: weil der Host allgemeinen ausgehenden Zugriff hat, ist das Ziel auf öffentliche, global routbare Adressen beschränkt.
+IP-Literale werden direkt abgelehnt; DNS-Namen werden pro Request aufgelöst und abgelehnt, sobald eine aufgelöste Adresse nicht öffentlich ist (Loopback,
+RFC1918, Link-Local inkl. Cloud-Metadaten `169.254.0.0/16`, Multicast, reserviert). Jeder Redirect-Hop wird genauso erneut geprüft, ein Redirect kann also nicht
+auf ein internes Ziel führen. Beim ersten Hop auf eine andere Origin (Scheme + Host + Port) werden Session-Cookie, `Authorization`-Header und Basic-Auth
+entfernt — der Request läuft ab dort anonym weiter, Credentials gelangen so nie an ein Redirect-Ziel. Die optionale Allowlist `HTTP_REQUEST_ALLOWED_HOSTS`
+(durch Komma, Semikolon oder Leerzeichen getrennte Hostnamen, leer = jeder öffentliche Host) engt den Egress weiter ein.
 
-**Ausgabemodi**
+**Ausgabemodi**:
 
-- inline (Default): der Body kommt im Ergebnis zurück — UTF-8-Text als `body` mit `body_encoding: "utf-8"`, alles andere base64 mit `body_encoding: "base64"`. Bodies über `HTTP_MAX_INLINE_BYTES` (Default 5 MiB) sind ein `error` — dafür gibt es den Datei-Modus.
-- write-to-file (`output_path`): der Body wird auf einen Nextcloud-Dateipfad geschrieben (Text und Binär), gedeckelt auf `max_response_bytes`, nie überschreibend (Kollisions-Suffix `_2`, `_3`, ...); bei fehlgeschlagenem Abruf wird nichts geschrieben (keine stillen Teil-Schreibzugriffe).
+- inline (Default): der Body kommt im Ergebnis zurück — UTF-8-Text als `body` mit `body_encoding: "utf-8"`, alles andere base64 mit `body_encoding: "base64"`.
+  Bodies über `HTTP_MAX_INLINE_BYTES` (Default 5 MiB) sind ein `error` — dafür gibt es den Datei-Modus.
+- write-to-file (`output_path`): der Body wird auf einen Nextcloud-Dateipfad geschrieben (Text und Binär), gedeckelt auf `max_response_bytes`, nie
+  überschreibend (Kollisions-Suffix `_2`, `_3`, ...); bei fehlgeschlagenem Abruf wird nichts geschrieben (keine stillen Teil-Schreibzugriffe).
 
-**Client-Identität**: der Workflow tritt als regulärer HTTP-Client mit den üblichen Identifikations-Headern auf (`Accept`, `Accept-Language`, `User-Agent`). Es gibt keine kuratierte Browser-String-Liste im Repository: die Identität wird entweder explizit pro Request gesetzt (`user_agent` bzw. ein `User-Agent`-Eintrag in `headers`) oder gar nicht geändert — dann identifiziert sich die zugrunde liegende HTTP-Bibliothek ehrlich selbst (httpx sendet `python-httpx/<Version>`). Eine explizite Identität ist pro Request konsistent, nie randomisiert.
+**Client-Identität**: der Workflow tritt als regulärer HTTP-Client mit den üblichen Identifikations-Headern auf (`Accept`, `Accept-Language`, `User-Agent`). Es
+gibt keine kuratierte Browser-String-Liste im Repository: die Identität wird entweder explizit pro Request gesetzt (`user_agent` bzw. ein `User-Agent`-Eintrag
+in `headers`) oder gar nicht geändert — dann identifiziert sich die zugrunde liegende HTTP-Bibliothek ehrlich selbst (httpx sendet `python-httpx/<Version>`).
+Eine explizite Identität ist pro Request konsistent, nie randomisiert.
 
-**Authentifizierung** (profilbasiert, host-gebunden): jeder Aufruf trägt `url` plus ein optionales `auth_profile`; leeres `auth_profile` ist ein anonymer Request (unverändertes Verhalten). Die Credentials liegen in **profilbezogenen Umgebungsvariablen auf dem Deployment-Host** (in `.env.example` namentlich deklariert, Realwerte nur auf dem Host) — nie in Workflow-Parametern, Logs, Ergebnissen oder Fehlern: `HTTP__<PROFILE>__SCHEME` (`basic`, RFC 7617, in der ersten Iteration), `HTTP__<PROFILE>__USERNAME`, `HTTP__<PROFILE>__PASSWORD` sowie die verpflichtende Fail-Closed-Allowlist `HTTP__<PROFILE>__ALLOWED_HOSTS` (Komma-getrennte Hostnamen, mit denen dieses Profil genutzt werden darf). Der URL-Host muss in `ALLOWED_HOSTS` stehen, sonst schlägt der Lauf mit einem geheimnisfreien Fehler fehl, **bevor irgendein Request gesendet wird** — Credentials erreichen nie einen fremden Host. Profile werden beim Start validiert: unvollständige Profile (fehlendes Verfahren/Benutzername/Passwort/Allowlist) werden mit ihrem Grund geloggt und zur Laufzeit abgelehnt; der Workflow selbst bleibt ohne Profil registriert. Es liegt keine Origin-Konfiguration im Repository. Auth-Fehler erscheinen als geheimnisfreie Fehler, z. B. eine `auth profile ... is not allowed for host ...`-Meldung.
+**Authentifizierung** (profilbasiert, host-gebunden): jeder Aufruf trägt `url` plus ein optionales `auth_profile`; leeres `auth_profile` ist ein anonymer
+Request (unverändertes Verhalten). Die Credentials liegen in **profilbezogenen Umgebungsvariablen auf dem Deployment-Host** (in `.env.example` namentlich
+deklariert, Realwerte nur auf dem Host) — nie in Workflow-Parametern, Logs, Ergebnissen oder Fehlern: `HTTP__<PROFILE>__SCHEME` (`basic`, RFC 7617, in der
+ersten Iteration), `HTTP__<PROFILE>__USERNAME`, `HTTP__<PROFILE>__PASSWORD` sowie die verpflichtende Fail-Closed-Allowlist `HTTP__<PROFILE>__ALLOWED_HOSTS`
+(Komma-getrennte Hostnamen, mit denen dieses Profil genutzt werden darf). Der URL-Host muss in `ALLOWED_HOSTS` stehen, sonst schlägt der Lauf mit einem
+geheimnisfreien Fehler fehl, **bevor irgendein Request gesendet wird** — Credentials erreichen nie einen fremden Host. Profile werden beim Start validiert:
+unvollständige Profile (fehlendes Verfahren/Benutzername/Passwort/Allowlist) werden mit ihrem Grund geloggt und zur Laufzeit abgelehnt; der Workflow selbst
+bleibt ohne Profil registriert. Es liegt keine Origin-Konfiguration im Repository. Auth-Fehler erscheinen als geheimnisfreie Fehler, z. B. eine
+`auth profile ... is not allowed for host ...`-Meldung.
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -126,24 +181,41 @@ Führt genau einen Request auf dem Deployment-Host aus (der über allgemeinen au
 }
 ```
 
-- `body` / `body_base64`: gegenseitig exklusiv; `body_base64` muss gültiges Base64 sein und wird abgelehnt, bevor irgendein Request gesendet wird, wenn nicht. Beispiel binärsicherer Upload: `{"method": "PUT", "url": "https://files.example.org/inbox/bericht.pdf", "body_base64": "<Base64 der Datei>"}`.
-- `timeout_s` wird auf `HTTP_TIMEOUT_MAX_S` (Default 300) begrenzt, `max_request_bytes` auf `HTTP_MAX_REQUEST_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_REQUEST_BYTES` = 50 MiB), `max_response_bytes` auf `HTTP_MAX_RESPONSE_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_RESPONSE_BYTES` = 50 MiB), `max_redirects` auf 10 — überlimitierte Bodies/Antworten sind ein `error`, nie heimlich gekürzt. HTTP-Status >= 400 ist ein `error` (`HTTP <Status>`). Die erlaubten Methoden sind die geschlossene Menge `GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS` plus die RFC-4918-WebDAV-Methoden `PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK, UNLOCK` (kein CONNECT, kein TRACE). WebDAV-Requests geben ihre Header (`Depth`, `Destination`, `Overwrite`, `If`, `Timeout`) unverändert durch, und Antworten — einschließlich eines 207-Multi-Status-XML — werden raw zurückgegeben, nie geparst; bei `COPY`/`MOVE` wird die `Destination`-URL mit denselben Public-Egress-Regeln wie die Request-URL geprüft, und ein nicht-öffentliches Ziel schlägt fehl, bevor irgendein Request gesendet wird.
+- `body` / `body_base64`: gegenseitig exklusiv; `body_base64` muss gültiges Base64 sein und wird abgelehnt, bevor irgendein Request gesendet wird, wenn nicht.
+  Beispiel binärsicherer Upload: `{"method": "PUT", "url": "https://files.example.org/inbox/bericht.pdf", "body_base64": "<Base64 der Datei>"}`.
+- `timeout_s` wird auf `HTTP_TIMEOUT_MAX_S` (Default 300) begrenzt, `max_request_bytes` auf `HTTP_MAX_REQUEST_BYTES_CAP` (Default 500 MiB, Defaultwert
+  `HTTP_MAX_REQUEST_BYTES` = 50 MiB), `max_response_bytes` auf `HTTP_MAX_RESPONSE_BYTES_CAP` (Default 500 MiB, Defaultwert `HTTP_MAX_RESPONSE_BYTES` = 50 MiB),
+  `max_redirects` auf 10 — überlimitierte Bodies/Antworten sind ein `error`, nie heimlich gekürzt. HTTP-Status >= 400 ist ein `error` (`HTTP <Status>`). Die
+  erlaubten Methoden sind die geschlossene Menge `GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS` plus die RFC-4918-WebDAV-Methoden
+  `PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK, UNLOCK` (kein CONNECT, kein TRACE). WebDAV-Requests geben ihre Header (`Depth`, `Destination`, `Overwrite`,
+  `If`, `Timeout`) unverändert durch, und Antworten — einschließlich eines 207-Multi-Status-XML — werden raw zurückgegeben, nie geparst; bei `COPY`/`MOVE` wird
+  die `Destination`-URL mit denselben Public-Egress-Regeln wie die Request-URL geprüft, und ein nicht-öffentliches Ziel schlägt fehl, bevor irgendein Request
+  gesendet wird.
 - `output_path` leer = inline; gesetzt = write-to-file (`connector` wählt dann den Datei-Connector aus `FILE_CONNECTORS_NEXTCLOUD_MCP`).
 
-**Ergebnis**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (Datei-Modus: plus `to`, der tatsächliche Zielpfad) / `error` (mit geheimnisfreier `error`-Meldung). Antwort-Header werden nie zurückgegeben (ein Form-Login-Session-Cookie darf nicht in Ergebnisse gelangen).
+**Ergebnis**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (Datei-Modus:
+plus `to`, der tatsächliche Zielpfad) / `error` (mit geheimnisfreier `error`-Meldung). Antwort-Header werden nie zurückgegeben (ein Form-Login-Session-Cookie
+darf nicht in Ergebnisse gelangen).
 
 ## Open-Document-Workflows (`odf-*`) — Step
 
 ### odf-presentation-to-pdf
 
-Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Präsentationen (`.odp`/`.otp`, Groß-/Kleinschreibung egal): konvertiert sie per LibreOffice headless im Worker-Image nach PDF, `target_path` eine einzelne Präsentation oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`), höchstens 200 Dateien pro Lauf, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry Run über `apply_changes: false`. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Präsentationen (`.odp`/`.otp`, Groß-/Kleinschreibung egal): konvertiert sie per LibreOffice headless im
+Worker-Image nach PDF, `target_path` eine einzelne Präsentation oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`), höchstens 200
+Dateien pro Lauf, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry Run über `apply_changes: false`. Wird nicht vom Orchestrator
+aufgerufen; Start manuell (Studio, Chat, MCP).
 
 **Input**: identisch mit `odf-text-to-pdf` (`target_path`, `recursive`, `apply_changes`, `connector`).
 
 **Ergebnis**: identisch mit `odf-text-to-pdf`.
+
 ### odf-spreadsheet-to-pdf
 
-Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Tabellenkalkulationen (`.ods`/`.ots`, Groß-/Kleinschreibung egal): konvertiert sie per LibreOffice headless im Worker-Image nach PDF, `target_path` eine einzelne Tabellenkalkulation oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`), höchstens 200 Dateien pro Lauf, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry Run über `apply_changes: false`. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Tabellenkalkulationen (`.ods`/`.ots`, Groß-/Kleinschreibung egal): konvertiert sie per LibreOffice headless im
+Worker-Image nach PDF, `target_path` eine einzelne Tabellenkalkulation oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`), höchstens 200
+Dateien pro Lauf, Ausgabe `<Stamm>.pdf` neben der Quelle, kollisionssicher, Quellen read-only, Dry Run über `apply_changes: false`. Wird nicht vom Orchestrator
+aufgerufen; Start manuell (Studio, Chat, MCP).
 
 **Input**: identisch mit `odf-text-to-pdf` (`target_path`, `recursive`, `apply_changes`, `connector`).
 
@@ -151,9 +223,13 @@ Gleicher Ablauf wie `odf-text-to-pdf` für ODF-Tabellenkalkulationen (`.ods`/`.o
 
 ### odf-text-to-pdf
 
-Konvertiert ODF-Textdokumente (`.odt`/`.ott`, Groß-/Kleinschreibung egal) per LibreOffice headless (`soffice --headless --convert-to pdf`) im Worker-Image nach PDF. `target_path` ist eine einzelne ODF-Textdatei oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`); höchstens 200 Dateien pro Lauf. Pro Datei wird die PDF neben die Quelle als `<Stamm>.pdf` geschrieben; vorhandene Dateien werden nie überschrieben (Kollisions-Suffix `_2`, `_3`, ...). Die Quellen sind read-only: der Step legt eine neue Datei an und verändert, verschiebt oder löscht die Quellen nie. Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+Konvertiert ODF-Textdokumente (`.odt`/`.ott`, Groß-/Kleinschreibung egal) per LibreOffice headless (`soffice --headless --convert-to pdf`) im Worker-Image nach
+PDF. `target_path` ist eine einzelne ODF-Textdatei oder ein Ordner (mit `recursive: true` auch Unterordner, nie `.originals`); höchstens 200 Dateien pro Lauf.
+Pro Datei wird die PDF neben die Quelle als `<Stamm>.pdf` geschrieben; vorhandene Dateien werden nie überschrieben (Kollisions-Suffix `_2`, `_3`, ...). Die
+Quellen sind read-only: der Step legt eine neue Datei an und verändert, verschiebt oder löscht die Quellen nie. Wird nicht vom Orchestrator aufgerufen; Start
+manuell (Studio, Chat, MCP).
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -165,17 +241,27 @@ Konvertiert ODF-Textdokumente (`.odt`/`.ott`, Groß-/Kleinschreibung egal) per L
 }
 ```
 
-`substitute_missing_fonts` ist die vom Aufrufer angeordnete Schriftarten-Ersetzungsmap (angeforderte Schriftart -> Ersatzschriftart), nur relevant, wenn das Dokument Schriftarten anfordert, die im Worker-Image nicht installiert sind (#197). Der Workflow ersetzt nie von selbst: Vor der Konvertierung werden die vom Dokument angeforderten Schriftarten (`content.xml`/`styles.xml`) mit dem installierten Bestand (`fc-list`) verglichen. Sind alle installiert, wird die Datei wie verfasst konvertiert. Fehlen Schriftarten und ist keine Map angegeben, schlägt die Datei mit `action: "error"` und einer `missing_fonts`-Liste fehl, und es wird keine PDF erzeugt. Eine angegebene Map wird streng validiert (installierter Key, nicht installierter Wert, Selbst-Ersetzung, doppelter oder nicht zutreffender Key, fehlerhafter Eintrag oder eine nicht abgedeckte fehlende Schriftart: jeder Fall ist ein Fehler und verwirft den Lauf vor der Konvertierung) und dann angewendet, indem eine Arbeitskopie der heruntergeladenen Datei umgeschrieben wird — das hochgeladene Original wird nie verändert.
+`substitute_missing_fonts` ist die vom Aufrufer angeordnete Schriftarten-Ersetzungsmap (angeforderte Schriftart -> Ersatzschriftart), nur relevant, wenn das
+Dokument Schriftarten anfordert, die im Worker-Image nicht installiert sind (#197). Der Workflow ersetzt nie von selbst: Vor der Konvertierung werden die vom
+Dokument angeforderten Schriftarten (`content.xml`/`styles.xml`) mit dem installierten Bestand (`fc-list`) verglichen. Sind alle installiert, wird die Datei wie
+verfasst konvertiert. Fehlen Schriftarten und ist keine Map angegeben, schlägt die Datei mit `action: "error"` und einer `missing_fonts`-Liste fehl, und es wird
+keine PDF erzeugt. Eine angegebene Map wird streng validiert (installierter Key, nicht installierter Wert, Selbst-Ersetzung, doppelter oder nicht zutreffender
+Key, fehlerhafter Eintrag oder eine nicht abgedeckte fehlende Schriftart: jeder Fall ist ein Fehler und verwirft den Lauf vor der Konvertierung) und dann
+angewendet, indem eine Arbeitskopie der heruntergeladenen Datei umgeschrieben wird — das hochgeladene Original wird nie verändert.
 
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`. Erfolgreiche Datei-Reports enthalten `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde); Fehlende-Schriftarten-Fehler enthalten `missing_fonts`.
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`. Erfolgreiche
+Datei-Reports enthalten `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde); Fehlende-Schriftarten-Fehler enthalten
+`missing_fonts`.
 
 ## PDF-Workflows (`pdf-*`) — Orchestrator
 
 ### pdf-scanner-processor
 
-Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen und bei sicherer Erkennung ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
+Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vorder-/Rückseiten-Erkennung + alternierendes Mischen und bei sicherer Erkennung
+ein Split pro Datei — komplett durchgereicht, aufgebaut aus den Steps `pdf-ocr`, `pdf-duplex-merge`, `pdf-split` und `pdf-vision` (als Child-Workflows mit
+stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -191,11 +277,19 @@ Orchestrator über einen Scanner-Eingangsordner (nur erste Ordnerebene): OCR, Vo
 }
 ```
 
-- `target_path`: Ordner (Scanner-Eingang: nur erste Ebene, Namensfilter `Scan.pdf`/`ScanNNNN.pdf`), einzelne PDF-Datei oder mehrere PDF-Dateien getrennt durch `|` (die Pipe ist in Nextcloud-Dateinamen verboten und damit eindeutig; leere Segmente sind ein sauberer Fehler). Explizite Dateien umgehen den Namensfilter; jede läuft die komplette Pipeline, Backup unter `.originals/pdf-scanner-processor/` neben der Datei, Ausgabe `<stem> processed.pdf` neben der Quelle; bei expliziten Dateien bestimmt die Listenreihenfolge die Duplex-Nachbarschaft, ein fehlendes oder Nicht-PDF-Ziel ist ein Fehler pro Ziel, der die übrigen Ziele nicht abbricht. `target_path` ist eine Pflicht-Start-Eingabe.
+- `target_path`: Ordner (Scanner-Eingang: nur erste Ebene, Namensfilter `Scan.pdf`/`ScanNNNN.pdf`), einzelne PDF-Datei oder mehrere PDF-Dateien getrennt durch
+  `|` (die Pipe ist in Nextcloud-Dateinamen verboten und damit eindeutig; leere Segmente sind ein sauberer Fehler). Explizite Dateien umgehen den Namensfilter;
+  jede läuft die komplette Pipeline, Backup unter `.originals/pdf-scanner-processor/` neben der Datei, Ausgabe `<stem> processed.pdf` neben der Quelle; bei
+  expliziten Dateien bestimmt die Listenreihenfolge die Duplex-Nachbarschaft, ein fehlendes oder Nicht-PDF-Ziel ist ein Fehler pro Ziel, der die übrigen Ziele
+  nicht abbricht. `target_path` ist eine Pflicht-Start-Eingabe.
 - `model`: LLM für die Prüfungen.
-- `compress: false` überspringt den Komprimierungs-Step (2.5), `vision_fallback: false` überspringt den Vision-Fallback (Schritt 2.6), `merge_front_back: false` überspringt Paar-Erkennung/Mischen, `split_parts: false` überspringt den Split-Step; `compress_profile`/`compress_pdfa` gehen an den pdf-compress-Child, `vision_model` überschreibt die Umgebungsvariable `PDF_VISION_MODEL`. `ocr_languages` setzt die OCR-Sprachen für den pdf-ocr-Child (Default `deu+eng`; Scanner-Eingangs-Läufe können `deu` setzen und so die OCR-Zeit etwa halbieren) — die Benennung läuft dann direkt auf jede Einheit.
+- `compress: false` überspringt den Komprimierungs-Step (2.5), `vision_fallback: false` überspringt den Vision-Fallback (Schritt 2.6), `merge_front_back: false`
+  überspringt Paar-Erkennung/Mischen, `split_parts: false` überspringt den Split-Step; `compress_profile`/`compress_pdfa` gehen an den pdf-compress-Child,
+  `vision_model` überschreibt die Umgebungsvariable `PDF_VISION_MODEL`. `ocr_languages` setzt die OCR-Sprachen für den pdf-ocr-Child (Default `deu+eng`;
+  Scanner-Eingangs-Läufe können `deu` setzen und so die OCR-Zeit etwa halbieren) — die Benennung läuft dann direkt auf jede Einheit.
 
-**Pipeline** (die Schritte laufen in dieser Reihenfolge; `compress: false` überspringt 2.5, `vision_fallback: false` überspringt 2.6, `merge_front_back: false` überspringt 3-4, `split_parts: false` überspringt 5):
+**Pipeline** (die Schritte laufen in dieser Reihenfolge; `compress: false` überspringt 2.5, `vision_fallback: false` überspringt 2.6, `merge_front_back: false`
+überspringt 3-4, `split_parts: false` überspringt 5):
 
 ```mermaid
 flowchart TB
@@ -215,19 +309,32 @@ flowchart TB
     B26 --> B3
 ```
 
-Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text`, Textausschnitt, seitenweise Texte und das `ocr_quality`-Flag (`low_confidence` bei schwachem OCR), es wird also nichts erneut heruntergeladen; Vision-Text fließt nur in Erkennung/Split ein, nie in die PDF-Textebene; die Paar-Erkennung ist namensunabhängig (Vorder- und Rückseite dürfen völlig anders aussehen); die Split-Planung ist inhaltsbasiert und läuft VOR der Benennung, der Split-Child bekommt Platzhalter-Teilenamen, die Schritt 6 nach `... processed.pdf` umbenennt (`renamed_parts`).
+Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text`, Textausschnitt, seitenweise Texte und das `ocr_quality`-Flag (`low_confidence`
+bei schwachem OCR), es wird also nichts erneut heruntergeladen; Vision-Text fließt nur in Erkennung/Split ein, nie in die PDF-Textebene; die Paar-Erkennung ist
+namensunabhängig (Vorder- und Rückseite dürfen völlig anders aussehen); die Split-Planung ist inhaltsbasiert und läuft VOR der Benennung, der Split-Child
+bekommt Platzhalter-Teilenamen, die Schritt 6 nach `... processed.pdf` umbenennt (`renamed_parts`).
 
-**Ergebnis**: `{folder, applied, actions[]}`; jeder Eintrag trägt `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`) plus die step-spezifischen Felder (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
+**Ergebnis**: `{folder, applied, actions[]}`; jeder Eintrag trägt `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`)
+plus die step-spezifischen Felder (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
 ## PDF-Workflows (`pdf-*`) — Steps
 
-Jeder Step läuft auch eigenständig auf einer einzelnen Datei oder einem Ordner irgendwo in deinem Speicher (PDFs für die `pdf-*`-Steps, ODF-Dateien für die `odf-*-to-pdf`-Steps) — der Orchestrator ruft nur die `pdf-*`-Steps als Child-Workflows auf.
+Jeder Step läuft auch eigenständig auf einer einzelnen Datei oder einem Ordner irgendwo in deinem Speicher (PDFs für die `pdf-*`-Steps, ODF-Dateien für die
+`odf-*-to-pdf`-Steps) — der Orchestrator ruft nur die `pdf-*`-Steps als Child-Workflows auf.
 
 ### pdf-compress
 
-Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursive` optional, nie `.originals`; hoechstens 200 Dateien pro Lauf). Eingebettete Bilder werden neu komprimiert - Downsampling, JPEG-Qualitaet, PNG-Quantisierung - mit einer harten Untergrenze: **kein Bild wird von irgendeinem Profil unter 300 dpi heruntergerechnet** (Tesseract arbeitet mit ~300 dpi, jedes komprimierte PDF bleibt also voll OCR- und vision-tauglich; Bilder bei oder unter 300 dpi behalten ihre Originalaufloesung, werden nur neu kodiert). Profile unterscheiden sich nur oberhalb der Grenze. Die OCR-Textebene und das Metadaten-Flag `/VisionOcrPass` ueberleben die Komprimierung (das Flag wird nach gs erneut gesetzt). `pdfa=true` konvertiert zusaetzlich nach PDF/A-3 (eigenes Flag, kein Profil); eine fehlgeschlagene Konvertierung laesst das Original unberuehrt und wird als `error` gemeldet. `min_savings` (Default `0.2`): die Datei wird nur ersetzt, wenn das Ergebnis mindestens 20% kleiner ist, sonst `skipped` mit beiden Groessen. `keep_original` (Standard `false`): Ersetzen an Ort und Stelle (die Nextcloud-Dateiversionierung sichert den Zustand vor der Komprimierung); `true` verschiebt das Original zuerst nach `.originals/pdf-compress/<Name>` (Opt-in, siehe Backup-Strategie in ARCHITECTURE.md).
+Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursive` optional, nie `.originals`; hoechstens 200 Dateien pro Lauf). Eingebettete
+Bilder werden neu komprimiert - Downsampling, JPEG-Qualitaet, PNG-Quantisierung - mit einer harten Untergrenze: **kein Bild wird von irgendeinem Profil unter
+300 dpi heruntergerechnet** (Tesseract arbeitet mit ~300 dpi, jedes komprimierte PDF bleibt also voll OCR- und vision-tauglich; Bilder bei oder unter 300 dpi
+behalten ihre Originalaufloesung, werden nur neu kodiert). Profile unterscheiden sich nur oberhalb der Grenze. Die OCR-Textebene und das Metadaten-Flag
+`/VisionOcrPass` ueberleben die Komprimierung (das Flag wird nach gs erneut gesetzt). `pdfa=true` konvertiert zusaetzlich nach PDF/A-3 (eigenes Flag, kein
+Profil); eine fehlgeschlagene Konvertierung laesst das Original unberuehrt und wird als `error` gemeldet. `min_savings` (Default `0.2`): die Datei wird nur
+ersetzt, wenn das Ergebnis mindestens 20% kleiner ist, sonst `skipped` mit beiden Groessen. `keep_original` (Standard `false`): Ersetzen an Ort und Stelle (die
+Nextcloud-Dateiversionierung sichert den Zustand vor der Komprimierung); `true` verschiebt das Original zuerst nach `.originals/pdf-compress/<Name>` (Opt-in,
+siehe Backup-Strategie in ARCHITECTURE.md).
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -245,11 +352,16 @@ Komprimiert gescannte PDFs mit Ghostscript (einzelne Datei oder Ordner, `recursi
 - `profile`: `archive` (Default, hohe Qualitaet, CCITT fuer Mono) oder `web` (kleiner, niedrigere JPEG-Qualitaet); beide setzen die 300-dpi-Grenze durch.
 - `pdfa`: PDF/A-3-Konvertierung zusaetzlich zur Komprimierung.
 
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `replaced` / `skipped` / `planned` / `error`, mit `pages`, `has_text`, `size_before`, `size_after`, `saved_pct`, `profile`, `pdfa` (und `original` bei `keep_original=true`).
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `replaced` / `skipped` / `planned` / `error`, mit `pages`, `has_text`, `size_before`,
+`size_after`, `saved_pct`, `profile`, `pdfa` (und `original` bei `keep_original=true`).
 
 ### pdf-duplex-merge
 
-Duplex-Mischen von Vorder-/Rueckseiten-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: prüfen, dass die Seitenzahlen übereinstimmen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), den Zielnamen vergeben und neben den Quellen hochladen; `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter `.originals/pdf-duplex-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
+Duplex-Mischen von Vorder-/Rueckseiten-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: prüfen, dass die Seitenzahlen
+übereinstimmen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), den Zielnamen vergeben und neben den Quellen hochladen;
+`keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter
+`.originals/pdf-duplex-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit
+explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
 
 Interleaving (Vorderseiten in Scan-Reihenfolge, Rückseiten umgekehrt, sodass auf jede Vorderseite ihre Rückseite folgt):
 
@@ -260,7 +372,7 @@ flowchart LR
     M --> O["Seitenfolge: V1, Rn, V2, R(n-1), …"]
 ```
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -277,15 +389,22 @@ flowchart LR
 }
 ```
 
-Expliziter `title` gewinnt (`<Titel>.pdf`, bereinigt); ohne ihn heisst die gemischte Datei nach der Vorderseite: `<Stamm-der-Vorderseite>_merged.pdf` (Kollisions-Suffix `_2`, `_3`, ...). Bei unterschiedlicher Seitenzahl von Vorder- und Rückseite wird der Eintrag als `error` gemeldet und nichts geschrieben.
+Expliziter `title` gewinnt (`<Titel>.pdf`, bereinigt); ohne ihn heisst die gemischte Datei nach der Vorderseite: `<Stamm-der-Vorderseite>_merged.pdf`
+(Kollisions-Suffix `_2`, `_3`, ...). Bei unterschiedlicher Seitenzahl von Vorder- und Rückseite wird der Eintrag als `error` gemeldet und nichts geschrieben.
 
 **Ergebnis**: `{applied, actions[]}` mit `action` pro Eintrag aus `planned` / `merged` / `error`.
 
 ### pdf-merge
 
-Geordnete Aneinanderreihung mehrerer PDFs zu einer neuen PDF (reine Konkatenation - kein Interleaving, das ist `pdf-duplex-merge`; kein OCR, keine Komprimierung). Die Reihenfolge von `target_paths` ist die Seitenreihenfolge des Ergebnisses; die Reihenfolge ist semantisch, deshalb gibt es bewusst keinen Ordner-Scan. Die Eingaben sind read-only: `pdf-merge` legt eine neue Datei an und veraendert, verschiebt oder loescht die Quellen nie. `output_path` ist optional (Default: Ordner der ersten Eingabe, Name `<Stamm>-merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`, ...), und ein fehlender Elternordner ist ein Fehler - Ordner werden nie implizit angelegt. Weniger als 2 Eingaben, ein Nicht-PDF-Pfad, ein fehlender/unlesbarer Pfad oder eine korrupte PDF erzeugen Fehler je Eintrag, und es wird nichts geschrieben (keine Teil-Merges). Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
+Geordnete Aneinanderreihung mehrerer PDFs zu einer neuen PDF (reine Konkatenation - kein Interleaving, das ist `pdf-duplex-merge`; kein OCR, keine
+Komprimierung). Die Reihenfolge von `target_paths` ist die Seitenreihenfolge des Ergebnisses; die Reihenfolge ist semantisch, deshalb gibt es bewusst keinen
+Ordner-Scan. Die Eingaben sind read-only: `pdf-merge` legt eine neue Datei an und veraendert, verschiebt oder loescht die Quellen nie. `output_path` ist
+optional (Default: Ordner der ersten Eingabe, Name `<Stamm>-merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`,
+...), und ein fehlender Elternordner ist ein Fehler - Ordner werden nie implizit angelegt. Weniger als 2 Eingaben, ein Nicht-PDF-Pfad, ein fehlender/unlesbarer
+Pfad oder eine korrupte PDF erzeugen Fehler je Eintrag, und es wird nichts geschrieben (keine Teil-Merges). Wird nicht vom Orchestrator aufgerufen; Start
+manuell (Studio, Chat, MCP).
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -299,14 +418,26 @@ Geordnete Aneinanderreihung mehrerer PDFs zu einer neuen PDF (reine Konkatenatio
 }
 ```
 
-**Ergebnis**: `{applied, action, output, size, pages, inputs[]}` mit `action` = `planned` (Dry-Run, nichts geschrieben) / `merged` / `error`; `inputs[]` traegt je Eingabe `path`, `pages` und den 1-basierten `range` im Ergebnis zur Pruefung.
+**Ergebnis**: `{applied, action, output, size, pages, inputs[]}` mit `action` = `planned` (Dry-Run, nichts geschrieben) / `merged` / `error`; `inputs[]` traegt
+je Eingabe `path`, `pages` und den 1-basierten `range` im Ergebnis zur Pruefung.
 
 ### pdf-ocr
 
-Generischer OCR-Prozessor für eine einzelne PDF oder einen Ordner (`recursive: true` auch Unterordner, aber nie `.originals`). PDFs ohne Textebene werden mit OCRmyPDF (Tesseract `deu+eng`, Deskew, automatische Seitenrotation) aufbereitet und ersetzt; PDFs mit Textebene werden übersprungen (`force: true` ersetzt die vorhandene Textebene im Force-Modus von OCRmyPDF). `keep_original` (Standard `false`; bei `true` wird das Original vor dem Ersetzen nach `.originals/pdf-ocr/<Name>` verschoben - Opt-in, weil die Nextcloud-Dateiversionierung den Zustand vor dem OCR bereits sichert). Bei `keep_original=true` bleibt die Datei mit Fehlermeldung stehen, wenn bereits ein Backup existiert, und ein Backup ohne Zieldatei setzt einen unterbrochenen Lauf fort. Höchstens 200 Dateien pro Lauf.
-- `with_pages_text` (Standard `false`): jede Ergebnis-Action enthält dann zusätzlich `has_text`, einen `text`-Ausschnitt (max. 6000 Zeichen) und `pages_text` (pro Seite gedeckelt) — Pipeline-Caller (pdf-scanner-processor) brauchen dann keinen zweiten Download. Standard aus, damit Ordner-Läufe schlanke Ergebnisse liefern. Dateien, die per OCR aufbereitet wurden (`replaced` / `planned` mit Text), tragen außerdem `ocr_quality` (`confidence`, `low_confidence`, `metrics`) aus der Heuristik `assess-ocr-quality` — `low_confidence` markiert schwache OCR-Ergebnisse (Schwelle `OCR_QUALITY_MIN_CONFIDENCE`, Default `0.6`). Übersprungene Dateien mit vorhandener Textebene werden im Pipeline-Modus ebenfalls bewertet, sodass auch eine Müll-Textebene aus einem frühen schlechten OCR-Lauf als `low_confidence` markiert und vom Orchestrator an den Vision-Fallback geroutet wird.
+Generischer OCR-Prozessor für eine einzelne PDF oder einen Ordner (`recursive: true` auch Unterordner, aber nie `.originals`). PDFs ohne Textebene werden mit
+OCRmyPDF (Tesseract `deu+eng`, Deskew, automatische Seitenrotation) aufbereitet und ersetzt; PDFs mit Textebene werden übersprungen (`force: true` ersetzt die
+vorhandene Textebene im Force-Modus von OCRmyPDF). `keep_original` (Standard `false`; bei `true` wird das Original vor dem Ersetzen nach
+`.originals/pdf-ocr/<Name>` verschoben - Opt-in, weil die Nextcloud-Dateiversionierung den Zustand vor dem OCR bereits sichert). Bei `keep_original=true` bleibt
+die Datei mit Fehlermeldung stehen, wenn bereits ein Backup existiert, und ein Backup ohne Zieldatei setzt einen unterbrochenen Lauf fort. Höchstens 200 Dateien
+pro Lauf.
 
-**Input**
+- `with_pages_text` (Standard `false`): jede Ergebnis-Action enthält dann zusätzlich `has_text`, einen `text`-Ausschnitt (max. 6000 Zeichen) und `pages_text`
+  (pro Seite gedeckelt) — Pipeline-Caller (pdf-scanner-processor) brauchen dann keinen zweiten Download. Standard aus, damit Ordner-Läufe schlanke Ergebnisse
+  liefern. Dateien, die per OCR aufbereitet wurden (`replaced` / `planned` mit Text), tragen außerdem `ocr_quality` (`confidence`, `low_confidence`, `metrics`)
+  aus der Heuristik `assess-ocr-quality` — `low_confidence` markiert schwache OCR-Ergebnisse (Schwelle `OCR_QUALITY_MIN_CONFIDENCE`, Default `0.6`).
+  Übersprungene Dateien mit vorhandener Textebene werden im Pipeline-Modus ebenfalls bewertet, sodass auch eine Müll-Textebene aus einem frühen schlechten
+  OCR-Lauf als `low_confidence` markiert und vom Orchestrator an den Vision-Fallback geroutet wird.
+
+**Input**:
 
 ```json
 {
@@ -321,13 +452,16 @@ Generischer OCR-Prozessor für eine einzelne PDF oder einen Ordner (`recursive: 
 }
 ```
 
-**Ergebnis**: `{target, kind, applied, actions[]}` mit `action` pro Datei aus `planned` / `replaced` / `skipped` / `error`; `note` meldet Limits und leere Ergebnisse.
+**Ergebnis**: `{target, kind, applied, actions[]}` mit `action` pro Datei aus `planned` / `replaced` / `skipped` / `error`; `note` meldet Limits und leere
+Ergebnisse.
 
 ### pdf-split
 
-Teilt eine PDF in Teile und benennt sie; Teile bleiben im Ordner der Originaldatei. `keep_original` (Standard `false`): bei `false` bleibt das Original liegen (nie geloescht, keine `.originals`-Kopie); bei `true` wird es nach `.originals/pdf-split/<Name>` gesichert (Opt-in, weil die Nextcloud-Dateiversionierung den Zustand vor dem Split bereits sichert).
+Teilt eine PDF in Teile und benennt sie; Teile bleiben im Ordner der Originaldatei. `keep_original` (Standard `false`): bei `false` bleibt das Original liegen
+(nie geloescht, keine `.originals`-Kopie); bei `true` wird es nach `.originals/pdf-split/<Name>` gesichert (Opt-in, weil die Nextcloud-Dateiversionierung den
+Zustand vor dem Split bereits sichert).
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -345,19 +479,33 @@ Teilt eine PDF in Teile und benennt sie; Teile bleiben im Ordner der Originaldat
 }
 ```
 
-- `split_at`: Seitenzahlen (1-basiert), NACH denen getrennt wird — die angegebene Seite bleibt im vorherigen Teil; gewinnt immer über die Planung. Beispiel: `[2, 4]` bei 8 Seiten ergibt die Teile 1-2, 3-4, 5-8. Dieselbe Semantik steht in der Input-Schema-Beschreibung des Feldes `split_at` und in der Workflow-Beschreibung. Ein Dry-Run (`apply_changes: false`) liefert `action: "planned"` mit dem genauen `pages`-Bereich jedes Teils, bevor etwas geschrieben wird.
+- `split_at`: Seitenzahlen (1-basiert), NACH denen getrennt wird — die angegebene Seite bleibt im vorherigen Teil; gewinnt immer über die Planung. Beispiel:
+  `[2, 4]` bei 8 Seiten ergibt die Teile 1-2, 3-4, 5-8. Dieselbe Semantik steht in der Input-Schema-Beschreibung des Feldes `split_at` und in der
+  Workflow-Beschreibung. Ein Dry-Run (`apply_changes: false`) liefert `action: "planned"` mit dem genauen `pages`-Bereich jedes Teils, bevor etwas geschrieben
+  wird.
 - `plan_splits` (Standard `true`): AI-Planung der Trennstellen; `false` ohne `split_at` ist ein Fehler.
-- `titles`: explizite Teilnamen (Anzahl muss passen). Ohne `titles` bekommen die Teile Namen nach Schema: `<Stamm>_pages_<Start>-<Ende>.pdf`, Seitenzahlen null-gepadded auf 2 Stellen (3 Stellen ab 100 Seiten), z. B. `Scan_pages_01-05.pdf`.
+- `titles`: explizite Teilnamen (Anzahl muss passen). Ohne `titles` bekommen die Teile Namen nach Schema: `<Stamm>_pages_<Start>-<Ende>.pdf`, Seitenzahlen
+  null-gepadded auf 2 Stellen (3 Stellen ab 100 Seiten), z. B. `Scan_pages_01-05.pdf`.
 
-Heuristiken der AI-Planung (im Split-Prompt): Ein NEUES Dokument wird angenommen, wenn sich das Datum ändert, wenn sich eine (laufende) Seitenzahl ändert (z. B. ein neuer Lauf 'Seite 1 von 2' beginnt) oder wenn oben auf einer Seite ein neuer Firmenname/Briefkopf steht — eine geänderte Firma oder ein geänderter Vertragspartner bedeutet fast immer ein neues Dokument (z. B. Rechnung). Ausnahme: Ein Firmenname, der nur erscheint, weil eine Fremdleistung im Namen von jemandem abgerechnet oder durchgerechnet wurde ('Fremdleistung im Namen von XY' / 'on behalf of XY'), ist KEIN neues Dokument. Das Modell prüft außerdem jede geplante Trennstelle vor dem Finalisieren und entfernt Trennstellen (führt betroffene Teile wieder zusammen), die mitten durch ein kohärentes Dokument schneiden würden.
+Heuristiken der AI-Planung (im Split-Prompt): Ein NEUES Dokument wird angenommen, wenn sich das Datum ändert, wenn sich eine (laufende) Seitenzahl ändert (z. B.
+ein neuer Lauf 'Seite 1 von 2' beginnt) oder wenn oben auf einer Seite ein neuer Firmenname/Briefkopf steht — eine geänderte Firma oder ein geänderter
+Vertragspartner bedeutet fast immer ein neues Dokument (z. B. Rechnung). Ausnahme: Ein Firmenname, der nur erscheint, weil eine Fremdleistung im Namen von
+jemandem abgerechnet oder durchgerechnet wurde ('Fremdleistung im Namen von XY' / 'on behalf of XY'), ist KEIN neues Dokument. Das Modell prüft außerdem jede
+geplante Trennstelle vor dem Finalisieren und entfernt Trennstellen (führt betroffene Teile wieder zusammen), die mitten durch ein kohärentes Dokument schneiden
+würden.
 
-**Ergebnis**: `{target, applied, action, pages, parts[], original?}`; `action` aus `planned` / `split` / `no_split` / `clarification` / `error`, `parts` mit `pages` (z. B. `"1-2"`), `count`, `to`.
+**Ergebnis**: `{target, applied, action, pages, parts[], original?}`; `action` aus `planned` / `split` / `no_split` / `clarification` / `error`, `parts` mit
+`pages` (z. B. `"1-2"`), `count`, `to`.
 
 ### pdf-vision
 
-Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, standardmäßig 300 dpi JPEG - Umgebungsvariablen `VISION_RENDER_DPI`/`VISION_JPEG_QUALITY` - mit der längsten Kante bei `VISION_MAX_RENDER_PX` = 4000 px gedeckelt für übergroße Seiten) und liest sie mit einem vision-fähigen Chat-Modell (base64-JPEG-Teile, max. 3 Bilder pro Request). Neben der Transkription des gedruckten Textes klassifiziert das Modell außerdem den Dokumenttyp und listet nicht-gedruckte Elemente (Handschrift, Stempel, Unterschriften, Checkboxen) mit Art, Position und wörtlichem Inhalt - diese landen nur im Metadaten-Flag und im Lauf-Report. Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Orchestrator ein - die durchsuchbare Textebene der PDF wird nie ersetzt.
+Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, standardmäßig 300 dpi JPEG - Umgebungsvariablen `VISION_RENDER_DPI`/`VISION_JPEG_QUALITY` -
+mit der längsten Kante bei `VISION_MAX_RENDER_PX` = 4000 px gedeckelt für übergroße Seiten) und liest sie mit einem vision-fähigen Chat-Modell
+(base64-JPEG-Teile, max. 3 Bilder pro Request). Neben der Transkription des gedruckten Textes klassifiziert das Modell außerdem den Dokumenttyp und listet
+nicht-gedruckte Elemente (Handschrift, Stempel, Unterschriften, Checkboxen) mit Art, Position und wörtlichem Inhalt - diese landen nur im Metadaten-Flag und im
+Lauf-Report. Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Orchestrator ein - die durchsuchbare Textebene der PDF wird nie ersetzt.
 
-**Input**
+**Input**:
 
 ```json
 {
@@ -372,10 +520,14 @@ Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, standardmä�
 }
 ```
 
-- `pages`: explizite 1-basierte Seitenzahlen (sie haben Vorrang vor der Heuristik); leer = bei `force=true` oder einer Datei ohne Textebene alle Seiten, sonst nur Seiten, deren seitenweise OCR-Confidence unter `OCR_QUALITY_MIN_CONFIDENCE` liegt - Seiten mit guter OCR werden nicht an das Vision-Modell geschickt. Pro Datei gedeckelt durch `MAX_VISION_PAGES` (Default 8).
+- `pages`: explizite 1-basierte Seitenzahlen (sie haben Vorrang vor der Heuristik); leer = bei `force=true` oder einer Datei ohne Textebene alle Seiten, sonst
+  nur Seiten, deren seitenweise OCR-Confidence unter `OCR_QUALITY_MIN_CONFIDENCE` liegt - Seiten mit guter OCR werden nicht an das Vision-Modell geschickt. Pro
+  Datei gedeckelt durch `MAX_VISION_PAGES` (Default 8).
 - `model`: leer = Umgebungsvariable `PDF_VISION_MODEL` (Default `mistral-small-latest`, vision-fähig).
 - `apply_changes=false` (Dry-Run) plant alles und schreibt nichts.
 
-**Ergebnis-Speicherung** (`apply_changes=true`): Sidecar `<Name>.txt` neben der PDF (nie überschreiben - Kollision bekommt `_2`-Suffix) plus Verarbeitungs-Flag in den PDF-Metadaten (`/VisionOcrPass`: Modell, Confidence, Datum, Seiten, Dokumenttyp, Elemente); die Textebene bleibt unangetastet.
+**Ergebnis-Speicherung** (`apply_changes=true`): Sidecar `<Name>.txt` neben der PDF (nie überschreiben - Kollision bekommt `_2`-Suffix) plus Verarbeitungs-Flag
+in den PDF-Metadaten (`/VisionOcrPass`: Modell, Confidence, Datum, Seiten, Dokumenttyp, Elemente); die Textebene bleibt unangetastet.
 
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `vision_pass` / `planned` / `skipped` / `error`, mit `pages`, `model`, `confidence`, `low_confidence`, `text`, `document_type`, `elements`, `sidecar`.
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `vision_pass` / `planned` / `skipped` / `error`, mit `pages`, `model`, `confidence`,
+`low_confidence`, `text`, `document_type`, `elements`, `sidecar`.
