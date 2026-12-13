@@ -21,6 +21,11 @@ common.py.
 
 connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
 with several active Nextcloud connectors the caller selects the target connector.
+
+Fonts (#197): requested font names are checked against the installed inventory before
+conversion; missing fonts fail the file with the missing-font list unless the caller
+passes a strictly validated substitute_missing_fonts map, which is applied to a working
+copy only (the source stays untouched) and reported in the per-file substitutions list.
 """
 
 from __future__ import annotations
@@ -75,4 +80,5 @@ class OdfTextToPdfWorkflow:
             input.apply_changes,
             input.connector,
             "text",
+            input.substitute_missing_fonts,
         )
