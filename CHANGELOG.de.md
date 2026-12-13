@@ -19,6 +19,10 @@ auf Tag oder PR.
   Konfigurationen (`.markdownlint.yaml`, `.mdformat.toml`) und gepinnten Werkzeugversionen; Tabellen-Trennzeilen im Leerzeichen-freien `|----|`-Stil (erzwungen
   via das repo-lokale `mdformat-tight-table-sep`-Plugin); das Sprach-Banner in den zehn zweisprachigen Dokumenten steht nun unterhalb der H1, alle bisherigen
   Verstöße sind behoben. ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
+- Die `odf-*-to-pdf`-Steps prüfen jedes nicht-triviale Dokumentzeichen auf Glyph-Abdeckung in seiner effektiven Schriftart (`fc-list :charset=...`), schlagen
+  bei fehlendem Glyph mit einer `missing_glyphs`-Liste (Zeichen, Codepoint, Schriftart) fehl (fail closed) und bieten mit der streng validierten
+  `replace_missing_glyphs`-Map eine Arbeitskopie-basierte Ersetzung, die als `glyph_substitutions` berichtet wird.
+  ([#214](https://github.com/johkoenig/mistralai-workflows/issues/214))
 
 ### Changed
 

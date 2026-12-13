@@ -237,7 +237,8 @@ manuell (Studio, Chat, MCP).
   "recursive": false,
   "apply_changes": true,
   "connector": "",
-  "substitute_missing_fonts": {}
+  "substitute_missing_fonts": {},
+  "replace_missing_glyphs": {}
 }
 ```
 
@@ -249,9 +250,20 @@ keine PDF erzeugt. Eine angegebene Map wird streng validiert (installierter Key,
 Key, fehlerhafter Eintrag oder eine nicht abgedeckte fehlende Schriftart: jeder Fall ist ein Fehler und verwirft den Lauf vor der Konvertierung) und dann
 angewendet, indem eine Arbeitskopie der heruntergeladenen Datei umgeschrieben wird — das hochgeladene Original wird nie verändert.
 
+`replace_missing_glyphs` ist die vom Aufrufer angeordnete Glyph-Ersetzungsmap (Zeichen oder `U+XXXX`-Codepoint -> Ersatzzeichen oder Codepoint), nur relevant,
+wenn das Dokument Zeichen enthält, für die die effektive Schriftart kein Glyph hat (#214). Eine Schriftart kann installiert sein und das Glyph trotzdem nicht
+liefern; dann würde LibreOffice das Zeichen stillschweigend fallen lassen. Nach der Schriftarten-Auflösung wird jedes nicht-triviale Zeichen des Dokuments
+(Leer- und Steuerzeichen ausgeschlossen) per `fc-list :charset=<Codepoint>` auf Glyph-Abdeckung in seiner effektiven Schriftart geprüft. Sind alle Zeichen
+abgedeckt, wird die Datei wie verfasst konvertiert. Fehlen Glyphs und ist keine Map angegeben, schlägt die Datei mit `action: "error"` und einer
+`missing_glyphs`-Liste (`{character, codepoint, font}` pro Eintrag) fehl, und es wird keine PDF erzeugt. Eine angegebene Map wird streng validiert (fehlerhafter
+Eintrag, Key, der kein fehlendes Glyph dieses Dokuments ist, Selbst-Ersetzung, Ersatz ohne Glyph in derselben effektiven Schriftart oder ein nicht abgedecktes
+fehlendes Glyph: jeder Fall ist ein Fehler und verwirft den Lauf vor der Konvertierung) und dann angewendet, indem die Arbeitskopie umgeschrieben wird — das
+hochgeladene Original wird nie verändert.
+
 **Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`. Erfolgreiche
-Datei-Reports enthalten `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde); Fehlende-Schriftarten-Fehler enthalten
-`missing_fonts`.
+Datei-Reports enthalten `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde) und `glyph_substitutions` (Liste aus
+`{character, codepoint, replacement, replacement_codepoint}`, leer wenn nichts ersetzt wurde); Fehlende-Schriftarten-Fehler enthalten `missing_fonts`,
+Fehlende-Glyph-Fehler enthalten `missing_glyphs`.
 
 ## PDF-Workflows (`pdf-*`) — Orchestrator
 

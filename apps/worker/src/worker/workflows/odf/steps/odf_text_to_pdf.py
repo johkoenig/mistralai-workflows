@@ -26,6 +26,11 @@ Fonts (#197): requested font names are checked against the installed inventory b
 conversion; missing fonts fail the file with the missing-font list unless the caller
 passes a strictly validated substitute_missing_fonts map, which is applied to a working
 copy only (the source stays untouched) and reported in the per-file substitutions list.
+
+Glyphs (#214): after font resolution every non-trivial character is checked for glyph
+coverage in its effective font; characters without a glyph fail the file with the
+missing-glyph list unless the caller passes a strictly validated replace_missing_glyphs
+map, applied to the working copy only and reported in the per-file glyph_substitutions list.
 """
 
 from __future__ import annotations
@@ -81,4 +86,5 @@ class OdfTextToPdfWorkflow:
             input.connector,
             "text",
             input.substitute_missing_fonts,
+            input.replace_missing_glyphs,
         )

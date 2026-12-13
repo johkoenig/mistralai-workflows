@@ -231,7 +231,8 @@ a new file and never modifies, moves or deletes them. Not called by the orchestr
   "recursive": false,
   "apply_changes": true,
   "connector": "",
-  "substitute_missing_fonts": {}
+  "substitute_missing_fonts": {},
+  "replace_missing_glyphs": {}
 }
 ```
 
@@ -242,8 +243,19 @@ and no map is given, the file fails with `action: "error"` and a `missing_fonts`
 uninstalled value, self-substitution, duplicate or inapplicable key, malformed entry, or a missing font not covered: each is an error and rejects the run before
 conversion) and then applied by rewriting a working copy of the downloaded file — the uploaded original is never modified.
 
+`replace_missing_glyphs` is the caller-ordered glyph substitution map (character or `U+XXXX` codepoint -> replacement character or codepoint), used only when
+the document contains characters that have no glyph in their effective font (#214). A font can be installed and still lack the glyph, in which case LibreOffice
+would silently drop the character. After font resolution, every non-trivial character of the document (whitespace and control characters excluded) is checked
+for glyph coverage in its effective font via `fc-list :charset=<codepoint>`. If all characters are covered, the file converts as authored. If characters lack a
+glyph and no map is given, the file fails with `action: "error"` and a `missing_glyphs` list (`{character, codepoint, font}` per entry), and no PDF is produced.
+A given map is validated strictly (malformed entry, key that is not a missing glyph of this document, self-substitution, replacement without a glyph in the same
+effective font, or a missing glyph not covered: each is an error and rejects the run before conversion) and then applied by rewriting the working copy — the
+uploaded original is never modified.
+
 **Result**: `{target, kind, applied, actions[]}`; `action` per file from `converted` / `planned` / `error`, with `to` (target path) and `size_after`. Successful
-per-file reports carry `substitutions` (a list of `{requested, replacement}`, empty when nothing was substituted); missing-font failures carry `missing_fonts`.
+per-file reports carry `substitutions` (a list of `{requested, replacement}`, empty when nothing was substituted) and `glyph_substitutions` (a list of
+`{character, codepoint, replacement, replacement_codepoint}`, empty when nothing was replaced); missing-font failures carry `missing_fonts`, missing-glyph
+failures carry `missing_glyphs`.
 
 ## PDF Workflows (`pdf-*`) — orchestrator
 

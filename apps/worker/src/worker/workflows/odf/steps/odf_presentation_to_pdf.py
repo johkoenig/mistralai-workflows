@@ -73,4 +73,5 @@ class OdfPresentationToPdfWorkflow:
             input.connector,
             "presentation",
             input.substitute_missing_fonts,
+            input.replace_missing_glyphs,
         )
