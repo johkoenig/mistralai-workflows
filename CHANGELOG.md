@@ -14,9 +14,14 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 
 ### Changed
 
+- `pdf-scanner-processor` start input `target_path` is now a required start input; there is no deployment-side default anymore (breaking in the 0.x phase). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
+- The env var `FILE_CONNECTOR_NAMES` (deployment secret `file_connector_names`) is renamed to `FILE_CONNECTORS_NEXTCLOUD_MCP` (secret `file_connectors_nextcloud_mcp`) and the `nextcloud` fallback is removed: unset or empty mounts no file connector, and every file workflow then fails deterministically at its first file operation with an error naming the variable; the configured connectors must implement the MCP for Cloud (mcp-for-nextcloud) file tool interface (app store: https://apps.nextcloud.com/apps/mcp, version >= 1.0.0). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
+
 ### Deprecated
 
 ### Removed
+
+- The workspace secret `scan_inbox_folder` (env `SCAN_INBOX_FOLDER`) is removed from the deployment and the repo; `target_path` of `pdf-scanner-processor` is mandatory. ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
 
 ### Fixed
 

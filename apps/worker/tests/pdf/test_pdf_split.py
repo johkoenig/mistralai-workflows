@@ -46,7 +46,7 @@ class TestOriginalsDir:
 
 class TestFileConnectorSelection:
     def test_default_names_and_client(self):
-        assert pdf_ops.FILE_CONNECTOR_NAMES == ["nextcloud"]
+        assert pdf_ops.FILE_CONNECTORS_NEXTCLOUD_MCP == ["nextcloud"]
         assert pdf_ops.DEFAULT_FILE_CONNECTOR == "nextcloud"
         assert pdf_ops.file_client("").connector_name == "nextcloud"
         assert pdf_ops.file_client("nextcloud").connector_name == "nextcloud"
@@ -54,6 +54,24 @@ class TestFileConnectorSelection:
     def test_unknown_connector_rejected(self):
         with pytest.raises(ValueError, match="bogus"):
             pdf_ops.file_client("bogus")
+
+    def test_env_list_splitting_and_dedup(self, monkeypatch):
+        monkeypatch.setenv(
+            "FILE_CONNECTORS_NEXTCLOUD_MCP", " alpha; beta,gamma\talpha\n"
+        )
+        assert pdf_ops._file_connectors_nextcloud_mcp() == ["alpha", "beta", "gamma"]
+
+    def test_unset_or_empty_env_yields_no_connectors(self, monkeypatch):
+        monkeypatch.delenv("FILE_CONNECTORS_NEXTCLOUD_MCP", raising=False)
+        assert pdf_ops._file_connectors_nextcloud_mcp() == []
+        monkeypatch.setenv("FILE_CONNECTORS_NEXTCLOUD_MCP", " ,; \n")
+        assert pdf_ops._file_connectors_nextcloud_mcp() == []
+
+    def test_no_connectors_configured_error_names_variable(self, monkeypatch):
+        monkeypatch.setattr(pdf_ops, "file_connectors", {})
+        monkeypatch.setattr(pdf_ops, "DEFAULT_FILE_CONNECTOR", "")
+        with pytest.raises(ValueError, match="FILE_CONNECTORS_NEXTCLOUD_MCP"):
+            pdf_ops.file_client("")
 
     async def test_run_rejects_unknown_connector(
         self, temporal_env, tmp_path, monkeypatch

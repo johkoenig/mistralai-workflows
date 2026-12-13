@@ -14,7 +14,7 @@ Start input:
 - model: LLM for the planning (default mistral-small-latest)
 - apply_changes: dry run reads and checks everything, writes nothing, and
   reports the planned parts with their exact page ranges ("parts[].pages")
-- connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
+- connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
   with several active Nextcloud connectors the caller selects the target connector
 
 Part names are deterministic: without explicit titles a part is called
@@ -62,7 +62,7 @@ from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
-    FILE_CONNECTOR_NAMES,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
     MIN_NAMING_CONFIDENCE,
     ensure_folder,
     extract_texts_bounded,
@@ -479,7 +479,7 @@ class PdfSplitWorkflow:
                 "parts": [],
                 "error": (
                     f"unknown connector {input.connector!r}; available "
-                    f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                    f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
                 ),
             }
 

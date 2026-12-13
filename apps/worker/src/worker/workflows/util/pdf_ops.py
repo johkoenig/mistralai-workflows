@@ -32,32 +32,43 @@ with workflows.workflow.unsafe.imports_passed_through():
     from env.lists import parse_env_list
 
 
-def _file_connector_names() -> list[str]:
-    """Parses the FILE_CONNECTOR_NAMES env var into a connector list.
+def _file_connectors_nextcloud_mcp() -> list[str]:
+    """Parses the FILE_CONNECTORS_NEXTCLOUD_MCP env var into a connector list.
+
+    The named connectors must implement the MCP for Cloud (mcp-for-nextcloud)
+    file tool interface that the workflows call: files_list, files_checkout
+    (expected to return download_url/uploadUrl for direct HTTP transfer),
+    files_move, files_upload, files_create, files_copy, files_mkdir. Nextcloud
+    alone is not enough - it is this plugin's tool set that is required
+    (MCP for Cloud >= 1.0.0 provides all seven tools).
 
     Returns:
         The deduplicated connector names (list-separated env var: comma,
-        semicolon or whitespace; default "nextcloud"); never empty - falls back
-        to ["nextcloud"].
+        semicolon or whitespace); empty when the variable is unset or empty -
+        then no file connector is mounted and every file workflow fails
+        deterministically at its first file operation.
     """
-    raw = os.environ.get("FILE_CONNECTOR_NAMES", "nextcloud")
-    names = list(parse_env_list(raw))
-    return list(dict.fromkeys(names)) or ["nextcloud"]
+    raw = os.environ.get("FILE_CONNECTORS_NEXTCLOUD_MCP", "")
+    return list(dict.fromkeys(parse_env_list(raw)))
 
 
-# file connector names from the FILE_CONNECTOR_NAMES env var (list-separated:
+# file connector names from the FILE_CONNECTORS_NEXTCLOUD_MCP env var (list-separated:
 # comma, semicolon or whitespace); the deployment binds the workspace secret
-FILE_CONNECTOR_NAMES = _file_connector_names()
+# file_connectors_nextcloud_mcp as this env var. Unset or empty = no file connector.
+FILE_CONNECTORS_NEXTCLOUD_MCP = _file_connectors_nextcloud_mcp()
 # first configured connector is the default target for empty connector inputs
-DEFAULT_FILE_CONNECTOR = FILE_CONNECTOR_NAMES[0]
-file_connectors = {name: connector(name) for name in FILE_CONNECTOR_NAMES}
+# (empty string when no connector is configured)
+DEFAULT_FILE_CONNECTOR = (
+    FILE_CONNECTORS_NEXTCLOUD_MCP[0] if FILE_CONNECTORS_NEXTCLOUD_MCP else ""
+)
+file_connectors = {name: connector(name) for name in FILE_CONNECTORS_NEXTCLOUD_MCP}
 
 
 def file_client(connector: str = "") -> ConnectorClient:
     """ConnectorClient for the selected file connector.
 
     Args:
-        connector: Name of the connector; must be one of FILE_CONNECTOR_NAMES
+        connector: Name of the connector; must be one of FILE_CONNECTORS_NEXTCLOUD_MCP
             (the slots declared via @uses_connectors). Empty string selects the
             default connector (DEFAULT_FILE_CONNECTOR).
 
@@ -65,13 +76,15 @@ def file_client(connector: str = "") -> ConnectorClient:
         The ConnectorClient for that connector.
 
     Raises:
-        ValueError: When the name is not a configured connector.
+        ValueError: When the name is not a configured connector; the message
+            always names FILE_CONNECTORS_NEXTCLOUD_MCP.
     """
     name = connector or DEFAULT_FILE_CONNECTOR
     if name not in file_connectors:
+        configured = FILE_CONNECTORS_NEXTCLOUD_MCP or "nicht gesetzt oder leer"
         raise ValueError(
             f"unbekannter Datei-Connector {name!r}; konfiguriert via "
-            f"FILE_CONNECTOR_NAMES: {FILE_CONNECTOR_NAMES}"
+            f"FILE_CONNECTORS_NEXTCLOUD_MCP: {configured}"
         )
     return ConnectorClient(name)
 
@@ -92,8 +105,8 @@ NAME_MAX_CHARS = 80
 # below this LLM confidence a split plan counts as needing input (resolve_plan)
 MIN_NAMING_CONFIDENCE = 0.7
 # Memory guard: parallel OCR with -j 1 per file, uniform across all workflows.
-# Configurable via environment (same pattern as SCAN_INBOX_FOLDER), e.g. 3-4 on
-# stronger hardware; the default 2 protects small instances from OOM.
+# Configurable via environment (env knob), e.g. 3-4 on stronger hardware;
+# the default 2 protects small instances from OOM.
 MAX_CONCURRENT_OCR = int(os.environ.get("MAX_CONCURRENT_OCR", "2"))
 # parallel Ghostscript runs per worker; OOM guard like MAX_CONCURRENT_OCR (env knob)
 MAX_CONCURRENT_COMPRESS = int(os.environ.get("MAX_CONCURRENT_COMPRESS", "2"))

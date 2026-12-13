@@ -28,7 +28,7 @@ batches locally).
 apply_changes=false (dry run) executes OCR and checks fully,
 but writes nothing back.
 
-connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
+connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
 with several active Nextcloud connectors the caller selects the target connector.
 """
 
@@ -57,7 +57,7 @@ from worker.workflows.util.ocr import (
 )
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
-    FILE_CONNECTOR_NAMES,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
     MAX_CONCURRENT_OCR,
     ORIGINALS_DIR_NAME,
     SPLIT_TEXT_PER_PAGE,
@@ -475,7 +475,7 @@ class PdfOcrWorkflow:
                 "actions": [],
                 "error": (
                     f"unknown connector {input.connector!r}; available "
-                    f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                    f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
                 ),
             }
         listing = await list_targets(input.target_path, input.recursive, connector)

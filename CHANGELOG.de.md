@@ -14,9 +14,14 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 
 ### Changed
 
+- Start-Eingabe `target_path` von `pdf-scanner-processor` ist jetzt eine Pflicht-Start-Eingabe; es gibt keinen Deployment-seitigen Default mehr (breaking in der 0.x-Phase). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
+- Die Umgebungsvariable `FILE_CONNECTOR_NAMES` (Deployment-Secret `file_connector_names`) heißt jetzt `FILE_CONNECTORS_NEXTCLOUD_MCP` (Secret `file_connectors_nextcloud_mcp`), und der Fallback `nextcloud` entfällt: nicht gesetzt oder leer wird kein Datei-Connector eingebunden, und jeder Datei-Workflow schlägt dann deterministisch an seiner ersten Datei-Operation fehl, wobei die Fehlermeldung die Variable nennt; die konfigurierten Connectors müssen die Datei-Tool-Schnittstelle von MCP for Cloud (mcp-for-nextcloud) implementieren (App Store: https://apps.nextcloud.com/apps/mcp, Version >= 1.0.0). ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
+
 ### Deprecated
 
 ### Removed
+
+- Das Workspace-Secret `scan_inbox_folder` (Umgebungsvariable `SCAN_INBOX_FOLDER`) entfällt aus Deployment und Repo; `target_path` von `pdf-scanner-processor` ist Pflicht. ([#196](https://github.com/johkoenig/mistralai-workflows/issues/196))
 
 ### Fixed
 

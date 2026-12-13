@@ -17,6 +17,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pydantic
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
@@ -663,6 +664,11 @@ async def test_missing_target_returns_error(temporal_env, tmp_path):
     )
     assert "target_path missing" in result["error"]
     assert result["actions"] == []
+
+
+def test_target_path_is_a_required_start_input():
+    with pytest.raises(pydantic.ValidationError):
+        PdfScannerProcessorInput()
 
 
 async def test_unknown_connector_returns_error(temporal_env, tmp_path):

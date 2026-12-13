@@ -1,18 +1,19 @@
 """PDF scanner processor: orchestrates the step workflows over a scanner inbox.
 
-The target is given at start via target_path: a scanner inbox folder, a single
-PDF file anywhere in Nextcloud, or several explicit PDF files separated by
-"|". If omitted, the default lies in the environment variable SCAN_INBOX_FOLDER
-(bound in the deployment as a workspace secret). The start parameter always
-wins. A folder target keeps the scanner-inbox semantics (first level only,
+The target is given at start via the required target_path: a scanner inbox
+folder, a single PDF file anywhere in Nextcloud, or several explicit PDF files
+separated by "|". There is no deployment-side default - a missing target_path
+is an input validation error at start. A folder target keeps the
+scanner-inbox semantics (first level only,
 Scan.pdf/ScanNNNN.pdf name filter); explicit file targets bypass the name
 filter entirely and each runs through the full pipeline, with the list order
 defining duplex adjacency. "|" is a character Nextcloud forbids in file names,
 so it can never occur inside a path segment and is an unambiguous separator;
 empty segments (leading, trailing or doubled "|") are a clean input error.
 
-connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
-with several active Nextcloud connectors the caller selects the target connector.
+connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty =
+default); with several active Nextcloud MCP connectors the caller selects the
+target connector.
 
 Pipeline (per run, first folder level only), built from the single-purpose step
 workflows in workflows/steps/ - each step is also directly triggerable on its own:
@@ -105,7 +106,7 @@ from worker.workflows.util.ocr import (
 )
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
-    FILE_CONNECTOR_NAMES,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
     FRONT_BACK_MIN_CONFIDENCE,
     MAX_CONCURRENT_OCR,
     TEXT_SNIPPET_CHARS,
@@ -127,9 +128,6 @@ from worker.workflows.util.pdf_ops import (
     unique_filename,
 )
 
-# Default target from the deployment (workspace secret, environment variable);
-# a target_path given at start always takes precedence.
-DEFAULT_FOLDER = os.environ.get("SCAN_INBOX_FOLDER", "")
 # own workflow name; used for the .originals/pdf-scanner-processor/ backup subfolder
 WORKFLOW_NAME = "pdf-scanner-processor"
 
@@ -149,8 +147,7 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
 
     Attributes:
         target_path: Folder, single PDF file or "|"-separated PDF files;
-            defaults to the SCAN_INBOX_FOLDER env var. An explicit start
-            parameter always wins.
+            required start input - there is no default.
         apply_changes: False = dry run (plan only, write nothing).
         model: Mistral chat model for the LLM steps (front/back check, split planning, vision).
         connector: File connector name (empty = default).
@@ -166,7 +163,7 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
         ocr_languages: Tesseract codes for the pdf-ocr child (default deu+eng).
     """
 
-    target_path: str = DEFAULT_FOLDER
+    target_path: str
     apply_changes: bool = True
     model: str = "mistral-small-latest"
     connector: str = ""
@@ -484,10 +481,7 @@ class PdfScannerProcessorWorkflow:
                 "target": "",
                 "applied": input.apply_changes,
                 "actions": [],
-                "error": (
-                    "target_path missing: pass it at start or set "
-                    "SCAN_INBOX_FOLDER in the deployment"
-                ),
+                "error": ("target_path missing: pass it as a required start input"),
             }
         targets, parse_error = parse_targets(raw_target)
         if parse_error:
@@ -505,7 +499,7 @@ class PdfScannerProcessorWorkflow:
                 "actions": [],
                 "error": (
                     f"unknown connector {input.connector!r}; available "
-                    f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                    f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
                 ),
             }
         # Deterministic per run (stable on replay) as prefix of the child IDs.

@@ -28,7 +28,7 @@ child workflow.
 Long activities (reading, merging, uploading) send activity heartbeats
 and are retried automatically on worker restart.
 
-connector: name of the file connector from FILE_CONNECTOR_NAMES (empty = default);
+connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
 with several active Nextcloud connectors the caller selects the target connector.
 """
 
@@ -49,7 +49,7 @@ from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     BACK_FILE_NAME,
     DEFAULT_FILE_CONNECTOR,
-    FILE_CONNECTOR_NAMES,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
     FRONT_FILE_NAME,
     ensure_folder,
     file_client,
@@ -336,7 +336,7 @@ class PdfDuplexMergeWorkflow:
                 "applied": input.apply_changes,
                 "error": (
                     f"unknown connector {input.connector!r}; available "
-                    f"(FILE_CONNECTOR_NAMES): {FILE_CONNECTOR_NAMES}"
+                    f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
                 ),
             }
 
