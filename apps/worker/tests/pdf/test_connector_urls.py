@@ -1,13 +1,30 @@
-"""Tests for the connector URL allowlist in apps/worker/src/worker/workflows/util/pdf_ops.py (issue #88).
+"""Tests for the connector URL checks in apps/worker/src/worker/workflows/util/pdf_ops.py (#88, #202).
 
-http_get/http_put must refuse non-https URLs (urllib would read file://) and,
-when FILE_CONNECTOR_URL_HOSTS is set, hosts outside the allowlist.
+http_get/http_put must refuse non-https URLs (urllib would read file://), hosts
+outside FILE_CONNECTOR_URL_HOSTS (when set), and non-public targets (IP literals
+like 169.254.169.254 or DNS names resolving to private/loopback addresses, #202);
+redirect hops are re-validated by _ConnectorRedirectHandler. DNS is stubbed: no
+test lookup leaves the process.
 """
 
 import pytest
-from worker.workflows.util.pdf_ops import check_connector_url, http_get, http_put
+from worker.workflows.util import pdf_ops
+from worker.workflows.util.pdf_ops import (
+    _ConnectorRedirectHandler,
+    check_connector_url,
+    http_get,
+    http_put,
+)
 
 pytestmark = pytest.mark.unit
+
+PUBLIC = ["93.184.216.34"]
+
+
+@pytest.fixture(autouse=True)
+def dns_stub(monkeypatch):
+    """Stubs DNS resolution to one public address (hermetic; no real lookup)."""
+    monkeypatch.setattr(pdf_ops, "_resolve_host", lambda host, port: list(PUBLIC))
 
 
 def test_check_connector_url_rejects_non_https():
@@ -34,10 +51,52 @@ def test_check_connector_url_enforces_host_allowlist(monkeypatch):
         check_connector_url("https://evil.example/download?x=1")
 
 
+def test_check_connector_url_rejects_non_public_ip_literals():
+    for url in (
+        "https://169.254.169.254/latest/meta-data",
+        "https://10.0.0.1/internal",
+        "https://127.0.0.1/",
+        "https://[::1]/",
+    ):
+        with pytest.raises(ValueError, match="not a public"):
+            check_connector_url(url)
+
+
+def test_check_connector_url_rejects_non_public_dns_resolution(monkeypatch):
+    monkeypatch.setattr(
+        pdf_ops, "_resolve_host", lambda host, port: ["192.168.1.10", "93.184.216.34"]
+    )
+    with pytest.raises(ValueError, match="non-public"):
+        check_connector_url("https://rebind.example/secret")
+
+
+def test_check_connector_url_rejects_unresolvable_host(monkeypatch):
+    monkeypatch.setattr(pdf_ops, "_resolve_host", lambda host, port: [])
+    with pytest.raises(ValueError, match="does not resolve"):
+        check_connector_url("https://gone.example/x")
+
+
+def test_redirect_handler_revalidates_hops():
+    handler = _ConnectorRedirectHandler()
+    with pytest.raises(ValueError, match="https"):
+        handler.redirect_request(None, None, 302, "Found", {}, "http://169.254.169.254/x")
+    with pytest.raises(ValueError, match="not a public"):
+        handler.redirect_request(
+            None, None, 302, "Found", {}, "https://169.254.169.254/latest"
+        )
+
+
 def test_http_get_rejects_file_url_before_fetching(tmp_path):
     dest = tmp_path / "out.bin"
     with pytest.raises(ValueError, match="https"):
         http_get("file:///etc/hostname", str(dest))
+    assert not dest.exists()
+
+
+def test_http_get_rejects_non_public_target_before_fetching(tmp_path):
+    dest = tmp_path / "out.bin"
+    with pytest.raises(ValueError, match="not a public"):
+        http_get("https://169.254.169.254/latest/meta-data", str(dest))
     assert not dest.exists()
 
 

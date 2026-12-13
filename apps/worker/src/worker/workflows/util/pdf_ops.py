@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import unicodedata
+import urllib.request
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
@@ -406,18 +407,87 @@ def _allowed_url_hosts() -> frozenset[str]:
     return frozenset(host.lower() for host in parse_env_list(raw))
 
 
-def check_connector_url(url: str) -> None:
+def _resolve_host(host: str, port: int) -> list[str]:
+    """Resolves a host name to its IP addresses (blocking; called in worker threads only).
+
+    Args:
+        host: The DNS name to resolve.
+        port: The port (part of the getaddrinfo service argument).
+
+    Returns:
+        The sorted, deduplicated list of resolved IP address strings.
+    """
+    import socket
+
+    return sorted(
+        {
+            str(info[4][0])
+            for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        }
+    )
+
+
+def _check_public_host(
+    host: str, port: int, resolver: Any = None
+) -> None:
+    """Rejects a host that is or resolves to a non-public address (SSRF guard, #202).
+
+    IP literals are checked directly; DNS names are resolved once and rejected when
+    any resolved address is not globally routable (loopback, RFC1918, link-local
+    incl. cloud metadata 169.254.0.0/16, multicast, reserved, unspecified).
+
+    Args:
+        host: The lowercase URL hostname.
+        port: The effective port of the URL.
+        resolver: Host -> addresses function (injectable for tests); defaults to DNS
+            via :func:`_resolve_host`.
+
+    Raises:
+        ValueError: When the host is or resolves to a non-public address, or does
+            not resolve. The host name may appear in the message; the URL never does.
+    """
+    import ipaddress
+
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        if not literal.is_global:
+            raise ValueError(
+                f"connector URL host {host!r} is not a public, globally routable address"
+            )
+        return
+    resolve = resolver or _resolve_host
+    addresses = resolve(host, port)
+    if not addresses:
+        raise ValueError(f"connector URL host {host!r} does not resolve")
+    for address in addresses:
+        if not ipaddress.ip_address(address).is_global:
+            raise ValueError(
+                f"connector URL host {host!r} resolves to a non-public address; "
+                "fetch blocked"
+            )
+
+
+def check_connector_url(url: str, resolver: Any = None) -> None:
     """Validates a connector-returned URL before it is fetched.
 
     Downloads/uploads must use https (urllib would otherwise also read file://
-    URLs); when FILE_CONNECTOR_URL_HOSTS is set, the URL host must be listed in it.
+    URLs); when FILE_CONNECTOR_URL_HOSTS is set, the URL host must be listed in it;
+    and the target must be public - IP literals are checked directly and DNS names
+    are resolved, rejecting any non-public address, so internal services and cloud
+    metadata stay unreachable (#202).
 
     Args:
         url: URL from a files_checkout / files_upload result (see pick_url).
+        resolver: Host -> addresses function for the public-host check (injectable
+            for tests); defaults to DNS via :func:`_resolve_host`.
 
     Raises:
-        ValueError: On a non-https scheme or a host outside the allowlist. The URL
-            itself is never part of the error message (signed URLs carry secrets).
+        ValueError: On a non-https scheme, a host outside the allowlist, or a
+            non-public target. The URL itself is never part of the error message
+            (signed URLs carry secrets).
     """
     import urllib.parse
 
@@ -430,6 +500,47 @@ def check_connector_url(url: str) -> None:
         raise ValueError(
             f"connector URL host {host!r} is not in FILE_CONNECTOR_URL_HOSTS"
         )
+    try:
+        port = parts.port or 443
+    except ValueError:
+        port = 443
+    _check_public_host(host, port, resolver)
+
+
+class _ConnectorRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Redirect handler that re-validates every hop with check_connector_url (#202).
+
+    urllib follows http/https/ftp redirects by default; here every redirect target
+    must pass the same https + allowlist + public-host check as the original URL,
+    so a redirect can never lead to an internal or non-https target.
+    """
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        """Re-validates the redirect target, then delegates to the stdlib handler.
+
+        Raises:
+            ValueError: When the redirect target fails check_connector_url; the
+                fetch aborts instead of following the hop.
+        """
+        check_connector_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _connector_opener() -> urllib.request.OpenerDirector:
+    """Builds the opener for connector URLs: https handler plus the re-validating redirect handler."""
+    import urllib.request
+
+    return urllib.request.build_opener(
+        _ConnectorRedirectHandler, urllib.request.HTTPSHandler
+    )
 
 
 def http_get(url: str, dest: str) -> None:
@@ -440,18 +551,19 @@ def http_get(url: str, dest: str) -> None:
         dest: Local destination path.
 
     Returns:
-        None; the file is written to dest (urlopen timeout: 300 s).
+        None; the file is written to dest (open timeout: 300 s). Redirects are
+        followed only to re-validated https targets (see _ConnectorRedirectHandler).
 
     Raises:
         ValueError: When the download exceeds MAX_DOWNLOAD_BYTES; dest is removed again.
-        ValueError: When check_connector_url rejects the URL.
+        ValueError: When check_connector_url rejects the URL or a redirect target.
     """
     import urllib.request
 
     check_connector_url(url)
     try:
         with (
-            urllib.request.urlopen(url, timeout=300) as response,
+            _connector_opener().open(url, timeout=300) as response,
             open(dest, "wb") as out,
         ):
             remaining = MAX_DOWNLOAD_BYTES
@@ -495,7 +607,7 @@ def http_put(url: str, src: str) -> None:
         method="PUT",
         headers={"Content-Type": "application/octet-stream"},
     )
-    with urllib.request.urlopen(request, timeout=600) as response:
+    with _connector_opener().open(request, timeout=600) as response:
         response.read()
 
 
