@@ -16,8 +16,9 @@ bottom.
 ### Added
 
 - Blocking Markdown quality gate in CI (`markdown-lint` job): `markdownlint-cli2` and `mdformat --check` on all Markdown files with pinned configs
-  (`.markdownlint.yaml`, `.mdformat.toml`) and pinned tool versions; the language banner in the ten bilingual docs moved below the H1 and all existing
-  violations resolved. ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
+  (`.markdownlint.yaml`, `.mdformat.toml`) and pinned tool versions; table separator rows use the space-free `|----|` style (enforced via the repo-local
+  `mdformat-tight-table-sep` plugin); the language banner in the ten bilingual docs moved below the H1 and all existing violations resolved.
+  ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
 
 ### Changed
 

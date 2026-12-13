@@ -16,7 +16,7 @@ startable standalone). The PDF area has one orchestrator and six steps; the Open
 area one step — none of the four has an orchestrator yet.
 
 | Area                    | Workflows                                                                                                                         | Area summary                                                            |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+|-----------------------|---------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | Email (`email-*`)       | `email-smtp-send`                                                                                                                 | one plain-text status mail per run over SMTP to allowed recipients only |
 | HTTP (`http-*`)         | `http-request`                                                                                                                    | one server-side HTTP request per run (Stateless Request)                |
 | Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf`                                                            | ODF to PDF via LibreOffice headless                                     |

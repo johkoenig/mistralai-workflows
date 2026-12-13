@@ -25,7 +25,7 @@ Aktuell ein **Step** — noch kein Orchestrator (nur registriert, wenn mindesten
 [OPERATIONS.de.md](OPERATIONS.de.md#deployment)):
 
 | Step                 | Was er tut                                                                                                                                                                         |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | ✉️ `email-smtp-send` | Versendet pro Lauf genau eine reine Text-Statusmail über SMTP (TLS erzwungen), ausschließlich an serverseitig erlaubte Empfänger, profilbasiert über `EMAIL__<PROFILE>__*`-Secrets |
 
 Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#email-workflows-email--step).
@@ -35,7 +35,7 @@ Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#email-workflows-
 Aktuell ein **Step** — noch kein Orchestrator:
 
 | Step              | Was er tut                                                                                                                                                                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|-----------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 🌍 `http-request` | Stateless Request: genau ein serverseitiger HTTP(S)-Request pro Lauf (konfigurierbare Methode/Header/Text- oder binärsicherer Body, Basic- oder Form-Login-Auth), Antwort exakt wie geliefert inline zurückgegeben oder auf eine Datei geschrieben |
 
 Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#http-workflows-http--step).
@@ -45,7 +45,7 @@ Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#http-workflows-h
 Aktuell drei **Steps** — noch kein Orchestrator:
 
 | Step                         | Was er tut                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------- |
+|----------------------------|---------------------------------------------------------------------------------|
 | 🧾 `odf-presentation-to-pdf` | Konvertiert ODF-Präsentationen (ODP/OTP) per LibreOffice headless nach PDF        |
 | 🧾 `odf-spreadsheet-to-pdf`  | Konvertiert ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF |
 | 🧾 `odf-text-to-pdf`         | Konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF         |
@@ -58,13 +58,13 @@ Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#open-document-wo
 Pflicht-Start-Eingabe):
 
 | Orchestrator               | Was er tut                                                                                                                 |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+|--------------------------|--------------------------------------------------------------------------------------------------------------------------|
 | 🧠 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split |
 
 **Steps** — jeder Step läuft auch eigenständig auf einer einzelnen PDF (oder einem Ordner) in deinem Speicher:
 
 | Step                  | Was er tut                                                                  |
-| --------------------- | --------------------------------------------------------------------------- |
+|---------------------|---------------------------------------------------------------------------|
 | 🗜️ `pdf-compress`     | Komprimiert Scans (300-dpi-Grenze, optional PDF/A)                          |
 | 📄 `pdf-duplex-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten) alternierend zu einer PDF          |
 | ➕ `pdf-merge`        | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF               |
@@ -88,7 +88,7 @@ unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kom
 ## 📚 Dokumentation
 
 | Datei                                    | Inhalt                                                                            |
-| ---------------------------------------- | --------------------------------------------------------------------------------- |
+|----------------------------------------|---------------------------------------------------------------------------------|
 | Datei                                    | Inhalt                                                                            |
 | [WORKFLOWS.de.md](WORKFLOWS.de.md)       | Referenz aller Workflows: Inputs, Ergebnisse, Pipeline-Diagramm, Backup-Strategie |
 | [ARCHITECTURE.de.md](ARCHITECTURE.de.md) | Wie die Areas, Orchestratoren und Steps aufgebaut sind und warum                  |

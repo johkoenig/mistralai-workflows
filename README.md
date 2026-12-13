@@ -23,7 +23,7 @@ planning.
 Currently one **step** — no orchestrator yet (registered only with at least one configured mail profile, see [OPERATIONS.md](OPERATIONS.md#deployment)):
 
 | Step                 | What it does                                                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | ✉️ `email-smtp-send` | Sends one plain-text status mail per run over SMTP (TLS enforced) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` secrets |
 
 Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#email-workflows-email--step).
@@ -33,7 +33,7 @@ Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#email-workflows-email-
 Currently one **step** — no orchestrator yet:
 
 | Step              | What it does                                                                                                                                                                                                      |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|-----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 🌍 `http-request` | Stateless Request: executes one HTTP(S) request server-side (configurable method/headers/text or binary-safe body, Basic or form-login auth) and returns the response exactly as delivered or writes it to a file |
 
 Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http--step).
@@ -43,7 +43,7 @@ Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http--s
 Currently three **steps** — no orchestrator yet:
 
 | Step                         | What it does                                                        |
-| ---------------------------- | ------------------------------------------------------------------- |
+|----------------------------|-------------------------------------------------------------------|
 | 🧾 `odf-presentation-to-pdf` | Converts ODF presentations (ODP/OTP) to PDF (LibreOffice headless)  |
 | 🧾 `odf-spreadsheet-to-pdf`  | Converts ODF spreadsheets (ODS/OTS) to PDF (LibreOffice headless)   |
 | 🧾 `odf-text-to-pdf`         | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
@@ -56,13 +56,13 @@ Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#open-document-workflow
 input):
 
 | Orchestrator               | What it does                                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+|--------------------------|------------------------------------------------------------------------------------------------------------------|
 | 🧠 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split |
 
 **Steps** — each also runs standalone on a single PDF (or any folder) in your storage:
 
 | Step                  | What it does                                                       |
-| --------------------- | ------------------------------------------------------------------ |
+|---------------------|------------------------------------------------------------------|
 | 🗜️ `pdf-compress`     | Shrinks scans (300 dpi floor, optional PDF/A)                      |
 | 📄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF                   |
 | ➕ `pdf-merge`        | Concatenates an ordered list of PDFs into one new PDF              |
@@ -86,7 +86,7 @@ job. Every workflow supports a full **dry run** (`apply_changes: false`).
 ## 📚 Documentation
 
 | File                               | Contents                                                                       |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
+|----------------------------------|------------------------------------------------------------------------------|
 | File                               | Contents                                                                       |
 | [WORKFLOWS.md](WORKFLOWS.md)       | Reference of all workflows: inputs, results, pipeline diagram, backup strategy |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the areas, orchestrators and steps are built and why                       |

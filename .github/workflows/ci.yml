@@ -129,10 +129,14 @@ jobs:
 
       - name: mdformat --check on all Markdown files (gate)
         # Pinned via PyPI (mdformat 1.0.0 + mdformat-gfm 1.0.0); the pinned .mdformat.toml
-        # (wrap = 160) at the repo root is picked up automatically. Same .agents/
-        # exclusion as above, via the git-tracked file list.
+        # (wrap = 160) at the repo root is picked up automatically. The repo-local
+        # mdformat-tight-table-sep plugin (tools/mdformat_tight_table_sep) makes the
+        # formatter emit table separator rows without spaces (`|----|`), so --check
+        # enforces that style too. Same .agents/ exclusion as above, via the
+        # git-tracked file list.
         run: |
-          git ls-files '*.md' ':(exclude).agents/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 \
+          git ls-files '*.md' ':(exclude).agents/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
+            --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
             mdformat --check 2>&1 | tee -a .ci-reports/markdown-lint.log
           test "${PIPESTATUS[1]}" -eq 0
 

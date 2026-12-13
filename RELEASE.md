@@ -109,7 +109,7 @@ gate.
 ## Branches and PRs
 
 | Name                           | Purpose                                                                                             | Lifecycle                                       |
-| ------------------------------ | --------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+|------------------------------|---------------------------------------------------------------------------------------------------|-----------------------------------------------|
 | `main`                         | development; always a `.dev0` version                                                               | protected by the main ruleset (PR required)     |
 | `release/vX.Y.Z`               | the release: rc1 after commit 1, final `X.Y.Z` after PR #A merges; tag + GitHub release hang off it | kept forever, locked by the `release/*` ruleset |
 | `release-flow/finalize-vX.Y.Z` | technical branch for commit 2 / PR #A                                                               | auto-deleted after PR #A merges (repo setting)  |
@@ -212,7 +212,7 @@ skipped).
 ## Scripts (`.github/scripts/`)
 
 | Script                            | Used by                         | Purpose                                                                 |
-| --------------------------------- | ------------------------------- | ----------------------------------------------------------------------- |
+|---------------------------------|-------------------------------|-----------------------------------------------------------------------|
 | `release_guards.py`               | release-invoke                  | preflight guards (pure functions where possible)                        |
 | `prepare_release.py X.Y.Z --rc N` | release-invoke, commit 1        | changelog rollover to final heading + pyprojects to `X.Y.ZrcN`          |
 | `finalize_release.py X.Y.Z`       | release-invoke, commit 2        | pyprojects rc → final (idempotent)                                      |

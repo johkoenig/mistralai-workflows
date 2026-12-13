@@ -15,7 +15,7 @@ und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat ein
 haben aktuell drei bzw. je einen Step und noch keinen Orchestrator.
 
 | Area                    | Workflows                                                                                                                         | Area-Zusammenfassung                                                    |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+|-----------------------|---------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | Email (`email-*`)       | `email-smtp-send`                                                                                                                 | eine reine Text-Statusmail pro Lauf per SMTP, nur an erlaubte Empfänger |
 | HTTP (`http-*`)         | `http-request`                                                                                                                    | ein serverseitiger HTTP-Request pro Lauf (Stateless Request)            |
 | Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf`                                                            | ODF per LibreOffice headless nach PDF                                   |

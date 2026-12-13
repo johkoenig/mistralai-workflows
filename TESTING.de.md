@@ -65,7 +65,7 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 ## CI-Checks
 
 | Check (Job)               | Was er beweist                                                                                                  |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+|-------------------------|---------------------------------------------------------------------------------------------------------------|
 | `dependencies`            | `uv.lock`/`bun.lock` synchronisieren frozen und sind frei bekannter Schwachstellen (`uv audit`, `bun audit`)    |
 | `lint`                    | ruff check und ruff format sind sauber                                                                          |
 | `type-check`              | `mypy --strict` besteht auf allen src-Bäumen                                                                    |

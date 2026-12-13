@@ -16,8 +16,9 @@ auf Tag oder PR.
 ### Added
 
 - Blockierendes Markdown-Qualitäts-Gate in der CI (Job `markdown-lint`): `markdownlint-cli2` und `mdformat --check` über alle Markdown-Dateien mit gepinnten
-  Konfigurationen (`.markdownlint.yaml`, `.mdformat.toml`) und gepinnten Werkzeugversionen; das Sprach-Banner in den zehn zweisprachigen Dokumenten steht nun
-  unterhalb der H1, alle bisherigen Verstöße sind behoben. ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
+  Konfigurationen (`.markdownlint.yaml`, `.mdformat.toml`) und gepinnten Werkzeugversionen; Tabellen-Trennzeilen im Leerzeichen-freien `|----|`-Stil (erzwungen
+  via das repo-lokale `mdformat-tight-table-sep`-Plugin); das Sprach-Banner in den zehn zweisprachigen Dokumenten steht nun unterhalb der H1, alle bisherigen
+  Verstöße sind behoben. ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
 
 ### Changed
 

@@ -111,7 +111,7 @@ selbst**; diese Genehmigung plus grüne CI ist das eigentliche Gate.
 ## Branches und PRs
 
 | Name                           | Zweck                                                                                                 | Lebenszyklus                                             |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+|------------------------------|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------|
 | `main`                         | Entwicklung; immer eine `.dev0`-Version                                                               | durch das main-Ruleset geschützt (PR-Pflicht)            |
 | `release/vX.Y.Z`               | das Release: rc1 nach Commit 1, final `X.Y.Z` nach Merge von PR #A; Tag + GitHub-Release hängen daran | bleibt für immer, per `release/*`-Ruleset gelockt        |
 | `release-flow/finalize-vX.Y.Z` | technischer Branch für Commit 2 / PR #A                                                               | nach Merge von PR #A automatisch gelöscht (Repo-Setting) |
@@ -215,7 +215,7 @@ wird erkannt und übersprungen).
 ## Skripte (`.github/scripts/`)
 
 | Skript                            | Genutzt von                     | Zweck                                                                     |
-| --------------------------------- | ------------------------------- | ------------------------------------------------------------------------- |
+|---------------------------------|-------------------------------|-------------------------------------------------------------------------|
 | `release_guards.py`               | release-invoke                  | Preflight-Guards (wo möglich reine Funktionen)                            |
 | `prepare_release.py X.Y.Z --rc N` | release-invoke, Commit 1        | Changelog-Rollover auf finale Überschrift + pyprojects auf `X.Y.ZrcN`     |
 | `finalize_release.py X.Y.Z`       | release-invoke, Commit 2        | pyprojects rc → final (idempotent)                                        |
