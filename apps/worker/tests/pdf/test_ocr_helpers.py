@@ -12,14 +12,23 @@ from worker.workflows.util import ocr
 pytestmark = pytest.mark.unit
 
 
-def _make_pdf(path, pages: int = 1) -> None:
+def _make_pdf(path, pages: int = 1, width: float = 200, height: float = 100) -> None:
     from pypdf import PdfWriter
 
     writer = PdfWriter()
     for _ in range(pages):
-        writer.add_blank_page(width=200, height=100)
+        writer.add_blank_page(width=width, height=height)
     with open(path, "wb") as handle:
         writer.write(handle)
+
+
+def _jpeg_size(data: bytes) -> tuple[int, int]:
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(data)) as image:
+        return image.size
 
 
 class _FakeStream:
@@ -92,15 +101,46 @@ class TestRenderPdfPages:
     def test_renders_requested_pages_and_skips_out_of_range(self, tmp_path):
         pdf = tmp_path / "doc.pdf"
         _make_pdf(pdf, pages=2)
-        pngs = ocr.render_pdf_pages(str(pdf), [1, 99])
-        assert set(pngs) == {1}
-        assert pngs[1].startswith(b"\x89PNG")
+        renders = ocr.render_pdf_pages(str(pdf), [1, 99])
+        assert set(renders) == {1}
+        assert renders[1].startswith(b"\xff\xd8")  # JPEG SOI marker
+
+    def test_jpeg_encoding(self, tmp_path):
+        import io
+
+        from PIL import Image
+
+        pdf = tmp_path / "doc.pdf"
+        _make_pdf(pdf, pages=1)
+        renders = ocr.render_pdf_pages(str(pdf), [1])
+        with Image.open(io.BytesIO(renders[1])) as image:
+            assert image.format == "JPEG"
+            assert image.mode == "RGB"
+
+    def test_a4_renders_at_300_dpi_by_default(self, tmp_path):
+        # A4 = 595 x 842 pt; at 300 dpi (scale = 300/72) -> 2480 x 3508 px
+        pdf = tmp_path / "a4.pdf"
+        _make_pdf(pdf, pages=1, width=595, height=842)
+        renders = ocr.render_pdf_pages(str(pdf), [1])
+        width, height = _jpeg_size(renders[1])
+        assert 2479 <= width <= 2481
+        assert 3508 <= height <= 3510
+
+    def test_max_px_caps_oversized_pages(self, tmp_path):
+        pdf = tmp_path / "a4.pdf"
+        _make_pdf(pdf, pages=1, width=595, height=842)
+        renders = ocr.render_pdf_pages(str(pdf), [1], max_px=1000)
+        width, height = _jpeg_size(renders[1])
+        assert max(width, height) <= 1000
+        assert 999 <= max(width, height) <= 1000  # capped at the longest edge
 
     def test_max_px_scaling(self, tmp_path):
         pdf = tmp_path / "doc.pdf"
         _make_pdf(pdf, pages=1)
-        pngs = ocr.render_pdf_pages(str(pdf), [1], max_px=50)
-        assert pngs[1].startswith(b"\x89PNG")
+        renders = ocr.render_pdf_pages(str(pdf), [1], max_px=50)
+        assert renders[1].startswith(b"\xff\xd8")
+        width, height = _jpeg_size(renders[1])
+        assert max(width, height) <= 50
 
 
 class TestRunWithHeartbeat:

@@ -16,11 +16,13 @@ from worker.workflows.util.pdf_ops import (
     merge_pdf_files,
     merge_texts,
     ocr_quality_metrics,
+    parse_vision_pages,
     part_ranges,
     pdf_page_count,
     pdf_page_count_bounded,
     pick_url,
     sanitize_title,
+    select_vision_pages,
     unique_filename,
     unwrap_tool_result,
 )
@@ -240,6 +242,90 @@ class TestOcrQualityMetrics:
         result = ocr_quality_metrics([])
         assert result["metrics"]["pages"] == 1
         assert result["low_confidence"] is True
+
+    def test_per_page_confidences_align_with_pages(self):
+        good = "Die Rechnung vom Dezember ist bezahlt worden. " * 5
+        pages = [good, "", "x x x % & / ( ) = ?"]
+        result = ocr_quality_metrics(pages)
+        confidences = result["page_confidences"]
+        assert len(confidences) == 3
+        assert confidences[0] >= pdf_ops.OCR_QUALITY_MIN_CONFIDENCE
+        assert confidences[1] < pdf_ops.OCR_QUALITY_MIN_CONFIDENCE
+        assert confidences[2] < pdf_ops.OCR_QUALITY_MIN_CONFIDENCE
+
+
+class TestSelectVisionPages:
+    def test_explicit_pages_win_over_heuristic(self):
+        confidences = [0.9, 0.9, 0.9]
+        assert select_vision_pages(confidences, 3, [3, 1, 99], False, True) == [1, 3]
+
+    def test_force_reads_all_pages(self):
+        assert select_vision_pages([0.9, 0.9], 2, None, True, True) == [1, 2]
+
+    def test_no_text_layer_reads_all_pages(self):
+        assert select_vision_pages([0.0, 0.0], 2, None, False, False) == [1, 2]
+
+    def test_only_low_confidence_pages_selected(self):
+        good = "Die Rechnung vom Dezember ist bezahlt worden. " * 5
+        pages = [good, "", good]
+        confidences = ocr_quality_metrics(pages)["page_confidences"]
+        assert select_vision_pages(confidences, 3, None, False, True) == [2]
+
+    def test_all_pages_good_skips_file(self):
+        good = "Die Rechnung vom Dezember ist bezahlt worden. " * 5
+        confidences = ocr_quality_metrics([good, good])["page_confidences"]
+        assert select_vision_pages(confidences, 2, None, False, True) is None
+
+
+class TestParseVisionPages:
+    def test_old_string_form_is_transcription_only(self):
+        parsed = parse_vision_pages({"1": "Seite eins", "2": "Seite zwei"})
+        assert parsed["1"] == {
+            "text": "Seite eins",
+            "document_type": "",
+            "elements": [],
+        }
+        assert parsed["2"]["text"] == "Seite zwei"
+
+    def test_new_object_form_with_handwriting_and_stamp(self):
+        data = {
+            "pages": {
+                "1": {
+                    "text": "Rechnung Nr. 4711",
+                    "document_type": "invoice",
+                    "elements": [
+                        {
+                            "kind": "handwriting",
+                            "position": "top right",
+                            "content": "1198",
+                        },
+                        {
+                            "kind": "stamp",
+                            "position": "center",
+                            "content": "unreadable",
+                        },
+                    ],
+                }
+            }
+        }
+        parsed = parse_vision_pages(data["pages"])
+        page = parsed["1"]
+        assert page["text"] == "Rechnung Nr. 4711"
+        assert page["document_type"] == "invoice"
+        assert page["elements"] == [
+            {"kind": "handwriting", "position": "top right", "content": "1198"},
+            {"kind": "stamp", "position": "center", "content": "unreadable"},
+        ]
+
+    def test_malformed_values_degrade_to_empty(self):
+        parsed = parse_vision_pages({"1": 42, "2": None, "3": {"elements": "nope"}})
+        assert parsed["1"]["text"] == ""
+        assert parsed["2"]["text"] == ""
+        assert parsed["3"] == {"text": "", "document_type": "", "elements": []}
+
+    def test_non_dict_input_returns_empty(self):
+        assert parse_vision_pages(None) == {}
+        assert parse_vision_pages("nope") == {}
 
 
 class TestRealPdfOps:

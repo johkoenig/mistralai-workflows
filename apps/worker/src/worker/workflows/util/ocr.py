@@ -89,21 +89,29 @@ async def read_text_info_bounded(pdf_path: str) -> dict[str, Any]:
 
 
 def render_pdf_pages(
-    pdf_path: str, pages: list[int], max_px: int = 1540
+    pdf_path: str,
+    pages: list[int],
+    max_px: int = 4000,
+    dpi: int = 300,
+    jpeg_quality: int = 85,
 ) -> dict[int, bytes]:
-    """Renders the given 1-based pages of a PDF to PNG bytes (pypdfium2).
+    """Renders the given 1-based pages of a PDF to JPEG bytes (pypdfium2).
 
-    The longest edge is capped at max_px (vision models downscale to
-    ~1540x1540 anyway), which keeps the base64 payload small. Used by the
-    vision OCR fallback (pdf-vision / vision-ocr-pass).
+    Pages render at dpi (default 300 dpi: A4 -> 2480 x 3508 px, the resolution
+    handwriting needs to be readable); the longest edge is still capped at
+    max_px as a safety net for oversized pages, which keeps the base64 payload
+    bounded. JPEG q85 keeps 300 dpi scans small where PNG would balloon.
+    Used by the vision OCR fallback (pdf-vision / vision-ocr-pass).
 
     Args:
         pdf_path: Local path of the PDF.
         pages: 1-based page numbers to render.
         max_px: Maximum length of the longest page edge in pixels.
+        dpi: Render resolution; scale = dpi / 72 (PDF points are 1/72 inch).
+        jpeg_quality: JPEG encoder quality (1-100).
 
     Returns:
-        Dict mapping page number to PNG bytes; out-of-range pages are skipped.
+        Dict mapping page number to JPEG bytes; out-of-range pages are skipped.
     """
     import pypdfium2 as pdfium
 
@@ -116,28 +124,31 @@ def render_pdf_pages(
                 continue
             page = doc[index]
             width, height = page.get_size()
-            scale = min(1.0, max_px / max(width, height)) if max(width, height) else 1.0
+            scale = dpi / 72.0
+            if max(width, height):
+                scale = min(scale, max_px / max(width, height))
             bitmap = page.render(scale=scale)
-            out[page_number] = _pil_to_png(bitmap)
+            out[page_number] = _pil_to_jpeg(bitmap, jpeg_quality)
         return out
     finally:
         doc.close()
 
 
-def _pil_to_png(bitmap: Any) -> bytes:
-    """Converts a pypdfium2 bitmap to PNG bytes.
+def _pil_to_jpeg(bitmap: Any, quality: int) -> bytes:
+    """Converts a pypdfium2 bitmap to JPEG bytes.
 
     Args:
         bitmap: The rendered page bitmap (result of page.render()).
+        quality: JPEG encoder quality (1-100).
 
     Returns:
-        PNG-encoded image bytes (RGB).
+        JPEG-encoded image bytes (RGB).
     """
     import io
 
     pil_image = bitmap.to_pil().convert("RGB")
     buffer = io.BytesIO()
-    pil_image.save(buffer, format="PNG")
+    pil_image.save(buffer, format="JPEG", quality=quality)
     return buffer.getvalue()
 
 

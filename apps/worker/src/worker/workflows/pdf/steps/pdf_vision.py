@@ -1,23 +1,28 @@
 """Vision OCR fallback step (pdf-vision) - roadmap point G.
 
-Renders pages of a scanned PDF and reads them with a vision-capable chat
-model (base64 PNG parts, see vision-ocr-pass in pdf_ops.py). The vision text
-feeds duplex detection, split planning and naming in the orchestrator - it
-never replaces the PDF's searchable text layer (that stays Tesseract's job;
-chat vision returns no coordinates, so no vision-based text layer, non-goal).
+Renders pages of a scanned PDF (300 dpi JPEG by default, see
+vision-ocr-pass in pdf_ops.py) and reads them with a vision-capable chat
+model (base64 JPEG parts). Besides the printed transcription the model also
+reports the document type and non-printed elements (handwriting, stamps,
+signatures, checkboxes with position and verbatim content); those go into the
+/VisionOcrPass metadata flag and the run report only. The vision text feeds
+duplex detection, split planning and naming in the orchestrator - it never
+replaces the PDF's searchable text layer (that stays Tesseract's job; chat
+vision returns no coordinates, so no vision-based text layer, non-goal).
 
 Standalone use: target_path (single PDF or folder), optional explicit pages,
 force, apply_changes (dry run plans everything and writes nothing), model
 (empty = PDF_VISION_MODEL env, default mistral-small-latest).
 
 Result storage (apply_changes=true): a sidecar <name>.txt next to the PDF
-plus a processing flag in the PDF metadata (model, confidence, date, pages).
-Never overwrites: sidecar name collisions get _2, _3, ... suffixes. The
-original PDF is only rewritten to add the metadata flag.
+plus a processing flag in the PDF metadata (model, confidence, date, pages,
+document_type, elements). Never overwrites: sidecar name collisions get _2,
+_3, ... suffixes. The original PDF is only rewritten to add the metadata flag.
 
-Without explicit pages, only files whose OCR quality heuristic
-(assess-ocr-quality) flags low_confidence - or all files with force=true -
-are vision-read; page count per file is capped by MAX_VISION_PAGES.
+Without explicit pages, the vision pass is selective per page: only pages
+whose per-page OCR confidence is below OCR_QUALITY_MIN_CONFIDENCE are
+rendered (files without any text layer and force=true read all pages);
+page count per file is capped by MAX_VISION_PAGES.
 """
 
 from __future__ import annotations
@@ -53,6 +58,7 @@ from worker.workflows.util.pdf_ops import (
     nc_call,
     ocr_quality_metrics,
     pick_url,
+    select_vision_pages,
     unique_filename,
     vision_ocr_pass,
 )
@@ -102,9 +108,10 @@ async def vision_load_file(
 ) -> dict[str, Any]:
     """Downloads one PDF and decides which pages to vision-read.
 
-    Explicit pages win; otherwise force=true reads all pages, and without
-    force only files flagged low_confidence by the OCR quality heuristic (or
-    without any text layer) are read.
+    Explicit pages win; otherwise force=true or a file without any text layer
+    reads all pages, and without force only pages whose per-page OCR
+    confidence is below the quality threshold are selected (pages with good
+    OCR are not rendered).
 
     Args:
         entry: File dict with name and path (as built by list_targets).
@@ -134,13 +141,14 @@ async def vision_load_file(
         )
         info = await read_text_info_bounded(local)
         quality = ocr_quality_metrics(info["pages"])
-        if pages:
-            render_pages = sorted({p for p in pages if 1 <= p <= info["page_count"]})
-            action = "vision_pass"
-        elif force or quality["low_confidence"] or not info["has_text"]:
-            render_pages = list(range(1, info["page_count"] + 1))
-            action = "vision_pass"
-        else:
+        render_pages = select_vision_pages(
+            quality["page_confidences"],
+            info["page_count"],
+            pages,
+            force,
+            info["has_text"],
+        )
+        if render_pages is None:
             shutil.rmtree(workdir, ignore_errors=True)
             return {
                 "path": entry["path"],
@@ -148,6 +156,7 @@ async def vision_load_file(
                 "reason": "OCR quality ok",
                 "ocr_quality": quality,
             }
+        action = "vision_pass"
         return {
             "path": entry["path"],
             "name": entry["name"],
@@ -181,10 +190,10 @@ async def vision_store_result(
     """Stores a vision result: sidecar plus PDF metadata flag.
 
     With apply_changes=true a sidecar <name>.txt is written next to the PDF
-    and a processing flag (model, confidence, date, pages) is set in the PDF
-    metadata; the searchable text layer is never replaced. With
-    apply_changes=false (dry run) only the plan is reported. Cleans up the
-    workdir.
+    and a processing flag (model, confidence, date, pages, document_type,
+    elements) is set in the PDF metadata; the searchable text layer is never
+    replaced. With apply_changes=false (dry run) only the plan is reported.
+    Cleans up the workdir.
 
     Args:
         entry: The loaded file dict (from vision_load_file).
@@ -196,7 +205,8 @@ async def vision_store_result(
 
     Returns:
         The report dict with path, action (vision_pass | planned), pages, model,
-        confidence, low_confidence, text, sidecar and metadata_flag.
+        confidence, low_confidence, text, sidecar, document_type, elements and
+        metadata_flag.
     """
     nc = file_client(connector)
     try:
@@ -211,6 +221,8 @@ async def vision_store_result(
             "confidence": vision.get("confidence"),
             "low_confidence": vision.get("low_confidence"),
             "text": vision.get("text", ""),
+            "document_type": vision.get("document_type", ""),
+            "elements": vision.get("elements", []),
             "sidecar": sidecar,
         }
         if not apply_changes:
@@ -228,13 +240,15 @@ async def vision_store_result(
             },
         )
         report["sidecar"] = sidecar
-        # Processing flag in the PDF metadata (model, confidence, date, pages);
-        # the searchable text layer is untouched.
+        # Processing flag in the PDF metadata (model, confidence, date, pages,
+        # document_type, elements); the searchable text layer is untouched.
         flag = {
             "model": vision.get("model"),
             "confidence": vision.get("confidence"),
             "date": datetime.now().astimezone().isoformat(timespec="seconds"),
             "pages": vision.get("pages", []),
+            "document_type": vision.get("document_type", ""),
+            "elements": vision.get("elements", []),
         }
         out_path = os.path.join(workdir, "flagged.pdf")
         await asyncio.to_thread(_write_metadata_flag, local_path, out_path, flag)
