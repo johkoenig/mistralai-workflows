@@ -505,36 +505,40 @@ def check_connector_url(url: str, resolver: Any = None) -> None:
     _check_public_host(host, port, resolver)
 
 
-class _ConnectorRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Redirect handler that re-validates every hop with check_connector_url (#202).
-
-    urllib follows http/https/ftp redirects by default; here every redirect target
-    must pass the same https + allowlist + public-host check as the original URL,
-    so a redirect can never lead to an internal or non-https target.
-    """
-
-    def redirect_request(
-        self,
-        req: urllib.request.Request,
-        fp: Any,
-        code: int,
-        msg: str,
-        headers: Any,
-        newurl: str,
-    ) -> urllib.request.Request | None:
-        """Re-validates the redirect target, then delegates to the stdlib handler.
-
-        Raises:
-            ValueError: When the redirect target fails check_connector_url; the
-                fetch aborts instead of following the hop.
-        """
-        check_connector_url(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
 def _connector_opener() -> urllib.request.OpenerDirector:
-    """Builds the opener for connector URLs: https handler plus the re-validating redirect handler."""
+    """Builds the opener for connector URLs: https handler plus a re-validating redirect handler (#202).
+
+    urllib follows http/https/ftp redirects by default; the handler built here
+    re-validates every redirect target with check_connector_url (https + allowlist +
+    public host), so a redirect can never lead to an internal or non-https target.
+    The handler class is defined here, not at module level: the workflow sandbox
+    restricts subclassing urllib handler classes during module import.
+
+    Returns:
+        An OpenerDirector with the re-validating redirect handler and HTTPSHandler.
+    """
     import urllib.request
+
+    class _ConnectorRedirectHandler(urllib.request.HTTPRedirectHandler):
+        """Redirect handler that re-validates every hop with check_connector_url."""
+
+        def redirect_request(
+            self,
+            req: urllib.request.Request,
+            fp: Any,
+            code: int,
+            msg: str,
+            headers: Any,
+            newurl: str,
+        ) -> urllib.request.Request | None:
+            """Re-validates the redirect target, then delegates to the stdlib handler.
+
+            Raises:
+                ValueError: When the redirect target fails check_connector_url; the
+                    fetch aborts instead of following the hop.
+            """
+            check_connector_url(newurl)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
 
     return urllib.request.build_opener(
         _ConnectorRedirectHandler, urllib.request.HTTPSHandler

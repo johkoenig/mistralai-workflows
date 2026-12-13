@@ -7,14 +7,11 @@ redirect hops are re-validated by _ConnectorRedirectHandler. DNS is stubbed: no
 test lookup leaves the process.
 """
 
+import urllib.request
+
 import pytest
 from worker.workflows.util import pdf_ops
-from worker.workflows.util.pdf_ops import (
-    _ConnectorRedirectHandler,
-    check_connector_url,
-    http_get,
-    http_put,
-)
+from worker.workflows.util.pdf_ops import check_connector_url, http_get, http_put
 
 pytestmark = pytest.mark.unit
 
@@ -77,7 +74,10 @@ def test_check_connector_url_rejects_unresolvable_host(monkeypatch):
 
 
 def test_redirect_handler_revalidates_hops():
-    handler = _ConnectorRedirectHandler()
+    opener = pdf_ops._connector_opener()
+    handler = next(
+        h for h in opener.handlers if isinstance(h, urllib.request.HTTPRedirectHandler)
+    )
     with pytest.raises(ValueError, match="https"):
         handler.redirect_request(
             None, None, 302, "Found", {}, "http://169.254.169.254/x"
