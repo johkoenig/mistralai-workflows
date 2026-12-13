@@ -63,7 +63,7 @@ jobs:
 
       - name: Upload the job log for the quality report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-log-dependencies
           path: .ci-reports/dependencies.log
@@ -96,7 +96,7 @@ jobs:
 
       - name: Upload the job log for the quality report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-log-lint
           path: .ci-reports/lint.log
@@ -126,7 +126,7 @@ jobs:
 
       - name: Upload the job log for the quality report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-log-type-check
           path: .ci-reports/type-check.log
@@ -164,7 +164,7 @@ jobs:
 
       - name: Upload the job log for the quality report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-log-workflow-lints
           path: .ci-reports/workflow-lints.log
@@ -256,7 +256,7 @@ jobs:
 
       - name: Upload the job log for the quality report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-log-static-security
           path: .ci-reports/static-security.log
@@ -322,7 +322,7 @@ jobs:
 
       - name: Upload the job log for the quality report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-log-docker
           path: .ci-reports/docker.log
@@ -370,7 +370,7 @@ jobs:
 
       - name: Upload coverage and test reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-coverage-worker
           path: |
@@ -409,7 +409,7 @@ jobs:
 
       - name: Upload coverage and test reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-coverage-cli
           path: |
@@ -446,7 +446,7 @@ jobs:
 
       - name: Upload coverage and test reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-coverage-utils
           path: |
