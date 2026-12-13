@@ -64,7 +64,7 @@ a single `action` field. The orchestrator's `actions` entries additionally carry
 | `split`            | PDF was split                                                                               | split                                                            |
 | `no_split`         | everything is one coherent document, no split                                               | split                                                            |
 | `clarification`    | uncertain, follow-up question with `question` and `proposal`, nothing written               | split                                                            |
-| `vision_pass`      | vision OCR fallback ran (sidecar txt + PDF metadata flag, text layer untouched)             | vision (also orchestrator step `vision`)                         |
+| `vision_pass`      | vision OCR ran (Markdown sidecar, source PDF untouched)                                     | vision (also orchestrator step `vision`)                         |
 | `planned`          | dry run: this would happen                                                                  | all                                                              |
 | `error`            | failure with `error` message                                                                | all                                                              |
 
@@ -495,11 +495,11 @@ new document (e.g. invoice). Exception: a company name that appears only because
 
 ### pdf-vision
 
-Vision OCR fallback for scanned PDFs: renders pages (pypdfium2, 300 dpi JPEG by default - `VISION_RENDER_DPI`/`VISION_JPEG_QUALITY` env knobs - with the longest
+Vision OCR for scanned PDFs (#218): renders pages (pypdfium2, 300 dpi JPEG by default - `VISION_RENDER_DPI`/`VISION_JPEG_QUALITY` env knobs - with the longest
 edge capped at `VISION_MAX_RENDER_PX` = 4000 px for oversized pages) and reads them with a vision-capable chat model (base64 JPEG parts, max 3 images per
-request). Besides the printed transcription the model classifies the document type and lists non-printed elements (handwriting, stamps, signatures, checkboxes)
-with kind, position and verbatim content - these land in the metadata flag and the run report only. The vision text feeds duplex detection and split planning in
-the orchestrator - it never replaces the PDF's searchable text layer.
+request). The transcription is returned as Markdown (tables as pipe tables); besides it the model classifies the document type and lists non-printed elements
+(handwriting, stamps, signatures, checkboxes) with kind, position and verbatim content - these land in the sidecar and the run report only. The vision text
+feeds duplex detection and split planning in the orchestrator - it never replaces the PDF's searchable text layer.
 
 **Input**:
 
@@ -507,8 +507,8 @@ the orchestrator - it never replaces the PDF's searchable text layer.
 {
   "target_path": "/folder",
   "recursive": false,
-  "pages": null,
-  "force": false,
+  "start_page": null,
+  "end_page": null,
   "apply_changes": true,
   "model": "",
   "languages": "deu+eng",
@@ -516,14 +516,17 @@ the orchestrator - it never replaces the PDF's searchable text layer.
 }
 ```
 
-- `pages`: explicit 1-based page numbers to read (they win over the heuristic); when empty, `force=true` or a file without any text layer reads all pages,
-  otherwise only pages whose per-page OCR confidence is below `OCR_QUALITY_MIN_CONFIDENCE` are rendered - pages with good OCR are not sent to the vision model.
-  Per file the page count is capped by `MAX_VISION_PAGES` (default 8).
+- `start_page` / `end_page`: optional inclusive 1-based page range to read; each may be set alone, both, or neither (unset = unbounded, i.e. the whole
+  document). Validation: `1 <= start_page <= end_page <= page count`, otherwise the file fails with a clear error. Non-contiguous page sets are out of scope -
+  use multiple calls. Purpose: keep large documents cost-efficient when only a section is of interest.
+- All pages of the range are read - there is no "skip pages with an existing text layer" logic anymore: a present-but-broken text layer is exactly the case
+  pdf-vision exists for (#218). Per file the page count is still capped by `MAX_VISION_PAGES` (default 8).
 - `model`: empty = `PDF_VISION_MODEL` env knob (default `mistral-small-latest`, vision-capable).
 - `apply_changes=false` (dry run) plans everything and writes nothing.
 
-**Result storage** (`apply_changes=true`): sidecar `<name>.txt` next to the PDF (never overwrites - collision gets a `_2` suffix) plus a processing flag in the
-PDF metadata (`/VisionOcrPass`: model, confidence, date, pages, document_type, elements); the text layer is untouched.
+**Result storage** (`apply_changes=true`): a single Markdown sidecar `<name>.md` next to the PDF (never overwrites - collision gets a `_2` suffix) with a
+metadata header (source file, model, confidence, run date, processed page range), one `## Page N` section per processed page (tables as Markdown tables) and a
+trailing `## Detected elements` section. The source PDF is never modified - the sidecar is the only output.
 
-**Result**: `{target, kind, applied, actions[]}`; `action` per file from `vision_pass` / `planned` / `skipped` / `error`, with `pages`, `model`, `confidence`,
+**Result**: `{target, kind, applied, actions[]}`; `action` per file from `vision_pass` / `planned` / `error`, with `pages`, `page_range`, `model`, `confidence`,
 `low_confidence`, `text`, `document_type`, `elements`, `sidecar`.

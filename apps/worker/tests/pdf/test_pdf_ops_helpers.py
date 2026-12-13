@@ -22,7 +22,6 @@ from worker.workflows.util.pdf_ops import (
     pdf_page_count_bounded,
     pick_url,
     sanitize_title,
-    select_vision_pages,
     unique_filename,
     unwrap_tool_result,
 )
@@ -252,29 +251,6 @@ class TestOcrQualityMetrics:
         assert confidences[0] >= pdf_ops.OCR_QUALITY_MIN_CONFIDENCE
         assert confidences[1] < pdf_ops.OCR_QUALITY_MIN_CONFIDENCE
         assert confidences[2] < pdf_ops.OCR_QUALITY_MIN_CONFIDENCE
-
-
-class TestSelectVisionPages:
-    def test_explicit_pages_win_over_heuristic(self):
-        confidences = [0.9, 0.9, 0.9]
-        assert select_vision_pages(confidences, 3, [3, 1, 99], False, True) == [1, 3]
-
-    def test_force_reads_all_pages(self):
-        assert select_vision_pages([0.9, 0.9], 2, None, True, True) == [1, 2]
-
-    def test_no_text_layer_reads_all_pages(self):
-        assert select_vision_pages([0.0, 0.0], 2, None, False, False) == [1, 2]
-
-    def test_only_low_confidence_pages_selected(self):
-        good = "Die Rechnung vom Dezember ist bezahlt worden. " * 5
-        pages = [good, "", good]
-        confidences = ocr_quality_metrics(pages)["page_confidences"]
-        assert select_vision_pages(confidences, 3, None, False, True) == [2]
-
-    def test_all_pages_good_skips_file(self):
-        good = "Die Rechnung vom Dezember ist bezahlt worden. " * 5
-        confidences = ocr_quality_metrics([good, good])["page_confidences"]
-        assert select_vision_pages(confidences, 2, None, False, True) is None
 
 
 class TestParseVisionPages:

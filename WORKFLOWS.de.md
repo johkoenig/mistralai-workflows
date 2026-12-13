@@ -65,7 +65,7 @@ ein einzelnes `action`-Feld. Die `actions`-Einträge des Orchestrators tragen zu
 | `split`            | PDF wurde aufgeteilt                                                                               | split                                                            |
 | `no_split`         | alles ein zusammenhängendes Dokument, kein Split                                                   | split                                                            |
 | `clarification`    | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben                              | split                                                            |
-| `vision_pass`      | Vision-OCR-Fallback lief (Sidecar-txt + PDF-Metadaten-Flag, Textebene unangetastet)                | vision (auch Orchestrator-Step `vision`)                         |
+| `vision_pass`      | Vision-OCR lief (Markdown-Sidecar, Quell-PDF unangetastet)                                         | vision (auch Orchestrator-Step `vision`)                         |
 | `planned`          | Dry-Run: dies würde passieren                                                                      | alle                                                             |
 | `error`            | Fehler mit `error`-Meldung                                                                         | alle                                                             |
 
@@ -511,10 +511,10 @@ würden.
 
 ### pdf-vision
 
-Vision-OCR-Fallback für gescannte PDFs: rendert Seiten (pypdfium2, standardmäßig 300 dpi JPEG - Umgebungsvariablen `VISION_RENDER_DPI`/`VISION_JPEG_QUALITY` -
-mit der längsten Kante bei `VISION_MAX_RENDER_PX` = 4000 px gedeckelt für übergroße Seiten) und liest sie mit einem vision-fähigen Chat-Modell
-(base64-JPEG-Teile, max. 3 Bilder pro Request). Neben der Transkription des gedruckten Textes klassifiziert das Modell außerdem den Dokumenttyp und listet
-nicht-gedruckte Elemente (Handschrift, Stempel, Unterschriften, Checkboxen) mit Art, Position und wörtlichem Inhalt - diese landen nur im Metadaten-Flag und im
+Vision-OCR für gescannte PDFs (#218): rendert Seiten (pypdfium2, standardmäßig 300 dpi JPEG - Umgebungsvariablen `VISION_RENDER_DPI`/`VISION_JPEG_QUALITY` - mit
+der längsten Kante bei `VISION_MAX_RENDER_PX` = 4000 px gedeckelt für übergroße Seiten) und liest sie mit einem vision-fähigen Chat-Modell (base64-JPEG-Teile,
+max. 3 Bilder pro Request). Die Transkription kommt als Markdown zurück (Tabellen als Pipe-Tabellen); außerdem klassifiziert das Modell den Dokumenttyp und
+listet nicht-gedruckte Elemente (Handschrift, Stempel, Unterschriften, Checkboxen) mit Art, Position und wörtlichem Inhalt - diese landen nur im Sidecar und im
 Lauf-Report. Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Orchestrator ein - die durchsuchbare Textebene der PDF wird nie ersetzt.
 
 **Input**:
@@ -523,8 +523,8 @@ Lauf-Report. Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Or
 {
   "target_path": "/Ordner",
   "recursive": false,
-  "pages": null,
-  "force": false,
+  "start_page": null,
+  "end_page": null,
   "apply_changes": true,
   "model": "",
   "languages": "deu+eng",
@@ -532,14 +532,17 @@ Lauf-Report. Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Or
 }
 ```
 
-- `pages`: explizite 1-basierte Seitenzahlen (sie haben Vorrang vor der Heuristik); leer = bei `force=true` oder einer Datei ohne Textebene alle Seiten, sonst
-  nur Seiten, deren seitenweise OCR-Confidence unter `OCR_QUALITY_MIN_CONFIDENCE` liegt - Seiten mit guter OCR werden nicht an das Vision-Modell geschickt. Pro
-  Datei gedeckelt durch `MAX_VISION_PAGES` (Default 8).
+- `start_page` / `end_page`: optionaler inklusiver 1-basierter Seitenbereich; jeder Wert einzeln, beide oder keiner (leer = unbegrenzt, also das ganze
+  Dokument). Validierung: `1 <= start_page <= end_page <= Seitenzahl`, sonst schlägt die Datei mit einem klaren Fehler fehl. Nicht zusammenhängende Seitenmengen
+  sind außerhalb des Scopes - dafür mehrere Aufrufe. Zweck: große Dokumente kostenbewusst halten, wenn nur ein Abschnitt von Interesse ist.
+- Alle Seiten des Bereichs werden gelesen - die alte Logik "Seiten mit vorhandener Textebene überspringen" gibt es nicht mehr: eine vorhandene, aber kaputte
+  Textebene ist genau der Fall, für den pdf-vision existiert (#218). Pro Datei gedeckelt durch `MAX_VISION_PAGES` (Default 8).
 - `model`: leer = Umgebungsvariable `PDF_VISION_MODEL` (Default `mistral-small-latest`, vision-fähig).
 - `apply_changes=false` (Dry-Run) plant alles und schreibt nichts.
 
-**Ergebnis-Speicherung** (`apply_changes=true`): Sidecar `<Name>.txt` neben der PDF (nie überschreiben - Kollision bekommt `_2`-Suffix) plus Verarbeitungs-Flag
-in den PDF-Metadaten (`/VisionOcrPass`: Modell, Confidence, Datum, Seiten, Dokumenttyp, Elemente); die Textebene bleibt unangetastet.
+**Ergebnis-Speicherung** (`apply_changes=true`): ein einzelnes Markdown-Sidecar `<Name>.md` neben der PDF (nie überschreiben - Kollision bekommt `_2`-Suffix)
+mit Metadaten-Header (Quelldatei, Modell, Confidence, Lauf-Datum, verarbeiteter Seitenbereich), einem Abschnitt `## Page N` pro verarbeiteter Seite (Tabellen
+als Markdown-Tabellen) und einem abschließenden Abschnitt `## Detected elements`. Die Quell-PDF wird nie verändert - das Sidecar ist die einzige Ausgabe.
 
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `vision_pass` / `planned` / `skipped` / `error`, mit `pages`, `model`, `confidence`,
-`low_confidence`, `text`, `document_type`, `elements`, `sidecar`.
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `vision_pass` / `planned` / `error`, mit `pages`, `page_range`, `model`,
+`confidence`, `low_confidence`, `text`, `document_type`, `elements`, `sidecar`.
