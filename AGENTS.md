@@ -176,6 +176,8 @@ every future PR, not just the current one.
 
 ## Naming convention and registry metadata (#151)
 
+- Input keys, file-name suffix conventions and the run-report schema are specified once in the "Interface conventions" section of
+  [ARCHITECTURE.md](ARCHITECTURE.md); this file and WORKFLOWS.md only reference them, never restate them.
 - **Technical name** (`name` in `@workflows.workflow.define`): `<domain>-<object>-<action>` or the short `<domain>-<action>`, kebab-case (`a-z`, `0-9`, `-`).
   The current areas are listed in [ARCHITECTURE.md](ARCHITECTURE.md); new areas are added there when introduced. One canonical workflow per function; no
   generation markers. Names are stable: renaming creates a new workflow object, so a name is chosen once and kept (a deliberate rename with migration is the

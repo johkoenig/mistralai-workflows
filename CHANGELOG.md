@@ -28,6 +28,11 @@ bottom.
   pages of the optional inclusive `start_page`/`end_page` range by default (no more skipping of pages with a text layer, #218), and never modifies the source
   PDF. ([#218](https://github.com/johkoenig/mistralai-workflows/issues/218))
 
+- ARCHITECTURE.md gains the single-source "Interface conventions" section (input keys, file-name suffixes, run-report schema, backup/disposal rules); AGENTS.md
+  and WORKFLOWS.md reference it instead of restating it. ([#225](https://github.com/johkoenig/mistralai-workflows/issues/225)) — implementing issues:
+  ([#221](https://github.com/johkoenig/mistralai-workflows/issues/221)), ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222)),
+  ([#223](https://github.com/johkoenig/mistralai-workflows/issues/223)), ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
+
 ### Changed
 
 ### Deprecated
