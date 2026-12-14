@@ -30,8 +30,11 @@ reports what would have been sent. All SMTP I/O happens in the single
 registered only when at least one profile is fully configured (fail-closed
 registration in the worker entrypoint).
 
-The result carries ``sent``, ``profile``, ``recipients``, ``subject`` (with prefix),
-``message_id`` on success and ``error`` on failure; activities never raise.
+The result follows the uniform run-report schema: ``target`` (profile), ``kind``
+"mail", ``applied`` and ``actions`` (exactly one entry with ``path`` (profile),
+``action`` "sent" / "planned" / "error", ``sent``, ``recipients``, ``subject``
+(with prefix), ``message_id`` on success, ``error`` on failure); activities never
+raise.
 """
 
 from __future__ import annotations
@@ -222,8 +225,9 @@ class EmailSmtpSendWorkflow:
             input: The start input (profile, to, subject, body, apply_changes).
 
         Returns:
-            The run report: applied, action (sent | planned | error), sent,
-            profile, recipients, subject (with prefix), message_id?, error?.
+            The uniform run report: target (profile), kind "mail", applied and
+            actions (one entry with path, action (sent | planned | error), sent,
+            recipients, subject (with prefix), message_id?, error?).
         """
         profile = input.profile.strip()
         recipients = [input.to] if isinstance(input.to, str) else list(input.to)
@@ -231,11 +235,18 @@ class EmailSmtpSendWorkflow:
 
         def _error(message: str) -> dict[str, Any]:
             return {
+                "target": profile,
+                "kind": "mail",
                 "applied": False,
-                "action": "error",
-                "sent": False,
-                "profile": profile,
-                "recipients": recipients,
+                "actions": [
+                    {
+                        "path": profile,
+                        "action": "error",
+                        "sent": False,
+                        "recipients": recipients,
+                        "error": message,
+                    }
+                ],
                 "error": message,
             }
 
@@ -259,12 +270,21 @@ class EmailSmtpSendWorkflow:
             profile, recipients, input.subject, input.body, input.apply_changes, run_ref
         )
         if "error" in result:
-            result["applied"] = False
-            result["action"] = "error"
+            applied = False
+            action = "error"
         elif not input.apply_changes:
-            result["applied"] = False
-            result["action"] = "planned"
+            applied = False
+            action = "planned"
         else:
-            result["applied"] = True
-            result["action"] = "sent"
-        return result
+            applied = True
+            action = "sent"
+        entry: dict[str, Any] = {"path": profile, "action": action, **result}
+        report: dict[str, Any] = {
+            "target": profile,
+            "kind": "mail",
+            "applied": applied,
+            "actions": [entry],
+        }
+        if "error" in result:
+            report["error"] = result["error"]
+        return report

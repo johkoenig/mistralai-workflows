@@ -358,7 +358,7 @@ async def convert_file_inner(
             pdf_target_name(entry["name"]), await list_names(nc, parent)
         )
         target = f"{parent}/{target_name}" if parent else target_name
-        report["to"] = target
+        report["output"] = target
         report["size_after"] = os.path.getsize(out_path)
         if not apply_changes:
             report["action"] = "planned"
@@ -422,7 +422,7 @@ async def convert_file(
         "%s -> %s (%s)",
         entry["path"],
         report.get("action"),
-        report.get("to") or report.get("error") or "ok",
+        report.get("output") or report.get("error") or "ok",
     )
     return report
 

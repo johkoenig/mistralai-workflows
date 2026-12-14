@@ -1,15 +1,11 @@
 """PDF scanner processor: orchestrates the step workflows over a scanner inbox.
 
 The target is given at start via the required target_path: a scanner inbox
-folder, a single PDF file anywhere in Nextcloud, or several explicit PDF files
-separated by "|". There is no deployment-side default - a missing target_path
-is an input validation error at start. A folder target keeps the
-scanner-inbox semantics (first level only,
-Scan.pdf/ScanNNNN.pdf name filter); explicit file targets bypass the name
-filter entirely and each runs through the full pipeline, with the list order
-defining duplex adjacency. "|" is a character Nextcloud forbids in file names,
-so it can never occur inside a path segment and is an unambiguous separator;
-empty segments (leading, trailing or doubled "|") are a clean input error.
+folder or a single PDF file anywhere in Nextcloud. There is no deployment-side
+default - a missing target_path is an input validation error at start. A folder
+target keeps the scanner-inbox semantics (first level only,
+Scan.pdf/ScanNNNN.pdf name filter); an explicit file target bypasses the name
+filter entirely and runs through the full pipeline.
 
 connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty =
 default); with several active Nextcloud MCP connectors the caller selects the
@@ -47,22 +43,22 @@ workflows in workflows/steps/ - each step is also directly triggerable on its ow
    detection is name-independent: front and back of one duplex document can
    get completely different names (date only on page 1, invoice spillover).
 4. Step pdf-duplex-merge per confirmed pair with the intermediate title
-   "ScanMerged<N>.pdf" (N = larger scan number of the pair), keep_original=false:
+   "Scan_merged_<N>.pdf" (N = larger scan number of the pair), keep_original=false:
    the sources stay in place (the raw scans are already backed up in step 1).
 5. Split planning inline via the plan_split activity per unit - BEFORE naming:
    splitting is content-based, not name-based. The pdf-split child is spawned
    only when a split is actually confirmed, then with fixed split_at and
    titles=None (no AI naming inside the child - the parts get deterministic
-   "<stem>_pages_XX-YY.pdf" names that step 6 renames to "... processed.pdf").
+   "<stem>_XX-YY.pdf" names that step 6 renames to "..._processed.pdf").
 6. Deterministic naming, no LLM and no folder AGENTS.md (the folder's
    AGENTS.md must never influence the workflow - prompt injection, issue #88):
-   every final artifact keeps its original name and only gets a " processed"
-   suffix - "Scan.pdf" -> "Scan processed.pdf", a merged pair ->
-   "<stem> Merged processed.pdf", split parts -> "<stem> processed.pdf",
-   "<stem> processed_2.pdf", ... (unique_filename). Rename only.
+   every final artifact keeps its original name and only gets a "_processed"
+   suffix - "Scan.pdf" -> "Scan_processed.pdf", a merged pair ->
+   "<stem>_merged_processed.pdf", split parts -> "<stem>_processed.pdf",
+   "<stem>_processed_2.pdf", ... (unique_filename). Rename only.
 
 apply_changes=false (dry run) plans everything and writes nothing.
-Step switches: compress=false skips step 2.5, vision_fallback=false skips step 2.6, merge_front_back=false skips step 4, split_parts=false skips step 5. vision_model overrides the PDF_VISION_MODEL env knob; compress_profile/compress_pdfa are passed to the pdf-compress child.
+Step switches: compress=false skips step 2.5, vision_fallback=false skips step 2.6, merge_front_back=false skips step 4, split_parts=false skips step 5. vision_model overrides the PDF_VISION_MODEL env knob; quality/pdfa are passed to the pdf-compress child.
 
 Child workflows get deterministic execution IDs ({run}-{step}-{item}), so a
 replayed run reuses the existing child executions instead of duplicating them.
@@ -94,7 +90,6 @@ from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
 from worker.workflows.pdf.steps.pdf_split import (
     PdfSplitInput,
     PdfSplitWorkflow,
-    pages_part_name,
     resolve_plan,
 )
 from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput, PdfVisionWorkflow
@@ -117,24 +112,22 @@ from worker.workflows.util.pdf_ops import (
     http_get,
     listing_entries,
     merge_texts,
+    merged_processed_name,
     merged_scan_name,
     nc_call,
     originals_dir,
+    pages_part_name,
     park_original,
     part_ranges,
     pick_url,
     plan_split,
+    processed_name,
     scan_order,
     unique_filename,
 )
 
 # own workflow name; used for the .originals/pdf-scanner-processor/ backup subfolder
 WORKFLOW_NAME = "pdf-scanner-processor"
-
-# Order base for explicit file targets: scan numbers from file names are 0..9999,
-# so explicit files sort after every inbox scan and their relative order is the
-# list order of the target_path entry (defines duplex adjacency in file mode).
-FILE_TARGET_ORDER_BASE = 1_000_000
 
 # activity heartbeat timeout: a lost task is noticed within ~2x this and retried
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
@@ -146,8 +139,8 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
     """Start input of the pdf-scanner-processor workflow.
 
     Attributes:
-        target_path: Folder, single PDF file or "|"-separated PDF files;
-            required start input - there is no default.
+        target_path: Folder or a single PDF file; required start input - there
+            is no default.
         apply_changes: False = dry run (plan only, write nothing).
         model: Mistral chat model for the LLM steps (front/back check, split planning, vision).
         connector: File connector name (empty = default).
@@ -157,9 +150,9 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
         vision_model: Vision model override (empty = PDF_VISION_MODEL env knob).
         compress: Step switch for step 2.5 (default true in the scanner-inbox
             flow; raw scans are the common case there).
-        compress_profile: Profile passed to the pdf-compress child (empty =
+        quality: Compression quality passed to the pdf-compress child (empty =
             child default "archive").
-        compress_pdfa: PDF/A-3 switch passed to the pdf-compress child.
+        pdfa: PDF/A-3 switch passed to the pdf-compress child.
         ocr_languages: Tesseract codes for the pdf-ocr child (default deu+eng).
     """
 
@@ -175,8 +168,8 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
     """Scanner-inbox flow compresses the scans right after OCR (step 2.5):
     raw scans are the common case there, and the 300 dpi floor keeps every
     file OCR/vision-capable."""
-    compress_profile: str = ""  # empty -> profile default of pdf-compress (archive)
-    compress_pdfa: bool = False
+    quality: str = ""  # empty -> quality default of pdf-compress (archive)
+    pdfa: bool = False
     ocr_languages: str = OCR_LANGUAGES
     """OCR languages for the pdf-ocr child (Tesseract codes, default deu+eng;
     scanner-inbox runs can set deu to roughly halve OCR time)."""
@@ -249,30 +242,6 @@ async def list_scan_files(folder_path: str, connector: str = "") -> dict[str, An
         )
     scans.sort(key=lambda s: s["order"])
     return {"folder": folder_path, "scans": scans, "existing_names": existing_names}
-
-
-def parse_targets(raw: str) -> tuple[list[str], str | None]:
-    """Splits the target_path start input into individual targets.
-
-    The separator is the fixed pipe "|" - a character Nextcloud forbids in
-    file names, so it can never occur inside a path segment. Whitespace
-    (including spaces) is a legal name character and is NOT a separator.
-    Trailing slashes of folder targets are stripped.
-
-    Args:
-        raw: The raw target_path value.
-
-    Returns:
-        Tuple (targets, error): the stripped target list and None when valid,
-        otherwise an empty list and a human-readable error message.
-    """
-    segments = [segment.rstrip("/") for segment in raw.split("|")]
-    if any(not segment for segment in segments):
-        return [], (
-            "target_path contains an empty segment (leading, trailing or "
-            'doubled "|"); separate targets with exactly one "|"'
-        )
-    return segments, None
 
 
 @workflows.activity(
@@ -472,30 +441,24 @@ class PdfScannerProcessorWorkflow:
             input: The start input (target_path, step switches, model, connector).
 
         Returns:
-            The run report dict: target, applied, actions (per target/file/step)
-            and error when the run aborted early.
+            The uniform run report: target, kind (folder | file), applied,
+            actions (per target/file/step) and error when the run aborted early.
         """
-        raw_target = input.target_path
+        raw_target = input.target_path.strip().rstrip("/")
         if not raw_target:
             return {
                 "target": "",
-                "applied": input.apply_changes,
+                "kind": "error",
+                "applied": False,
                 "actions": [],
                 "error": ("target_path missing: pass it as a required start input"),
-            }
-        targets, parse_error = parse_targets(raw_target)
-        if parse_error:
-            return {
-                "target": raw_target,
-                "applied": input.apply_changes,
-                "actions": [],
-                "error": parse_error,
             }
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
             return {
                 "target": raw_target,
-                "applied": input.apply_changes,
+                "kind": "error",
+                "applied": False,
                 "actions": [],
                 "error": (
                     f"unknown connector {input.connector!r}; available "
@@ -508,54 +471,51 @@ class PdfScannerProcessorWorkflow:
         actions: list[dict[str, Any]] = []
         semaphore = asyncio.Semaphore(MAX_CONCURRENT_OCR)
 
-        # Resolve every target to a folder or an explicit PDF file; a broken
-        # target is a clean per-target error and never aborts the other targets.
-        probes = list(
-            await asyncio.gather(
-                *(probe_target(target, connector) for target in targets)
-            )
-        )
-        # taken file names per folder, for collision-free deterministic naming
-        folder_taken: dict[str, set[str]] = {}
-        scans: list[dict[str, Any]] = []
-        # Duplex adjacency groups: per folder target its own scan order, all
-        # explicit files together in target list order.
-        pair_groups: list[set[str]] = []
-        ocr_targets: list[str] = []
-        for probe in probes:
-            if probe["kind"] == "error":
-                actions.append(
+        # Resolve the single target to a folder or an explicit PDF file; a
+        # broken target is a clean error and aborts the run.
+        probe = await probe_target(raw_target, connector)
+        if probe["kind"] == "error":
+            return {
+                "target": raw_target,
+                "kind": "error",
+                "applied": False,
+                "actions": [
                     {
-                        "step": "target",
-                        "target": probe["target"],
+                        "path": raw_target,
                         "action": "error",
                         "error": probe["error"],
                     }
-                )
-                continue
-            ocr_targets.append(probe["path"])
-            if probe["kind"] == "folder":
-                listing = await list_scan_files(probe["path"], connector)
-                folder_taken[probe["path"]] = set(listing["existing_names"])
-                pair_groups.append({s["path"] for s in listing["scans"]})
-                scans.extend(listing["scans"])
-            else:
-                parent = probe["path"].rsplit("/", 1)[0] if "/" in probe["path"] else ""
-                folder_taken.setdefault(parent, set()).update(probe["existing_names"])
-                entry = {
-                    "name": probe["name"],
-                    "path": probe["path"],
-                    "size": probe["size"],
-                    "etag": probe["etag"],
-                    "order": FILE_TARGET_ORDER_BASE + len(scans),
-                }
-                scans.append(entry)
-        file_paths = {probe["path"] for probe in probes if probe["kind"] == "file"}
-        if file_paths:
-            pair_groups.append(file_paths)
+                ],
+                "error": probe["error"],
+            }
+        run_kind = probe["kind"]
+        # taken file names per folder, for collision-free deterministic naming
+        folder_taken: dict[str, set[str]] = {}
+        scans: list[dict[str, Any]] = []
+        pair_groups: list[set[str]] = []
+        ocr_targets: list[str] = [probe["path"]]
+        if probe["kind"] == "folder":
+            listing = await list_scan_files(probe["path"], connector)
+            folder_taken[probe["path"]] = set(listing["existing_names"])
+            pair_groups.append({s["path"] for s in listing["scans"]})
+            scans.extend(listing["scans"])
+        else:
+            parent = probe["path"].rsplit("/", 1)[0] if "/" in probe["path"] else ""
+            folder_taken.setdefault(parent, set()).update(probe["existing_names"])
+            order = scan_order(probe["name"])
+            entry = {
+                "name": probe["name"],
+                "path": probe["path"],
+                "size": probe["size"],
+                "etag": probe["etag"],
+                "order": order if order is not None else 0,
+            }
+            scans.append(entry)
+            pair_groups.append({probe["path"]})
         if not scans:
             return {
                 "target": raw_target,
+                "kind": run_kind,
                 "applied": input.apply_changes,
                 "actions": actions,
                 "note": "no processable scan targets found",
@@ -619,8 +579,8 @@ class PdfScannerProcessorWorkflow:
                     PdfCompressInput(
                         target_path=compress_target,
                         recursive=False,
-                        profile=input.compress_profile or DEFAULT_PROFILE,
-                        pdfa=input.compress_pdfa,
+                        quality=input.quality or DEFAULT_PROFILE,
+                        pdfa=input.pdfa,
                         keep_original=False,
                         apply_changes=input.apply_changes,
                         connector=connector,
@@ -766,7 +726,7 @@ class PdfScannerProcessorWorkflow:
                 )
 
         # 4) Merge confirmed pairs via the pdf-duplex-merge step (parallel),
-        #    intermediate name ScanMerged<N>.pdf (N = larger scan number).
+        #    intermediate name Scan_merged_<N>.pdf (N = larger scan number).
         paired_paths = {f["path"] for pair in pairs for f in pair}
         units: list[dict[str, Any]] = [
             {
@@ -788,15 +748,15 @@ class PdfScannerProcessorWorkflow:
             async def merge_bounded(
                 index: int, first: dict[str, Any], second: dict[str, Any]
             ) -> dict[str, Any]:
-                if first["order"] >= FILE_TARGET_ORDER_BASE:
+                front_name = str(first["name"])
+                front_stem = (
+                    front_name[: -len(".pdf")]
+                    if front_name.lower().endswith(".pdf")
+                    else front_name
+                )
+                if scan_order(front_name) is None:
                     # explicit file pair: intermediate name from the front file stem
-                    front_name = str(first["name"])
-                    front_stem = (
-                        front_name[: -len(".pdf")]
-                        if front_name.lower().endswith(".pdf")
-                        else front_name
-                    )
-                    title = f"{front_stem} Merged.pdf"
+                    title = f"{front_stem}_merged.pdf"
                 else:
                     title = merged_scan_name([first["order"], second["order"]])
                 merge_folder = (
@@ -827,7 +787,7 @@ class PdfScannerProcessorWorkflow:
                     "step": "merge",
                     "files": [first["name"], second["name"]],
                     "action": entry.get("action", "error"),
-                    "to": entry.get("to") or f"{merge_folder}/{title}",
+                    "output": entry.get("output") or f"{merge_folder}/{title}",
                     "archive": entry.get("archive"),
                     "pages": entry.get("pages"),
                     "error": entry.get("error"),
@@ -849,7 +809,7 @@ class PdfScannerProcessorWorkflow:
                         {
                             "kind": "merged",
                             "files": [first, second],
-                            "path": merge_action["to"],
+                            "path": merge_action["output"],
                             "text": merge_texts(first["text"], second["text"]),
                             "page_count": first.get("page_count", 0)
                             + second.get("page_count", 0),
@@ -915,8 +875,8 @@ class PdfScannerProcessorWorkflow:
                             PdfSplitInput(
                                 target_path=unit["path"],
                                 split_at=details["split_at"],
-                                # deterministic part names ("<stem>_pages_XX-YY.pdf");
-                                # step 6 renames the parts to "... processed.pdf"
+                                # deterministic part names ("<stem>_XX-YY.pdf");
+                                # step 6 renames the parts to "..._processed.pdf"
                                 titles=None,
                                 apply_changes=input.apply_changes,
                                 keep_original=False,
@@ -927,7 +887,10 @@ class PdfScannerProcessorWorkflow:
                             wait=False,
                         )
                         result = unwrap_child_result(await handle)
-                    record["action"] = result.get("action", kind)
+                    split_actions = result.get("actions") or []
+                    record["action"] = (
+                        split_actions[0].get("action", kind) if split_actions else kind
+                    )
                     record["result"] = result
                 elif kind == "split":
                     # Dry run, merged unit: the merged file is only planned, not
@@ -943,10 +906,10 @@ class PdfScannerProcessorWorkflow:
             actions.extend(split_results)
 
         # 6) Deterministic naming - no LLM, no folder AGENTS.md (issue #88): every
-        #    final artifact keeps its original name and only gets a " processed"
+        #    final artifact keeps its original name and only gets a "_processed"
         #    suffix, so it is visible that the orchestrator ran over it.
-        #    Merged pair -> "<stem> Merged processed.pdf"; split parts ->
-        #    "<stem> processed.pdf", "<stem> processed_2.pdf", ... Rename only.
+        #    Merged pair -> "<stem>_merged_processed.pdf"; split parts ->
+        #    "<stem>_processed.pdf", "<stem>_processed_2.pdf", ... Rename only.
         for unit in units:
             if unit["kind"] == "merged":
                 unit_folder = (
@@ -975,9 +938,9 @@ class PdfScannerProcessorWorkflow:
             unit_folder = unit["path"].rsplit("/", 1)[0] if "/" in unit["path"] else ""
             taken = folder_taken.setdefault(unit_folder, set())
             base = (
-                f"{stem} Merged processed.pdf"
+                merged_processed_name(stem)
                 if unit["kind"] == "merged"
-                else f"{stem} processed.pdf"
+                else processed_name(stem)
             )
             split_result = split_results[index] if index < len(split_results) else None
             if split_result is not None and split_result.get("action") in (
@@ -985,7 +948,7 @@ class PdfScannerProcessorWorkflow:
                 "planned",
             ):
                 # The split child names its parts deterministically
-                # ("<stem>_pages_<start>-<end>.pdf") - computed here from the
+                # ("<stem>_<start>-<end>.pdf") - computed here from the
                 # plan, so the rename does not depend on the child result payload.
                 split_at = list(split_result.get("plan", {}).get("split_at") or [])
                 page_count = int(unit.get("page_count") or 0)
@@ -997,7 +960,7 @@ class PdfScannerProcessorWorkflow:
                     f"{unit_folder}/{pages_part_name(stem, start, end, page_count)}"
                     for start, end in ranges
                 ] or [
-                    f"{unit_folder}/{stem} Part-{i + 1}.pdf"
+                    f"{unit_folder}/{stem}_part_{i + 1}.pdf"
                     for i in range(len(split_at) + 1)
                 ]
                 if part_paths:
@@ -1064,6 +1027,7 @@ class PdfScannerProcessorWorkflow:
 
         return {
             "target": raw_target,
+            "kind": run_kind,
             "applied": input.apply_changes,
             "actions": actions,
         }

@@ -79,7 +79,7 @@ class TestInterleaveAndScanNames:
         assert pdf_ops.scan_order("rechnung.pdf") is None
 
     def test_merged_scan_name_uses_larger_order(self):
-        assert pdf_ops.merged_scan_name([-1, 7]) == "ScanMerged0007.pdf"
+        assert pdf_ops.merged_scan_name([-1, 7]) == "Scan_merged_0007.pdf"
 
 
 class TestDetectFrontBack:

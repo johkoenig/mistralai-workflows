@@ -44,7 +44,7 @@ def _make_fakes(record_path, listing, processed):
     @workflows.activity(name="compress-process-file")
     async def fake_process(
         entry: dict[str, Any],
-        profile: str,
+        quality: str,
         pdfa: bool,
         min_savings: float,
         keep_original: bool,
@@ -56,7 +56,7 @@ def _make_fakes(record_path, listing, processed):
             {
                 "activity": "process",
                 "path": entry["path"],
-                "profile": profile,
+                "quality": quality,
                 "pdfa": pdfa,
                 "min_savings": min_savings,
                 "keep_original": keep_original,
@@ -74,7 +74,7 @@ def _make_fakes(record_path, listing, processed):
                     "size_before": 1000,
                     "size_after": 400,
                     "saved_pct": 60.0,
-                    "profile": profile,
+                    "quality": quality,
                     "pdfa": pdfa,
                 },
             )
@@ -132,7 +132,7 @@ async def test_default_replaces_in_place_without_backup(
     process_calls = [c for c in calls if c["activity"] == "process"]
     assert len(process_calls) == 2
     assert all(c["keep_original"] is False for c in process_calls)
-    assert all(c["profile"] == "archive" for c in process_calls)
+    assert all(c["quality"] == "archive" for c in process_calls)
     assert all(c["pdfa"] is False for c in process_calls)
     assert all(c["min_savings"] == 0.2 for c in process_calls)
 
@@ -154,7 +154,7 @@ async def test_keep_original_opt_in_is_forwarded(temporal_env, tmp_path, monkeyp
         temporal_env,
         record_path,
         PdfCompressInput(
-            target_path="/D", apply_changes=True, keep_original=True, profile="web"
+            target_path="/D", apply_changes=True, keep_original=True, quality="web"
         ),
         processed=processed,
     )
@@ -165,7 +165,7 @@ async def test_keep_original_opt_in_is_forwarded(temporal_env, tmp_path, monkeyp
         c for c in calls if c["activity"] == "process" and c["path"] == "/D/Scan.pdf"
     )
     assert call["keep_original"] is True
-    assert call["profile"] == "web"
+    assert call["quality"] == "web"
 
 
 async def test_dry_run_plans_with_sizes(temporal_env, tmp_path, monkeypatch):
@@ -254,10 +254,10 @@ async def test_unknown_profile_is_an_error_without_activities(
     result = await _run(
         temporal_env,
         record_path,
-        PdfCompressInput(target_path="/D", profile="nope", apply_changes=True),
+        PdfCompressInput(target_path="/D", quality="nope", apply_changes=True),
     )
     assert result["kind"] == "error"
-    assert "unknown profile" in result["error"]
+    assert "unknown quality" in result["error"]
     assert _read_calls(record_path) == []
 
 
@@ -272,6 +272,6 @@ def test_input_schema_documents_defaults():
     assert schema["keep_original"]["default"] is False
     assert schema["pdfa"]["default"] is False
     assert schema["min_savings"]["default"] == 0.2
-    assert schema["profile"]["default"] == "archive"
-    assert "300 dpi" in (schema["profile"].get("description") or "")
+    assert schema["quality"]["default"] == "archive"
+    assert "300 dpi" in (schema["quality"].get("description") or "")
     assert "versioning" in (schema["keep_original"].get("description") or "")

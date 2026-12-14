@@ -57,8 +57,8 @@ Jedes Laufergebnis folgt dem einheitlichen Run-Report-Schema (`target`, `kind`, 
 | `merged`           | Duplex-Paar gemischt                                                                               | Merge-Step (auch Orchestrator-Step `merge`)                      |
 | `replaced`         | PDF wurde (per OCR) ersetzt                                                                        | ocr                                                              |
 | `skipped`          | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei)                      | ocr                                                              |
-| `renamed`          | Datei nach `<Name> processed.pdf` umbenannt                                                        | Orchestrator (Step `name`)                                       |
-| `renamed_parts`    | Split-Teile nach `<Stamm> processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen)            | Orchestrator (Step `name`)                                       |
+| `renamed`          | Datei nach `<Name>_processed.pdf` umbenannt                                                        | Orchestrator (Step `name`)                                       |
+| `renamed_parts`    | Split-Teile nach `<Stamm>_processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen)            | Orchestrator (Step `name`)                                       |
 | `planned_parts`    | Dry-Run: Teile bekämen die processed-Namen                                                         | Orchestrator (Step `name`)                                       |
 | `pair` / `no_pair` | Vorder-/Rückseiten-Entscheidung des LLM-Checks                                                     | Orchestrator (Step `front-back`)                                 |
 | `deferred`         | Dry-Run: gemischte Datei ist nur geplant, Split käme nach einem echten Merge                       | Orchestrator (Step `split`)                                      |
@@ -107,8 +107,8 @@ Audit-Log des Versuchs (Zeitstempel, Run-ID, Profil, Empfänger, Ergebnis — ni
   abgelehnt (`extra="forbid"`); es gibt keine `from`-, `reply_to`-, `prefix`- oder `bcc`-Eingabe — alles serverseitig.
 - `apply_changes: false` = Dry Run: validiert und baut die Mail, sendet nichts und meldet, was gesendet worden wäre (`action: "planned"`).
 
-**Ergebnis**: `{applied, action, sent, profile, recipients, subject, ...}`; `action` = `sent` (plus `message_id`, `subject` mit Präfix) / `planned` (Dry Run) /
-`error` (mit geheimnisfreier `error`-Meldung).
+**Ergebnis**: einheitlicher Run-Report `{target, kind, applied, actions[]}` mit `kind` = `mail`, `target` = Profilname und genau einem `actions`-Eintrag:
+`action` = `sent` (plus `sent`, `message_id`, `subject` mit Präfix) / `planned` (Dry Run) / `error` (mit geheimnisfreier `error`-Meldung).
 
 ## HTTP-Workflows (`http-*`) — Step
 
@@ -151,10 +151,10 @@ gibt keine kuratierte Browser-String-Liste im Repository: die Identität wird en
 in `headers`) oder gar nicht geändert — dann identifiziert sich die zugrunde liegende HTTP-Bibliothek ehrlich selbst (httpx sendet `python-httpx/<Version>`).
 Eine explizite Identität ist pro Request konsistent, nie randomisiert.
 
-**Authentifizierung** (profilbasiert, host-gebunden): jeder Aufruf trägt `url` plus ein optionales `auth_profile`; leeres `auth_profile` ist ein anonymer
-Request (unverändertes Verhalten). Die Credentials liegen in **profilbezogenen Umgebungsvariablen auf dem Deployment-Host** (in `.env.example` namentlich
-deklariert, Realwerte nur auf dem Host) — nie in Workflow-Parametern, Logs, Ergebnissen oder Fehlern: `HTTP__<PROFILE>__SCHEME` (`basic`, RFC 7617, in der
-ersten Iteration), `HTTP__<PROFILE>__USERNAME`, `HTTP__<PROFILE>__PASSWORD` sowie die verpflichtende Fail-Closed-Allowlist `HTTP__<PROFILE>__ALLOWED_HOSTS`
+**Authentifizierung** (profilbasiert, host-gebunden): jeder Aufruf trägt `url` plus ein optionales `profile`; leeres `profile` ist ein anonymer Request
+(unverändertes Verhalten). Die Credentials liegen in **profilbezogenen Umgebungsvariablen auf dem Deployment-Host** (in `.env.example` namentlich deklariert,
+Realwerte nur auf dem Host) — nie in Workflow-Parametern, Logs, Ergebnissen oder Fehlern: `HTTP__<PROFILE>__SCHEME` (`basic`, RFC 7617, in der ersten
+Iteration), `HTTP__<PROFILE>__USERNAME`, `HTTP__<PROFILE>__PASSWORD` sowie die verpflichtende Fail-Closed-Allowlist `HTTP__<PROFILE>__ALLOWED_HOSTS`
 (Komma-getrennte Hostnamen, mit denen dieses Profil genutzt werden darf). Der URL-Host muss in `ALLOWED_HOSTS` stehen, sonst schlägt der Lauf mit einem
 geheimnisfreien Fehler fehl, **bevor irgendein Request gesendet wird** — Credentials erreichen nie einen fremden Host. Profile werden beim Start validiert:
 unvollständige Profile (fehlendes Verfahren/Benutzername/Passwort/Allowlist) werden mit ihrem Grund geloggt und zur Laufzeit abgelehnt; der Workflow selbst
@@ -175,7 +175,8 @@ bleibt ohne Profil registriert. Es liegt keine Origin-Konfiguration im Repositor
   "max_request_bytes": 52428800,
   "max_response_bytes": 52428800,
   "max_redirects": 5,
-  "auth_profile": "",
+  "profile": "",
+  "apply_changes": true,
   "output_path": "",
   "connector": ""
 }
@@ -193,9 +194,9 @@ bleibt ohne Profil registriert. Es liegt keine Origin-Konfiguration im Repositor
   gesendet wird.
 - `output_path` leer = inline; gesetzt = write-to-file (`connector` wählt dann den Datei-Connector aus `FILE_CONNECTORS_NEXTCLOUD_MCP`).
 
-**Ergebnis**: `{action, url, status, final_url, content_type, size, ...}`; `action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (Datei-Modus:
-plus `to`, der tatsächliche Zielpfad) / `error` (mit geheimnisfreier `error`-Meldung). Antwort-Header werden nie zurückgegeben (ein Form-Login-Session-Cookie
-darf nicht in Ergebnisse gelangen).
+**Ergebnis**: einheitlicher Run-Report `{target, kind, applied, actions[]}` mit `kind` = `request`, `target` = sichere URL und genau einem `actions`-Eintrag:
+`action` = `fetched` (inline: plus `body`, `body_encoding`) / `written` (Datei-Modus: plus `to`, der tatsächliche Zielpfad) / `error` (mit geheimnisfreier
+`error`-Meldung). Antwort-Header werden nie zurückgegeben (ein Form-Login-Session-Cookie darf nicht in Ergebnisse gelangen).
 
 ## Open-Document-Workflows (`odf-*`) — Step
 
@@ -260,8 +261,8 @@ Eintrag, Key, der kein fehlendes Glyph dieses Dokuments ist, Selbst-Ersetzung, E
 fehlendes Glyph: jeder Fall ist ein Fehler und verwirft den Lauf vor der Konvertierung) und dann angewendet, indem die Arbeitskopie umgeschrieben wird — das
 hochgeladene Original wird nie verändert.
 
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `to` (Zielpfad) und `size_after`. Erfolgreiche
-Datei-Reports enthalten `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde) und `glyph_substitutions` (Liste aus
+**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `output` (Zielpfad) und `size_after`.
+Erfolgreiche Datei-Reports enthalten `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde) und `glyph_substitutions` (Liste aus
 `{character, codepoint, replacement, replacement_codepoint}`, leer wenn nichts ersetzt wurde); Fehlende-Schriftarten-Fehler enthalten `missing_fonts`,
 Fehlende-Glyph-Fehler enthalten `missing_glyphs`.
 
@@ -289,16 +290,14 @@ stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
 }
 ```
 
-- `target_path`: Ordner (Scanner-Eingang: nur erste Ebene, Namensfilter `Scan.pdf`/`ScanNNNN.pdf`), einzelne PDF-Datei oder mehrere PDF-Dateien getrennt durch
-  `|` (die Pipe ist in Nextcloud-Dateinamen verboten und damit eindeutig; leere Segmente sind ein sauberer Fehler). Explizite Dateien umgehen den Namensfilter;
-  jede läuft die komplette Pipeline, Backup unter `.originals/pdf-scanner-processor/` neben der Datei, Ausgabe `<stem> processed.pdf` neben der Quelle; bei
-  expliziten Dateien bestimmt die Listenreihenfolge die Duplex-Nachbarschaft, ein fehlendes oder Nicht-PDF-Ziel ist ein Fehler pro Ziel, der die übrigen Ziele
-  nicht abbricht. `target_path` ist eine Pflicht-Start-Eingabe.
+- `target_path`: Ordner (Scanner-Eingang: nur erste Ebene, Namensfilter `Scan.pdf`/`ScanNNNN.pdf`) oder eine einzelne PDF-Datei irgendwo im Speicher. Eine
+  explizite Datei umgeht den Namensfilter; sie läuft die komplette Pipeline, Backup unter `.originals/pdf-scanner-processor/` neben der Datei, Ausgabe
+  `<stem>_processed.pdf` neben der Quelle; ein fehlendes oder Nicht-PDF-Ziel ist ein sauberer Fehler. `target_path` ist eine Pflicht-Start-Eingabe.
 - `model`: LLM für die Prüfungen.
 - `compress: false` überspringt den Komprimierungs-Step (2.5), `vision_fallback: false` überspringt den Vision-Fallback (Schritt 2.6), `merge_front_back: false`
-  überspringt Paar-Erkennung/Mischen, `split_parts: false` überspringt den Split-Step; `compress_profile`/`compress_pdfa` gehen an den pdf-compress-Child,
-  `vision_model` überschreibt die Umgebungsvariable `PDF_VISION_MODEL`. `ocr_languages` setzt die OCR-Sprachen für den pdf-ocr-Child (Default `deu+eng`;
-  Scanner-Eingangs-Läufe können `deu` setzen und so die OCR-Zeit etwa halbieren) — die Benennung läuft dann direkt auf jede Einheit.
+  überspringt Paar-Erkennung/Mischen, `split_parts: false` überspringt den Split-Step; `quality`/`pdfa` gehen an den pdf-compress-Child, `vision_model`
+  überschreibt die Umgebungsvariable `PDF_VISION_MODEL`. `ocr_languages` setzt die OCR-Sprachen für den pdf-ocr-Child (Default `deu+eng`; Scanner-Eingangs-Läufe
+  können `deu` setzen und so die OCR-Zeit etwa halbieren) — die Benennung läuft dann direkt auf jede Einheit.
 
 **Pipeline** (die Schritte laufen in dieser Reihenfolge; `compress: false` überspringt 2.5, `vision_fallback: false` überspringt 2.6, `merge_front_back: false`
 überspringt 3-4, `split_parts: false` überspringt 5):
@@ -314,9 +313,9 @@ flowchart TB
     end
     subgraph row2["pro Einheit: erkennen, mischen, teilen, benennen"]
         direction LR
-        B3["3 · Vorder-/Rückseiten-Kandidaten erkennen + LLM front-back-check (Annahme ab >= 0.7)"] --> B4["4 · Child pdf-duplex-merge pro bestätigtem Paar (ScanMerged<N>.pdf)"]
+        B3["3 · Vorder-/Rückseiten-Kandidaten erkennen + LLM front-back-check (Annahme ab >= 0.7)"] --> B4["4 · Child pdf-duplex-merge pro bestätigtem Paar (Scan_merged_<N>.pdf)"]
         B4 --> B5["5 · plan-split inline pro Einheit (vor der Benennung); pdf-split-Child nur bei bestätigtem Split"]
-        B5 --> B6["6 · Benennung: <Name> processed.pdf (<Name> Merged processed.pdf bei gemischten Paaren; Split-Teile bekommen processed-Namen)"]
+        B5 --> B6["6 · Benennung: <Name>_processed.pdf (<Name>_merged_processed.pdf bei gemischten Paaren; Split-Teile bekommen processed-Namen)"]
     end
     B26 --> B3
 ```
@@ -324,10 +323,10 @@ flowchart TB
 Details pro Schritt: das pdf-ocr-Ergebnis trägt pro Datei Seitenzahl, `has_text`, Textausschnitt, seitenweise Texte und das `ocr_quality`-Flag (`low_confidence`
 bei schwachem OCR), es wird also nichts erneut heruntergeladen; Vision-Text fließt nur in Erkennung/Split ein, nie in die PDF-Textebene; die Paar-Erkennung ist
 namensunabhängig (Vorder- und Rückseite dürfen völlig anders aussehen); die Split-Planung ist inhaltsbasiert und läuft VOR der Benennung, der Split-Child
-bekommt Platzhalter-Teilenamen, die Schritt 6 nach `... processed.pdf` umbenennt (`renamed_parts`).
+bekommt Platzhalter-Teilenamen, die Schritt 6 nach `..._processed.pdf` umbenennt (`renamed_parts`).
 
-**Ergebnis**: `{folder, applied, actions[]}`; jeder Eintrag trägt `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` / `split`)
-plus die step-spezifischen Felder (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
+**Ergebnis**: `{target, kind, applied, actions[]}`; jeder Eintrag trägt `step` (`backup` / `ocr` / `compress` / `vision` / `front-back` / `merge` / `name` /
+`split`) plus die step-spezifischen Felder (`files`, `action`, `to`, `backup`, `confidence`, `result`, ...).
 
 ## PDF-Workflows (`pdf-*`) — Steps
 
@@ -352,7 +351,7 @@ siehe Backup-Strategie in ARCHITECTURE.md).
 {
   "target_path": "/Ordner",
   "recursive": false,
-  "profile": "archive",
+  "quality": "archive",
   "pdfa": false,
   "min_savings": 0.2,
   "keep_original": false,
@@ -361,11 +360,12 @@ siehe Backup-Strategie in ARCHITECTURE.md).
 }
 ```
 
-- `profile`: `archive` (Default, hohe Qualitaet, CCITT fuer Mono) oder `web` (kleiner, niedrigere JPEG-Qualitaet); beide setzen die 300-dpi-Grenze durch.
+- `quality`: `archive` (Default, hohe Qualitaet, CCITT fuer Mono) oder `web` (kleiner, niedrigere JPEG-Qualitaet); beide setzen die 300-dpi-Grenze durch.
+  (`profile` ist reserviert für serverseitige Secret-Profile, #223.)
 - `pdfa`: PDF/A-3-Konvertierung zusaetzlich zur Komprimierung.
 
 **Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `replaced` / `skipped` / `planned` / `error`, mit `pages`, `has_text`, `size_before`,
-`size_after`, `saved_pct`, `profile`, `pdfa` (und `original` bei `keep_original=true`).
+`size_after`, `saved_pct`, `quality`, `pdfa` (und `original` bei `keep_original=true`).
 
 ### pdf-duplex-merge
 
@@ -373,7 +373,7 @@ Duplex-Mischen von Vorder-/Rueckseiten-Paaren per `pairs`-Liste im Start-Input (
 übereinstimmen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), den Zielnamen vergeben und neben den Quellen hochladen;
 `keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter
 `.originals/pdf-duplex-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit
-explizitem Zwischen-`title` auf (`ScanMerged<N>.pdf`).
+explizitem Zwischen-`title` auf (`Scan_merged_<N>.pdf`).
 
 Interleaving (Vorderseiten in Scan-Reihenfolge, Rückseiten umgekehrt, sodass auf jede Vorderseite ihre Rückseite folgt):
 
@@ -404,14 +404,15 @@ flowchart LR
 Expliziter `title` gewinnt (`<Titel>.pdf`, bereinigt); ohne ihn heisst die gemischte Datei nach der Vorderseite: `<Stamm-der-Vorderseite>_merged.pdf`
 (Kollisions-Suffix `_2`, `_3`, ...). Bei unterschiedlicher Seitenzahl von Vorder- und Rückseite wird der Eintrag als `error` gemeldet und nichts geschrieben.
 
-**Ergebnis**: `{applied, actions[]}` mit `action` pro Eintrag aus `planned` / `merged` / `error`.
+**Ergebnis**: einheitlicher Run-Report `{target, kind, applied, actions[]}` mit `kind` = `pairs` und pro Eintrag `path` (Vorder-Quelldatei), `output`
+(Misch-Ziel), `action` aus `planned` / `merged` / `error`.
 
 ### pdf-merge
 
 Geordnete Aneinanderreihung mehrerer PDFs zu einer neuen PDF (reine Konkatenation - kein Interleaving, das ist `pdf-duplex-merge`; kein OCR, keine
 Komprimierung). Die Reihenfolge von `target_paths` ist die Seitenreihenfolge des Ergebnisses; die Reihenfolge ist semantisch, deshalb gibt es bewusst keinen
 Ordner-Scan. Die Eingaben sind read-only: `pdf-merge` legt eine neue Datei an und veraendert, verschiebt oder loescht die Quellen nie. `output_path` ist
-optional (Default: Ordner der ersten Eingabe, Name `<Stamm>-merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`,
+optional (Default: Ordner der ersten Eingabe, Name `<Stamm>_merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`,
 ...), und ein fehlender Elternordner ist ein Fehler - Ordner werden nie implizit angelegt. Weniger als 2 Eingaben, ein Nicht-PDF-Pfad, ein fehlender/unlesbarer
 Pfad oder eine korrupte PDF erzeugen Fehler je Eintrag, und es wird nichts geschrieben (keine Teil-Merges). Wird nicht vom Orchestrator aufgerufen; Start
 manuell (Studio, Chat, MCP).
@@ -430,8 +431,9 @@ manuell (Studio, Chat, MCP).
 }
 ```
 
-**Ergebnis**: `{applied, action, output, size, pages, inputs[]}` mit `action` = `planned` (Dry-Run, nichts geschrieben) / `merged` / `error`; `inputs[]` traegt
-je Eingabe `path`, `pages` und den 1-basierten `range` im Ergebnis zur Pruefung.
+**Ergebnis**: einheitlicher Run-Report `{target, kind, applied, actions[]}` mit `kind` = `file`, `target` = Ausgabepfad und genau einem `actions`-Eintrag mit
+`output`, `action` = `planned` (Dry-Run, nichts geschrieben) / `merged` / `error`, `size`, `pages`, `inputs[]` je Eingabe `path`, `pages` und den 1-basierten
+`range` im Ergebnis zur Pruefung.
 
 ### pdf-ocr
 
@@ -496,8 +498,8 @@ Zustand vor dem Split bereits sichert).
   Workflow-Beschreibung. Ein Dry-Run (`apply_changes: false`) liefert `action: "planned"` mit dem genauen `pages`-Bereich jedes Teils, bevor etwas geschrieben
   wird.
 - `plan_splits` (Standard `true`): AI-Planung der Trennstellen; `false` ohne `split_at` ist ein Fehler.
-- `titles`: explizite Teilnamen (Anzahl muss passen). Ohne `titles` bekommen die Teile Namen nach Schema: `<Stamm>_pages_<Start>-<Ende>.pdf`, Seitenzahlen
-  null-gepadded auf 2 Stellen (3 Stellen ab 100 Seiten), z. B. `Scan_pages_01-05.pdf`.
+- `titles`: explizite Teilnamen (Anzahl muss passen). Ohne `titles` bekommen die Teile Namen nach Schema: `<Stamm>_<Start>-<Ende>.pdf`, Seitenzahlen
+  null-gepadded auf 2 Stellen (3 Stellen ab 100 Seiten), z. B. `Scan_01-05.pdf`.
 
 Heuristiken der AI-Planung (im Split-Prompt): Ein NEUES Dokument wird angenommen, wenn sich das Datum ändert, wenn sich eine (laufende) Seitenzahl ändert (z. B.
 ein neuer Lauf 'Seite 1 von 2' beginnt) oder wenn oben auf einer Seite ein neuer Firmenname/Briefkopf steht — eine geänderte Firma oder ein geänderter
@@ -506,8 +508,9 @@ jemandem abgerechnet oder durchgerechnet wurde ('Fremdleistung im Namen von XY' 
 geplante Trennstelle vor dem Finalisieren und entfernt Trennstellen (führt betroffene Teile wieder zusammen), die mitten durch ein kohärentes Dokument schneiden
 würden.
 
-**Ergebnis**: `{target, applied, action, pages, parts[], original?}`; `action` aus `planned` / `split` / `no_split` / `clarification` / `error`, `parts` mit
-`pages` (z. B. `"1-2"`), `count`, `to`.
+**Ergebnis**: einheitlicher Run-Report `{target, kind, applied, actions[]}` mit `kind` = `file` und genau einem `actions`-Eintrag mit `path`, `action` aus
+`planned` / `split` / `no_split` / `clarification` / `error`, `pages`, `parts` (pro Teil `pages` z. B. `"1-2"`, `count`, `output`) und `original?`. `pages` (z.
+B. `"1-2"`), `count`, `to`.
 
 ### pdf-vision
 
@@ -527,7 +530,6 @@ Lauf-Report. Der Vision-Text fließt in Duplex-Erkennung und Split-Planung im Or
   "end_page": null,
   "apply_changes": true,
   "model": "",
-  "languages": "deu+eng",
   "connector": ""
 }
 ```

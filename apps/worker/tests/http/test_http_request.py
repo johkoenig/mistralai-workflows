@@ -20,7 +20,7 @@ from worker.workflows.http.http_request import (
     encode_body,
     ensure_public_target,
     request_inline,
-    resolve_auth_profile,
+    resolve_profile,
     validate_url,
 )
 
@@ -355,37 +355,37 @@ def test_build_request_headers_explicit_identity():
     )
 
 
-def test_resolve_auth_profile_valid(monkeypatch):
+def test_resolve_profile_valid(monkeypatch):
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
     monkeypatch.setenv("HTTP__FILES__ALLOWED_HOSTS", "files.example.org")
-    profile = resolve_auth_profile("files", "https://files.example.org/doc?x=1")
+    profile = resolve_profile("files", "https://files.example.org/doc?x=1")
     assert profile.name == "files"
     assert profile.scheme == "basic"
     assert profile.allowed_hosts == frozenset({"files.example.org"})
 
 
-def test_resolve_auth_profile_unknown():
+def test_resolve_profile_unknown():
     with pytest.raises(http_request.RequestError) as excinfo:
-        resolve_auth_profile("nope", "https://files.example.org/")
+        resolve_profile("nope", "https://files.example.org/")
     assert "unknown auth profile" in str(excinfo.value)
     assert "nope" in str(excinfo.value)
 
 
-def test_resolve_auth_profile_disabled_at_call_time(monkeypatch):
+def test_resolve_profile_disabled_at_call_time(monkeypatch):
     # PASSWORD missing -> disabled at startup, refused at call time with the reason
     monkeypatch.setenv("HTTP__BROKEN__SCHEME", "basic")
     monkeypatch.setenv("HTTP__BROKEN__USERNAME", "dummy-user")
     monkeypatch.setenv("HTTP__BROKEN__ALLOWED_HOSTS", "files.example.org")
     with pytest.raises(http_request.RequestError) as excinfo:
-        resolve_auth_profile("broken", "https://files.example.org/")
+        resolve_profile("broken", "https://files.example.org/")
     message = str(excinfo.value)
     assert "disabled" in message and "HTTP__BROKEN__PASSWORD" in message
     assert "dummy-user" not in message
 
 
-def test_resolve_auth_profile_host_not_in_allowed_hosts(monkeypatch):
+def test_resolve_profile_host_not_in_allowed_hosts(monkeypatch):
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
@@ -395,7 +395,7 @@ def test_resolve_auth_profile_host_not_in_allowed_hosts(monkeypatch):
         "https://files.example.org.evil.example/",  # lookalike host
     ):
         with pytest.raises(http_request.RequestError) as excinfo:
-            resolve_auth_profile("files", url)
+            resolve_profile("files", url)
         message = str(excinfo.value)
         assert "no credentials sent" in message
         assert "dummy-pass-a" not in message
@@ -471,7 +471,7 @@ async def test_request_core_basic_auth_with_profile(
 
 
 async def test_request_core_anonymous_when_profile_empty(dns_stub, monkeypatch):
-    # regression: empty auth_profile = anonymous request, unchanged behavior
+    # regression: empty profile = anonymous request, unchanged behavior
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(200, str(request.url), b"ok")
 
@@ -772,7 +772,7 @@ async def test_workflow_body_and_body_base64_together_rejected(temporal_env, tmp
         tmp_path / "calls.txt",
         "test-http-body-exclusive",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "mutually exclusive" in result["error"]
     assert (
         not (tmp_path / "calls.txt").exists()
@@ -789,7 +789,7 @@ async def test_workflow_invalid_base64_rejected_before_any_request(
         tmp_path / "calls.txt",
         "test-http-bad-base64",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "not valid base64" in result["error"]
     assert (
         not (tmp_path / "calls.txt").exists()
@@ -808,7 +808,7 @@ async def test_workflow_request_body_over_cap_rejected(temporal_env, tmp_path):
         tmp_path / "calls.txt",
         "test-http-body-cap",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "max_request_bytes=4" in result["error"]
     assert (
         not (tmp_path / "calls.txt").exists()
@@ -838,7 +838,8 @@ async def test_workflow_binary_body_crosses_activity_boundary_json_safe(
         max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
-        auth_profile: str,
+        profile: str,
+        apply_changes: bool = True,
     ) -> dict[str, Any]:
         assert body_base64 == payload_b64
         decoded = base64.b64decode(body_base64, validate=True)
@@ -863,7 +864,7 @@ async def test_workflow_binary_body_crosses_activity_boundary_json_safe(
             execution_timeout=timedelta(seconds=60),
         )
         result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
-    assert result["action"] == "fetched"
+    assert result["actions"][0]["action"] == "fetched"
     assert (
         record.read_text()
         .strip()
@@ -932,11 +933,12 @@ def _make_fakes(record_path):
         max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
-        auth_profile: str,
+        profile: str,
+        apply_changes: bool = True,
     ) -> dict[str, Any]:
-        _write_call(record_path, f"inline {method} {url} profile={auth_profile}")
+        _write_call(record_path, f"inline {method} {url} profile={profile}")
         return {
-            "action": "fetched",
+            "action": "fetched" if apply_changes else "planned",
             "url": url,
             "status": 200,
             "final_url": url,
@@ -958,21 +960,22 @@ def _make_fakes(record_path):
         max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
-        auth_profile: str,
+        profile: str,
         output_path: str,
+        apply_changes: bool = True,
         connector: str = "",
     ) -> dict[str, Any]:
         _write_call(
             record_path, f"file {method} {url} -> {output_path} via {connector}"
         )
         return {
-            "action": "written",
+            "action": "written" if apply_changes else "planned",
             "url": url,
             "status": 200,
             "final_url": url,
             "content_type": "application/octet-stream",
             "size": 3,
-            "to": output_path,
+            "output": output_path,
         }
 
     return [fake_inline, fake_to_file]
@@ -1001,8 +1004,8 @@ async def test_workflow_inline_dispatch(temporal_env, tmp_path):
         record,
         "test-http-inline",
     )
-    assert result["action"] == "fetched"
-    assert result["body"] == "abc"
+    assert result["actions"][0]["action"] == "fetched"
+    assert result["actions"][0]["body"] == "abc"
     assert record.read_text().strip() == "inline GET https://example.org/page profile="
 
 
@@ -1014,12 +1017,46 @@ async def test_workflow_file_mode_dispatch(temporal_env, tmp_path):
         record,
         "test-http-file",
     )
-    assert result["action"] == "written"
-    assert result["to"] == "/D/file.bin"
+    assert result["actions"][0]["action"] == "written"
+    assert result["actions"][0]["output"] == "/D/file.bin"
     assert (
         record.read_text().strip()
         == "file GET https://example.org/bin -> /D/file.bin via nextcloud"
     )
+
+
+async def test_workflow_dry_run_never_writes_to_output_path(temporal_env, tmp_path):
+    # apply_changes=false: the request runs, but nothing is written to
+    # output_path - plan/report only (action "planned", applied false)
+    record = tmp_path / "calls.txt"
+    result = await _run(
+        temporal_env,
+        HttpRequestInput(
+            url="https://example.org/bin",
+            output_path="/D/file.bin",
+            apply_changes=False,
+        ),
+        record,
+        "test-http-dry-file",
+    )
+    assert result["applied"] is False
+    assert result["kind"] == "request"
+    assert result["target"] == "https://example.org/bin"
+    assert result["actions"][0]["action"] == "planned"
+    assert result["actions"][0]["output"] == "/D/file.bin"
+
+
+async def test_workflow_dry_run_inline_is_planned(temporal_env, tmp_path):
+    record = tmp_path / "calls.txt"
+    result = await _run(
+        temporal_env,
+        HttpRequestInput(url="https://example.org/page", apply_changes=False),
+        record,
+        "test-http-dry-inline",
+    )
+    assert result["applied"] is False
+    assert result["actions"][0]["action"] == "planned"
+    assert result["actions"][0]["body"] == "abc"
 
 
 async def test_workflow_invalid_url(temporal_env, tmp_path):
@@ -1029,7 +1066,7 @@ async def test_workflow_invalid_url(temporal_env, tmp_path):
         tmp_path / "calls.txt",
         "test-http-bad-url",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "http or https" in result["error"]
 
 
@@ -1040,7 +1077,7 @@ async def test_workflow_invalid_method(temporal_env, tmp_path):
         tmp_path / "calls.txt",
         "test-http-bad-method",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "unsupported method" in result["error"]
 
 
@@ -1053,7 +1090,7 @@ async def test_workflow_unknown_connector(temporal_env, tmp_path):
         tmp_path / "calls.txt",
         "test-http-bad-connector",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "unknown connector" in result["error"]
 
 
@@ -1072,7 +1109,8 @@ async def test_workflow_activity_failure_becomes_error(
         max_request_bytes: int,
         max_response_bytes: int,
         max_redirects: int,
-        auth_profile: str,
+        profile: str,
+        apply_changes: bool = True,
     ) -> dict[str, Any]:
         raise http_request.RequestError(
             "auth profile `files` is not allowed for host 'attacker.example'"
@@ -1083,13 +1121,13 @@ async def test_workflow_activity_failure_becomes_error(
     ):
         raw = await temporal_env.client.execute_workflow(
             HttpRequestWorkflow.run,
-            HttpRequestInput(url="https://files.example.org/x", auth_profile="files"),
+            HttpRequestInput(url="https://files.example.org/x", profile="files"),
             id="test-http-activity-error",
             task_queue="test-task-queue",
             execution_timeout=timedelta(seconds=60),
         )
         result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "auth profile `files` is not allowed for host" in result["error"]
     assert "dummy" not in result["error"]
 

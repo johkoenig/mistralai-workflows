@@ -85,7 +85,7 @@ class TestFileConnectorSelection:
             plan={},
             split_result={},
         )
-        assert raw["action"] == "error"
+        assert raw["actions"][0]["action"] == "error"
         assert "bogus" in raw["error"]
         assert "nextcloud" in raw["error"]
         assert not Path(record_path).exists()
@@ -109,7 +109,9 @@ class TestFileConnectorSelection:
             plan={},
             split_result=split_result,
         )
-        assert raw == split_result
+        assert raw["actions"][0] == {**split_result, "path": "/D/Scan.pdf"}
+        assert raw["target"] == "/D/Scan.pdf"
+        assert raw["kind"] == "file"
         calls = _read_calls(record_path)
         assert [c["activity"] for c in calls] == ["load", "split"]
         assert all(c["connector"] == "nextcloud" for c in calls)
@@ -139,15 +141,13 @@ class TestPartFilename:
 
     def test_fallback_part_uses_pages_range(self):
         # page numbers zero-padded to 2 digits
-        assert part_filename("Original", 2, 5, 12, None) == "Original_pages_02-05.pdf"
+        assert part_filename("Original", 2, 5, 12, None) == "Original_02-05.pdf"
 
     def test_fallback_pads_to_3_digits_for_100_plus_pages(self):
-        assert (
-            part_filename("Original", 1, 42, 120, None) == "Original_pages_001-042.pdf"
-        )
+        assert part_filename("Original", 1, 42, 120, None) == "Original_001-042.pdf"
 
     def test_empty_title_falls_back_to_pages(self):
-        assert part_filename("Original", 1, 1, 6, "  ") == "Original_pages_01-01.pdf"
+        assert part_filename("Original", 1, 1, 6, "  ") == "Original_01-01.pdf"
 
 
 class TestParseSplitPlan:
@@ -334,7 +334,12 @@ def _make_split(record_path: str, result: dict[str, Any]):
                 "connector": connector,
             },
         )
-        return result
+        return {
+            "target": target_path,
+            "kind": "file",
+            "applied": bool(result.get("applied")),
+            "actions": [{**result, "path": target_path}],
+        }
 
     return fake_split
 
@@ -407,7 +412,8 @@ async def test_auto_mode_plans_and_splits(temporal_env, tmp_path, monkeypatch):
         split_result,
         rules="maximal 40 Zeichen",
     )
-    assert raw == split_result
+    assert raw["actions"][0] == {**split_result, "path": "/D/Scan.pdf"}
+    assert raw["target"] == "/D/Scan.pdf" and raw["kind"] == "file"
     calls = _read_calls(record_path)
     # no AGENTS.md load anywhere; the LLM plans split points only (no rules
     # argument exists anymore, issue #88/#100)
@@ -438,7 +444,8 @@ async def test_no_naming_rules_anywhere(temporal_env, tmp_path, monkeypatch):
         CONFIDENT_PLAN,
         split_result,
     )
-    assert raw == split_result
+    assert raw["actions"][0] == {**split_result, "path": "/D/Scan.pdf"}
+    assert raw["target"] == "/D/Scan.pdf" and raw["kind"] == "file"
     calls = _read_calls(record_path)
     assert [c["activity"] for c in calls] == ["load", "plan", "split"]
     assert calls[2]["titles"] is None
@@ -461,10 +468,10 @@ async def test_auto_mode_clarification_blocks(temporal_env, tmp_path, monkeypatc
         plan,
         {},
     )
-    assert raw["action"] == "clarification"
-    assert raw["question"] == "Wo genau?"
+    assert raw["actions"][0]["action"] == "clarification"
+    assert raw["actions"][0]["question"] == "Wo genau?"
     assert raw["applied"] is False
-    assert raw["mode"] == "auto"
+    assert raw["actions"][0]["mode"] == "auto"
     assert [c["activity"] for c in _read_calls(record_path)] == [
         "load",
         "plan",
@@ -488,8 +495,8 @@ async def test_auto_mode_no_split(temporal_env, tmp_path, monkeypatch):
         plan,
         {},
     )
-    assert raw["action"] == "no_split"
-    assert raw["titles"] == ["alles"]
+    assert raw["actions"][0]["action"] == "no_split"
+    assert raw["actions"][0]["titles"] == ["alles"]
     assert raw["applied"] is False
     assert [c["activity"] for c in _read_calls(record_path)] == [
         "load",
@@ -507,7 +514,7 @@ async def test_auto_mode_discards_plan_titles(temporal_env, tmp_path, monkeypatc
         CONFIDENT_PLAN,
         {"action": "split", "applied": True, "parts": []},
     )
-    assert raw["action"] == "split"
+    assert raw["actions"][0]["action"] == "split"
     assert _read_calls(record_path)[-1]["titles"] is None
 
 
@@ -529,7 +536,7 @@ async def test_plan_splits_false_without_split_at_errors(
             execution_timeout=timedelta(seconds=60),
         )
     raw = _unwrap_result(raw)
-    assert raw["action"] == "error"
+    assert raw["actions"][0]["action"] == "error"
     assert "split_at" in raw["error"]
     assert raw["applied"] is False
     assert [c["activity"] for c in _read_calls(record_path)] == ["load"]
@@ -549,7 +556,7 @@ async def test_manual_mode_deterministic_names_skip_plan(
         {"needs_input": True},
         {"action": "split", "applied": True, "parts": []},
     )
-    assert raw["action"] == "split"
+    assert raw["actions"][0]["action"] == "split"
     calls = _read_calls(record_path)
     assert [c["activity"] for c in calls] == ["load", "split"]
     assert calls[1]["split_at"] == [2]
@@ -568,7 +575,7 @@ async def test_manual_mode_without_titles_skips_plan(
         {"needs_input": True},
         {"action": "split", "applied": True, "parts": []},
     )
-    assert raw["action"] == "split"
+    assert raw["actions"][0]["action"] == "split"
     calls = _read_calls(record_path)
     assert [c["activity"] for c in calls] == ["load", "split"]
     assert calls[1]["titles"] is None
@@ -611,7 +618,8 @@ async def test_manual_mode_explicit_titles_skip_rules_and_plan(
             execution_timeout=timedelta(seconds=60),
         )
     raw = _unwrap_result(raw)
-    assert raw == split_result
+    assert raw["actions"][0] == {**split_result, "path": "/D/Scan.pdf"}
+    assert raw["target"] == "/D/Scan.pdf" and raw["kind"] == "file"
     calls = _read_calls(record_path)
     assert [c["activity"] for c in calls] == ["load", "split"]
     assert calls[1]["titles"] == ["A", "B"]
@@ -637,7 +645,7 @@ async def test_manual_mode_unsure_naming_falls_back(
         plan,
         {"action": "split", "applied": True, "parts": []},
     )
-    assert raw["action"] == "split"
+    assert raw["actions"][0]["action"] == "split"
     assert _read_calls(record_path)[-1]["titles"] is None
 
 
@@ -657,7 +665,7 @@ async def test_rejects_non_pdf_target(temporal_env, tmp_path, monkeypatch):
             execution_timeout=timedelta(seconds=60),
         )
     raw = _unwrap_result(raw)
-    assert raw["action"] == "error"
+    assert raw["actions"][0]["action"] == "error"
     assert "PDF" in raw["error"]
     assert not Path(record_path).exists()
 
@@ -682,8 +690,9 @@ async def test_default_keeps_original_in_place(temporal_env, tmp_path, monkeypat
         {"needs_input": True},
         split_result,
     )
-    assert raw == split_result
-    assert raw["original"] is None
+    assert raw["actions"][0] == {**split_result, "path": "/D/Scan.pdf"}
+    assert raw["target"] == "/D/Scan.pdf" and raw["kind"] == "file"
+    assert raw["actions"][0].get("original") is None
     calls = _read_calls(record_path)
     assert calls[-1]["activity"] == "split"
     assert calls[-1]["keep_original"] is False

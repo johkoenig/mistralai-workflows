@@ -88,7 +88,7 @@ class PdfCompressInput(pydantic.BaseModel):
     Attributes:
         target_path: Single PDF or folder to compress.
         recursive: Also process subfolders (folder mode).
-        profile: Compression profile "archive" (default) or "web"; both enforce
+        quality: Compression quality "archive" (default) or "web"; both enforce
             the 300 dpi downsampling floor and differ only above it.
         pdfa: Additionally convert to PDF/A-3 (separate flag, not a profile).
         min_savings: Replace only when the result is at least this fraction
@@ -102,12 +102,12 @@ class PdfCompressInput(pydantic.BaseModel):
 
     target_path: str
     recursive: bool = False
-    profile: str = pydantic.Field(
+    quality: str = pydantic.Field(
         default=DEFAULT_PROFILE,
         description=(
-            'Compression profile: "archive" (default, high quality) or "web" '
-            "(smaller). Both enforce the 300 dpi downsampling floor - profiles "
-            "differ only above it."
+            'Compression quality: "archive" (default, high quality) or "web" '
+            "(smaller). Both enforce the 300 dpi downsampling floor - quality "
+            "levels differ only above it."
         ),
     )
     pdfa: bool = pydantic.Field(
@@ -141,7 +141,7 @@ class PdfCompressInput(pydantic.BaseModel):
 
 async def _compress_file_inner(
     entry: dict[str, Any],
-    profile: str,
+    quality: str,
     pdfa: bool,
     min_savings: float,
     keep_original: bool,
@@ -152,7 +152,7 @@ async def _compress_file_inner(
 
     Args:
         entry: File dict with name and path (as built by list_targets).
-        profile: Compression profile key.
+        quality: Compression quality key.
         pdfa: PDF/A-3 switch.
         min_savings: Required savings fraction before replacing.
         keep_original: Archive the original under .originals/pdf-compress/.
@@ -194,13 +194,13 @@ async def _compress_file_inner(
             "pages": info["page_count"],
             "has_text": info["has_text"],
             "size_before": size_before,
-            "profile": profile,
+            "quality": quality,
             "pdfa": pdfa,
         }
 
         out_path = os.path.join(workdir, "compressed.pdf")
         run = await run_gs(
-            build_gs_command(profile, local, out_path, pdfa),
+            build_gs_command(quality, local, out_path, pdfa),
             out_path,
             base=entry["name"],
         )
@@ -293,7 +293,7 @@ async def _compress_file_inner(
 )
 async def process_file(
     entry: dict[str, Any],
-    profile: str,
+    quality: str,
     pdfa: bool,
     min_savings: float,
     keep_original: bool,
@@ -306,7 +306,7 @@ async def process_file(
 
     Args:
         entry: File dict with name and path (as built by list_targets).
-        profile: Compression profile key.
+        quality: Compression quality key.
         pdfa: PDF/A-3 switch.
         min_savings: Required savings fraction before replacing.
         keep_original: Archive the original under .originals/pdf-compress/.
@@ -318,15 +318,15 @@ async def process_file(
     """
     nc = file_client(connector)
     logger.info(
-        "compressing %s (profile=%s pdfa=%s keep_original=%s apply=%s)",
+        "compressing %s (quality=%s pdfa=%s keep_original=%s apply=%s)",
         entry["path"],
-        profile,
+        quality,
         pdfa,
         keep_original,
         apply_changes,
     )
     report = await _compress_file_inner(
-        entry, profile, pdfa, min_savings, keep_original, apply_changes, nc
+        entry, quality, pdfa, min_savings, keep_original, apply_changes, nc
     )
     logger.info(
         "%s -> %s (%s)",
@@ -358,7 +358,7 @@ class PdfCompressWorkflow:
         """Collects the targets and compresses them with bounded parallelism.
 
         Args:
-            input: The start input (target, profile, switches, connector).
+            input: The start input (target, quality, switches, connector).
 
         Returns:
             The run report dict: target, kind (file | folder | error), applied,
@@ -377,13 +377,13 @@ class PdfCompressWorkflow:
                     f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
                 ),
             }
-        if input.profile not in ("archive", "web"):
+        if input.quality not in ("archive", "web"):
             return {
                 "target": input.target_path,
                 "kind": "error",
                 "applied": False,
                 "actions": [],
-                "error": f"unknown profile {input.profile!r}; available: archive, web",
+                "error": f"unknown quality {input.quality!r}; available: archive, web",
             }
         listing = await list_targets(input.target_path, input.recursive, connector)
         result: dict[str, Any] = {
@@ -410,7 +410,7 @@ class PdfCompressWorkflow:
                 try:
                     return await process_file(
                         file,
-                        input.profile,
+                        input.quality,
                         input.pdfa,
                         input.min_savings,
                         input.keep_original,

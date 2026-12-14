@@ -47,7 +47,6 @@ from mistralai.workflows.plugins.mistralai.connectors import (
 
 from worker.workflows.pdf.steps.pdf_ocr import list_targets
 from worker.workflows.util.ocr import (
-    OCR_LANGUAGES,
     read_text_info_bounded,
     run_with_heartbeat,
 )
@@ -80,8 +79,6 @@ class PdfVisionInput(pydantic.BaseModel):
         end_page: Last page to read (1-based, inclusive); None = last page.
         apply_changes: False = dry run (report as planned, write nothing).
         model: Vision model override (empty = PDF_VISION_MODEL env knob).
-        languages: Interface compatibility with pdf-ocr; the vision model reads
-            the document language itself.
         connector: File connector name (empty = default).
     """
 
@@ -91,7 +88,6 @@ class PdfVisionInput(pydantic.BaseModel):
     end_page: int | None = None
     apply_changes: bool = True
     model: str = ""  # empty -> PDF_VISION_MODEL env knob
-    languages: str = OCR_LANGUAGES  # interface compatibility; vision reads the document language itself
     connector: str = ""
 
 

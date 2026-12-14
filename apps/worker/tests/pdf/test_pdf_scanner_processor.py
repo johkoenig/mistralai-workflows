@@ -26,7 +26,6 @@ from worker.workflows.pdf.pdf_scanner_processor import (
     PdfScannerProcessorInput,
     PdfScannerProcessorWorkflow,
     list_scan_files,
-    parse_targets,
 )
 from worker.workflows.pdf.steps.pdf_compress import PdfCompressInput
 from worker.workflows.pdf.steps.pdf_duplex_merge import PdfDuplexMergeInput
@@ -84,14 +83,16 @@ class FakeMergeStep:
             actions.append(
                 {
                     "index": index,
+                    "path": front,
                     "front": front,
                     "back": pair.get("back"),
                     "action": "merged" if input.apply_changes else "planned",
-                    "to": f"{folder}/{title}",
+                    "output": f"{folder}/{title}",
                 }
             )
         return {
-            "source": "pairs",
+            "target": "pairs",
+            "kind": "pairs",
             "applied": input.apply_changes,
             "keep_original": input.keep_original,
             "processed": len(actions),
@@ -106,20 +107,27 @@ class FakeSplitStep:
         # Only called with a CONFIRMED plan (explicit split_at + titles):
         # the orchestrator plans inline via the plan-split activity first.
         split_at = input.split_at or []
-        # the real child names parts deterministically ("<stem>_pages_XX-YY.pdf");
+        # the real child names parts deterministically ("<stem>_XX-YY.pdf");
         # the orchestrator computes those paths itself and never reads them back
         titles = input.titles or [f"Teil {i + 1}" for i in range(len(split_at) + 1)]
         folder = input.target_path.rsplit("/", 1)[0] if "/" in input.target_path else ""
         parts = [
-            {"to": f"{folder}/{title}.pdf", "count": i + 1}
+            {"output": f"{folder}/{title}.pdf", "count": i + 1}
             for i, title in enumerate(titles)
         ]
+        action = "split" if input.apply_changes else "planned"
         return {
             "target": input.target_path,
+            "kind": "file",
             "applied": input.apply_changes and bool(split_at),
-            "action": "split" if input.apply_changes else "planned",
-            "keep_original": input.keep_original,
-            "parts": parts,
+            "actions": [
+                {
+                    "path": input.target_path,
+                    "action": action,
+                    "keep_original": input.keep_original,
+                    "parts": parts,
+                }
+            ],
         }
 
 
@@ -132,7 +140,7 @@ class FakeCompressStep:
             "kind": "folder",
             "applied": input.apply_changes,
             "keep_original": input.keep_original,
-            "profile": input.profile,
+            "quality": input.quality,
             "pdfa": input.pdfa,
             "actions": [],
         }
@@ -194,6 +202,7 @@ class TestScanHelpers:
             ("Scan00001.pdf", None),
             ("Scanner.pdf", None),
             ("ScanMerged0007.pdf", None),
+            ("Scan_merged_0007.pdf", None),
             ("2026-11-09 Rechnung.pdf", None),
         ],
     )
@@ -201,8 +210,8 @@ class TestScanHelpers:
         assert pdf_ops.scan_order(name) == expected
 
     def test_merged_scan_name_uses_larger_scan_number(self):
-        assert pdf_ops.merged_scan_name([-1, 7]) == "ScanMerged0007.pdf"
-        assert pdf_ops.merged_scan_name([3, 4]) == "ScanMerged0004.pdf"
+        assert pdf_ops.merged_scan_name([-1, 7]) == "Scan_merged_0007.pdf"
+        assert pdf_ops.merged_scan_name([3, 4]) == "Scan_merged_0004.pdf"
         # merged intermediates are not picked up as scans on later runs
         assert pdf_ops.scan_order(pdf_ops.merged_scan_name([-1, 7])) is None
 
@@ -525,7 +534,7 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     merge = by_step["merge"][0]
     assert merge["files"] == ["Scan.pdf", "Scan0007.pdf"]
     assert merge["action"] == "merged"
-    assert merge["to"] == "SCANNER_INBOX/ScanMerged0007.pdf"
+    assert merge["output"] == "SCANNER_INBOX/Scan_merged_0007.pdf"
 
     # no second download: text metadata comes from the pdf-ocr result
     assert not [c for c in calls if c["activity"] == "analyze"]
@@ -534,7 +543,7 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     # pdf-split child runs only for the confirmed split (Scan0009, SPLITME)
     splits = {s["target"]: s["action"] for s in by_step["split"]}
     assert splits == {
-        "SCANNER_INBOX/ScanMerged0007.pdf": "no_split",
+        "SCANNER_INBOX/Scan_merged_0007.pdf": "no_split",
         "SCANNER_INBOX/Scan0009.pdf": "split",
     }
     split_plans = {s["target"]: s["plan"]["split_at"] for s in by_step["split"]}
@@ -542,14 +551,14 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     steps_in_order = [a["step"] for a in result["actions"]]
     assert steps_in_order.index("split") < steps_in_order.index("name")
 
-    # naming is deterministic now: original name + " processed" suffix, merged
-    # pair gets " Merged processed"; split parts get processed names too.
+    # naming is deterministic now: original name + "_processed" suffix, merged
+    # pair gets "_merged_processed"; split parts get processed names too.
     # No LLM naming and no AGENTS.md load anywhere (issue #88).
     renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
     assert renames == {
-        "SCANNER_INBOX/ScanMerged0007.pdf": "SCANNER_INBOX/Scan Merged processed.pdf",
-        "SCANNER_INBOX/Scan0009_pages_01-01.pdf": "SCANNER_INBOX/Scan0009 processed.pdf",
-        "SCANNER_INBOX/Scan0009_pages_02-02.pdf": "SCANNER_INBOX/Scan0009 processed_2.pdf",
+        "SCANNER_INBOX/Scan_merged_0007.pdf": "SCANNER_INBOX/Scan_merged_processed.pdf",
+        "SCANNER_INBOX/Scan0009_01-01.pdf": "SCANNER_INBOX/Scan0009_processed.pdf",
+        "SCANNER_INBOX/Scan0009_02-02.pdf": "SCANNER_INBOX/Scan0009_processed_2.pdf",
     }
     name_actions = {
         tuple(
@@ -560,10 +569,10 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
         for a in by_step["name"]
     }
     assert name_actions == {
-        ("SCANNER_INBOX/ScanMerged0007.pdf",): "renamed",
+        ("SCANNER_INBOX/Scan_merged_0007.pdf",): "renamed",
         (
-            "SCANNER_INBOX/Scan0009_pages_01-01.pdf",
-            "SCANNER_INBOX/Scan0009_pages_02-02.pdf",
+            "SCANNER_INBOX/Scan0009_01-01.pdf",
+            "SCANNER_INBOX/Scan0009_02-02.pdf",
         ): "renamed_parts",
     }
     assert not [c for c in calls if c["activity"] == "name-document"]
@@ -583,11 +592,11 @@ async def test_dry_run_writes_nothing(temporal_env, tmp_path):
     by_step = _by_step(result)
     assert by_step["ocr"][0]["result"]["applied"] is False
     assert by_step["merge"][0]["action"] == "planned"
-    assert by_step["merge"][0]["to"] == "SCANNER_INBOX/ScanMerged0002.pdf"
+    assert by_step["merge"][0]["output"] == "SCANNER_INBOX/Scan_merged_0002.pdf"
     name_actions = by_step["name"]
     assert len(name_actions) == 1
     assert name_actions[0]["action"] == "planned"
-    assert name_actions[0]["to"] == "SCANNER_INBOX/Scan0001 Merged processed.pdf"
+    assert name_actions[0]["to"] == "SCANNER_INBOX/Scan0001_merged_processed.pdf"
     # split planned inline from the pair's texts (no SPLITME -> no_split);
     # in a dry run no split child is spawned at all
     assert {s["action"] for s in by_step["split"]} == {"no_split"}
@@ -607,14 +616,14 @@ async def test_llm_rejects_pair_then_both_named_as_singles(temporal_env, tmp_pat
     assert by_step["front-back"][0]["action"] == "no_pair"
     renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
     assert renames == {
-        "SCANNER_INBOX/Scan0001.pdf": "SCANNER_INBOX/Scan0001 processed.pdf",
-        "SCANNER_INBOX/Scan0002.pdf": "SCANNER_INBOX/Scan0002 processed.pdf",
+        "SCANNER_INBOX/Scan0001.pdf": "SCANNER_INBOX/Scan0001_processed.pdf",
+        "SCANNER_INBOX/Scan0002.pdf": "SCANNER_INBOX/Scan0002_processed.pdf",
     }
 
 
 async def test_naming_is_deterministic_processed_suffix(temporal_env, tmp_path):
     # no LLM naming anymore: whatever the text looks like, the file keeps its
-    # original name and only gets the " processed" suffix (issue #88)
+    # original name and only gets the "_processed" suffix (issue #88)
     scans = [_file("Scan0005.pdf", 5, size=900, page_count=1, text=SINGLE)]
     naming = {"SINGLE": {"date": None, "title": "", "confidence": 0.4}}
     result, calls = await _run_processor(
@@ -624,12 +633,12 @@ async def test_naming_is_deterministic_processed_suffix(temporal_env, tmp_path):
     name_action = by_step["name"][0]
     assert name_action["action"] == "renamed"
     assert name_action["from"] == "SCANNER_INBOX/Scan0005.pdf"
-    assert name_action["to"] == "SCANNER_INBOX/Scan0005 processed.pdf"
+    assert name_action["to"] == "SCANNER_INBOX/Scan0005_processed.pdf"
     assert [c for c in calls if c["activity"] == "rename"] == [
         {
             "activity": "rename",
             "from": "SCANNER_INBOX/Scan0005.pdf",
-            "to": "SCANNER_INBOX/Scan0005 processed.pdf",
+            "to": "SCANNER_INBOX/Scan0005_processed.pdf",
         }
     ]
     assert not [c for c in calls if c["activity"] == "name-document"]
@@ -757,9 +766,9 @@ async def test_low_confidence_scan_is_routed_through_vision(temporal_env, tmp_pa
     steps_in_order = [a["step"] for a in result["actions"]]
     assert steps_in_order.index("vision") < steps_in_order.index("name")
     assert by_step["name"][0]["action"] == "renamed"
-    assert by_step["name"][0]["to"] == "SCANNER_INBOX/Scan0001 processed.pdf"
+    assert by_step["name"][0]["to"] == "SCANNER_INBOX/Scan0001_processed.pdf"
     assert [c["to"] for c in calls if c["activity"] == "rename"] == [
-        "SCANNER_INBOX/Scan0001 processed.pdf"
+        "SCANNER_INBOX/Scan0001_processed.pdf"
     ]
     assert not [c for c in calls if c["activity"] == "name-document"]
 
@@ -806,7 +815,7 @@ async def test_orchestrator_passes_keep_original_false_to_all_children(
     assert by_step["compress"][0]["result"]["keep_original"] is False
     assert by_step["merge"][0]["keep_original"] is False
     split_child = next(s for s in by_step["split"] if s["action"] == "split")
-    assert split_child["result"]["keep_original"] is False
+    assert split_child["result"]["actions"][0]["keep_original"] is False
 
 
 def test_orchestrator_child_inputs_pass_keep_original_explicitly():
@@ -896,28 +905,11 @@ def _file_target(path: str) -> dict[str, Any]:
     }
 
 
-class TestParseTargets:
-    def test_single_folder(self):
-        assert parse_targets("INBOX") == (["INBOX"], None)
-
-    def test_trailing_slash_stripped(self):
-        assert parse_targets("INBOX/") == (["INBOX"], None)
-
-    def test_multiple_pipe_separated(self):
-        assert parse_targets("A/x.pdf|B/y.pdf") == (["A/x.pdf", "B/y.pdf"], None)
-
-    def test_space_is_not_a_separator(self):
-        # whitespace is a legal file-name character, never a separator
-        assert parse_targets("My Folder/Scan 1.pdf") == (
-            ["My Folder/Scan 1.pdf"],
-            None,
-        )
-
-    @pytest.mark.parametrize("raw", ["a.pdf|", "|a.pdf", "a.pdf||b.pdf", "/"])
-    def test_empty_segments_are_clean_errors(self, raw):
-        targets, error = parse_targets(raw)
-        assert targets == []
-        assert error is not None and "empty segment" in error
+class TestSingleTarget:
+    def test_target_path_is_one_file_or_folder_not_a_list(self):
+        # #223: no "|"-separated multi-file list anymore; a pipe is now just a
+        # (non-existent) path character and fails as a clean target error
+        assert "target_path" in PdfScannerProcessorInput.model_fields
 
 
 async def test_single_file_target_full_pipeline(temporal_env, tmp_path):
@@ -948,75 +940,7 @@ async def test_single_file_target_full_pipeline(temporal_env, tmp_path):
         }
     ]
     renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
-    assert renames == {"DOCS/brief.pdf": "DOCS/brief processed.pdf"}
-
-
-async def test_multiple_file_targets_duplex_adjacency_by_list_order(
-    temporal_env, tmp_path
-):
-    scans = [
-        _scan_file("DOCS/front.pdf", 0, size=1000, page_count=2, text=PAIR_FRONT),
-        _scan_file("DOCS/back.pdf", 1, size=1100, page_count=2, text=PAIR_BACK),
-    ]
-    targets = {
-        "DOCS/front.pdf": _file_target("DOCS/front.pdf"),
-        "DOCS/back.pdf": _file_target("DOCS/back.pdf"),
-    }
-    result, calls = await _run_processor(
-        temporal_env,
-        tmp_path,
-        scans,
-        NAMING,
-        FRONT_BACK_YES,
-        file_targets=targets,
-        folders=(),
-        target_path="DOCS/front.pdf|DOCS/back.pdf",
-    )
-    by_step = _by_step(result)
-    assert [a["result"]["target"] for a in by_step["ocr"]] == [
-        "DOCS/front.pdf",
-        "DOCS/back.pdf",
-    ]
-    pair_actions = [a for a in by_step["front-back"] if a["action"] == "pair"]
-    assert len(pair_actions) == 1
-    assert pair_actions[0]["files"] == ["front.pdf", "back.pdf"]
-    merge = by_step["merge"][0]
-    assert merge["to"] == "DOCS/front Merged.pdf"
-    renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
-    assert renames == {"DOCS/front Merged.pdf": "DOCS/front Merged processed.pdf"}
-
-
-async def test_invalid_targets_error_while_valid_ones_are_processed(
-    temporal_env, tmp_path
-):
-    scans = [_scan_file("DOCS/ok.pdf", 0, size=900, page_count=1, text=SINGLE)]
-    targets = {
-        "DOCS/ok.pdf": _file_target("DOCS/ok.pdf"),
-        "DOCS/notes.txt": {
-            "target": "DOCS/notes.txt",
-            "kind": "error",
-            "error": "explicit target 'DOCS/notes.txt' is not a PDF (.pdf required)",
-        },
-    }
-    result, calls = await _run_processor(
-        temporal_env,
-        tmp_path,
-        scans,
-        NAMING,
-        FRONT_BACK_NO,
-        file_targets=targets,
-        folders=(),
-        target_path="MISSING/gone.pdf|DOCS/ok.pdf|DOCS/notes.txt",
-    )
-    target_errors = [a for a in result["actions"] if a["step"] == "target"]
-    assert {a["target"] for a in target_errors} == {
-        "MISSING/gone.pdf",
-        "DOCS/notes.txt",
-    }
-    assert all(a["action"] == "error" and a["error"] for a in target_errors)
-    # the valid file target was still processed end to end
-    renames = {c["from"]: c["to"] for c in calls if c["activity"] == "rename"}
-    assert renames == {"DOCS/ok.pdf": "DOCS/ok processed.pdf"}
+    assert renames == {"DOCS/brief.pdf": "DOCS/brief_processed.pdf"}
 
 
 async def test_dry_run_plans_file_target_without_writing(temporal_env, tmp_path):
@@ -1037,4 +961,4 @@ async def test_dry_run_plans_file_target_without_writing(temporal_env, tmp_path)
     assert not [c for c in calls if c["activity"] in ("backup", "rename")]
     name_actions = _by_step(result)["name"]
     assert name_actions[0]["action"] == "planned"
-    assert name_actions[0]["to"] == "DOCS/brief processed.pdf"
+    assert name_actions[0]["to"] == "DOCS/brief_processed.pdf"
