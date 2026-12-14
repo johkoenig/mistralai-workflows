@@ -31,25 +31,65 @@ All workflows are started manually only (Studio or chat, or MCP execute_workflow
 middle of a scan job would tear apart incomplete duplex sets and cause repeated runs on the same files. Heavy processing only ever starts after a completed
 scan. The only "automatic" triggering is inside one orchestrator run: pdf-scanner-processor starts the steps as child workflows with stable execution IDs.
 
+## Interface conventions
+
+Single source of truth for the interface conventions of all workflows: input keys, file-name suffixes, the run-report schema, and backup/disposal rules.
+Everywhere else (AGENTS.md, WORKFLOWS.md, input schemas, PR descriptions) only references this section, no repetition. Standing rule: any PR that changes a key,
+a suffix or the report schema updates this section in the same PR.
+
+### Input keys
+
+- `target_path`: exactly one file or one folder — never a list, never a "|"-separated multi-file string.
+- `apply_changes` (bool, default true) on every workflow: `false` = dry run — reads, plans and checks everything, writes nothing.
+- `connector` (string, default "") on every file-touching workflow: name of a file connector from `FILE_CONNECTORS_NEXTCLOUD_MCP` (empty = default).
+- `keep_original` (bool, default false) wherever a workflow can replace or consume a source.
+- `profile` is reserved for server-side secret profiles (`<PREFIX>__<PROFILE>__<KEY>` environment variables, e.g. `HTTP__<PROFILE>__*`, `EMAIL__<PROFILE>__*`).
+  Everything else uses domain nouns: `quality` for the compression profiles, etc.
+
+### File-name suffixes
+
+- One separator everywhere: underscore, all lowercase. Derived names: `<stem>_processed.pdf` (orchestrator rename), `<stem>_merged.pdf` (merge outputs),
+  `<stem>_merged_processed.pdf` (merged pair, orchestrator).
+- Split parts keep the page range with a hyphen: `<stem>_01-05.pdf` (zero-padded to 2 digits, 3 digits for PDFs with >= 100 pages).
+- Intermediate merged-pair name: `Scan_merged_0004.pdf` — it must not match the scan name pattern, so later orchestrator runs do not pick it up as a new scan.
+- Collision suffix `_2`, `_3`, ... unchanged. Titles are sanitized technically only (ASCII, umlauts transliterated, max. 80 characters) and never overwritten.
+
+### Run-report schema
+
+Every workflow run returns the same report shape:
+
+- `target`: string — echo of the run target (path, folder, URL, profile name).
+- `kind`: string — one of `file` | `folder` | `pairs` | `request` | `mail`.
+- `applied`: bool — false on dry runs.
+- `actions`: list, always present; single-shot workflows return exactly one entry.
+- `error`: string — only when the run aborted early.
+
+Each entry in `actions[]` always carries `path` (source input file/entry), `output` (destination when something new was written), `action` (`planned` | `error`
+| a domain value such as `merged`, `split`, `replaced`, `skipped`, `sent`, `fetched`, ...), plus domain fields (`pages`, sizes, `original`, ...). Dry run
+everywhere: `applied=false` and `action=planned`.
+
+### Backup and disposal
+
+- Backups are opt-in only: `keep_original=true` parks sources under `.originals/<workflow>/`.
+- On the merge-like workflows (pdf-duplex-merge, pdf-merge, pdf-split) with `keep_original=false`, the sources move to the storage trashbin after a successful
+  `apply_changes=true` run — flat layout with collision suffix `_2`, `_3`, ... Dry runs never move anything; on any per-item error the affected sources stay
+  untouched.
+- Workflows never delete files. The trashbin move on `keep_original=false` after a successful merge/split is the only allowed disposal path.
+- Folder listings skip all dot-directories (name starts with "."), not only `.originals`, unless the dot-directory is passed explicitly as `target_path`;
+  recursive descent still skips dot-directories inside them.
+
 ## Storage and naming conventions
 
-- The orchestrator (pdf-scanner-processor) renames each file: original name + " processed" suffix (`Scan.pdf` -> `Scan processed.pdf`, merged pair ->
-  `<stem> Merged processed.pdf`, split parts -> `<stem> processed.pdf`, `_2`, ...).
-- The standalone merge step (pdf-duplex-merge) also renames: an explicit `title` becomes `<title>.pdf`, otherwise the merged file is `<front stem>_merged.pdf`.
-  The project only sanitizes names technically (ASCII, umlauts transliterated, max. 80 characters) and never overwrites (counter suffixes).
-- A merged front/back pair first gets the intermediate name ScanMerged<N>.pdf (N = larger scan number of the pair); the orchestrator renames it to the final
-  name (`<stem> Merged processed.pdf`) in the naming step. ScanMerged\*.pdf does not match the scan name pattern, so later runs do not pick it up as a new scan.
-- With keep_original=true the merge step backs up the source files of a pair under .originals/pdf-duplex-merge/<target name>/ (as FrontPages.pdf /
-  BackPages_reversed.pdf); by default (keep_original=false) the sources stay in place - see Backup strategy below.
-- The merge step checks that front and back have the same page count; a mismatch reports the pair as `error` and nothing is written. Merging needs no text
-  layer.
-- Scanned are the targets of the required start parameter target_path: the scanner inbox folder (never subfolders) or explicit PDF files ("|"-separated)
-  anywhere in the storage.
-- pdf-ocr with keep_original=true (opt-in, default false) moves the original to .originals/pdf-ocr/<name> before replacing it. In folder mode .originals is
-  never descended into, so backups are never reprocessed; if a backup already exists, the file is left behind with an error message, and a backup without a
-  target file resumes an interrupted run.
-- pdf-ocr processes PDFs only (any case), no images, and at most 200 files per run (the rest is reported). Per file, downloads and parsing are bounded
-  (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`, `PDF_PARSE_TIMEOUT_S`, issue #87); over-limit files are reported as error.
+The normative naming rules live in Interface conventions above; this section describes the flow. The orchestrator (pdf-scanner-processor) renames each processed
+file by convention; the standalone merge step (pdf-duplex-merge) names an explicit `title` as `<title>.pdf`, otherwise `<front stem>_merged.pdf`. A merged
+front/back pair first gets the intermediate name `Scan_merged_<N>.pdf` (N = larger scan number of the pair); the orchestrator renames it to the final name in
+the naming step. The merge step checks that front and back have the same page count; a mismatch reports the pair as `error` and nothing is written. Merging
+needs no text layer. Scanned are the targets of the required start parameter target_path: the scanner inbox folder (never subfolders) or a single PDF file
+anywhere in the storage. pdf-ocr with keep_original=true (opt-in, default false) moves the original to .originals/pdf-ocr/<name> before replacing it; in folder
+mode dot-directories are never descended into, so backups are never reprocessed; if a backup already exists, the file is left behind with an error message, and
+a backup without a target file resumes an interrupted run. pdf-ocr processes PDFs only (any case), no images, and at most 200 files per run (the rest is
+reported). Per file, downloads and parsing are bounded (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`, `PDF_PARSE_TIMEOUT_S`, issue #87); over-limit
+files are reported as error.
 
 ## pdf-duplex-merge input
 
@@ -80,8 +120,8 @@ pdf-split has two AI steps, both individually switchable:
 
 - Split-point planning (plan_splits, default true): without split_at the LLM proposes split points; a given split_at always wins. plan_splits false without
   split_at is an error (not: silently no split).
-- Without explicit titles a part is called `<stem>_pages_<start>-<end>.pdf` (page numbers zero-padded to 2 digits, 3 digits for >= 100 pages). Explicit titles
-  still win (`<title>.pdf`).
+- Without explicit titles a part is named by the suffix convention in Interface conventions (`<stem>_01-05.pdf`, page numbers zero-padded to 2 digits, 3 digits
+  for >= 100 pages). Explicit titles still win (`<title>.pdf`).
 
 ## Code conventions
 
@@ -111,18 +151,10 @@ pdf-split has two AI steps, both individually switchable:
 
 ## Backup strategy
 
-1. **Backup responsibility lies once, with the orchestrator.** pdf-scanner-processor parks every raw scan under `.originals/pdf-scanner-processor/` before
-   anything else (unchanged). That is the only automatic backup in the scanner-inbox flow; it preserves the pristine pre-processing state of every input.
-1. **Steps back up only on explicit opt-in.** All steps default to `keep_original: false`: they replace or merge in place, and intermediate states are covered
-   by Nextcloud file versioning. `keep_original: true` parks the original under `.originals/<workflow>/` as before.
-1. **Explicitly started steps are expert calls.** Outside the orchestrator, steps run only when deliberately started (Studio, chat, MCP), so the caller decides
-   whether they want a backup; the default is no.
-1. **`.originals` is never scanned, reprocessed or compressed.**
-1. **pdf-vision and pdf-merge keep no backup routine by design:** pdf-vision never replaces the PDF (sidecar txt + metadata flag only), and pdf-merge treats its
-   inputs as read-only (it creates a new file) — so there is nothing to secure in either.
-
-When backups are made, secured originals are stored uniformly under `<folder>/.originals/<workflow>/`. pdf-split parks the original directly under
-`.originals/pdf-split/<name>` (no per-file subfolder — a split has exactly one source file; repeated runs create counter suffixes instead of overwriting);
-pdf-duplex-merge backs the pair sources up under `.originals/pdf-duplex-merge/<target name>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr moves the
-original to `.originals/pdf-ocr/<name>`; pdf-scanner-processor parks a copy of each raw scan under `.originals/pdf-scanner-processor/` before anything modifies
-it. Benefit: one place to inspect and clean up ("what may go away at some point?"). No workflow ever deletes a file.
+The normative backup/disposal rules (`.originals` opt-in, trashbin move on `keep_original=false`, never delete, dot-directory skip) live in Interface
+conventions above — this section only describes the backup layout. When backups are made, secured originals are stored uniformly under
+`<folder>/.originals/<workflow>/`. pdf-split parks the original directly under `.originals/pdf-split/<name>` (no per-file subfolder — a split has exactly one
+source file; repeated runs create counter suffixes instead of overwriting); pdf-duplex-merge backs the pair sources up under
+`.originals/pdf-duplex-merge/<target name>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr moves the original to `.originals/pdf-ocr/<name>`;
+pdf-scanner-processor parks a copy of each raw scan under `.originals/pdf-scanner-processor/` before anything modifies it. Benefit: one place to inspect and
+clean up ("what may go away at some point?").

@@ -26,6 +26,11 @@ auf Tag oder PR.
 - `pdf-vision` schreibt ein einzelnes Markdown-Sidecar `<Stamm>.md` (Metadaten-Header, ein Abschnitt `## Page N` pro Seite, abschließender Abschnitt mit
   erkannten Elementen), liest standardmäßig alle Seiten des optionalen inklusiven Bereichs `start_page`/`end_page` (Seiten mit Textebene werden nicht mehr
   übersprungen, #218) und verändert die Quell-PDF nie. ([#218](https://github.com/johkoenig/mistralai-workflows/issues/218))
+- ARCHITECTURE.de.md erhält den Single-Source-of-Truth-Abschnitt „Interface-Konventionen" (Input-Keys, Dateinamen-Suffixe, Run-Report-Schema,
+  Backup-/Entsorgungsregeln); AGENTS.md und WORKFLOWS.de.md verweisen nur noch darauf. ([#225](https://github.com/johkoenig/mistralai-workflows/issues/225)) —
+  umsetzende Issues: ([#221](https://github.com/johkoenig/mistralai-workflows/issues/221)),
+  ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222)), ([#223](https://github.com/johkoenig/mistralai-workflows/issues/223)),
+  ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
 
 ### Changed
 
