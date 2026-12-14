@@ -145,6 +145,9 @@ MAX_TOTAL_TEXT_CHARS = int(os.environ.get("MAX_TOTAL_TEXT_CHARS", str(20_000_000
 PDF_PARSE_TIMEOUT_S = int(os.environ.get("PDF_PARSE_TIMEOUT_S", "120"))
 # Uniform storage location for secured originals of all workflows.
 ORIGINALS_DIR_NAME = ".originals"
+# Storage trashbin: disposal folder for consumed sources on keep_original=false
+# (a dot-directory, so folder listings never descend into it; never deleted).
+TRASHBIN_DIR_NAME = ".trashbin"
 # archive name of the front source inside the merge backup subfolder
 FRONT_FILE_NAME = "FrontPages.pdf"
 # archive name of the back source inside the merge backup subfolder
@@ -840,6 +843,56 @@ def originals_dir(folder: str, workflow: str) -> str:
         The .originals path for this workflow.
     """
     return f"{folder.rstrip('/')}/{ORIGINALS_DIR_NAME}/{workflow}"
+
+
+def is_hidden_dir(name: str) -> bool:
+    """Whether a folder name is a dot-directory (skipped by all folder listings).
+
+    Args:
+        name: Folder name (not path).
+
+    Returns:
+        True when the name starts with "." (.originals, .trashbin, ...).
+    """
+    return name.startswith(".")
+
+
+def trashbin_dir(folder: str) -> str:
+    """Trashbin folder of a working folder (flat disposal layout).
+
+    Args:
+        folder: Nextcloud working folder.
+
+    Returns:
+        <folder>/.trashbin.
+    """
+    return f"{folder.rstrip('/')}/{TRASHBIN_DIR_NAME}"
+
+
+async def move_to_trashbin(nc: ConnectorClient, from_path: str, folder: str) -> str:
+    """Moves a consumed source file into the folder's trashbin (never deletes).
+
+    Flat layout with collision suffix _2, _3, ...; never overwrites.
+
+    Args:
+        nc: ConnectorClient of the file connector.
+        from_path: Source path in Nextcloud.
+        folder: Working folder whose trashbin receives the file.
+
+    Returns:
+        The trashbin path the file was moved to.
+    """
+    dest_root = trashbin_dir(folder)
+    await ensure_folder(nc, dest_root)
+    name = os.path.basename(from_path)
+    taken = await list_names(nc, dest_root)
+    dest = f"{dest_root}/{unique_filename(name, taken)}"
+    await nc_call(
+        nc,
+        "files_move",
+        {"from": from_path, "to": dest, "confirm": True, "confirm_shared": True},
+    )
+    return dest
 
 
 def listing_entries(result: Any) -> list[Any]:

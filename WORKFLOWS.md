@@ -272,6 +272,7 @@ workflows with stable execution IDs `{run}-{step}-{item}`).
 {
   "target_path": "/<scanner inbox> or /<file>.pdf",
   "apply_changes": true,
+  "keep_original": false,
   "model": "mistral-small-latest",
   "connector": "",
   "merge_front_back": true,
@@ -361,8 +362,9 @@ the backup strategy in ARCHITECTURE.md).
 
 Duplex merge of front/back pairs via the `pairs` list in the start input (format: see ARCHITECTURE.md). Per entry: check that the page counts match, interleave
 front/back pages alternately (back pages in reverse order), assign the target name, and upload next to the sources. `keep_original` (default `false`): with
-`false` the sources stay in place - never deleted, no `.originals` copy; with `true` they are archived under `.originals/pdf-duplex-merge/<target name>/` (as
-`FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an explicit intermediate `title` (`Scan_merged_<N>.pdf`).
+`false` the sources move to the folder's `.trashbin` after a successful run - never deleted; with `true` they are archived under
+`.originals/pdf-duplex-merge/<target name>/` (as `FrontPages.pdf` / `BackPages_reversed.pdf`). The orchestrator calls this step per detected pair with an
+explicit intermediate `title` (`Scan_merged_<N>.pdf`).
 
 Interleaving (front pages in scan order, back pages reversed, so each front page is followed by its back):
 
@@ -399,11 +401,12 @@ An explicit `title` wins (`<title>.pdf`, sanitized); without it the merged file 
 ### pdf-merge
 
 Ordered concatenation of several PDFs into one new PDF (plain concatenation - no interleaving, that is `pdf-duplex-merge`; no OCR, no compression). The order of
-`target_paths` is the page order of the result; merge order is semantic, so there is deliberately no folder scan. The inputs are read-only: `pdf-merge` creates
-a new file and never modifies, moves or deletes the sources. `output_path` is optional (default: folder of the first input, name `<stem>_merged.pdf`); an
-existing output file is never overwritten (collision suffix `_2`, `_3`, ...), and a missing parent folder is an error - folders are never created implicitly.
-Fewer than 2 inputs, a non-PDF path, a missing/unreadable path or a corrupt PDF produce per-input `error` entries and nothing is written (no partial merges).
-Not called by the orchestrator; started manually (Studio, chat, MCP).
+`target_paths` is the page order of the result; merge order is semantic, so there is deliberately no folder scan. The sources are never deleted: `pdf-merge`
+creates a new file; with the default `keep_original=false` each source moves to the output folder's `.trashbin` after a successful merge, with
+`keep_original=true` a copy of each is parked under `.originals/pdf-merge/`. `output_path` is optional (default: folder of the first input, name
+`<stem>_merged.pdf`); an existing output file is never overwritten (collision suffix `_2`, `_3`, ...), and a missing parent folder is an error - folders are
+never created implicitly. Fewer than 2 inputs, a non-PDF path, a missing/unreadable path or a corrupt PDF produce per-input `error` entries and nothing is
+written (no partial merges). Not called by the orchestrator; started manually (Studio, chat, MCP).
 
 **Input**:
 
@@ -457,9 +460,9 @@ results.
 
 ### pdf-split
 
-Splits a PDF into parts and names them; the parts stay in the folder of the original. `keep_original` (default `false`): with `false` the original stays in
-place (never deleted, no `.originals` copy); with `true` it is secured under `.originals/pdf-split/<name>` (opt-in, because the Nextcloud file versioning
-already keeps the pre-split state).
+Splits a PDF into parts and names them; the parts stay in the folder of the original. `keep_original` (default `false`): with `false` the original moves to the
+folder's `.trashbin` after a successful split (never deleted); with `true` it is secured under `.originals/pdf-split/<name>` (opt-in, because the Nextcloud file
+versioning already keeps the pre-split state).
 
 **Input**:
 

@@ -20,8 +20,9 @@ result next to the sources under a deterministic name (explicit title ->
 "<title>.pdf", otherwise "<front stem>_merged.pdf"; collisions get _2, _3,
 ...). With keep_original=true (opt-in) the source files
 are additionally archived under .originals/pdf-duplex-merge/<target
-name>/; with the default false they simply remain in place (Nextcloud file
-versioning covers intermediate states) and are never deleted. The workflow
+name>/; with the default false they move to the folder's .trashbin after a
+successful merge (never deleted, collision suffix _2, _3, ...). Dry runs never
+move anything. The workflow
 is started directly (Studio or chat) or called by pdf-scanner-processor as a
 child workflow.
 
@@ -57,6 +58,7 @@ from worker.workflows.util.pdf_ops import (
     http_get,
     http_put,
     merge_pdf_files,
+    move_to_trashbin,
     nc_call,
     originals_dir,
     pdf_page_count_bounded,
@@ -223,11 +225,13 @@ async def apply_pair(
         archive_dir: Backup folder for the sources (only used when
             keep_original is true).
         keep_original: True moves the sources into archive_dir (as
-            FrontPages.pdf / BackPages_reversed.pdf); false leaves them in place.
+            FrontPages.pdf / BackPages_reversed.pdf); false moves them to the
+            folder's trashbin after the successful upload (never deletes).
         connector: File connector name (empty = default).
 
     Returns:
-        Dict with target, archive_dir (None when keep_original is false) and
+        Dict with target, archive_dir (None when keep_original is false),
+        trashed (list of trashbin paths when keep_original is false) and
         pages (total page count of the merged PDF).
     """
     nc = file_client(connector)
@@ -270,6 +274,7 @@ async def apply_pair(
             detail={"phase": "upload", "file": os.path.basename(target_path)},
         )
 
+        trashed: list[str] = []
         if keep_original:
             # Create the backup folder (including .originals/pdf-duplex-merge)
             # idempotently; an already existing folder is fine.
@@ -294,9 +299,17 @@ async def apply_pair(
                     "confirm_shared": True,
                 },
             )
+        else:
+            # keep_original=false: sources move to the trashbin after the
+            # successful merge, so source and result never sit next to each
+            # other in the working folder (never deleted, collision suffix)
+            folder = front_path.rsplit("/", 1)[0] if "/" in front_path else ""
+            trashed.append(await move_to_trashbin(nc, front_path, folder))
+            trashed.append(await move_to_trashbin(nc, back_path, folder))
         return {
             "target": target_path,
             "archive_dir": archive_dir if keep_original else None,
+            "trashed": trashed,
             "pages": merged_pages,
         }
     finally:
@@ -416,6 +429,8 @@ class PdfDuplexMergeWorkflow:
                 }
                 if merged["archive_dir"]:
                     merged_entry["archive"] = merged["archive_dir"]
+                if merged.get("trashed"):
+                    merged_entry["trashed"] = merged["trashed"]
                 results.append(merged_entry)
             except Exception as exc:
                 message = str(exc) or exc.__class__.__name__

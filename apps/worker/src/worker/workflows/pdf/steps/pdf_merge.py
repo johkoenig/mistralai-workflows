@@ -21,9 +21,12 @@ first input with the name "<stem of first input>_merged.pdf". An existing
 output file is never overwritten (collision suffix _2, _3, ...); a missing
 parent folder is an error, folders are never created implicitly.
 
-The inputs are read-only: pdf-merge creates a new file and never modifies,
-moves or deletes the sources (deletion is never a workflow job), so there is
-no backup question for the sources.
+The sources are never deleted: with the default keep_original=false each
+source moves to the trashbin of the output folder after a successful merge
+(flat layout, collision suffix _2, _3, ...), so sources and result never sit
+next to each other in the working folder; with keep_original=true (opt-in) a
+copy of each source is parked under .originals/pdf-merge/ instead. Dry runs
+never move anything.
 
 Validation: fewer than 2 inputs, a non-PDF path, a missing/unreadable path or
 a corrupt PDF produce error entries per input and NOTHING is written - partial
@@ -68,7 +71,10 @@ from worker.workflows.util.pdf_ops import (
     http_get,
     http_put,
     listing_entries,
+    move_to_trashbin,
     nc_call,
+    originals_dir,
+    park_original,
     pick_url,
     unique_filename,
 )
@@ -92,6 +98,9 @@ class PdfMergeInput(pydantic.BaseModel):
             first input with the name "<stem>_merged.pdf" is used. An existing
             file is never overwritten (collision suffix).
         apply_changes: False = dry run (validate and plan only).
+        keep_original: Opt-in backup (default false): false moves the sources to
+            the output folder's .trashbin after a successful merge; true parks
+            a copy of each under .originals/pdf-merge/.
         connector: File connector name (empty = default).
     """
 
@@ -103,6 +112,10 @@ class PdfMergeInput(pydantic.BaseModel):
     with the name "<stem>_merged.pdf" is used. An existing file is never
     overwritten (collision suffix); a missing parent folder is an error."""
     apply_changes: bool = True
+    keep_original: bool = False
+    """Opt-in backup (default false): with false the sources move to the
+    output folder's .trashbin after a successful merge (never deleted); with
+    true a copy of each source is parked under .originals/pdf-merge/."""
     connector: str = ""
 
 
@@ -230,18 +243,24 @@ async def check_folder(folder: str, connector: str = "") -> dict[str, Any]:
     retry_policy_max_attempts=2,
 )
 async def merge_pdf_concat(
-    target_paths: list[str], output_path: str, connector: str = ""
+    target_paths: list[str],
+    output_path: str,
+    keep_original: bool = False,
+    connector: str = "",
 ) -> dict[str, Any]:
     """Downloads all inputs, concatenates them in order and uploads the result.
 
     Args:
-        target_paths: Ordered input paths (read-only; never modified).
+        target_paths: Ordered input paths (never deleted; moved to trashbin or
+            backed up after the successful upload, see keep_original).
         output_path: Upload path of the merged PDF.
+        keep_original: False moves the sources to the output folder's .trashbin;
+            true parks a copy of each under .originals/pdf-merge/.
         connector: File connector name (empty = default).
 
     Returns:
-        Dict with output, size (bytes), pages (total) and inputs (per-input
-        path plus its 1-based page range in the result).
+        Dict with output, size (bytes), pages (total), inputs (per-input
+        path plus its 1-based page range in the result), trashed / original.
     """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="mergeconcat-")
@@ -282,6 +301,16 @@ async def merge_pdf_concat(
             merged,
             detail={"phase": "upload", "file": os.path.basename(output_path)},
         )
+        out_folder = output_path.rsplit("/", 1)[0] if "/" in output_path else ""
+        trashed: list[str] = []
+        original_root: str | None = None
+        if keep_original:
+            original_root = originals_dir(out_folder, "pdf-merge")
+            for path in target_paths:
+                await park_original(nc, path, original_root)
+        else:
+            for path in target_paths:
+                trashed.append(await move_to_trashbin(nc, path, out_folder))
         return {
             "output": output_path,
             "size": size,
@@ -290,6 +319,8 @@ async def merge_pdf_concat(
                 {"path": path, "range": list(ranges[i])}
                 for i, path in enumerate(target_paths)
             ],
+            "trashed": trashed,
+            "original": original_root,
         }
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
@@ -420,7 +451,9 @@ class PdfMergeWorkflow:
                 ],
             }
 
-        result = await merge_pdf_concat(input.target_paths, output_path, connector)
+        result = await merge_pdf_concat(
+            input.target_paths, output_path, input.keep_original, connector
+        )
         return {
             "target": result["output"],
             "kind": "file",
@@ -433,6 +466,8 @@ class PdfMergeWorkflow:
                     "size": result["size"],
                     "pages": result["pages"],
                     "inputs": result["inputs"],
+                    "trashed": result["trashed"],
+                    "original": result["original"],
                 }
             ],
         }

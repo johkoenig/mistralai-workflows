@@ -421,3 +421,45 @@ class TestNcCall:
         result = await pdf_ops.nc_call(nc, "files_list", {"path": "/X"})
         assert result == {"files": []}
         assert nc.calls == [("files_list", {"path": "/X"})]
+
+
+class TestHiddenDirsAndTrashbin:
+    def test_is_hidden_dir(self):
+        assert pdf_ops.is_hidden_dir(".originals")
+        assert pdf_ops.is_hidden_dir(".trashbin")
+        assert not pdf_ops.is_hidden_dir("Scans")
+
+    def test_trashbin_dir(self):
+        assert pdf_ops.trashbin_dir("/D") == "/D/.trashbin"
+        assert pdf_ops.trashbin_dir("/D/") == "/D/.trashbin"
+
+    async def test_move_to_trashbin_flat_with_collision_suffix(self):
+        listings = {
+            "/D/.trashbin": {"files": [{"name": "Scan.pdf"}]},
+        }
+
+        class NC:
+            def __init__(self):
+                self.calls: list[tuple[str, dict]] = []
+
+            async def call_tool(self, tool_name: str, arguments: dict) -> Any:
+                self.calls.append((tool_name, arguments))
+                if tool_name == "files_list":
+                    return listings.get(arguments["path"], {"files": []})
+                return {}
+
+        nc = NC()
+        dest = await pdf_ops.move_to_trashbin(nc, "/D/Scan.pdf", "/D")
+        assert dest == "/D/.trashbin/Scan_2.pdf"
+        moves = [c for c in nc.calls if c[0] == "files_move"]
+        assert moves == [
+            (
+                "files_move",
+                {
+                    "from": "/D/Scan.pdf",
+                    "to": "/D/.trashbin/Scan_2.pdf",
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
+        ]

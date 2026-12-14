@@ -98,7 +98,10 @@ def _make_fakes(
 
     @workflows.activity(name="merge-pdf-concat")
     async def fake_concat(
-        target_paths: list[str], output_path: str, connector: str = ""
+        target_paths: list[str],
+        output_path: str,
+        keep_original: bool = False,
+        connector: str = "",
     ) -> dict[str, Any]:
         _write_calls(
             record_path,
@@ -106,6 +109,7 @@ def _make_fakes(
                 "activity": "concat",
                 "paths": list(target_paths),
                 "output": output_path,
+                "keep_original": keep_original,
             },
         )
         if concat_result is not None:
@@ -121,6 +125,8 @@ def _make_fakes(
             "size": 123,
             "pages": start - 1,
             "inputs": inputs,
+            "trashed": [],
+            "original": None,
         }
 
     return [fake_info, fake_check, fake_concat]
@@ -156,6 +162,8 @@ async def test_merges_in_order_with_explicit_output(
         "output": "/D/out.pdf",
         "size": 123,
         "pages": 7,
+        "trashed": [],
+        "original": None,
         "inputs": [
             {"path": p, "range": r}
             for p, r in zip(PAIRS, [[1, 2], [3, 5], [6, 7]], strict=True)

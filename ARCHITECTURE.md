@@ -151,10 +151,11 @@ pdf-split has two AI steps, both individually switchable:
 
 ## Backup strategy
 
-The normative backup/disposal rules (`.originals` opt-in, trashbin move on `keep_original=false`, never delete, dot-directory skip) live in Interface
-conventions above — this section only describes the backup layout. When backups are made, secured originals are stored uniformly under
-`<folder>/.originals/<workflow>/`. pdf-split parks the original directly under `.originals/pdf-split/<name>` (no per-file subfolder — a split has exactly one
-source file; repeated runs create counter suffixes instead of overwriting); pdf-duplex-merge backs the pair sources up under
-`.originals/pdf-duplex-merge/<target name>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr moves the original to `.originals/pdf-ocr/<name>`;
-pdf-scanner-processor parks a copy of each raw scan under `.originals/pdf-scanner-processor/` before anything modifies it. Benefit: one place to inspect and
+The normative backup/disposal rules live in Interface conventions above; the safety rule stated precisely: workflows never delete files, and the trashbin move
+on `keep_original=false` after a successful merge/split is the only allowed disposal path. When backups are made (`keep_original=true`, opt-in everywhere
+including the orchestrator), secured originals are stored uniformly under `<folder>/.originals/<workflow>/`. pdf-split parks the original directly under
+`.originals/pdf-split/<name>` (no per-file subfolder — a split has exactly one source file; repeated runs create counter suffixes instead of overwriting);
+pdf-duplex-merge backs the pair sources up under `.originals/pdf-duplex-merge/<target name>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-merge parks a copy
+of each source under `.originals/pdf-merge/`; pdf-ocr moves the original to `.originals/pdf-ocr/<name>`; pdf-scanner-processor parks a copy of each raw scan
+under `.originals/pdf-scanner-processor/` before anything modifies it — but only with `keep_original=true` (default false). Benefit: one place to inspect and
 clean up ("what may go away at some point?").

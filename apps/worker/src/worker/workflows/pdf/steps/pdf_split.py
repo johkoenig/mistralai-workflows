@@ -23,8 +23,8 @@ Part names are deterministic: without explicit titles a part is called
 titles are called "<title>.pdf" (without the original stem prefix). No LLM
 naming and no folder AGENTS.md anymore (issue #99 / #88). With
 keep_original=true (opt-in) the original is stored with its full name under
-.originals/pdf-split/; with the default false it stays in place (Nextcloud
-file versioning covers the pre-split state) and is never deleted.
+.originals/pdf-split/; with the default false it moves to the folder's
+.trashbin after a successful split (never deleted, collision suffix).
 
 In AI mode (no split_at) the workflow answers with
 action="clarification" (question plus proposal, nothing is written)
@@ -72,6 +72,7 @@ from worker.workflows.util.pdf_ops import (
     http_put,
     list_names,
     listing_entries,
+    move_to_trashbin,
     nc_call,
     originals_dir,
     pages_part_name,
@@ -99,8 +100,9 @@ class PdfSplitInput(pydantic.BaseModel):
         titles: Explicit part titles; must match the number of parts.
         model: Mistral chat model for planning.
         apply_changes: False = dry run (report the page range of every part).
-        keep_original: Opt-in backup (default false): false keeps the original
-            in place; true moves it to .originals/pdf-split/<name>.
+        keep_original: Opt-in backup (default false): false moves the original
+            to the folder's .trashbin after the split; true moves it to
+            .originals/pdf-split/<name>.
         connector: File connector name (empty = default).
     """
 
@@ -120,9 +122,9 @@ class PdfSplitInput(pydantic.BaseModel):
     model: str = "mistral-small-latest"
     apply_changes: bool = True
     keep_original: bool = False
-    """Opt-in backup (default false): with false the parts are written next to
-    the original, which stays in place (never deleted, no .originals copy);
-    with true the original is moved to .originals/pdf-split/<name>."""
+    """Opt-in backup (default false): with false the original moves to the
+    folder's .trashbin after the split (never deleted); with true it is moved
+    to .originals/pdf-split/<name>."""
     connector: str = ""
 
 
@@ -262,7 +264,7 @@ async def split_file(
             "<stem>_<start>-<end>.pdf" name).
         apply_changes: False = dry run (action "planned" with the part list).
         keep_original: Move the original to .originals/pdf-split/ after the
-            split.
+            split; with false (default) it moves to the folder's .trashbin.
         connector: File connector name (empty = default).
 
     Returns:
@@ -405,6 +407,11 @@ async def split_file(
                     "confirm_shared": True,
                 },
             )
+        else:
+            # keep_original=false: the source moves to the trashbin after the
+            # successful split, so source and parts never sit next to each
+            # other (never deleted, collision suffix)
+            moved_to = await move_to_trashbin(nc, target_path, parent)
 
         logger.info(
             "split done: %s -> %d parts, original to %s",
@@ -416,7 +423,8 @@ async def split_file(
             "split",
             pages=page_count,
             parts=parts,
-            original=moved_to,
+            original=moved_to if keep_original else None,
+            trashed=None if keep_original else moved_to,
         )
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

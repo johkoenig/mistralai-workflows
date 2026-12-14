@@ -41,6 +41,10 @@ auf Tag oder PR.
   `pdf-compress` benennt `profile` in `quality` um, `pdf-vision` streicht den ungenutzten `languages`-Input, und `pdf-scanner-processor` akzeptiert
   `target_path` nur als einzelne Datei oder Ordner (keine `|`-Liste mehr) und übergibt `quality`/`pdfa` an den Komprimierungs-Child.
   ([#223](https://github.com/johkoenig/mistralai-workflows/issues/223))
+- `keep_original` ist ueberall false (Default), auch im Orchestrator (Schritt 1 parkt Roh-Scans nur auf Opt-in unter `.originals/pdf-scanner-processor/`); bei
+  `keep_original=false` verschieben die Merge-artigen Workflows (pdf-duplex-merge, pdf-merge, pdf-split) ihre Quellen nach erfolgreichem
+  `apply_changes=true`-Lauf in den `.trashbin` des Ordners (flaches Layout, Kollisions-Suffix, nie geloescht); Ordner-Listings ueberspringen alle
+  Dot-Verzeichnisse. ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222))
 - Einheitliches Run-Report-Schema für alle 12 Workflows (`target`, `kind`, `applied`, `actions[]` mit `path`/`output`/`action`, `error` bei frühem Abbruch;
   Dry-Runs melden `applied=false`, `action=planned`). ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
 
