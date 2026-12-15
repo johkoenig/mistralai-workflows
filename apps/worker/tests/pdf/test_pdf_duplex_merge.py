@@ -84,6 +84,14 @@ def _make_fakes(record_path, folder_names, pair_error: str | None = None):
         return {
             "target": target_path,
             "archive_dir": archive_dir if keep_original else None,
+            "trashed": (
+                []
+                if keep_original
+                else [
+                    f"{front_path.rsplit('/', 1)[0]}/.trashbin/{front_path.rsplit('/', 1)[-1]}",
+                    f"{back_path.rsplit('/', 1)[0]}/.trashbin/{back_path.rsplit('/', 1)[-1]}",
+                ]
+            ),
             "pages": 4,
         }
 
@@ -134,6 +142,11 @@ async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypat
         "SCANNER_INBOX/2026-11-28 A Vorderseite_merged.pdf"
     )
     assert "archive" not in result["actions"][0]
+    # keep_original=false (default): sources moved to the trashbin, never deleted
+    assert result["actions"][0]["trashed"] == [
+        "SCANNER_INBOX/.trashbin/2026-11-28 A Vorderseite.pdf",
+        "SCANNER_INBOX/.trashbin/2026-11-28 A Rueckseite.pdf",
+    ]
     # result stays in the unified vocabulary: no control-file fields
     assert set(result) == {"target", "kind", "applied", "actions"}
     calls = _read_calls(record_path)

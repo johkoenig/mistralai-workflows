@@ -69,11 +69,11 @@ from worker.workflows.util.ocr import run_with_heartbeat
 from worker.workflows.util.pdf_ops import (
     DEFAULT_FILE_CONNECTOR,
     FILE_CONNECTORS_NEXTCLOUD_MCP,
-    ORIGINALS_DIR_NAME,
     file_client,
     file_connectors,
     http_get,
     http_put,
+    is_hidden_dir,
     list_names,
     listing_entries,
     nc_call,
@@ -140,8 +140,8 @@ def split_entries(
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Splits a folder listing into matching ODF files and subfolder paths.
 
-    The .originals folder is skipped: backups stored there are never
-    reprocessed, even with recursive=true.
+    All dot-directories (.originals, .trashbin, ...) are skipped: their
+    contents are never reprocessed, even with recursive=true.
 
     Args:
         folder: The folder the listing belongs to (paths are built from it).
@@ -161,7 +161,7 @@ def split_entries(
         if not name:
             continue
         if entry.get("isDir"):
-            if name != ORIGINALS_DIR_NAME:
+            if not is_hidden_dir(name):
                 subfolders.append(f"{folder}/{name}")
         elif predicate(name):
             files.append(

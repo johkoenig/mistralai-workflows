@@ -439,6 +439,7 @@ async def _run_processor(
     )
     input_kwargs.setdefault("target_path", "SCANNER_INBOX")
     input_kwargs.setdefault("apply_changes", apply_changes)
+    input_kwargs.setdefault("keep_original", True)
     async with create_test_worker(
         temporal_env,
         [
@@ -577,6 +578,23 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     }
     assert not [c for c in calls if c["activity"] == "name-document"]
     assert not [c for c in calls if c["activity"] == "rules"]
+
+
+async def test_default_keep_original_false_parks_no_backup(temporal_env, tmp_path):
+    # #222: the orchestrator backs up raw scans only on the explicit opt-in
+    scans = [_file("Scan0005.pdf", 5, size=900, page_count=1, text=SINGLE)]
+    result, calls = await _run_processor(
+        temporal_env,
+        tmp_path,
+        scans,
+        NAMING,
+        FRONT_BACK_NO,
+        keep_original=False,
+    )
+    assert result["applied"] is True
+    assert not [c for c in calls if c["activity"] == "backup"]
+    # naming still ran
+    assert _by_step(result)["name"][0]["action"] == "renamed"
 
 
 async def test_dry_run_writes_nothing(temporal_env, tmp_path):

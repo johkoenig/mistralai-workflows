@@ -280,6 +280,7 @@ stabilen Ausführungs-IDs `{run}-{step}-{item}` aufgerufen).
 {
   "target_path": "/<Scanner-Eingang> oder /<Datei>.pdf oder /<A>.pdf|/<B>.pdf",
   "apply_changes": true,
+  "keep_original": false,
   "model": "mistral-small-latest",
   "connector": "",
   "merge_front_back": true,
@@ -371,9 +372,9 @@ siehe Backup-Strategie in ARCHITECTURE.md).
 
 Duplex-Mischen von Vorder-/Rueckseiten-Paaren per `pairs`-Liste im Start-Input (Format: siehe ARCHITECTURE.md). Pro Eintrag: prüfen, dass die Seitenzahlen
 übereinstimmen, Vorder-/Rückseiten alternierend mischen (Rückseiten in umgekehrter Reihenfolge), den Zielnamen vergeben und neben den Quellen hochladen;
-`keep_original` (Standard `false`): bei `false` bleiben die Quellen liegen - nie geloescht, keine `.originals`-Kopie; bei `true` werden sie unter
-`.originals/pdf-duplex-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro erkanntem Paar mit
-explizitem Zwischen-`title` auf (`Scan_merged_<N>.pdf`).
+`keep_original` (Standard `false`): bei `false` wandern die Quellen nach erfolgreichem Lauf in den `.trashbin` des Ordners - nie geloescht; bei `true` werden
+sie unter `.originals/pdf-duplex-merge/<Zielname>/` archiviert (als `FrontPages.pdf` / `BackPages_reversed.pdf`). Der Orchestrator ruft diesen Step pro
+erkanntem Paar mit explizitem Zwischen-`title` auf (`Scan_merged_<N>.pdf`).
 
 Interleaving (Vorderseiten in Scan-Reihenfolge, Rückseiten umgekehrt, sodass auf jede Vorderseite ihre Rückseite folgt):
 
@@ -411,11 +412,11 @@ Expliziter `title` gewinnt (`<Titel>.pdf`, bereinigt); ohne ihn heisst die gemis
 
 Geordnete Aneinanderreihung mehrerer PDFs zu einer neuen PDF (reine Konkatenation - kein Interleaving, das ist `pdf-duplex-merge`; kein OCR, keine
 Komprimierung). Die Reihenfolge von `target_paths` ist die Seitenreihenfolge des Ergebnisses; die Reihenfolge ist semantisch, deshalb gibt es bewusst keinen
-Ordner-Scan. Die Eingaben sind read-only: `pdf-merge` legt eine neue Datei an und veraendert, verschiebt oder loescht die Quellen nie. `output_path` ist
-optional (Default: Ordner der ersten Eingabe, Name `<Stamm>_merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`,
-...), und ein fehlender Elternordner ist ein Fehler - Ordner werden nie implizit angelegt. Weniger als 2 Eingaben, ein Nicht-PDF-Pfad, ein fehlender/unlesbarer
-Pfad oder eine korrupte PDF erzeugen Fehler je Eintrag, und es wird nichts geschrieben (keine Teil-Merges). Wird nicht vom Orchestrator aufgerufen; Start
-manuell (Studio, Chat, MCP).
+Ordner-Scan. Die Quellen werden nie geloescht: mit Standard `keep_original=false` wandert jede Quelle nach erfolgreichem Merge in den `.trashbin` des
+Ausgabeordners, mit `keep_original=true` wird eine Kopie jeder Quelle unter `.originals/pdf-merge/` geparkt. `output_path` ist optional (Default: Ordner der
+ersten Eingabe, Name `<Stamm>_merged.pdf`); eine vorhandene Ausgabedatei wird nie ueberschrieben (Kollisions-Suffix `_2`, `_3`, ...), und ein fehlender
+Elternordner ist ein Fehler - Ordner werden nie implizit angelegt. Weniger als 2 Eingaben, ein Nicht-PDF-Pfad, ein fehlender/unlesbarer Pfad oder eine korrupte
+PDF erzeugen Fehler je Eintrag, und es wird nichts geschrieben (keine Teil-Merges). Wird nicht vom Orchestrator aufgerufen; Start manuell (Studio, Chat, MCP).
 
 **Input**:
 
@@ -471,9 +472,8 @@ Ergebnisse.
 
 ### pdf-split
 
-Teilt eine PDF in Teile und benennt sie; Teile bleiben im Ordner der Originaldatei. `keep_original` (Standard `false`): bei `false` bleibt das Original liegen
-(nie geloescht, keine `.originals`-Kopie); bei `true` wird es nach `.originals/pdf-split/<Name>` gesichert (Opt-in, weil die Nextcloud-Dateiversionierung den
-Zustand vor dem Split bereits sichert).
+Teilt eine PDF in Teile und benennt sie; Teile bleiben im Ordner der Originaldatei. `keep_original` (Standard `false`): bei `false` wandert das Original nach
+erfolgreichem Split in den `.trashbin` des Ordners (nie geloescht); bei `true` wird es unter `.originals/pdf-split/<Name>` gesichert.
 
 **Input**:
 

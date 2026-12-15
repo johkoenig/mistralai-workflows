@@ -161,10 +161,11 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 
 ## Backup-Strategie
 
-Die normativen Backup-/Entsorgungsregeln (`.originals` nur auf Opt-in, Papierkorb-Move bei `keep_original=false`, nie loeschen, Dot-Verzeichnisse ueberspringen)
-liegen in den Interface-Konventionen oben — dieser Abschnitt beschreibt nur das Backup-Layout. Wenn Backups angelegt werden, landen gesicherte Originale
-einheitlich unter `<Ordner>/.originals/<Workflow>/`. pdf-split parkt das Original direkt unter `.originals/pdf-split/<Name>` (kein Ordner pro Datei — ein Split
-hat genau eine Quelldatei; wiederholte Läufe erzeugen Zähler-Suffixe statt zu überschreiben); pdf-duplex-merge sichert die Paar-Quellen unter
-`.originals/pdf-duplex-merge/<Zielname>/` (FrontPages.pdf / BackPages_reversed.pdf); pdf-ocr verschiebt das Original nach `.originals/pdf-ocr/<Name>`;
-pdf-scanner-processor parkt vor jeder Änderung eine Kopie jedes Roh-Scans unter `.originals/pdf-scanner-processor/`. Vorteil: ein Ort zum Prüfen und Aufräumen
-(„was darf irgendwann weg?“).
+Die normativen Backup-/Entsorgungsregeln liegen in den Interface-Konventionen oben; die Sicherheitsregel präzise: Workflows loeschen niemals Dateien, und das
+Papierkorb-Verschieben bei `keep_original=false` nach einem erfolgreichen Merge/Split ist der einzige zulaessige Entsorgungsweg. Wenn Backups angelegt werden
+(`keep_original=true`, ueberall Opt-in einschliesslich des Orchestrators), landen gesicherte Originale einheitlich unter `<Ordner>/.originals/<Workflow>/`.
+pdf-split parkt das Original direkt unter `.originals/pdf-split/<Name>` (kein Ordner pro Datei — ein Split hat genau eine Quelldatei; wiederholte Läufe erzeugen
+Zähler-Suffixe statt zu überschreiben); pdf-duplex-merge sichert die Paar-Quellen unter `.originals/pdf-duplex-merge/<Zielname>/` (FrontPages.pdf /
+BackPages_reversed.pdf); pdf-merge parkt eine Kopie jeder Quelle unter `.originals/pdf-merge/`; pdf-ocr verschiebt das Original nach
+`.originals/pdf-ocr/<Name>`; pdf-scanner-processor parkt vor jeder Änderung eine Kopie jedes Roh-Scans unter `.originals/pdf-scanner-processor/` — aber nur mit
+`keep_original=true` (Default false). Vorteil: ein Ort zum Prüfen und Aufräumen („was darf irgendwann weg?“).

@@ -14,8 +14,9 @@ target connector.
 Pipeline (per run, first folder level only), built from the single-purpose step
 workflows in workflows/steps/ - each step is also directly triggerable on its own:
 
-1. Find new scans "Scan.pdf" / "ScanNNNN.pdf" and park a copy of each raw scan
-   under <folder>/.originals/pdf-scanner-processor/ (before anything modifies it).
+1. Find new scans "Scan.pdf" / "ScanNNNN.pdf" and, only with keep_original=true
+   (opt-in, default false), park a copy of each raw scan under
+   <folder>/.originals/pdf-scanner-processor/ before anything modifies it.
 2. Step pdf-ocr on the whole folder with keep_original=false
    (with_pages_text=true): PDFs without a text layer get OCR (Tesseract,
    deskew, page rotation); the result replaces the file in Nextcloud. The raw
@@ -148,6 +149,10 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
         split_parts: Step switch for step 5 (split planning).
         vision_fallback: Step switch for step 2.6 (vision fallback).
         vision_model: Vision model override (empty = PDF_VISION_MODEL env knob).
+        keep_original: Opt-in backup of the raw scans under
+            .originals/pdf-scanner-processor/ (default false: no backup; the
+            steps replace/merge in place and Nextcloud file versioning covers
+            intermediate states).
         compress: Step switch for step 2.5 (default true in the scanner-inbox
             flow; raw scans are the common case there).
         quality: Compression quality passed to the pdf-compress child (empty =
@@ -164,6 +169,9 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
     split_parts: bool = True
     vision_fallback: bool = True
     vision_model: str = ""  # empty -> PDF_VISION_MODEL env knob in the pdf-vision step
+    keep_original: bool = False
+    """Opt-in backup (default false): with true every raw scan is parked under
+    .originals/pdf-scanner-processor/ in step 1; with false no backup is made."""
     compress: bool = True
     """Scanner-inbox flow compresses the scans right after OCR (step 2.5):
     raw scans are the common case there, and the 300 dpi floor keeps every
@@ -521,9 +529,10 @@ class PdfScannerProcessorWorkflow:
                 "note": "no processable scan targets found",
             }
 
-        # 1) Park the raw scans before anything modifies them (never in a dry
-        #    run); parallel with the shared semaphore.
-        if input.apply_changes:
+        # 1) Park the raw scans before anything modifies them (only on the
+        #    explicit opt-in keep_original=true, never in a dry run); parallel
+        #    with the shared semaphore.
+        if input.apply_changes and input.keep_original:
 
             async def backup_bounded(scan: dict[str, Any]) -> dict[str, Any]:
                 async with semaphore:

@@ -41,6 +41,10 @@ bottom.
 - Input-key cleanup: `http-request` renames `auth_profile` to `profile` and gains `apply_changes` (false = no write to `output_path`), `pdf-compress` renames
   `profile` to `quality`, `pdf-vision` drops the unused `languages` input, and `pdf-scanner-processor` accepts `target_path` as a single file or folder only (no
   `|`-separated list) and passes `quality`/`pdfa` to the compress child. ([#223](https://github.com/johkoenig/mistralai-workflows/issues/223))
+- `keep_original` defaults to false everywhere including the orchestrator (step 1 parks raw scans under `.originals/pdf-scanner-processor/` only on opt-in);
+  with `keep_original=false` the merge-like workflows (pdf-duplex-merge, pdf-merge, pdf-split) move their sources to the folder's `.trashbin` after a successful
+  `apply_changes=true` run (flat layout, collision suffix, never deleted); folder listings skip all dot-directories.
+  ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222))
 - Uniform run-report schema for all 12 workflows (`target`, `kind`, `applied`, `actions[]` with `path`/`output`/`action`, `error` on early abort; dry runs
   report `applied=false`, `action=planned`). ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
 
