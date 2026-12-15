@@ -34,6 +34,16 @@ auf Tag oder PR.
 
 ### Changed
 
+- Einheitliche Dateinamen-Suffix-Konvention (lowercase, Unterstrich): Orchestrator-Rename `<Stamm>_processed.pdf`, gemischtes Paar
+  `<Stamm>_merged_processed.pdf`, Merge-Ausgaben `<Stamm>_merged.pdf`, Split-Teile `<Stamm>_01-05.pdf`, Zwischenname `Scan_merged_<N>.pdf`; Namens-Helfer
+  zentral in `util/pdf_ops.py`. ([#221](https://github.com/johkoenig/mistralai-workflows/issues/221))
+- Input-Key-Bereinigung: `http-request` benennt `auth_profile` in `profile` um und erhält `apply_changes` (false = kein Schreiben nach `output_path`),
+  `pdf-compress` benennt `profile` in `quality` um, `pdf-vision` streicht den ungenutzten `languages`-Input, und `pdf-scanner-processor` akzeptiert
+  `target_path` nur als einzelne Datei oder Ordner (keine `|`-Liste mehr) und übergibt `quality`/`pdfa` an den Komprimierungs-Child.
+  ([#223](https://github.com/johkoenig/mistralai-workflows/issues/223))
+- Einheitliches Run-Report-Schema für alle 12 Workflows (`target`, `kind`, `applied`, `actions[]` mit `path`/`output`/`action`, `error` bei frühem Abbruch;
+  Dry-Runs melden `applied=false`, `action=planned`). ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
+
 ### Deprecated
 
 ### Removed

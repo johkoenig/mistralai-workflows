@@ -35,6 +35,15 @@ bottom.
 
 ### Changed
 
+- Uniform file-name suffix convention (lowercase, underscore separator): orchestrator rename `<stem>_processed.pdf`, merged pair `<stem>_merged_processed.pdf`,
+  merge outputs `<stem>_merged.pdf`, split parts `<stem>_01-05.pdf`, intermediate merged-pair name `Scan_merged_<N>.pdf`; naming helpers centralized in
+  `util/pdf_ops.py`. ([#221](https://github.com/johkoenig/mistralai-workflows/issues/221))
+- Input-key cleanup: `http-request` renames `auth_profile` to `profile` and gains `apply_changes` (false = no write to `output_path`), `pdf-compress` renames
+  `profile` to `quality`, `pdf-vision` drops the unused `languages` input, and `pdf-scanner-processor` accepts `target_path` as a single file or folder only (no
+  `|`-separated list) and passes `quality`/`pdfa` to the compress child. ([#223](https://github.com/johkoenig/mistralai-workflows/issues/223))
+- Uniform run-report schema for all 12 workflows (`target`, `kind`, `applied`, `actions[]` with `path`/`output`/`action`, `error` on early abort; dry runs
+  report `applied=false`, `action=planned`). ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
+
 ### Deprecated
 
 ### Removed

@@ -130,12 +130,12 @@ async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypat
         result = raw["result"] if isinstance(raw, dict) and "result" in raw else raw
 
     assert result["actions"][0]["action"] == "merged"
-    assert result["actions"][0]["to"] == (
+    assert result["actions"][0]["output"] == (
         "SCANNER_INBOX/2026-11-28 A Vorderseite_merged.pdf"
     )
     assert "archive" not in result["actions"][0]
     # result stays in the unified vocabulary: no control-file fields
-    assert set(result) == {"applied", "actions"}
+    assert set(result) == {"target", "kind", "applied", "actions"}
     calls = _read_calls(record_path)
     apply_call = next(c for c in calls if c["activity"] == "apply")
     assert apply_call["keep_original"] is False
@@ -255,7 +255,7 @@ async def test_no_title_uses_front_stem_merged(temporal_env, tmp_path, monkeypat
         [{"front": "/in/Scan 0042 Front.pdf", "back": "/in/Scan 0042 Back.pdf"}],
         [],
     )
-    assert result["actions"][0]["to"] == "/in/Scan 0042 Front_merged.pdf"
+    assert result["actions"][0]["output"] == "/in/Scan 0042 Front_merged.pdf"
     assert not [c for c in calls if c["activity"] in ("name-document", "rules")]
 
 
@@ -268,7 +268,7 @@ async def test_name_collision_gets_counter_suffix(temporal_env, tmp_path, monkey
         [{"front": "/in/Scan.pdf", "back": "/in/Scan Back.pdf"}],
         ["Scan_merged.pdf", "Scan_merged_2.pdf"],
     )
-    assert result["actions"][0]["to"] == "/in/Scan_merged_3.pdf"
+    assert result["actions"][0]["output"] == "/in/Scan_merged_3.pdf"
 
 
 async def test_explicit_title_wins_and_is_sanitized(
@@ -288,7 +288,7 @@ async def test_explicit_title_wins_and_is_sanitized(
         ],
         [],
     )
-    assert result["actions"][0]["to"] == "/in/2026-11-28 Rechnung A B.pdf"
+    assert result["actions"][0]["output"] == "/in/2026-11-28 Rechnung A B.pdf"
     assert not [c for c in calls if c["activity"] in ("name-document", "rules")]
 
 
@@ -320,7 +320,7 @@ async def test_dry_run_plans_deterministic_name(temporal_env, tmp_path, monkeypa
     )
     assert result["applied"] is False
     assert result["actions"][0]["action"] == "planned"
-    assert result["actions"][0]["to"] == "/in/Scan_merged.pdf"
+    assert result["actions"][0]["output"] == "/in/Scan_merged.pdf"
     assert not [c for c in calls if c["activity"] == "apply"]
 
 

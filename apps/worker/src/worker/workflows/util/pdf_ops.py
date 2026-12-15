@@ -226,6 +226,50 @@ def interleave_order(page_count: int) -> list[tuple[str, int]]:
 
 # scanner output pattern: Scan.pdf or ScanNNNN.pdf (NNNN = scan number, drives ordering/pairing)
 SCAN_NAME_RE = re.compile(r"^Scan(\d{4})?\.pdf$", re.IGNORECASE)
+# file-name suffix convention (issue #221): one separator everywhere - underscore, all lowercase
+PROCESSED_SUFFIX = "_processed"
+MERGED_SUFFIX = "_merged"
+
+
+def processed_name(stem: str) -> str:
+    """Final name of an orchestrator-processed file.
+
+    Args:
+        stem: Stem of the original file name.
+
+    Returns:
+        "<stem>_processed.pdf".
+    """
+    return f"{stem}{PROCESSED_SUFFIX}.pdf"
+
+
+def merged_processed_name(stem: str) -> str:
+    """Final name of a merged front/back pair after orchestrator processing.
+
+    Args:
+        stem: Stem of the original (front) file name.
+
+    Returns:
+        "<stem>_merged_processed.pdf".
+    """
+    return f"{stem}{MERGED_SUFFIX}{PROCESSED_SUFFIX}.pdf"
+
+
+def pages_part_name(stem: str, start: int, end: int, page_count: int) -> str:
+    """Deterministic split-part name from the page range (hyphen keeps the range readable).
+
+    Args:
+        stem: Stem of the original file name.
+        start: First page of the part (1-based).
+        end: Last page of the part (1-based, inclusive).
+        page_count: Total page count of the source PDF; the page numbers are
+            zero-padded to at least 2 digits, to 3 digits for >= 100 pages.
+
+    Returns:
+        "<stem>_01-05.pdf" with zero-padded page numbers.
+    """
+    width = max(2, len(str(page_count)))
+    return f"{stem}_{start:0{width}d}-{end:0{width}d}.pdf"
 
 
 def scan_order(name: str) -> int | None:
@@ -248,7 +292,7 @@ def scan_order(name: str) -> int | None:
 def merged_scan_name(orders: list[int]) -> str:
     """Intermediate file name of a merged front/back pair.
 
-    ScanMerged<N>.pdf with N = the larger scan number of the pair, so there is
+    Scan_merged_<N>.pdf with N = the larger scan number of the pair, so there is
     always a number (also for a pair with Scan.pdf). Does not match
     SCAN_NAME_RE, so merged files are not picked up as new scans on later runs.
 
@@ -258,7 +302,7 @@ def merged_scan_name(orders: list[int]) -> str:
     Returns:
         The intermediate merged file name.
     """
-    return f"ScanMerged{max(orders):04d}.pdf"
+    return f"Scan_merged_{max(orders):04d}.pdf"
 
 
 def detect_front_back(

@@ -327,13 +327,17 @@ class PdfDuplexMergeWorkflow:
             input: The start input (pairs, switches, connector).
 
         Returns:
-            The run report dict with applied and actions (per pair: target,
-            pages) and error when the run aborted early.
+            The uniform run report: target, kind "pairs", applied and actions
+            (per pair: path, output, action, pages) and error when the run
+            aborted early.
         """
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
             return {
-                "applied": input.apply_changes,
+                "target": "pairs",
+                "kind": "pairs",
+                "applied": False,
+                "actions": [],
                 "error": (
                     f"unknown connector {input.connector!r}; available "
                     f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
@@ -377,10 +381,11 @@ class PdfDuplexMergeWorkflow:
                     results.append(
                         {
                             "index": index,
+                            "path": front,
                             "front": front,
                             "back": back,
                             "action": "planned",
-                            "to": target_path,
+                            "output": target_path,
                         }
                     )
                     continue
@@ -402,10 +407,11 @@ class PdfDuplexMergeWorkflow:
                 )
                 merged_entry: dict[str, Any] = {
                     "index": index,
+                    "path": front,
                     "front": front,
                     "back": back,
                     "action": "merged",
-                    "to": merged["target"],
+                    "output": merged["target"],
                     "pages": merged["pages"],
                 }
                 if merged["archive_dir"]:
@@ -416,6 +422,7 @@ class PdfDuplexMergeWorkflow:
                 results.append(
                     {
                         "index": index,
+                        "path": front if isinstance(front, str) else "",
                         "front": front,
                         "back": back,
                         "action": "error",
@@ -424,6 +431,8 @@ class PdfDuplexMergeWorkflow:
                 )
 
         return {
+            "target": "pairs",
+            "kind": "pairs",
             "applied": input.apply_changes,
             "actions": results,
         }

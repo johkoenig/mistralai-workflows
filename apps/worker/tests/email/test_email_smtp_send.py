@@ -150,13 +150,16 @@ async def test_sends_mail_end_to_end(profile_env, fake_smtplib, temporal_env):
         ),
         run_id="test-email-send",
     )
-    assert result["action"] == "sent"
+    assert result["actions"][0]["action"] == "sent"
     assert result["applied"] is True
-    assert result["sent"] is True
-    assert result["profile"] == "status"
-    assert result["recipients"] == ["ops@example.com", "anyone@example.org"]
-    assert result["subject"] == "[Status] Scan done"
-    assert result["message_id"]
+    assert result["actions"][0]["sent"] is True
+    assert result["actions"][0]["profile"] == "status"
+    assert result["actions"][0]["recipients"] == [
+        "ops@example.com",
+        "anyone@example.org",
+    ]
+    assert result["actions"][0]["subject"] == "[Status] Scan done"
+    assert result["actions"][0]["message_id"]
 
     assert len(fake_smtplib) == 1
     server = fake_smtplib[0]
@@ -179,8 +182,8 @@ async def test_single_string_recipient(profile_env, fake_smtplib, temporal_env):
         ),
         run_id="test-email-single",
     )
-    assert result["action"] == "sent"
-    assert result["recipients"] == ["boss@example.net"]
+    assert result["actions"][0]["action"] == "sent"
+    assert result["actions"][0]["recipients"] == ["boss@example.net"]
 
 
 async def test_non_matching_recipient_fails_before_smtp(
@@ -196,8 +199,8 @@ async def test_non_matching_recipient_fails_before_smtp(
         ),
         run_id="test-email-rejected",
     )
-    assert result["action"] == "error"
-    assert result["sent"] is False
+    assert result["actions"][0]["action"] == "error"
+    assert result["actions"][0]["sent"] is False
     assert "attacker@evil.example" in result["error"]
     assert fake_smtplib == []  # no SMTP I/O happened
 
@@ -210,7 +213,7 @@ async def test_unknown_profile_clean_error(profile_env, fake_smtplib, temporal_e
         ),
         run_id="test-email-unknown",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "nope" in result["error"]
     assert fake_smtplib == []
 
@@ -227,10 +230,10 @@ async def test_dry_run_sends_nothing(profile_env, fake_smtplib, temporal_env):
         ),
         run_id="test-email-dry",
     )
-    assert result["action"] == "planned"
+    assert result["actions"][0]["action"] == "planned"
     assert result["applied"] is False
-    assert result["sent"] is False
-    assert result["subject"] == "[Status] Scan done"
+    assert result["actions"][0]["sent"] is False
+    assert result["actions"][0]["subject"] == "[Status] Scan done"
     assert "message_id" not in result
     assert fake_smtplib == []
 
@@ -246,7 +249,7 @@ async def test_subject_and_body_caps_rejected(profile_env, fake_smtplib, tempora
         ),
         run_id="test-email-subject-cap",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert str(MAX_SUBJECT_CHARS) in result["error"]
 
     result = await _run(
@@ -259,7 +262,7 @@ async def test_subject_and_body_caps_rejected(profile_env, fake_smtplib, tempora
         ),
         run_id="test-email-body-cap",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert str(MAX_BODY_CHARS) in result["error"]
     assert fake_smtplib == []
 
@@ -272,7 +275,7 @@ async def test_subject_line_break_rejected(profile_env, fake_smtplib, temporal_e
         ),
         run_id="test-email-subject-newline",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert fake_smtplib == []
 
 
@@ -288,7 +291,7 @@ async def test_per_profile_cap_enforced(profile_env, fake_smtplib, temporal_env)
             ),
             run_id=f"test-email-cap-{index}",
         )
-        assert result["action"] == "sent"
+        assert result["actions"][0]["action"] == "sent"
     result = await _run(
         temporal_env,
         EmailSmtpSendInput(
@@ -296,7 +299,7 @@ async def test_per_profile_cap_enforced(profile_env, fake_smtplib, temporal_env)
         ),
         run_id="test-email-cap-exceeded",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "cap" in result["error"]
     assert len(fake_smtplib) == 3  # the rejected run never touched SMTP
 
@@ -313,7 +316,7 @@ async def test_ssl_security_uses_smtp_ssl(
         ),
         run_id="test-email-ssl",
     )
-    assert result["action"] == "sent"
+    assert result["actions"][0]["action"] == "sent"
     server = fake_smtplib[0]
     assert server.port == 465
     assert server.kwargs.get("context") is not None  # SMTP_SSL with verifying context
@@ -334,7 +337,7 @@ async def test_plaintext_security_refused_at_startup(
         ),
         run_id="test-email-none",
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert fake_smtplib == []
 
 
@@ -349,8 +352,8 @@ async def test_smtp_failure_is_structured_error(
         ),
         run_id="test-email-smtp-fail",
     )
-    assert result["action"] == "error"
-    assert result["sent"] is False
+    assert result["actions"][0]["action"] == "error"
+    assert result["actions"][0]["sent"] is False
     assert "SMTP" in result["error"]
     assert "dummy-password" not in result["error"]
 

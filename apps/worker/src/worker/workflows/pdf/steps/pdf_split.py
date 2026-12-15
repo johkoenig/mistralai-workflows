@@ -18,8 +18,8 @@ Start input:
   with several active Nextcloud connectors the caller selects the target connector
 
 Part names are deterministic: without explicit titles a part is called
-"<stem>_pages_<start>-<end>.pdf" with the page numbers zero-padded to 2 digits
-(3 digits for PDFs with >= 100 pages), e.g. "Scan_pages_01-05.pdf". Explicit
+"<stem>_<start>-<end>.pdf" with the page numbers zero-padded to 2 digits
+(3 digits for PDFs with >= 100 pages), e.g. "Scan_01-05.pdf". Explicit
 titles are called "<title>.pdf" (without the original stem prefix). No LLM
 naming and no folder AGENTS.md anymore (issue #99 / #88). With
 keep_original=true (opt-in) the original is stored with its full name under
@@ -74,6 +74,7 @@ from worker.workflows.util.pdf_ops import (
     listing_entries,
     nc_call,
     originals_dir,
+    pages_part_name,
     part_ranges,
     pick_url,
     plan_split,
@@ -156,23 +157,6 @@ def resolve_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         "split_at": plan["split_at"],
         "titles": plan.get("titles") or None,
     }
-
-
-def pages_part_name(stem: str, start: int, end: int, page_count: int) -> str:
-    """Deterministic part name from the page range.
-
-    Args:
-        stem: Stem of the original file name.
-        start: First page of the part (1-based).
-        end: Last page of the part (1-based, inclusive).
-        page_count: Total page count of the source PDF; the page numbers are
-            zero-padded to at least 2 digits, to 3 digits for >= 100 pages.
-
-    Returns:
-        "<stem>_pages_<start>-<end>.pdf" with zero-padded page numbers.
-    """
-    width = max(2, len(str(page_count)))
-    return f"{stem}_pages_{start:0{width}d}-{end:0{width}d}.pdf"
 
 
 def part_filename(
@@ -275,16 +259,17 @@ async def split_file(
         target_path: PDF path in Nextcloud.
         split_at: Page numbers AFTER which to cut (validated via part_ranges).
         titles: One title per part, or None (parts get the deterministic
-            "<stem>_pages_<start>-<end>.pdf" name).
+            "<stem>_<start>-<end>.pdf" name).
         apply_changes: False = dry run (action "planned" with the part list).
         keep_original: Move the original to .originals/pdf-split/ after the
             split.
         connector: File connector name (empty = default).
 
     Returns:
-        The report dict with target, applied, action (split | planned | error),
-        pages, parts (per part: pages range, count, to) and original (backup
-        path when keep_original).
+        The uniform run report: target, kind "file", applied, actions (exactly
+        one entry with path, action (split | planned | error), pages, parts
+        (per part: pages range, count, output) and original (backup path when
+        keep_original)).
     """
     nc = file_client(connector)
     base_name = os.path.basename(target_path)
@@ -294,12 +279,17 @@ async def split_file(
     parent = os.path.dirname(target_path)
 
     def report(action: str, **extra: Any) -> dict[str, Any]:
-        return {
-            "target": target_path,
-            "applied": apply_changes,
+        entry: dict[str, Any] = {
+            "path": target_path,
             "action": action,
             "parts": [],
             **extra,
+        }
+        return {
+            "target": target_path,
+            "kind": "file",
+            "applied": action == "split",
+            "actions": [entry],
         }
 
     workdir = tempfile.mkdtemp(prefix="split-")
@@ -363,7 +353,7 @@ async def split_file(
                 {
                     "pages": f"{start}-{end}",
                     "count": end - start + 1,
-                    "to": f"{parent}/{part_name}",
+                    "output": f"{parent}/{part_name}",
                 }
             )
 
@@ -386,7 +376,7 @@ async def split_file(
                 nc,
                 "files_upload",
                 {
-                    "path": part["to"],
+                    "path": part["output"],
                     "size": size,
                     "confirm": True,
                     "confirm_shared": True,
@@ -396,7 +386,7 @@ async def split_file(
                 http_put,
                 pick_url(upload, "upload_url", "uploadUrl"),
                 out_path,
-                detail={"phase": "upload", "file": os.path.basename(part["to"])},
+                detail={"phase": "upload", "file": os.path.basename(part["output"])},
             )
 
         moved_to: str | None = None
@@ -461,52 +451,40 @@ class PdfSplitWorkflow:
             "clarification" carries the question back to the caller when the LLM is
             unsure, and nothing is written then.
         """
-        if not input.target_path.lower().endswith(".pdf"):
+
+        def _abort(error: str) -> dict[str, Any]:
             return {
                 "target": input.target_path,
-                "applied": input.apply_changes,
-                "action": "error",
-                "parts": [],
-                "error": "target_path must point to a PDF file",
+                "kind": "file",
+                "applied": False,
+                "actions": [
+                    {"path": input.target_path, "action": "error", "error": error}
+                ],
+                "error": error,
             }
+
+        if not input.target_path.lower().endswith(".pdf"):
+            return _abort("target_path must point to a PDF file")
 
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
-            return {
-                "target": input.target_path,
-                "applied": False,
-                "action": "error",
-                "parts": [],
-                "error": (
-                    f"unknown connector {input.connector!r}; available "
-                    f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
-                ),
-            }
+            return _abort(
+                f"unknown connector {input.connector!r}; available "
+                f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
+            )
 
         loaded = await load_pages(input.target_path, connector)
         if loaded.get("action") != "loaded":
-            return {
-                "target": input.target_path,
-                "applied": input.apply_changes,
-                "action": "error",
-                "parts": [],
-                "error": loaded.get("error", "source file not loadable"),
-            }
+            return _abort(loaded.get("error", "source file not loadable"))
 
         page_count = loaded["page_count"]
         split_at = input.split_at
         titles = input.titles
 
         if split_at is None and not input.plan_splits:
-            return {
-                "target": input.target_path,
-                "applied": False,
-                "action": "error",
-                "parts": [],
-                "error": (
-                    "plan_splits is disabled, but no split points (split_at) were given"
-                ),
-            }
+            return _abort(
+                "plan_splits is disabled, but no split points (split_at) were given"
+            )
 
         if split_at is None:
             # AI mode: let the LLM plan split points (no titles, no folder rules -
@@ -514,16 +492,22 @@ class PdfSplitWorkflow:
             plan = await plan_split(loaded["pages"], page_count, None, input.model)
             kind, details = resolve_plan(plan)
             if kind != "split":
+                # Nothing was written, so applied=false here always,
+                # regardless of the requested apply_changes.
                 return {
                     "target": input.target_path,
-                    # Nothing was written, so applied=false here always,
-                    # regardless of the requested apply_changes.
+                    "kind": "file",
                     "applied": False,
-                    "action": kind,
-                    "mode": "auto",
-                    "pages": page_count,
-                    "parts": [],
-                    **details,
+                    "actions": [
+                        {
+                            "path": input.target_path,
+                            "action": kind,
+                            "mode": "auto",
+                            "pages": page_count,
+                            "parts": [],
+                            **details,
+                        }
+                    ],
                 }
             split_at = details["split_at"]
             # discard the plan's titles: part names are deterministic

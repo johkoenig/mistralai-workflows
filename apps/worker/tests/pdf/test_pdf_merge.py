@@ -69,9 +69,9 @@ def test_validate_target_paths():
 def test_default_output_path():
     assert (
         default_output_path(["/D/2026 Doc Teil 1.pdf", "/D/x.pdf"])
-        == "/D/2026 Doc Teil 1-merged.pdf"
+        == "/D/2026 Doc Teil 1_merged.pdf"
     )
-    assert default_output_path(["a.pdf", "b.pdf"]) == "a-merged.pdf"
+    assert default_output_path(["a.pdf", "b.pdf"]) == "a_merged.pdf"
 
 
 def _make_fakes(
@@ -169,11 +169,15 @@ async def test_merges_in_order_with_explicit_output(
         folder_names=["AGENTS.md"],
         concat_result=concat_result,
     )
-    assert result["action"] == "merged"
+    assert result["actions"][0]["action"] == "merged"
     assert result["applied"] is True
-    assert result["output"] == "/D/out.pdf"
-    assert result["pages"] == 7
-    assert [i["range"] for i in result["inputs"]] == [[1, 2], [3, 5], [6, 7]]
+    assert result["actions"][0]["output"] == "/D/out.pdf"
+    assert result["actions"][0]["pages"] == 7
+    assert [i["range"] for i in result["actions"][0]["inputs"]] == [
+        [1, 2],
+        [3, 5],
+        [6, 7],
+    ]
     calls = _read_calls(record_path)
     # merge order is exactly the target_paths order
     concat = next(c for c in calls if c["activity"] == "concat")
@@ -190,10 +194,10 @@ async def test_default_output_name_and_collision_suffix(
         temporal_env,
         record_path,
         PdfMergeInput(target_paths=PAIRS, apply_changes=True),
-        folder_names=["Teil 1-merged.pdf"],  # collision -> _2 suffix
+        folder_names=["Teil 1_merged.pdf"],  # collision -> _2 suffix
     )
-    assert result["action"] == "merged"
-    assert result["output"] == "/D/Teil 1-merged_2.pdf"
+    assert result["actions"][0]["action"] == "merged"
+    assert result["actions"][0]["output"] == "/D/Teil 1_merged_2.pdf"
 
 
 async def test_dry_run_plans_without_writing(temporal_env, tmp_path, monkeypatch):
@@ -205,11 +209,15 @@ async def test_dry_run_plans_without_writing(temporal_env, tmp_path, monkeypatch
         PdfMergeInput(target_paths=PAIRS, apply_changes=False),
         folder_names=[],
     )
-    assert result["action"] == "planned"
+    assert result["actions"][0]["action"] == "planned"
     assert result["applied"] is False
-    assert result["output"] == "/D/Teil 1-merged.pdf"
-    assert result["pages"] == 6
-    assert [i["range"] for i in result["inputs"]] == [[1, 2], [3, 4], [5, 6]]
+    assert result["actions"][0]["output"] == "/D/Teil 1_merged.pdf"
+    assert result["actions"][0]["pages"] == 6
+    assert [i["range"] for i in result["actions"][0]["inputs"]] == [
+        [1, 2],
+        [3, 4],
+        [5, 6],
+    ]
     # nothing was uploaded
     assert not [c for c in _read_calls(record_path) if c["activity"] == "concat"]
 
@@ -224,7 +232,7 @@ async def test_single_input_is_an_error_and_writes_nothing(
         record_path,
         PdfMergeInput(target_paths=["/D/only.pdf"], apply_changes=True),
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "at least 2" in result["error"]
     assert _read_calls(record_path) == []  # no activity ran at all
 
@@ -239,8 +247,8 @@ async def test_non_pdf_input_reports_per_input_error(
         record_path,
         PdfMergeInput(target_paths=["/D/a.pdf", "/D/b.txt"], apply_changes=True),
     )
-    assert result["action"] == "error"
-    assert result["inputs"][1]["error"] == "not a PDF: /D/b.txt"
+    assert result["actions"][0]["action"] == "error"
+    assert result["actions"][0]["inputs"][1]["error"] == "not a PDF: /D/b.txt"
     assert _read_calls(record_path) == []
 
 
@@ -258,8 +266,8 @@ async def test_unreadable_input_writes_nothing(temporal_env, tmp_path, monkeypat
         info_inputs=info_inputs,
         folder_names=[],
     )
-    assert result["action"] == "error"
-    assert result["inputs"][1]["error"] == "404 not found"
+    assert result["actions"][0]["action"] == "error"
+    assert result["actions"][0]["inputs"][1]["error"] == "404 not found"
     # all-or-nothing: no upload happened
     assert not [c for c in _read_calls(record_path) if c["activity"] == "concat"]
 
@@ -277,7 +285,7 @@ async def test_missing_parent_folder_is_an_error(temporal_env, tmp_path, monkeyp
         ),
         folder_exists=False,  # parent folder missing
     )
-    assert result["action"] == "error"
+    assert result["actions"][0]["action"] == "error"
     assert "parent folder does not exist" in result["error"]
     assert not [c for c in _read_calls(record_path) if c["activity"] == "concat"]
 

@@ -66,7 +66,7 @@ def _make_fakes(record_path, listing):
         action = "converted" if apply_changes else "planned"
         return {
             "path": entry["path"],
-            "to": entry["path"].rsplit(".", 1)[0] + ".pdf",
+            "output": entry["path"].rsplit(".", 1)[0] + ".pdf",
             "action": action,
             "size": entry["size"],
         }

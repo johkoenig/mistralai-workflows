@@ -91,9 +91,9 @@ def test_fixture_converts_to_real_pdf(monkeypatch, fixture):
         convert_file_inner(_entry(fixture), apply_changes=True, nc=object())
     )
     assert report["action"] == "converted", report
-    assert report["to"] == f"/Docs/{fixture.rsplit('.', 1)[0]}.pdf"
-    assert report["to"] in fake.uploads
-    payload = fake.uploads[report["to"]]
+    assert report["output"] == f"/Docs/{fixture.rsplit('.', 1)[0]}.pdf"
+    assert report["output"] in fake.uploads
+    payload = fake.uploads[report["output"]]
     assert payload.startswith(b"%PDF-")
     assert len(PdfReader(io.BytesIO(payload)).pages) >= 1
     assert report["size_after"] == len(payload)
@@ -105,7 +105,7 @@ def test_dry_run_converts_but_uploads_nothing(monkeypatch):
         convert_file_inner(_entry("spreadsheet.ods"), apply_changes=False, nc=object())
     )
     assert report["action"] == "planned", report
-    assert report["to"] == "/Docs/spreadsheet.pdf"
+    assert report["output"] == "/Docs/spreadsheet.pdf"
     assert fake.uploads == {}
 
 
@@ -115,7 +115,7 @@ def test_name_collision_gets_counter_suffix(monkeypatch):
         convert_file_inner(_entry("text-document.odt"), apply_changes=True, nc=object())
     )
     assert report["action"] == "converted", report
-    assert report["to"] == "/Docs/text-document_2.pdf"
+    assert report["output"] == "/Docs/text-document_2.pdf"
     assert "/Docs/text-document_2.pdf" in fake.uploads
 
 

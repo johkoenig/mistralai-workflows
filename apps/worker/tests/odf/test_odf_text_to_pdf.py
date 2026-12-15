@@ -89,7 +89,7 @@ def _make_fakes(record_path, listing, processed):
                 entry["path"],
                 {
                     "path": entry["path"],
-                    "to": entry["path"].rsplit(".", 1)[0] + ".pdf",
+                    "output": entry["path"].rsplit(".", 1)[0] + ".pdf",
                     "action": "converted",
                     "size": entry["size"],
                     "size_after": 9000,
@@ -286,7 +286,7 @@ async def test_dry_run_plans_without_converting(temporal_env, tmp_path, monkeypa
         processed={
             "/D/Letter.odt": {
                 "path": "/D/Letter.odt",
-                "to": "/D/Letter.pdf",
+                "output": "/D/Letter.pdf",
                 "action": "planned",
             }
         },
@@ -294,7 +294,7 @@ async def test_dry_run_plans_without_converting(temporal_env, tmp_path, monkeypa
     assert result["applied"] is False
     actions = {a["path"]: a for a in result["actions"]}
     assert actions["/D/Letter.odt"]["action"] == "planned"
-    assert actions["/D/Letter.odt"]["to"] == "/D/Letter.pdf"
+    assert actions["/D/Letter.odt"]["output"] == "/D/Letter.pdf"
     calls = _read_calls(record_path)
     assert all(c["apply"] is False for c in calls if c["activity"] == "convert")
 

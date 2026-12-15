@@ -17,7 +17,7 @@ no compression). At least 2 inputs are required; merge order is semantic,
 so there is deliberately no folder scan.
 
 output_path is optional: when omitted, the result goes to the folder of the
-first input with the name "<stem of first input>-merged.pdf". An existing
+first input with the name "<stem of first input>_merged.pdf". An existing
 output file is never overwritten (collision suffix _2, _3, ...); a missing
 parent folder is an error, folders are never created implicitly.
 
@@ -79,7 +79,7 @@ logger = logging.getLogger("worker.pdf_merge")
 HEARTBEAT_TIMEOUT = timedelta(seconds=120)
 
 # suffix of the derived output name when output_path is omitted
-DEFAULT_OUTPUT_SUFFIX = "-merged"
+DEFAULT_OUTPUT_SUFFIX = "_merged"
 
 
 class PdfMergeInput(pydantic.BaseModel):
@@ -89,7 +89,7 @@ class PdfMergeInput(pydantic.BaseModel):
         target_paths: Ordered Nextcloud PDF paths (minimum 2); the list order is
             the page order of the result.
         output_path: Full path of the merged PDF; when empty, the folder of the
-            first input with the name "<stem>-merged.pdf" is used. An existing
+            first input with the name "<stem>_merged.pdf" is used. An existing
             file is never overwritten (collision suffix).
         apply_changes: False = dry run (validate and plan only).
         connector: File connector name (empty = default).
@@ -100,7 +100,7 @@ class PdfMergeInput(pydantic.BaseModel):
     order of the result."""
     output_path: str = ""
     """Full path of the merged PDF. When empty, the folder of the first input
-    with the name "<stem>-merged.pdf" is used. An existing file is never
+    with the name "<stem>_merged.pdf" is used. An existing file is never
     overwritten (collision suffix); a missing parent folder is an error."""
     apply_changes: bool = True
     connector: str = ""
@@ -127,7 +127,7 @@ def validate_target_paths(target_paths: list[str]) -> list[dict[str, Any]]:
 
 
 def default_output_path(target_paths: list[str]) -> str:
-    """Derived output path: folder of the first input + "<stem>-merged.pdf".
+    """Derived output path: folder of the first input + "<stem>_merged.pdf".
 
     Args:
         target_paths: Ordered input paths (first entry defines folder and stem).
@@ -319,37 +319,45 @@ class PdfMergeWorkflow:
             input: The start input (target_paths, output_path, switches, connector).
 
         Returns:
-            The run report dict with applied, action (merged | planned | error),
-            inputs (per-input pages/errors), output and pages; on validation errors
-            nothing is written.
+            The uniform run report: target (output path), kind "file", applied and
+            actions (exactly one entry with path, output, action
+            (merged | planned | error), inputs, pages, size); on validation
+            errors nothing is written.
         """
+
+        def _abort(
+            error: str, output_path: str = "", inputs: list[Any] | None = None
+        ) -> dict[str, Any]:
+            return {
+                "target": output_path or input.output_path,
+                "kind": "file",
+                "applied": False,
+                "actions": [
+                    {
+                        "path": input.target_paths[0] if input.target_paths else "",
+                        "action": "error",
+                        "error": error,
+                        "inputs": inputs if inputs is not None else [],
+                    }
+                ],
+                "error": error,
+            }
+
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
-            return {
-                "applied": input.apply_changes,
-                "action": "error",
-                "error": (
-                    f"unknown connector {input.connector!r}; available "
-                    f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
-                ),
-                "inputs": [],
-            }
+            return _abort(
+                f"unknown connector {input.connector!r}; available "
+                f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
+            )
 
         checked = validate_target_paths(input.target_paths)
         if len(input.target_paths) < 2:
-            return {
-                "applied": input.apply_changes,
-                "action": "error",
-                "error": "at least 2 target_paths are required",
-                "inputs": checked,
-            }
+            return _abort("at least 2 target_paths are required", inputs=checked)
         if any(entry["error"] for entry in checked):
-            return {
-                "applied": input.apply_changes,
-                "action": "error",
-                "error": "invalid target_paths (see per-input errors); nothing written",
-                "inputs": checked,
-            }
+            return _abort(
+                "invalid target_paths (see per-input errors); nothing written",
+                inputs=checked,
+            )
 
         info = await merge_pdf_info(input.target_paths, connector)
         inputs: list[dict[str, Any]] = []
@@ -362,12 +370,10 @@ class PdfMergeWorkflow:
                 }
             )
         if any(entry.get("error") for entry in inputs):
-            return {
-                "applied": input.apply_changes,
-                "action": "error",
-                "error": "unreadable input(s) (see per-input errors); nothing written",
-                "inputs": inputs,
-            }
+            return _abort(
+                "unreadable input(s) (see per-input errors); nothing written",
+                inputs=inputs,
+            )
 
         # output path: explicit or derived; parent folder must exist
         output_path = input.output_path.strip() or default_output_path(
@@ -376,14 +382,12 @@ class PdfMergeWorkflow:
         folder = output_path.rsplit("/", 1)[0] if "/" in output_path else ""
         folder_info = await check_folder(folder, connector)
         if not folder_info["exists"]:
-            return {
-                "applied": input.apply_changes,
-                "action": "error",
-                "error": f"parent folder does not exist: {folder or '(root)'}; "
+            return _abort(
+                f"parent folder does not exist: {folder or '(root)'}; "
                 "folders are never created implicitly",
-                "output": output_path,
-                "inputs": inputs,
-            }
+                output_path=output_path,
+                inputs=inputs,
+            )
         name = output_path.rsplit("/", 1)[-1]
         output_path = (
             f"{folder}/{unique_filename(name, set(folder_info['names']))}"
@@ -402,19 +406,33 @@ class PdfMergeWorkflow:
 
         if not input.apply_changes:
             return {
+                "target": output_path,
+                "kind": "file",
                 "applied": False,
-                "action": "planned",
-                "output": output_path,
-                "pages": total_pages,
-                "inputs": inputs,
+                "actions": [
+                    {
+                        "path": input.target_paths[0],
+                        "output": output_path,
+                        "action": "planned",
+                        "pages": total_pages,
+                        "inputs": inputs,
+                    }
+                ],
             }
 
         result = await merge_pdf_concat(input.target_paths, output_path, connector)
         return {
+            "target": result["output"],
+            "kind": "file",
             "applied": True,
-            "action": "merged",
-            "output": result["output"],
-            "size": result["size"],
-            "pages": result["pages"],
-            "inputs": result["inputs"],
+            "actions": [
+                {
+                    "path": input.target_paths[0],
+                    "output": result["output"],
+                    "action": "merged",
+                    "size": result["size"],
+                    "pages": result["pages"],
+                    "inputs": result["inputs"],
+                }
+            ],
         }

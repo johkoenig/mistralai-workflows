@@ -64,7 +64,7 @@ the underlying HTTP library identifies itself honestly (httpx sends its own
 per request, never randomized.
 
 Authentication (profile-based, host-bound): the start input carries `url` plus an
-optional `auth_profile`; empty `auth_profile` is an anonymous request. Credentials
+optional `profile`; empty `profile` is an anonymous request. Credentials
 never live in workflow parameters, logs, results or the repository: they are read from
 per-profile environment variables on the deployment host (declared by name in
 `.env.example`, real values only on the host):
@@ -211,12 +211,14 @@ class HttpRequestInput(pydantic.BaseModel):
             HTTP_MAX_RESPONSE_BYTES_CAP); larger responses are an error, never
             truncated silently.
         max_redirects: Bound on followed redirects (clamped to HTTP_MAX_REDIRECTS_CAP).
-        auth_profile: Auth profile name (server-side configured via
+        profile: Secret profile name (server-side configured via
             HTTP__<PROFILE>__*). Empty: anonymous request, unchanged behavior. The
             URL host must be in the profile's ALLOWED_HOSTS, otherwise the run fails
             before any request is sent.
         output_path: Nextcloud file path for write-to-file mode (text and binary);
             empty (default) returns the body inline in the result.
+        apply_changes: False = dry run: the request is validated and performed,
+            but nothing is written to output_path (plan/report only).
         connector: File connector name for write-to-file mode (empty = default).
     """
 
@@ -230,8 +232,9 @@ class HttpRequestInput(pydantic.BaseModel):
     max_request_bytes: int = HTTP_MAX_REQUEST_BYTES
     max_response_bytes: int = HTTP_MAX_RESPONSE_BYTES
     max_redirects: int = HTTP_MAX_REDIRECTS
-    auth_profile: str = ""
+    profile: str = ""
     output_path: str = ""
+    apply_changes: bool = True
     connector: str = ""
 
 
@@ -581,7 +584,7 @@ def build_request_headers(extra: dict[str, str], user_agent: str) -> dict[str, s
     return headers
 
 
-def resolve_auth_profile(auth_profile: str, url: str) -> HttpAuthProfile:
+def resolve_profile(profile: str, url: str) -> HttpAuthProfile:
     """Resolves one auth profile for a request URL, fail-closed (runs inside activities).
 
     Reads the ``HTTP__<PROFILE>__*`` environment variables of the deployment host.
@@ -590,7 +593,7 @@ def resolve_auth_profile(auth_profile: str, url: str) -> HttpAuthProfile:
     request is sent - credentials are never sent to an unrelated host.
 
     Args:
-        auth_profile: The profile name from the start input.
+        profile: The profile name from the start input.
         url: The absolute request URL.
 
     Returns:
@@ -604,24 +607,21 @@ def resolve_auth_profile(auth_profile: str, url: str) -> HttpAuthProfile:
     import urllib.parse
 
     profiles, disabled = load_http_profiles()
-    if auth_profile in disabled:
+    if profile in disabled:
+        raise RequestError(f"auth profile {profile!r} is disabled: {disabled[profile]}")
+    if profile not in profiles:
         raise RequestError(
-            f"auth profile {auth_profile!r} is disabled: {disabled[auth_profile]}"
+            f"unknown auth profile {profile!r}; configured profiles: {sorted(profiles)}"
         )
-    if auth_profile not in profiles:
-        raise RequestError(
-            f"unknown auth profile {auth_profile!r}; configured profiles: "
-            f"{sorted(profiles)}"
-        )
-    profile = profiles[auth_profile]
+    resolved = profiles[profile]
     host = (urllib.parse.urlsplit(url).hostname or "").lower()
-    if not host_allowed(profile.allowed_hosts, host):
+    if not host_allowed(resolved.allowed_hosts, host):
         raise RequestError(
-            f"auth profile {auth_profile!r} is not allowed for host {host!r} "
-            f"(ALLOWED_HOSTS: {sorted(profile.allowed_hosts)}); "
+            f"auth profile {profile!r} is not allowed for host {host!r} "
+            f"(ALLOWED_HOSTS: {sorted(resolved.allowed_hosts)}); "
             "request refused, no credentials sent"
         )
-    return profile
+    return resolved
 
 
 def _url_origin(url: str) -> tuple[str, str, int]:
@@ -785,7 +785,7 @@ async def _request_core(
     max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
-    auth_profile: str,
+    profile: str,
 ) -> dict[str, Any]:
     """Resolves authentication and performs the one request (runs inside activities).
 
@@ -806,7 +806,7 @@ async def _request_core(
         max_request_bytes: Decoded request-body cap in bytes (already clamped).
         max_response_bytes: Response size cap (already clamped).
         max_redirects: Redirect bound (already clamped).
-        auth_profile: Auth profile name (empty = anonymous request).
+        profile: Auth profile name (empty = anonymous request).
 
     Returns:
         The response metadata plus the body (see _stream_response).
@@ -837,10 +837,10 @@ async def _request_core(
             raise RequestError(f"{method} requires a Destination header (absolute URL)")
         await ensure_public_target(destination)
     auth: Any = None
-    if auth_profile:
-        profile = resolve_auth_profile(auth_profile, url)
-        if profile.scheme == "basic":
-            auth = httpx.BasicAuth(profile.username, profile.password)
+    if profile:
+        resolved = resolve_profile(profile, url)
+        if resolved.scheme == "basic":
+            auth = httpx.BasicAuth(resolved.username, resolved.password)
     timeout = httpx.Timeout(timeout_s)
     async with httpx.AsyncClient(
         transport=_pinned_transport(), timeout=timeout, follow_redirects=False
@@ -873,7 +873,8 @@ async def request_inline(
     max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
-    auth_profile: str,
+    profile: str,
+    apply_changes: bool = True,
 ) -> dict[str, Any]:
     """Executes the request and returns metadata plus the body for the inline result.
 
@@ -891,11 +892,13 @@ async def request_inline(
         max_request_bytes: Decoded request-body cap in bytes.
         max_response_bytes: Response size cap in bytes.
         max_redirects: Redirect bound.
-        auth_profile: Auth profile name (empty = anonymous request).
+        profile: Auth profile name (empty = anonymous request).
+        apply_changes: False = dry run (action "planned"; the request still runs,
+            nothing is written anywhere).
 
     Returns:
-        Dict with action "fetched", status, final_url, content_type, size and the
-        encoded body (see encode_body).
+        Dict with action "fetched" (or "planned" on a dry run), status, final_url,
+        content_type, size and the encoded body (see encode_body).
 
     Raises:
         RequestError: On any failure, or when the body exceeds HTTP_MAX_INLINE_BYTES
@@ -913,7 +916,7 @@ async def request_inline(
         max_request_bytes,
         max_response_bytes,
         max_redirects,
-        auth_profile,
+        profile,
     )
     body_bytes = result.pop("body_bytes")
     if len(body_bytes) > HTTP_MAX_INLINE_BYTES:
@@ -924,7 +927,7 @@ async def request_inline(
         )
     encoded = encode_body(body_bytes)
     return {
-        "action": "fetched",
+        "action": "fetched" if apply_changes else "planned",
         "url": _safe_url(url),
         "status": result["status"],
         "final_url": result["final_url"],
@@ -951,8 +954,9 @@ async def request_to_file(
     max_request_bytes: int,
     max_response_bytes: int,
     max_redirects: int,
-    auth_profile: str,
+    profile: str,
     output_path: str,
+    apply_changes: bool = True,
     connector: str = "",
 ) -> dict[str, Any]:
     """Executes the request and writes the response body to a Nextcloud file path.
@@ -973,13 +977,15 @@ async def request_to_file(
         max_request_bytes: Decoded request-body cap in bytes.
         max_response_bytes: Response size cap in bytes.
         max_redirects: Redirect bound.
-        auth_profile: Auth profile name (empty = anonymous request).
+        profile: Auth profile name (empty = anonymous request).
         output_path: Nextcloud target path for the body.
+        apply_changes: False = dry run (nothing is written; action "planned" with
+            the planned output path).
         connector: File connector name (empty = default).
 
     Returns:
-        Dict with action "written", status, final_url, content_type, size and the
-        actual target path `to`.
+        Dict with action "written" (or "planned" on a dry run), status, final_url,
+        content_type, size and the actual target path `output`.
     """
     import shutil
 
@@ -999,7 +1005,7 @@ async def request_to_file(
             max_request_bytes,
             max_response_bytes,
             max_redirects,
-            auth_profile,
+            profile,
         )
         await run_with_heartbeat(
             _write_file,
@@ -1012,6 +1018,16 @@ async def request_to_file(
             output_path.rsplit("/", 1)[-1], await list_names(nc, parent)
         )
         target = f"{parent}/{target_name}" if parent else target_name
+        if not apply_changes:
+            return {
+                "action": "planned",
+                "url": _safe_url(url),
+                "status": result["status"],
+                "final_url": result["final_url"],
+                "content_type": result["content_type"],
+                "size": result["size"],
+                "output": target,
+            }
         upload = await nc_call(
             nc,
             "files_upload",
@@ -1035,7 +1051,7 @@ async def request_to_file(
             "final_url": result["final_url"],
             "content_type": result["content_type"],
             "size": result["size"],
-            "to": target,
+            "output": target,
         }
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
@@ -1065,19 +1081,36 @@ class HttpRequestWorkflow:
             input: The start input (url, request parameters, auth profile, output mode).
 
         Returns:
-            The run result dict: action "fetched" (inline body) / "written" (file
-            mode) / "error" with a credential-free error message.
+            The uniform run report: target (safe URL), kind "request", applied and
+            actions (exactly one entry with path, output on file mode, action
+            "fetched" / "written" / "planned" / "error") plus a credential-free
+            error message when the run aborted early.
         """
+
+        def _wrap(entry: dict[str, Any], error: str | None = None) -> dict[str, Any]:
+            applied = input.apply_changes and entry.get("action") not in (
+                "error",
+                "planned",
+            )
+            report: dict[str, Any] = {
+                "target": _safe_url(input.url),
+                "kind": "request",
+                "applied": applied,
+                "actions": [{**entry, "path": _safe_url(input.url)}],
+            }
+            if error is not None:
+                report["error"] = error
+            return report
+
+        def _error(message: str) -> dict[str, Any]:
+            return _wrap({"action": "error", "error": message}, error=message)
+
         url_error = validate_url(input.url)
         if url_error:
-            return {"action": "error", "url": _safe_url(input.url), "error": url_error}
+            return _error(url_error)
         method, method_error = check_method(input.method)
         if method_error:
-            return {
-                "action": "error",
-                "url": _safe_url(input.url),
-                "error": method_error,
-            }
+            return _error(method_error)
         timeout_s, max_request_bytes, max_response_bytes, max_redirects = clamp_limits(
             input.timeout_s,
             input.max_request_bytes,
@@ -1092,20 +1125,35 @@ class HttpRequestWorkflow:
             input.body, input.body_base64, max_request_bytes
         )
         if body_error:
-            return {"action": "error", "url": _safe_url(input.url), "error": body_error}
+            return _error(body_error)
         try:
             if input.output_path:
                 connector = input.connector or DEFAULT_FILE_CONNECTOR
                 if connector not in file_connectors:
-                    return {
-                        "action": "error",
-                        "url": _safe_url(input.url),
-                        "error": (
-                            f"unknown connector {input.connector!r}; available "
-                            f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
-                        ),
-                    }
-                return await request_to_file(
+                    return _error(
+                        f"unknown connector {input.connector!r}; available "
+                        f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
+                    )
+                return _wrap(
+                    await request_to_file(
+                        input.url,
+                        method,
+                        input.headers,
+                        input.body,
+                        input.body_base64,
+                        input.user_agent,
+                        timeout_s,
+                        max_request_bytes,
+                        max_response_bytes,
+                        max_redirects,
+                        input.profile,
+                        input.output_path,
+                        input.apply_changes,
+                        connector,
+                    )
+                )
+            return _wrap(
+                await request_inline(
                     input.url,
                     method,
                     input.headers,
@@ -1116,22 +1164,9 @@ class HttpRequestWorkflow:
                     max_request_bytes,
                     max_response_bytes,
                     max_redirects,
-                    input.auth_profile,
-                    input.output_path,
-                    connector,
+                    input.profile,
+                    input.apply_changes,
                 )
-            return await request_inline(
-                input.url,
-                method,
-                input.headers,
-                input.body,
-                input.body_base64,
-                input.user_agent,
-                timeout_s,
-                max_request_bytes,
-                max_response_bytes,
-                max_redirects,
-                input.auth_profile,
             )
         except Exception as exc:
             logger.info("request failed: %s", exc.__class__.__name__)
@@ -1142,4 +1177,4 @@ class HttpRequestWorkflow:
             # never let a signed query string leak into the result via an
             # exception message that embeds the full request URL
             message = message.replace(input.url, _safe_url(input.url))
-            return {"action": "error", "url": _safe_url(input.url), "error": message}
+            return _error(message)
