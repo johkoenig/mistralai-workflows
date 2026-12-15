@@ -1,0 +1,445 @@
+"""Reframing of a PDF's page frame to a target size (pdf-reframe).
+
+Start input:
+
+- target_path: path of exactly one PDF file in Nextcloud (deliberately no
+  folder mode, KISS - a single file only)
+- target_size: one of {A3, A4, A5, Letter} or "custom"; with "custom" the
+  required width_mm / height_mm (positive numbers, one decimal max) define the
+  page size. Any other value is rejected by the schema with a clear error.
+- orientation: "auto" (default) applies the target size in the orientation of
+  each page (effective visible size, MediaBox under consideration of /Rotate);
+  "portrait" / "landscape" force the frame orientation in view coordinates
+  regardless of the page. With "custom" the orientation is implicit and the
+  parameter is ignored.
+- width_mm / height_mm: custom frame size in mm (only for target_size "custom")
+- scale (default "none") controls how the content reacts to the new frame:
+  - "none": content stays untouched in size, centered on the new frame
+    (symmetric margins, minimal offset); content extending beyond the frame
+    stays physically in the file and is only cut off in presentation
+  - "shrink": shrink just enough (factor <= 1), only when the content would
+    overflow the frame; if it already fits, nothing is scaled
+  - "fit": scale in both directions until the content fills the frame in one
+    dimension (factor may be > 1); for sqrt(2) pairs (A3 <-> A4 <-> A5) the fit
+    is exact with no margin
+  - all modes scale proportionally with one uniform factor per page; distortion
+    is never applied
+- keep_original (default false): replace in place, Nextcloud file versioning
+  keeps the pre-reframe state; true parks the original under
+  .originals/pdf-reframe/<name> before replacing
+- apply_changes: dry run reads and checks everything, writes nothing, and
+  reports action "planned" with the per-page preview
+- connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
+  with several active Nextcloud connectors the caller selects the target connector
+
+The operation sets MediaBox and CropBox of every page to the target frame and
+applies one uniform transformation matrix per page, so text layers and OCR
+results survive in every mode (no re-rastering; embedded images keep their full
+pixel data). The operation is reversible in every mode by reframing to the
+original size (within floating-point rounding). Standard input limits
+(MAX_DOWNLOAD_BYTES, MAX_PAGES, PDF_PARSE_TIMEOUT_S) apply.
+
+The workflow is started directly (Studio or chat).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import tempfile
+from datetime import timedelta
+from typing import Any
+
+import pydantic
+from mistralai import workflows
+from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
+
+from worker.workflows.util.ocr import run_with_heartbeat
+from worker.workflows.util.pdf_ops import (
+    DEFAULT_FILE_CONNECTOR,
+    FILE_CONNECTORS_NEXTCLOUD_MCP,
+    REFRAME_ORIENTATIONS,
+    REFRAME_SCALE_MODES,
+    REFRAME_TARGET_SIZES,
+    ensure_folder,
+    file_client,
+    file_connectors,
+    http_get,
+    http_put,
+    list_names,
+    nc_call,
+    originals_dir,
+    pick_url,
+    reframe_pdf_bounded,
+    unique_filename,
+)
+
+# activity heartbeat timeout: a lost task is noticed within ~2x this and retried
+HEARTBEAT_TIMEOUT = timedelta(seconds=120)
+logger = logging.getLogger("worker.pdf_reframe")
+
+
+def _one_of(value: str, allowed: tuple[str, ...], field: str) -> str:
+    """Normalizes a case-insensitive enum input to its canonical spelling.
+
+    Args:
+        value: Raw input value.
+        allowed: The canonical allowed values.
+        field: Field name for the error message.
+
+    Returns:
+        The canonical spelling of the value.
+
+    Raises:
+        ValueError: When the value matches none of the allowed values; the
+            message lists them.
+    """
+    for name in allowed:
+        if value.strip().lower() == name.lower():
+            return name
+    raise ValueError(f"{field} must be one of {', '.join(allowed)}; got {value!r}")
+
+
+class PdfReframeInput(pydantic.BaseModel):
+    """Start input of the pdf-reframe workflow; the fields are explained in the module docstring.
+
+    Attributes:
+        target_path: The PDF to reframe (must end in .pdf).
+        target_size: Target page size: A3, A4, A5, Letter or custom (case
+            insensitive); any other value is rejected by the schema. With
+            custom, width_mm/height_mm define the frame.
+        orientation: auto (default; target size in the page's own orientation),
+            portrait or landscape (forced frame orientation in view coordinates).
+            Ignored for target_size custom.
+        width_mm: Custom frame width in mm (required, positive, one decimal max
+            when target_size is custom; ignored otherwise).
+        height_mm: Custom frame height in mm (same rules as width_mm).
+        scale: none (default; content untouched, centered), shrink (shrink just
+            enough to fit, factor <= 1) or fit (fill the frame in one dimension,
+            factor may be > 1).
+        keep_original: Opt-in backup (default false): false replaces in place
+            (Nextcloud file versioning keeps the pre-reframe state); true parks
+            the original under .originals/pdf-reframe/<name> before replacing.
+        apply_changes: False = dry run (action "planned" with the per-page
+            preview, nothing written).
+        connector: File connector name (empty = default).
+    """
+
+    target_path: str
+    target_size: str = pydantic.Field(
+        default="A4",
+        description=(
+            "Target page size: A3, A4 (default), A5, Letter or custom (case "
+            "insensitive); any other value is rejected. With custom, width_mm "
+            "and height_mm define the frame."
+        ),
+    )
+    orientation: str = pydantic.Field(
+        default="auto",
+        description=(
+            'Frame orientation: "auto" (default) applies the target size in the '
+            'orientation of each page; "portrait" / "landscape" force the frame '
+            "orientation in view coordinates. Ignored for target_size custom."
+        ),
+    )
+    width_mm: float = pydantic.Field(
+        default=0.0,
+        description=(
+            "Custom frame width in mm; required positive number with at most one "
+            "decimal when target_size is custom, ignored otherwise."
+        ),
+    )
+    height_mm: float = pydantic.Field(
+        default=0.0,
+        description=(
+            "Custom frame height in mm; required positive number with at most "
+            "one decimal when target_size is custom, ignored otherwise."
+        ),
+    )
+    scale: str = pydantic.Field(
+        default="none",
+        description=(
+            'Scale mode: "none" (default) leaves the content untouched in size '
+            'and centers it on the new frame; "shrink" shrinks just enough to '
+            'fit (factor <= 1, only on overflow); "fit" scales until the content '
+            "fills the frame in one dimension (factor may be > 1)."
+        ),
+    )
+    keep_original: bool = pydantic.Field(
+        default=False,
+        description=(
+            "Opt-in backup (default false): with false the reframed file "
+            "replaces the original in place (Nextcloud file versioning keeps "
+            "the pre-reframe state); with true the original is parked under "
+            ".originals/pdf-reframe/<name> before replacing."
+        ),
+    )
+    apply_changes: bool = True
+    connector: str = ""
+
+    @pydantic.field_validator("target_size")
+    @classmethod
+    def _validate_target_size(cls, value: str) -> str:
+        return _one_of(value, REFRAME_TARGET_SIZES, "target_size")
+
+    @pydantic.field_validator("orientation")
+    @classmethod
+    def _validate_orientation(cls, value: str) -> str:
+        return _one_of(value, REFRAME_ORIENTATIONS, "orientation")
+
+    @pydantic.field_validator("scale")
+    @classmethod
+    def _validate_scale(cls, value: str) -> str:
+        return _one_of(value, REFRAME_SCALE_MODES, "scale")
+
+    @pydantic.model_validator(mode="after")
+    def _validate_custom_size(self) -> PdfReframeInput:
+        if self.target_size == "custom":
+            for field, value in (
+                ("width_mm", self.width_mm),
+                ("height_mm", self.height_mm),
+            ):
+                if value <= 0:
+                    raise ValueError(
+                        f"{field} must be a positive number for "
+                        f"target_size=custom; got {value}"
+                    )
+                if abs(value * 10 - round(value * 10)) > 1e-9:
+                    raise ValueError(
+                        f"{field} must have at most one decimal for "
+                        f"target_size=custom; got {value}"
+                    )
+        return self
+
+
+@workflows.activity(
+    name="reframe-file",
+    start_to_close_timeout=timedelta(minutes=45),
+    heartbeat_timeout=HEARTBEAT_TIMEOUT,
+    retry_policy_max_attempts=2,
+)
+async def reframe_file(
+    target_path: str,
+    target_size: str,
+    orientation: str,
+    width_mm: float,
+    height_mm: float,
+    scale: str,
+    apply_changes: bool,
+    keep_original: bool = False,
+    connector: str = "",
+) -> dict[str, Any]:
+    """Reframes the PDF to the target frame and writes it back (or plans).
+
+    Args:
+        target_path: PDF path in Nextcloud.
+        target_size: One of REFRAME_TARGET_SIZES; "custom" uses width_mm/height_mm.
+        orientation: One of REFRAME_ORIENTATIONS.
+        width_mm: Custom frame width in mm (only for target_size "custom").
+        height_mm: Custom frame height in mm (only for target_size "custom").
+        scale: One of REFRAME_SCALE_MODES.
+        apply_changes: False = dry run (action "planned" with the per-page
+            preview, nothing written).
+        keep_original: Park the original under .originals/pdf-reframe/ before
+            replacing; with false (default) replace in place.
+        connector: File connector name (empty = default).
+
+    Returns:
+        The uniform run report: target, kind "file", applied, actions (exactly
+        one entry with path, action (reframed | planned | error), target_size,
+        orientation, scale, pages, page_details (per page size_before /
+        size_after / offset in mm and scale_factor for shrink/fit) and
+        original (backup path when keep_original)).
+    """
+    nc = file_client(connector)
+    base_name = os.path.basename(target_path)
+    parent = os.path.dirname(target_path)
+
+    def report(action: str, **extra: Any) -> dict[str, Any]:
+        entry: dict[str, Any] = {
+            "path": target_path,
+            "action": action,
+            "target_size": target_size,
+            "orientation": orientation,
+            "scale": scale,
+            **extra,
+        }
+        return {
+            "target": target_path,
+            "kind": "file",
+            "applied": action == "reframed",
+            "actions": [entry],
+        }
+
+    workdir = tempfile.mkdtemp(prefix="reframe-")
+    try:
+        logger.info(
+            "reframe start: %s (target_size=%s orientation=%s scale=%s)",
+            base_name,
+            target_size,
+            orientation,
+            scale,
+        )
+        try:
+            checkout = await nc_call(
+                nc,
+                "files_checkout",
+                {"path": target_path, "confirm": True, "confirm_shared": True},
+            )
+            local = os.path.join(workdir, "original.pdf")
+            await run_with_heartbeat(
+                http_get,
+                pick_url(checkout, "download_url", "downloadUrl"),
+                local,
+                detail={"phase": "download", "file": base_name},
+            )
+        except Exception as exc:
+            return report("error", error=f"source file not loadable: {exc}")
+
+        out_path = os.path.join(workdir, "reframed.pdf")
+        try:
+            page_details = await reframe_pdf_bounded(
+                local, out_path, target_size, orientation, width_mm, height_mm, scale
+            )
+        except Exception as exc:
+            return report("error", error=f"reframing failed: {exc}")
+        pages = len(page_details)
+
+        if not apply_changes:
+            logger.info(
+                "reframe planned: %s -> %s (%d pages)", base_name, target_size, pages
+            )
+            return report("planned", pages=pages, page_details=page_details)
+
+        size_after = os.path.getsize(out_path)
+        moved_to: str | None = None
+        if keep_original:
+            originals_root = originals_dir(parent, "pdf-reframe")
+            await ensure_folder(nc, originals_root)
+            arch_names = await list_names(nc, originals_root)
+            moved_to = f"{originals_root}/{unique_filename(base_name, arch_names)}"
+            await nc_call(
+                nc,
+                "files_move",
+                {
+                    "from": target_path,
+                    "to": moved_to,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
+            upload = await nc_call(
+                nc,
+                "files_upload",
+                {
+                    "path": target_path,
+                    "size": size_after,
+                    "confirm": True,
+                    "confirm_shared": True,
+                },
+            )
+            await run_with_heartbeat(
+                http_put,
+                pick_url(upload, "upload_url", "uploadUrl"),
+                out_path,
+                detail={"phase": "upload", "file": base_name},
+            )
+        else:
+            # keep_original=false: replace in place; Nextcloud file versioning
+            # keeps the pre-reframe state
+            replacement = await nc_call(
+                nc,
+                "files_checkout",
+                {"path": target_path, "confirm": True, "confirm_shared": True},
+            )
+            await run_with_heartbeat(
+                http_put,
+                pick_url(replacement, "upload_url", "uploadUrl"),
+                out_path,
+                detail={"phase": "upload", "file": base_name},
+            )
+
+        logger.info(
+            "reframe done: %s -> %s (%d pages, original to %s)",
+            base_name,
+            target_size,
+            pages,
+            moved_to or "(replaced in place)",
+        )
+        return report(
+            "reframed",
+            pages=pages,
+            page_details=page_details,
+            original=moved_to,
+        )
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+# Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
+WORKFLOW_META = {
+    "display_name": "PDF: Reframe",
+    "description": (
+        "Sets the page frame (MediaBox/CropBox) of every page to a target size "
+        "(A3/A4/A5/Letter/custom); the content adapts per scale mode "
+        "(none/shrink/fit)."
+    ),
+}
+
+
+@workflows.workflow.define(
+    name="pdf-reframe",
+    on_behalf_of=True,
+    execution_timeout=timedelta(hours=1),
+)
+@uses_connectors(*file_connectors.values())
+class PdfReframeWorkflow:
+    """Reframe a single PDF's page frame to a target size (flow: module docstring)."""
+
+    @workflows.workflow.entrypoint
+    async def run(self, input: PdfReframeInput) -> dict[str, Any]:
+        """Validates the target and connector, then reframes the file.
+
+        Args:
+            input: The start input (target, target size/orientation/scale,
+                switches, connector).
+
+        Returns:
+            The uniform run report dict (same shape as the reframe_file
+            report); action "error" carries a credential-free message when the
+            run aborts early.
+        """
+
+        def _abort(error: str) -> dict[str, Any]:
+            return {
+                "target": input.target_path,
+                "kind": "file",
+                "applied": False,
+                "actions": [
+                    {"path": input.target_path, "action": "error", "error": error}
+                ],
+                "error": error,
+            }
+
+        if not input.target_path.lower().endswith(".pdf"):
+            return _abort("target_path must point to a PDF file")
+
+        connector = input.connector or DEFAULT_FILE_CONNECTOR
+        if connector not in file_connectors:
+            return _abort(
+                f"unknown connector {input.connector!r}; available "
+                f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
+            )
+
+        return await reframe_file(
+            input.target_path,
+            input.target_size,
+            input.orientation,
+            input.width_mm,
+            input.height_mm,
+            input.scale,
+            input.apply_changes,
+            input.keep_original,
+            connector,
+        )

@@ -67,6 +67,7 @@ input):
 | 📄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF                   |
 | ➕ `pdf-merge`        | Concatenates an ordered list of PDFs into one new PDF              |
 | 📝 `pdf-ocr`          | Adds a searchable text layer to PDFs                               |
+| 🖼️ `pdf-reframe`      | Sets the page frame to a target size (A3/A4/A5/Letter/custom)      |
 | ✂️ `pdf-split`        | Splits a PDF into parts (explicit or AI-planned split points)      |
 | 👁️ `pdf-vision`       | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
 

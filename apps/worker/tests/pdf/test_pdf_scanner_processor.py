@@ -711,7 +711,7 @@ async def test_no_scans_reports_note(temporal_env, tmp_path):
     assert result["actions"] == []
 
 
-def test_all_seven_workflows_are_discovered():
+def test_all_eight_workflows_are_discovered():
     classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = {workflows.get_workflow_definition(c).name for c in classes}
     assert names == {
@@ -721,6 +721,7 @@ def test_all_seven_workflows_are_discovered():
         "pdf-vision",
         "pdf-merge",
         "pdf-compress",
+        "pdf-reframe",
         "pdf-scanner-processor",
     }
 

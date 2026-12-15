@@ -15,17 +15,26 @@ auf Tag oder PR.
 
 ### Added
 
+- Neuer Step-Workflow `pdf-reframe`: setzt den Seitenrahmen (MediaBox/CropBox) jeder Seite einer einzelnen PDF auf eine Zielgröße
+  (`A3`/`A4`/`A5`/`Letter`/`custom` mit `width_mm`/`height_mm`, Orientierung `auto`/`portrait`/`landscape`); der Inhalt passt sich je nach Skaliermodus an
+  (`none` zentriert und unverändert, `shrink` gerade passend verkleinert, `fit` füllt den Rahmen in einer Dimension) über eine einheitliche
+  Transformationsmatrix pro Seite, sodass Textebenen erhalten bleiben; Dry-Run, `keep_original`-Backup unter `.originals/pdf-reframe/` und die
+  Standard-Input-Limits gelten. ([#230](https://github.com/johkoenig/mistralai-workflows/issues/230))
+
 - Blockierendes Markdown-Qualitäts-Gate in der CI (Job `markdown-lint`): `markdownlint-cli2` und `mdformat --check` über alle Markdown-Dateien mit gepinnten
   Konfigurationen (`.markdownlint.yaml`, `.mdformat.toml`) und gepinnten Werkzeugversionen; Tabellen-Trennzeilen im Leerzeichen-freien `|----|`-Stil (erzwungen
   via das repo-lokale `mdformat-tight-table-sep`-Plugin); das Sprach-Banner in den zehn zweisprachigen Dokumenten steht nun unterhalb der H1, alle bisherigen
   Verstöße sind behoben. ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
+
 - Die `odf-*-to-pdf`-Steps prüfen jedes nicht-triviale Dokumentzeichen auf Glyph-Abdeckung in seiner effektiven Schriftart (`fc-list :charset=...`), schlagen
   bei fehlendem Glyph mit einer `missing_glyphs`-Liste (Zeichen, Codepoint, Schriftart) fehl (fail closed) und bieten mit der streng validierten
   `replace_missing_glyphs`-Map eine Arbeitskopie-basierte Ersetzung, die als `glyph_substitutions` berichtet wird.
   ([#214](https://github.com/johkoenig/mistralai-workflows/issues/214))
+
 - `pdf-vision` schreibt ein einzelnes Markdown-Sidecar `<Stamm>.md` (Metadaten-Header, ein Abschnitt `## Page N` pro Seite, abschließender Abschnitt mit
   erkannten Elementen), liest standardmäßig alle Seiten des optionalen inklusiven Bereichs `start_page`/`end_page` (Seiten mit Textebene werden nicht mehr
   übersprungen, #218) und verändert die Quell-PDF nie. ([#218](https://github.com/johkoenig/mistralai-workflows/issues/218))
+
 - ARCHITECTURE.de.md erhält den Single-Source-of-Truth-Abschnitt „Interface-Konventionen" (Input-Keys, Dateinamen-Suffixe, Run-Report-Schema,
   Backup-/Entsorgungsregeln); AGENTS.md und WORKFLOWS.de.md verweisen nur noch darauf. ([#225](https://github.com/johkoenig/mistralai-workflows/issues/225)) —
   umsetzende Issues: ([#221](https://github.com/johkoenig/mistralai-workflows/issues/221)),
