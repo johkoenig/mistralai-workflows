@@ -1045,6 +1045,226 @@ def split_pdf_into_ranges(
             writer.write(handle)
 
 
+# pdf-reframe vocabulary and page sizes (issue #230)
+# target page sizes in mm, portrait orientation (Letter = 8.5x11 in)
+PAGE_SIZES_MM = {
+    "A3": (297.0, 420.0),
+    "A4": (210.0, 297.0),
+    "A5": (148.0, 210.0),
+    "Letter": (215.9, 279.4),
+}
+REFRAME_TARGET_SIZES = ("A3", "A4", "A5", "Letter", "custom")
+REFRAME_ORIENTATIONS = ("auto", "portrait", "landscape")
+REFRAME_SCALE_MODES = ("none", "shrink", "fit")
+# PDF points per millimetre (1 pt = 1/72 in, 1 in = 25.4 mm)
+PT_PER_MM = 72.0 / 25.4
+
+
+def resolve_target_frame_mm(
+    target_size: str,
+    orientation: str,
+    width_mm: float,
+    height_mm: float,
+    visible_w_mm: float,
+    visible_h_mm: float,
+) -> tuple[float, float]:
+    """Visible target frame (W, H) in mm of one page for pdf-reframe.
+
+    Args:
+        target_size: One of REFRAME_TARGET_SIZES; "custom" uses width_mm/height_mm.
+        orientation: "auto" applies the named size in the orientation of the page
+            (visible_w_mm/visible_h_mm decide portrait vs landscape), "portrait" and
+            "landscape" force the frame orientation. Ignored for "custom".
+        width_mm: Custom frame width in mm (only for target_size "custom").
+        height_mm: Custom frame height in mm (only for target_size "custom").
+        visible_w_mm: Effective visible width of the page in mm (MediaBox under
+            consideration of /Rotate).
+        visible_h_mm: Effective visible height of the page in mm.
+
+    Returns:
+        Tuple (target_w_mm, target_h_mm) of the visible frame.
+    """
+    if target_size == "custom":
+        return (float(width_mm), float(height_mm))
+    base_w, base_h = PAGE_SIZES_MM[target_size]
+    if orientation == "portrait":
+        return (base_w, base_h)
+    if orientation == "landscape":
+        return (base_h, base_w)
+    # auto: the target size is applied in the orientation of the page
+    return (base_w, base_h) if visible_w_mm <= visible_h_mm else (base_h, base_w)
+
+
+def reframe_scale_factor(
+    mode: str,
+    visible_w_pt: float,
+    visible_h_pt: float,
+    target_w_pt: float,
+    target_h_pt: float,
+) -> float:
+    """Uniform per-page scale factor of one pdf-reframe scale mode.
+
+    Args:
+        mode: One of REFRAME_SCALE_MODES: "none" never scales, "shrink" shrinks
+            just enough to fit (factor <= 1, only on overflow), "fit" scales until
+            the content fills the frame in one dimension (factor may be > 1).
+        visible_w_pt: Effective visible width of the page in pt.
+        visible_h_pt: Effective visible height of the page in pt.
+        target_w_pt: Target frame width in pt (visible).
+        target_h_pt: Target frame height in pt (visible).
+
+    Returns:
+        The uniform scale factor (never distorts: one factor per page).
+    """
+    if mode == "none":
+        return 1.0
+    if mode == "shrink":
+        return min(1.0, target_w_pt / visible_w_pt, target_h_pt / visible_h_pt)
+    return max(target_w_pt / visible_w_pt, target_h_pt / visible_h_pt)
+
+
+def reframe_pdf(
+    pdf_path: str,
+    out_path: str,
+    target_size: str,
+    orientation: str,
+    width_mm: float,
+    height_mm: float,
+    scale: str,
+) -> list[dict[str, Any]]:
+    """Reframes every page of a PDF to the target frame (pdf-reframe core).
+
+    Sets MediaBox and CropBox of every page to the target frame and applies one
+    uniform transformation matrix per page (scale + centering translation), so
+    vectors, text and embedded images are transformed, never re-rastered; the
+    text layer survives in every mode. Content extending beyond the new frame
+    stays physically in the file and is only cut off in presentation. The /Rotate
+    of a page is kept; the frame is computed in the page's unrotated user space
+    so the visible (post-rotation) frame matches the target.
+
+    Args:
+        pdf_path: Local source PDF.
+        out_path: Local output path to write.
+        target_size: One of REFRAME_TARGET_SIZES; "custom" uses width_mm/height_mm.
+        orientation: One of REFRAME_ORIENTATIONS (ignored for "custom").
+        width_mm: Custom frame width in mm (only for target_size "custom").
+        height_mm: Custom frame height in mm (only for target_size "custom").
+        scale: One of REFRAME_SCALE_MODES.
+
+    Returns:
+        Per-page details (1-based "page", visible "size_before"/"size_after" in mm
+        as [w, h], applied "offset" in mm as [tx, ty] in the unrotated page
+        coordinate system, and "scale_factor" for the shrink/fit modes).
+
+    Raises:
+        ValueError: When the PDF is encrypted or has more than MAX_PAGES pages.
+    """
+    from pypdf import PdfReader, PdfWriter, Transformation
+    from pypdf.generic import RectangleObject
+
+    reader = PdfReader(pdf_path)
+    if reader.is_encrypted:
+        raise ValueError("PDF is encrypted")
+    page_count = len(reader.pages)
+    if page_count > MAX_PAGES:
+        raise ValueError(
+            f"PDF has too many pages: {page_count} > MAX_PAGES={MAX_PAGES}"
+        )
+    writer = PdfWriter()
+    details: list[dict[str, Any]] = []
+    for index in range(page_count):
+        page = writer.add_page(reader.pages[index])
+        swap = (int(page.rotation or 0) % 360) % 180 == 90
+        box = page.mediabox
+        x0, y0 = float(box.left), float(box.bottom)
+        user_w0, user_h0 = float(box.width), float(box.height)
+        # effective visible size: /Rotate 90/270 swaps the axes
+        visible_w_pt = user_h0 if swap else user_w0
+        visible_h_pt = user_w0 if swap else user_h0
+        target_w_mm, target_h_mm = resolve_target_frame_mm(
+            target_size,
+            orientation,
+            width_mm,
+            height_mm,
+            visible_w_pt / PT_PER_MM,
+            visible_h_pt / PT_PER_MM,
+        )
+        target_w_pt = target_w_mm * PT_PER_MM
+        target_h_pt = target_h_mm * PT_PER_MM
+        # the frame is set in user space; /Rotate applies on top of it
+        user_w = target_h_pt if swap else target_w_pt
+        user_h = target_w_pt if swap else target_h_pt
+        factor = reframe_scale_factor(
+            scale, visible_w_pt, visible_h_pt, target_w_pt, target_h_pt
+        )
+        # center the scaled old frame on the new frame (symmetric margins)
+        tx = user_w / 2 - factor * (x0 + user_w0 / 2)
+        ty = user_h / 2 - factor * (y0 + user_h0 / 2)
+        page.add_transformation(Transformation(ctm=(factor, 0.0, 0.0, factor, tx, ty)))
+        page.mediabox = RectangleObject([0.0, 0.0, user_w, user_h])
+        page.cropbox = RectangleObject([0.0, 0.0, user_w, user_h])
+        detail: dict[str, Any] = {
+            "page": index + 1,
+            "size_before": [
+                round(visible_w_pt / PT_PER_MM, 2),
+                round(visible_h_pt / PT_PER_MM, 2),
+            ],
+            "size_after": [round(target_w_mm, 2), round(target_h_mm, 2)],
+            "offset": [round(tx / PT_PER_MM, 2), round(ty / PT_PER_MM, 2)],
+        }
+        if scale in ("shrink", "fit"):
+            detail["scale_factor"] = round(factor, 6)
+        details.append(detail)
+    with open(out_path, "wb") as handle:
+        writer.write(handle)
+    return details
+
+
+async def reframe_pdf_bounded(
+    pdf_path: str,
+    out_path: str,
+    target_size: str,
+    orientation: str,
+    width_mm: float,
+    height_mm: float,
+    scale: str,
+) -> list[dict[str, Any]]:
+    """reframe_pdf in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
+
+    Keeps the event loop (and the activity heartbeats) responsive while an
+    untrusted PDF is parsed and rewritten.
+
+    Args:
+        pdf_path: Local source PDF.
+        out_path: Local output path to write.
+        target_size: One of REFRAME_TARGET_SIZES.
+        orientation: One of REFRAME_ORIENTATIONS.
+        width_mm: Custom frame width in mm (only for target_size "custom").
+        height_mm: Custom frame height in mm (only for target_size "custom").
+        scale: One of REFRAME_SCALE_MODES.
+
+    Returns:
+        The reframe_pdf result (per-page details).
+
+    Raises:
+        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
+        ValueError: From reframe_pdf (encrypted or over the cap).
+    """
+    return await asyncio.wait_for(
+        asyncio.to_thread(
+            reframe_pdf,
+            pdf_path,
+            out_path,
+            target_size,
+            orientation,
+            width_mm,
+            height_mm,
+            scale,
+        ),
+        timeout=PDF_PARSE_TIMEOUT_S,
+    )
+
+
 # prompt for the name-independent front/back content check
 FRONT_BACK_SYSTEM_PROMPT = (
     "You receive the OCR texts of two scans A and B that were scanned one after "

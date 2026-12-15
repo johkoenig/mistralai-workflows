@@ -63,14 +63,15 @@ Pflicht-Start-Eingabe):
 
 **Steps** — jeder Step läuft auch eigenständig auf einer einzelnen PDF (oder einem Ordner) in deinem Speicher:
 
-| Step                  | Was er tut                                                                  |
-|---------------------|---------------------------------------------------------------------------|
-| 🗜️ `pdf-compress`     | Komprimiert Scans (300-dpi-Grenze, optional PDF/A)                          |
-| 📄 `pdf-duplex-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten) alternierend zu einer PDF          |
-| ➕ `pdf-merge`        | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF               |
-| 📝 `pdf-ocr`          | Fügt PDFs eine durchsuchbare Textebene hinzu                                |
-| ✂️ `pdf-split`        | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen)           |
-| 👁️ `pdf-vision`       | Vision-Fallback bei schwachem OCR-Ergebnis (Sidecar-Text, PDF unangetastet) |
+| Step                  | Was er tut                                                                    |
+|---------------------|-----------------------------------------------------------------------------|
+| 🗜️ `pdf-compress`     | Komprimiert Scans (300-dpi-Grenze, optional PDF/A)                            |
+| 📄 `pdf-duplex-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten) alternierend zu einer PDF            |
+| ➕ `pdf-merge`        | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF                 |
+| 📝 `pdf-ocr`          | Fügt PDFs eine durchsuchbare Textebene hinzu                                  |
+| 🖼️ `pdf-reframe`      | Setzt den Seitenrahmen auf eine Zielgröße (A3/A4/A5/Letter/benutzerdefiniert) |
+| ✂️ `pdf-split`        | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen)             |
+| 👁️ `pdf-vision`       | Vision-Fallback bei schwachem OCR-Ergebnis (Sidecar-Text, PDF unangetastet)   |
 
 Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#pdf-workflows-pdf--steps).
 

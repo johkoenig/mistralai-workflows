@@ -11,15 +11,15 @@ WORKFLOWS.md, Deployment-Betrieb in OPERATIONS.md. Hier sind Konventionen und Ar
 Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`;
 Workflow-Namen tragen das Area-Praefix, z. B. `email-*`, `http-*`, `odf-*`, `pdf-*`). Heute (alphabetisch nach Workflow-Identity): **Email**, **HTTP**, **Open
 Document** und **PDF**. Innerhalb einer Area gibt es zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps als Child-Workflows auf)
-und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sechs Steps; die Bereiche Open Document, HTTP und Email
+und **Steps** (einzelne Aufgabe, auch einzeln startbar). Der Bereich PDF hat einen Orchestrator und sieben Steps; die Bereiche Open Document, HTTP und Email
 haben aktuell drei bzw. je einen Step und noch keinen Orchestrator.
 
-| Area                    | Workflows                                                                                                                         | Area-Zusammenfassung                                                    |
-|-----------------------|---------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| Email (`email-*`)       | `email-smtp-send`                                                                                                                 | eine reine Text-Statusmail pro Lauf per SMTP, nur an erlaubte Empfänger |
-| HTTP (`http-*`)         | `http-request`                                                                                                                    | ein serverseitiger HTTP-Request pro Lauf (Stateless Request)            |
-| Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf`                                                            | ODF per LibreOffice headless nach PDF                                   |
-| PDF (`pdf-*`)           | Orchestrator `pdf-scanner-processor`; Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` | Scanner-Inbox-Automatisierung                                           |
+| Area                    | Workflows                                                                                                                                        | Area-Zusammenfassung                                                    |
+|-----------------------|------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| Email (`email-*`)       | `email-smtp-send`                                                                                                                                | eine reine Text-Statusmail pro Lauf per SMTP, nur an erlaubte Empfänger |
+| HTTP (`http-*`)         | `http-request`                                                                                                                                   | ein serverseitiger HTTP-Request pro Lauf (Stateless Request)            |
+| Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf`                                                                           | ODF per LibreOffice headless nach PDF                                   |
+| PDF (`pdf-*`)           | Orchestrator `pdf-scanner-processor`; Steps `pdf-compress`, `pdf-duplex-merge`, `pdf-merge`, `pdf-ocr`, `pdf-reframe`, `pdf-split`, `pdf-vision` | Scanner-Inbox-Automatisierung                                           |
 
 Zweck, Start-Input und Ergebnis jedes Workflows: [WORKFLOWS.de.md](WORKFLOWS.de.md) (die Referenz); Registrierungs-/Discovery-Verhalten:
 [OPERATIONS.de.md](OPERATIONS.de.md#deployment).
@@ -142,7 +142,7 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 - Die OCR-Pipeline (OCRmyPDF-Aufruf, Seitenrotation, Deskew, Pruefung der Textebene) liegt in apps/worker/src/worker/workflows/util/ocr.py und wird importiert,
   nie dupliziert. Rotate und Deskew sind Optionen eines einzigen ocrmypdf-Aufrufs; separate Durchlaeufe waeren Qualitaetsverlust ohne Nutzen.
 - Repositorium heisst `mistralai-workflows`, Deployment `mistralai-workflows`; Workflow-Namen folgen dem Schema <Domae>-<Aktion> (pdf-scanner-processor,
-  pdf-duplex-merge, pdf-merge, pdf-ocr, pdf-split, pdf-vision, pdf-compress).
+  pdf-duplex-merge, pdf-merge, pdf-ocr, pdf-reframe, pdf-split, pdf-vision, pdf-compress).
 - Orchestrator-Mechanik: die Step-Klassen liegen in der STEPS-Registry von pdf_scanner_processor.py; Child-Workflows werden per Name ueber
   workflows.workflow.execute_workflow mit stabilen Ausfuehrungs-IDs ({run}-{step}-{item}, run = uuid4 des Laufs, stabil beim Replay) gestartet,
   Datei-pro-Step-Kinder parallel via wait=False + asyncio.Semaphore. Weil Kinder per Workflow-Namen dispatchet werden, registrieren Tests Fake-Step- Klassen
