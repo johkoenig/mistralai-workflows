@@ -2,29 +2,29 @@
 
 > Language: English · [Deutsche Version](WORKFLOWS.de.md)
 
-Complete reference of the thirteen workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized
+Complete reference of the fourteen workflows of the `mistralai-workflows` deployment: purpose, start input, result shape, and examples. The project is organized
 in **areas** (the current areas are listed in [ARCHITECTURE.md](ARCHITECTURE.md)): **Email** (`email-*`), **HTTP** (`http-*`), **Open Document** (`odf-*`) and
 **PDF** (`pdf-*`). Within an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and
 **steps** (single-purpose, each also startable on its own). The Email area currently has the single step `email-smtp-send` (fail-closed registration — see
 [OPERATIONS.md](OPERATIONS.md#deployment)) — no orchestrator yet. The HTTP area currently has the single step `http-request` (Stateless Request) — no
 orchestrator yet. The Open Document area currently has the three steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-text-to-pdf` — no
 orchestrator yet. The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`
-and `pdf-vision` as child workflows; `pdf-merge` and `pdf-resize` are standalone manual steps. File naming follows fixed conventions (see the Naming row below);
-the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in
+and `pdf-vision` as child workflows; `pdf-merge`, `pdf-resize` and `pdf-rotate` are standalone manual steps. File naming follows fixed conventions (see the
+Naming row below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in
 [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts
 an optional `connector` field: the name of a file connector from `FILE_CONNECTORS_NEXTCLOUD_MCP` (empty = default), so one call can target any of the configured
 connectors.
 
 Areas and roles at a glance — each area has workflows in the roles orchestrator / steps:
 
-| Area                    | Role         | Workflows                                                                                                                                                     | Typical input                                                                                  |
-|-----------------------|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| Email (`email-*`)       | Step         | `email-smtp-send` (no orchestrator in this area yet; fail-closed registration, see [OPERATIONS.md](OPERATIONS.md#deployment))                                 | one profile name plus recipients from that profile's server-side allowlist                     |
-| HTTP (`http-*`)         | Step         | `http-request` (no orchestrator in this area yet)                                                                                                             | a single URL — returned inline or written to a Nextcloud file path                             |
-| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (no orchestrator in this area yet)                                                     | a single ODF file or a folder                                                                  |
-| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (no orchestrator in this area yet)                                                                                                          | a single ODT/OTT file or a folder                                                              |
-| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                       | a scanner-inbox folder, a single PDF, or \`"                                                   |
-| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (called by the orchestrator as children) and `pdf-merge`, `pdf-resize` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
+| Area                    | Role         | Workflows                                                                                                                                                                   | Typical input                                                                                  |
+|-----------------------|------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| Email (`email-*`)       | Step         | `email-smtp-send` (no orchestrator in this area yet; fail-closed registration, see [OPERATIONS.md](OPERATIONS.md#deployment))                                               | one profile name plus recipients from that profile's server-side allowlist                     |
+| HTTP (`http-*`)         | Step         | `http-request` (no orchestrator in this area yet)                                                                                                                           | a single URL — returned inline or written to a Nextcloud file path                             |
+| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (no orchestrator in this area yet)                                                                   | a single ODF file or a folder                                                                  |
+| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (no orchestrator in this area yet)                                                                                                                        | a single ODT/OTT file or a folder                                                              |
+| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                                     | a scanner-inbox folder, a single PDF, or \`"                                                   |
+| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (called by the orchestrator as children) and `pdf-merge`, `pdf-resize`, `pdf-rotate` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
 
 Registry metadata: `display_name` and `description` live only in each workflow module as `WORKFLOW_META` (convention in [AGENTS.md](AGENTS.md), issue #151); the
 mandatory deploy sync applies them via the Update Workflow API (procedure: [OPERATIONS.md](OPERATIONS.md), Update process). This reference deliberately does not
@@ -57,6 +57,7 @@ action vocabulary:
 | `merged`           | duplex pair merged                                                                          | merge step (also orchestrator step `merge`)                      |
 | `replaced`         | PDF was replaced (via OCR)                                                                  | ocr                                                              |
 | `resized`          | pages resized to the target frame, content proportionally scaled per scale mode             | resize                                                           |
+| `rotated`          | pages rotated by the given degrees (metadata-only `/Rotate`, fully reversible)              | rotate                                                           |
 | `skipped`          | file skipped (text layer present, `force` not set)                                          | ocr                                                              |
 | `renamed`          | file renamed to `<name>_processed.pdf`                                                      | orchestrator (step `name`)                                       |
 | `renamed_parts`    | split parts renamed to `<stem>_processed.pdf`, `_2`, ... (`from`/`to` are lists)            | orchestrator (step `name`)                                       |
@@ -505,6 +506,37 @@ Scaling use cases as recipes:
 **Result**: uniform run report `{target, kind, applied, actions[]}` with `kind` = `file` and exactly one `actions` entry with `path`, `action` from `resized` /
 `planned` / `error`, `target_size`, `orientation`, `scale`, `pages`, per-page `page_details` (`size_before` / `size_after` in mm, `offset` in mm, and
 `scale_factor` for `shrink` / `fit`) and `original?` (backup path when `keep_original`).
+
+### pdf-rotate
+
+Rotates all or selected pages of a single PDF by 90, 180 or 270 degrees. Single file only (deliberately no folder mode). `keep_original` (default `false`): with
+`false` the rotated file replaces the original in place (Nextcloud file versioning keeps the pre-rotation state); with `true` the original is parked under
+`.originals/pdf-rotate/<name>` before replacing (opt-in). Rotation is metadata-only (`/Rotate`): content streams, text layers and OCR results stay untouched, so
+the operation is fully reversible by applying the inverse rotation (90 \<-> 270, 180 \<-> 180).
+
+**Input**:
+
+```json
+{
+  "target_path": "/folder/document.pdf",
+  "pages": [],
+  "rotation": 90,
+  "keep_original": false,
+  "apply_changes": true,
+  "connector": ""
+}
+```
+
+- `pages`: optional list of 1-based page numbers (consistent with `split_at` and `start_page`/`end_page` counting). Omitted or empty = all pages. Out-of-range
+  page numbers are a hard `error`, never a silent no-op.
+- `rotation`: integer from the closed set `{-90, 90, 180, 270}` (default `90`). The value is added to the existing per-page `/Rotate` value modulo 360
+  (`((existing + rotation) % 360 + 360) % 360`), so the PDF dictionary always keeps the canonical positive range 0 to 270. `-90` is the accepted alias for `270`
+  (rotate left). Any other value (0, 45, -180, ...) is rejected by the schema with a clear error.
+- `apply_changes: false` (dry run) reports `action: "planned"` with the resulting rotation per page and writes nothing.
+
+**Result**: uniform run report `{target, kind, applied, actions[]}` with `kind` = `file` and exactly one `actions` entry with `path`, `action` from `rotated` /
+`planned` / `error`, `pages` (the selected list or `"all"`), `rotation`, per-page `page_details` (`rotate_before` / `rotate_after` in degrees) and `original?`
+(backup path when `keep_original`).
 
 ### pdf-split
 

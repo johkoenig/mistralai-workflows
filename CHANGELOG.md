@@ -15,6 +15,11 @@ bottom.
 
 ### Added
 
+- New step workflow `pdf-rotate`: rotates all or selected pages of a single PDF by `-90`/`90`/`180`/`270` degrees — metadata-only (`/Rotate`, canonical range
+  0–270, `-90` as the alias for 270), so text layers and OCR results survive and the operation is fully reversible by the inverse rotation; out-of-range page
+  numbers are a hard `error`; dry run, `keep_original` backup under `.originals/pdf-rotate/`, and the standard input limits apply.
+  ([#229](https://github.com/johkoenig/mistralai-workflows/issues/229))
+
 - New step workflow `pdf-resize`: resizes every page of a single PDF to a target frame (`A3`/`A4`/`A5`/`Letter`/`custom` with `width_mm`/`height_mm`,
   orientation `auto`/`portrait`/`landscape`) and scales the content per scale mode (`none` centered and untouched, `shrink` just enough to fit, `fit` filling
   the frame in one dimension) via one uniform transformation matrix per page, so text layers and OCR results survive and the operation is fully reversible; dry

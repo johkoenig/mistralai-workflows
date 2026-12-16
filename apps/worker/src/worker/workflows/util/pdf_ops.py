@@ -1265,6 +1265,106 @@ async def resize_pdf_bounded(
     )
 
 
+# pdf-rotate vocabulary (issue #229)
+# closed set of accepted rotation values in degrees; -90 is the alias for 270 (rotate left)
+ROTATION_VALUES = (-90, 90, 180, 270)
+
+
+def rotate_pdf(
+    pdf_path: str,
+    out_path: str,
+    pages: list[int],
+    rotation: int,
+) -> list[dict[str, Any]]:
+    """Rotates the selected pages of a PDF by the given degrees (pdf-rotate core).
+
+    Metadata-only: the /Rotate value of every selected page is increased by
+    rotation modulo 360 and kept in the canonical positive range 0..270
+    (((existing + rotation) % 360 + 360) % 360). Content streams, the text
+    layer and OCR results stay untouched, so the operation is fully reversible
+    by applying the inverse rotation (90 <-> 270, 180 <-> 180).
+
+    Args:
+        pdf_path: Local source PDF.
+        out_path: Local output path to write.
+        pages: 1-based page numbers to rotate; empty means all pages.
+        rotation: One of ROTATION_VALUES (-90, 90, 180, 270).
+
+    Returns:
+        Per-page details (1-based "page", "rotate_before" and "rotate_after"
+        in degrees, both in the canonical range 0..270) for every page of the
+        document, selected or not.
+
+    Raises:
+        ValueError: When the PDF is encrypted, has more than MAX_PAGES pages,
+            or a selected page number lies outside 1..page_count (hard error,
+            never a silent no-op).
+    """
+    from pypdf import PdfReader, PdfWriter
+
+    reader = PdfReader(pdf_path)
+    if reader.is_encrypted:
+        raise ValueError("PDF is encrypted")
+    page_count = len(reader.pages)
+    if page_count > MAX_PAGES:
+        raise ValueError(
+            f"PDF has too many pages: {page_count} > MAX_PAGES={MAX_PAGES}"
+        )
+    selected = set(pages) if pages else set(range(1, page_count + 1))
+    for number in sorted(selected):
+        if not isinstance(number, int) or isinstance(number, bool):
+            raise TypeError(f"page numbers must be integers; got {number!r}")
+        if number < 1 or number > page_count:
+            raise ValueError(
+                f"page number out of range: {number} (PDF has {page_count} pages)"
+            )
+    writer = PdfWriter()
+    details: list[dict[str, Any]] = []
+    for index in range(page_count):
+        page = writer.add_page(reader.pages[index])
+        number = index + 1
+        before = (int(page.rotation or 0) % 360 + 360) % 360
+        after = (
+            (((before + rotation) % 360) + 360) % 360 if number in selected else before
+        )
+        if number in selected:
+            page.rotation = after
+        details.append({"page": number, "rotate_before": before, "rotate_after": after})
+    with open(out_path, "wb") as handle:
+        writer.write(handle)
+    return details
+
+
+async def rotate_pdf_bounded(
+    pdf_path: str,
+    out_path: str,
+    pages: list[int],
+    rotation: int,
+) -> list[dict[str, Any]]:
+    """rotate_pdf in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
+
+    Keeps the event loop (and the activity heartbeats) responsive while an
+    untrusted PDF is parsed and rewritten.
+
+    Args:
+        pdf_path: Local source PDF.
+        out_path: Local output path to write.
+        pages: 1-based page numbers to rotate; empty means all pages.
+        rotation: One of ROTATION_VALUES.
+
+    Returns:
+        The rotate_pdf result (per-page details).
+
+    Raises:
+        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
+        ValueError: From rotate_pdf (encrypted, over the cap, page out of range).
+    """
+    return await asyncio.wait_for(
+        asyncio.to_thread(rotate_pdf, pdf_path, out_path, pages, rotation),
+        timeout=PDF_PARSE_TIMEOUT_S,
+    )
+
+
 # prompt for the name-independent front/back content check
 FRONT_BACK_SYSTEM_PROMPT = (
     "You receive the OCR texts of two scans A and B that were scanned one after "

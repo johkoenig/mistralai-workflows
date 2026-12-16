@@ -16,6 +16,7 @@ ALL_WORKFLOW_NAMES = {
     "pdf-merge",
     "pdf-ocr",
     "pdf-resize",
+    "pdf-rotate",
     "pdf-scanner-processor",
     "pdf-split",
     "pdf-vision",
