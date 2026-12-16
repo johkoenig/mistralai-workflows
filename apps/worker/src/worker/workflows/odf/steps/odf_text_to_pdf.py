@@ -31,6 +31,15 @@ Glyphs (#214): after font resolution every non-trivial character is checked for 
 coverage in its effective font; characters without a glyph fail the file with the
 missing-glyph list unless the caller passes a strictly validated replace_missing_glyphs
 map, applied to the working copy only and reported in the per-file glyph_substitutions list.
+
+Pages (#215): every converted file reports its PDF page count as `pages`; the optional
+input `expected_pages` (positive int, or basename -> int map in folder mode) asserts the
+count and fails the file closed with `error_kind` `page_count_mismatch` on a mismatch.
+
+Converter purity (#216): strict in/out conversion only — no hardcoded substitution tables,
+substitutions exclusively via the caller-provided input maps, fail closed on any
+deviation (missing font, missing glyph, page-count mismatch); the run report carries an
+`errors` list aggregating all per-file deviations (empty = faithful conversion).
 """
 
 from __future__ import annotations
@@ -87,4 +96,5 @@ class OdfTextToPdfWorkflow:
             "text",
             input.substitute_missing_fonts,
             input.replace_missing_glyphs,
+            input.expected_pages,
         )

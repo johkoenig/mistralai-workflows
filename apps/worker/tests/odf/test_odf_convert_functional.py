@@ -130,3 +130,60 @@ def test_source_fixture_is_never_modified(monkeypatch):
     after = {name: (FIXTURES / name).read_bytes() for name in ALL_FIXTURES}
     assert before == after
     assert len(fake.uploads) == len(ALL_FIXTURES)
+
+
+@pytest.mark.parametrize("fixture", ALL_FIXTURES)
+def test_converted_report_carries_real_page_count(monkeypatch, fixture):
+    fake = _FakeIo(monkeypatch)
+    report = asyncio.run(
+        convert_file_inner(_entry(fixture), apply_changes=True, nc=object())
+    )
+    assert report["action"] == "converted", report
+    payload = fake.uploads[report["output"]]
+    actual = len(PdfReader(io.BytesIO(payload)).pages)
+    assert report["pages"] == actual
+    assert actual >= 1
+
+
+def test_expected_pages_match_converts_and_mismatch_fails_closed(monkeypatch):
+    fake = _FakeIo(monkeypatch)
+    entry = _entry("text-document.odt")
+    baseline = asyncio.run(convert_file_inner(entry, apply_changes=True, nc=object()))
+    assert baseline["action"] == "converted", baseline
+    pages = baseline["pages"]
+
+    ok = asyncio.run(
+        convert_file_inner(entry, apply_changes=True, nc=object(), expected_pages=pages)
+    )
+    assert ok["action"] == "converted", ok
+    assert ok["pages"] == pages
+
+    uploads_before = dict(fake.uploads)
+    bad = asyncio.run(
+        convert_file_inner(
+            entry, apply_changes=True, nc=object(), expected_pages=pages + 1
+        )
+    )
+    assert bad["action"] == "error"
+    assert bad["error_kind"] == "page_count_mismatch"
+    assert bad["expected_pages"] == pages + 1
+    assert bad["pages"] == pages
+    assert fake.uploads == uploads_before
+
+
+def test_expected_pages_map_by_basename(monkeypatch):
+    fake = _FakeIo(monkeypatch)
+    entry = _entry("text-document.odt")
+    baseline = asyncio.run(convert_file_inner(entry, apply_changes=True, nc=object()))
+    pages = baseline["pages"]
+    report = asyncio.run(
+        convert_file_inner(
+            entry,
+            apply_changes=True,
+            nc=object(),
+            expected_pages={"text-document.odt": pages},
+        )
+    )
+    assert report["action"] == "converted", report
+    assert report["pages"] == pages
+    assert len(fake.uploads) == 2

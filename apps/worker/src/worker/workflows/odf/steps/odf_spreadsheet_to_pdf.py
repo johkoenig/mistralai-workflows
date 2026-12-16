@@ -21,6 +21,11 @@ common.py.
 
 connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default);
 with several active Nextcloud connectors the caller selects the target connector.
+
+Pages (#215) and converter purity (#216): identical to odf-text-to-pdf — every converted
+file reports `pages`, the optional `expected_pages` input fails closed with
+`page_count_mismatch` on a mismatch, no implicit substitutions, and the run report
+carries the `errors` deviation list.
 """
 
 from __future__ import annotations
@@ -74,4 +79,5 @@ class OdfSpreadsheetToPdfWorkflow:
             "spreadsheet",
             input.substitute_missing_fonts,
             input.replace_missing_glyphs,
+            input.expected_pages,
         )

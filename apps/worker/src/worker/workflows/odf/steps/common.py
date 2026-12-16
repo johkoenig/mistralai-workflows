@@ -28,6 +28,21 @@ query). A character without a glyph fails the file with the missing-glyph
 list (character, codepoint, font) unless the caller passes a strictly
 validated replace_missing_glyphs map, which is applied to the working copy
 only; the report then carries the glyph_substitutions list.
+
+Pages (#215): every successfully converted file reports its PDF page count as
+`pages`. The optional input `expected_pages` (a single integer, or a
+basename -> integer map in folder mode) asserts that count: on a mismatch the
+file fails closed with `error_kind` `page_count_mismatch` (expected vs. actual)
+and no PDF is written.
+
+Converter purity (#216): the workflows are strict in/out converters. They
+contain no hardcoded alias, replacement or fallback tables; every substitution
+(font or glyph) takes effect only through the caller-provided input maps and
+is fully reported. Any detected deviation from the source document's declared
+properties (missing font, missing glyph, page-count mismatch) aborts the file
+with an error instead of producing a best-effort PDF. The run report carries
+an `errors` list aggregating all per-file deviations; an empty list means
+every file converted faithfully.
 """
 
 from __future__ import annotations
@@ -77,6 +92,7 @@ from worker.workflows.util.pdf_ops import (
     list_names,
     listing_entries,
     nc_call,
+    pdf_page_count_bounded,
     pick_url,
     unique_filename,
 )
@@ -125,6 +141,11 @@ class OdfConvertInput(pydantic.BaseModel):
             (character or U+XXXX codepoint -> replacement character or
             codepoint); strictly validated and applied to a working copy only
             when characters lack a glyph in their effective font (#214).
+        expected_pages: Optional page-count assertion (#215): a single positive
+            integer (applied to the target file, or to every file in folder
+            mode) or a map of file basename -> positive integer (folder mode).
+            On a mismatch the file fails closed with error_kind
+            page_count_mismatch and no PDF is written.
     """
 
     target_path: str
@@ -133,6 +154,32 @@ class OdfConvertInput(pydantic.BaseModel):
     connector: str = ""
     substitute_missing_fonts: dict[str, str] = pydantic.Field(default_factory=dict)
     replace_missing_glyphs: dict[str, str] = pydantic.Field(default_factory=dict)
+    expected_pages: int | dict[str, int] | None = None
+
+    @pydantic.field_validator("expected_pages", mode="before")
+    @classmethod
+    def _validate_expected_pages(
+        cls, value: int | dict[str, int] | None
+    ) -> int | dict[str, int] | None:
+        """Validates expected_pages strictly before coercion: positive integers only.
+
+        Runs in before mode so that bools and numeric strings (which pydantic
+        would otherwise coerce to int) are rejected instead of silently accepted.
+
+        Args:
+            value: The raw input value.
+
+        Returns:
+            The value unchanged when valid.
+
+        Raises:
+            ValueError: On a bool, a non-positive integer, a non-integer value,
+                or a malformed map entry.
+        """
+        problem = expected_pages_problem(value)
+        if problem:
+            raise ValueError(problem)
+        return value
 
 
 def split_entries(
@@ -235,12 +282,72 @@ async def list_targets(
     }
 
 
+def expected_pages_problem(value: Any) -> str | None:
+    """Checks an expected_pages value for malformed shape; returns the problem message.
+
+    Accepted: None, a positive int (not a bool), or a map of non-empty basename
+    strings to positive ints (no bools, no numeric strings).
+
+    Args:
+        value: The raw expected_pages value to check.
+
+    Returns:
+        None when the value is well-formed, otherwise a message describing the
+        first problem found.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, dict)):
+        return "expected_pages must be a positive integer or a basename -> integer map"
+    if isinstance(value, int):
+        if value < 1:
+            return "expected_pages must be a positive integer (>= 1)"
+        return None
+    for key, item in value.items():
+        if not isinstance(key, str) or not key.strip():
+            return "expected_pages map keys must be non-empty file basenames"
+        if isinstance(item, bool) or not isinstance(item, int) or item < 1:
+            return f"expected_pages for {key!r} must be a positive integer (>= 1)"
+    return None
+
+
+def resolve_expected_pages(
+    expected_pages: int | dict[str, int] | None, name: str
+) -> tuple[int | None, str | None]:
+    """Resolves the expected page count for one file from the expected_pages input.
+
+    A single integer applies to the file directly (also in folder mode, where
+    it then applies to every file); a basename -> integer map is looked up by
+    the file's name. A map without an entry for the file means no assertion for
+    that file.
+
+    Args:
+        expected_pages: The expected_pages input (None, positive int, or map).
+        name: Basename of the file being converted.
+
+    Returns:
+        Tuple (expected, error): expected is the asserted page count or None
+        when the file has no assertion; error is a message when the input is
+        malformed (never happens after OdfConvertInput validation, kept as a
+        fail-closed guard).
+    """
+    problem = expected_pages_problem(expected_pages)
+    if problem or expected_pages is None:
+        return None, problem
+    if isinstance(expected_pages, int):
+        return expected_pages, None
+    if name in expected_pages:
+        return expected_pages[name], None
+    return None, None
+
+
 async def convert_file_inner(
     entry: dict[str, Any],
     apply_changes: bool,
     nc: Any,
     substitute_missing_fonts: dict[str, str] | None = None,
     replace_missing_glyphs: dict[str, str] | None = None,
+    expected_pages: int | dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Downloads an ODF file, converts it to PDF and uploads the result (or plans).
 
@@ -253,6 +360,10 @@ async def convert_file_inner(
     fail the file with the missing-glyph list; a given map is strictly
     validated and applied to the working copy.
 
+    After conversion the PDF page count is read (#215) and reported as `pages`;
+    when `expected_pages` asserts a different count, the file fails closed with
+    `error_kind` `page_count_mismatch` and no PDF is uploaded.
+
     Args:
         entry: File dict with name and path (as built by list_targets).
         apply_changes: False = dry run.
@@ -261,14 +372,18 @@ async def convert_file_inner(
             replacement); empty = fail on missing fonts instead of substituting.
         replace_missing_glyphs: Caller-ordered glyph substitution map (character
             or codepoint -> replacement); empty = fail on missing glyphs.
+        expected_pages: Optional page-count assertion (positive int, or basename ->
+            int map); a mismatch fails the file closed (#215).
 
     Returns:
         The per-file report dict with path, to, size and action
         (converted | planned | error). Successful runs carry substitutions
-        ([{requested, replacement}], empty when nothing was substituted) and
-        glyph_substitutions (empty when nothing was replaced); missing-font
-        failures carry missing_fonts, missing-glyph failures carry
-        missing_glyphs. The source file is never modified.
+        ([{requested, replacement}], empty when nothing was substituted),
+        glyph_substitutions (empty when nothing was replaced) and pages (the
+        PDF page count); missing-font failures carry missing_fonts,
+        missing-glyph failures carry missing_glyphs, page-count mismatches carry
+        error_kind page_count_mismatch with expected_pages and pages. The
+        source file is never modified.
     """
     workdir = tempfile.mkdtemp(prefix="odfconvert-")
     try:
@@ -353,6 +468,28 @@ async def convert_file_inner(
             )
             return report
 
+        try:
+            pages = await pdf_page_count_bounded(out_path)
+        except (ValueError, TimeoutError) as exc:
+            report["action"] = "error"
+            report["error"] = f"converted PDF page count unreadable: {exc}"
+            return report
+        report["pages"] = pages
+        expected, expected_error = resolve_expected_pages(expected_pages, entry["name"])
+        if expected_error:
+            report["action"] = "error"
+            report["error"] = f"invalid expected_pages: {expected_error}"
+            return report
+        if expected is not None and pages != expected:
+            report["action"] = "error"
+            report["error_kind"] = "page_count_mismatch"
+            report["expected_pages"] = expected
+            report["error"] = (
+                f"page_count_mismatch: expected {expected} page(s), "
+                f"conversion produced {pages}"
+            )
+            return report
+
         parent = entry["path"].rsplit("/", 1)[0] if "/" in entry["path"] else ""
         target_name = unique_filename(
             pdf_target_name(entry["name"]), await list_names(nc, parent)
@@ -398,6 +535,7 @@ async def convert_file(
     connector: str = "",
     substitute_missing_fonts: dict[str, str] | None = None,
     replace_missing_glyphs: dict[str, str] | None = None,
+    expected_pages: int | dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Converts one ODF file completely (activity odf-convert-file).
 
@@ -409,6 +547,7 @@ async def convert_file(
         connector: File connector name (empty = default).
         substitute_missing_fonts: Caller-ordered font substitution map (#197).
         replace_missing_glyphs: Caller-ordered glyph substitution map (#214).
+        expected_pages: Optional page-count assertion (#215).
 
     Returns:
         The per-file report dict (see convert_file_inner).
@@ -416,7 +555,12 @@ async def convert_file(
     nc = file_client(connector)
     logger.info("converting %s (apply=%s)", entry["path"], apply_changes)
     report = await convert_file_inner(
-        entry, apply_changes, nc, substitute_missing_fonts, replace_missing_glyphs
+        entry,
+        apply_changes,
+        nc,
+        substitute_missing_fonts,
+        replace_missing_glyphs,
+        expected_pages,
     )
     logger.info(
         "%s -> %s (%s)",
@@ -435,6 +579,7 @@ async def run_conversion(
     format: str,
     substitute_missing_fonts: dict[str, str] | None = None,
     replace_missing_glyphs: dict[str, str] | None = None,
+    expected_pages: int | dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Entrypoint body shared by all odf-*-to-pdf workflows.
 
@@ -449,11 +594,15 @@ async def run_conversion(
         format: ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
         substitute_missing_fonts: Caller-ordered font substitution map (#197).
         replace_missing_glyphs: Caller-ordered glyph substitution map (#214).
+        expected_pages: Optional page-count assertion, positive int or
+            basename -> int map (#215); map keys must be basenames of the
+            targets of this run.
 
     Returns:
         The run report dict: target, kind (file | folder | error), applied,
-        actions (per-file reports) and an optional note (e.g. truncation at
-        MAX_FILES_PER_RUN).
+        actions (per-file reports), errors (the per-file deviations, empty when
+        every file converted faithfully, #216) and an optional note (e.g.
+        truncation at MAX_FILES_PER_RUN).
     """
     spec = ODF_FORMATS[format]
     connector = connector or DEFAULT_FILE_CONNECTOR
@@ -463,6 +612,7 @@ async def run_conversion(
             "kind": "error",
             "applied": False,
             "actions": [],
+            "errors": [],
             "error": (
                 f"unknown connector {connector!r}; available "
                 f"(FILE_CONNECTORS_NEXTCLOUD_MCP): {FILE_CONNECTORS_NEXTCLOUD_MCP}"
@@ -474,6 +624,7 @@ async def run_conversion(
         "kind": listing["kind"],
         "applied": apply_changes,
         "actions": [],
+        "errors": [],
     }
     if listing.get("truncated"):
         result["note"] = (
@@ -483,7 +634,23 @@ async def run_conversion(
     files = listing["files"]
     if not files:
         result["note"] = f"no {spec['label']} files ({spec['extensions']}) found"
+        result["errors"] = []
         return result
+    if isinstance(expected_pages, dict):
+        known = {f["name"] for f in files}
+        unknown = sorted(set(expected_pages) - known)
+        if unknown:
+            return {
+                "target": target_path,
+                "kind": "error",
+                "applied": False,
+                "actions": [],
+                "errors": [],
+                "error": (
+                    "invalid expected_pages: no target file named "
+                    + ", ".join(repr(name) for name in unknown)
+                ),
+            }
 
     semaphore = asyncio.Semaphore(MAX_CONCURRENT_CONVERT)
 
@@ -496,6 +663,7 @@ async def run_conversion(
                     connector,
                     substitute_missing_fonts,
                     replace_missing_glyphs,
+                    expected_pages,
                 )
             except Exception as exc:
                 return {
@@ -505,4 +673,7 @@ async def run_conversion(
                 }
 
     result["actions"] = list(await asyncio.gather(*(handle(f) for f in files)))
+    result["errors"] = [
+        dict(action) for action in result["actions"] if action.get("action") == "error"
+    ]
     return result

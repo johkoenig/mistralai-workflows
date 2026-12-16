@@ -189,10 +189,22 @@ def test_apply_glyph_substitutions_rewrites_working_copy(tmp_path):
     assert source.read_bytes() != target.read_bytes()
 
 
+def _write_pdf(out_path, pages: int = 1) -> None:
+    """Writes a real, pypdf-parseable PDF with the given number of blank pages."""
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=612, height=792)
+    with open(out_path, "wb") as handle:
+        writer.write(handle)
+
+
 class _GlyphFakeIo:
     """Faked connector/HTTP/soffice layer for the glyph flow of convert_file_inner."""
 
-    def __init__(self, monkeypatch, installed, odf_path):
+    def __init__(self, monkeypatch, installed, odf_path, pages: int = 1):
+        self.pages = pages
         self.uploads: dict[str, bytes] = {}
         self._pending_target = ""
 
@@ -214,7 +226,7 @@ class _GlyphFakeIo:
             return set()
 
         async def fake_run_soffice(command, out_path, base="", timeout_s=0):
-            Path(out_path).write_bytes(b"%PDF-1.4 fake\n")
+            _write_pdf(out_path, self.pages)
             return {"ok": True, "error": None}
 
         from worker.workflows.util import ocr as ocr_util
