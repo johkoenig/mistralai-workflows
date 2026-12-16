@@ -12,15 +12,15 @@ of work.
 The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the
 area prefix, e.g. `email-*`, `http-*`, `odf-*`, `pdf-*`). Today (alphabetical by workflow identity): **Email**, **HTTP**, **Open Document** and **PDF**. Within
 an area, workflows come in two roles: the **orchestrator** (drives a process end to end and calls steps as child workflows) and **steps** (single-purpose, also
-startable standalone). The PDF area has one orchestrator and seven steps; the Open Document area currently has three steps, the HTTP area one step and the Email
+startable standalone). The PDF area has one orchestrator and eight steps; the Open Document area currently has three steps, the HTTP area one step and the Email
 area one step — none of the four has an orchestrator yet.
 
-| Area                    | Workflows                                                                                                                                       | Area summary                                                            |
-|-----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| Email (`email-*`)       | `email-smtp-send`                                                                                                                               | one plain-text status mail per run over SMTP to allowed recipients only |
-| HTTP (`http-*`)         | `http-request`                                                                                                                                  | one server-side HTTP request per run (Stateless Request)                |
-| Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf`                                                                          | ODF to PDF via LibreOffice headless                                     |
-| PDF (`pdf-*`)           | orchestrator `pdf-scanner-processor`; steps `pdf-compress`, `pdf-duplex-merge`, `pdf-merge`, `pdf-ocr`, `pdf-resize`, `pdf-split`, `pdf-vision` | scan-inbox automation                                                   |
+| Area                    | Workflows                                                                                                                                                     | Area summary                                                            |
+|-----------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| Email (`email-*`)       | `email-smtp-send`                                                                                                                                             | one plain-text status mail per run over SMTP to allowed recipients only |
+| HTTP (`http-*`)         | `http-request`                                                                                                                                                | one server-side HTTP request per run (Stateless Request)                |
+| Open Document (`odf-*`) | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf`                                                                                        | ODF to PDF via LibreOffice headless                                     |
+| PDF (`pdf-*`)           | orchestrator `pdf-scanner-processor`; steps `pdf-compress`, `pdf-duplex-merge`, `pdf-merge`, `pdf-ocr`, `pdf-resize`, `pdf-rotate`, `pdf-split`, `pdf-vision` | scan-inbox automation                                                   |
 
 Purpose, start input and result of every workflow: [WORKFLOWS.md](WORKFLOWS.md) (the reference); registration/discovery behavior:
 [OPERATIONS.md](OPERATIONS.md#deployment).
@@ -134,7 +134,7 @@ pdf-split has two AI steps, both individually switchable:
 - The OCR pipeline (OCRmyPDF call, page rotation, deskew, text-layer check) lives in apps/worker/src/worker/workflows/util/ocr.py and is imported, never
   duplicated. Rotate and deskew are options of a single ocrmypdf call; separate passes would be a quality loss without benefit.
 - Repository is `mistralai-workflows`, deployment is `mistralai-workflows`; workflow names follow the schema <domain>-<action> (pdf-scanner-processor,
-  pdf-duplex-merge, pdf-merge, pdf-ocr, pdf-resize, pdf-split, pdf-vision, pdf-compress).
+  pdf-duplex-merge, pdf-merge, pdf-ocr, pdf-resize, pdf-rotate, pdf-split, pdf-vision, pdf-compress).
 - Orchestrator mechanics: the step classes live in the STEPS registry of pdf_scanner_processor.py; child workflows are started by name via
   workflows.workflow.execute_workflow with stable execution IDs ({run}-{step}-{item}, run = uuid4 of the run, stable on replay), per-file children in parallel
   via wait=False + asyncio.Semaphore. Because children dispatch by workflow name, tests register fake step classes under the step names in the test worker.

@@ -2,29 +2,29 @@
 
 > Sprache: Deutsch · [English version](WORKFLOWS.md)
 
-Vollständige Referenz der dreizehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas**
+Vollständige Referenz der vierzehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas**
 (Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet): **Email** (`email-*`), **HTTP** (`http-*`), **Open
 Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und
 ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Email hat aktuell den einen Step
 `email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell
 den einen Step `http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`,
 `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps
-`pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` und `pdf-resize` sind eigenständige
-manuelle Steps. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der
-Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in
+`pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge`, `pdf-resize` und `pdf-rotate` sind
+eigenständige manuelle Steps. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung)
+folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in
 [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines
 Datei-Connectors aus `FILE_CONNECTORS_NEXTCLOUD_MCP` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
-| Area                    | Rolle        | Workflows                                                                                                                                                                     | Typischer Input                                                                                          |
-|-----------------------|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
-| Email (`email-*`)       | Step         | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment))                                   | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils                               |
-| HTTP (`http-*`)         | Step         | `http-request` (in dieser Area noch kein Orchestrator)                                                                                                                        | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben                  |
-| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                | eine einzelne ODF-Datei oder ein Ordner                                                                  |
-| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                                                                     | eine einzelne ODT/OTT-Datei oder ein Ordner                                                              |
-| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                                       | ein Scanner-Eingangsordner, eine einzelne PDF oder \`"                                                   |
-| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge`, `pdf-resize` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
+| Area                    | Rolle        | Workflows                                                                                                                                                                                   | Typischer Input                                                                                          |
+|-----------------------|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| Email (`email-*`)       | Step         | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment))                                                 | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils                               |
+| HTTP (`http-*`)         | Step         | `http-request` (in dieser Area noch kein Orchestrator)                                                                                                                                      | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben                  |
+| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                              | eine einzelne ODF-Datei oder ein Ordner                                                                  |
+| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                                                                                   | eine einzelne ODT/OTT-Datei oder ein Ordner                                                              |
+| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                                                     | ein Scanner-Eingangsordner, eine einzelne PDF oder \`"                                                   |
+| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge`, `pdf-resize`, `pdf-rotate` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 
 Registry-Metadaten: `display_name` und `description` stehen nur in den Workflow-Modulen als `WORKFLOW_META` (Konvention in [AGENTS.md](AGENTS.md), Issue #151);
 der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.de.md), Update-Prozess). Diese Referenz wiederholt sie
@@ -57,6 +57,7 @@ Jedes Laufergebnis folgt dem einheitlichen Run-Report-Schema (`target`, `kind`, 
 | `merged`           | Duplex-Paar gemischt                                                                               | Merge-Step (auch Orchestrator-Step `merge`)                      |
 | `replaced`         | PDF wurde (per OCR) ersetzt                                                                        | ocr                                                              |
 | `resized`          | Seiten auf den Zielrahmen skaliert, Inhalt je nach Skaliermodus proportional angepasst             | resize                                                           |
+| `rotated`          | Seiten um die angegebenen Grad gedreht (nur Metadaten `/Rotate`, voll umkehrbar)                   | rotate                                                           |
 | `skipped`          | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei)                      | ocr                                                              |
 | `renamed`          | Datei nach `<Name>_processed.pdf` umbenannt                                                        | Orchestrator (Step `name`)                                       |
 | `renamed_parts`    | Split-Teile nach `<Stamm>_processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen)            | Orchestrator (Step `name`)                                       |
@@ -517,6 +518,37 @@ Skalier-Anwendungsfälle als Rezepte:
 **Ergebnis**: einheitlicher Run-Report `{target, kind, applied, actions[]}` mit `kind` = `file` und genau einem `actions`-Eintrag mit `path`, `action` aus
 `resized` / `planned` / `error`, `target_size`, `orientation`, `scale`, `pages`, pro Seite `page_details` (`size_before` / `size_after` in mm, `offset` in mm
 sowie `scale_factor` bei `shrink` / `fit`) und `original?` (Backup-Pfad bei `keep_original`).
+
+### pdf-rotate
+
+Dreht alle oder ausgewählte Seiten einer einzelnen PDF um 90, 180 oder 270 Grad. Nur eine einzelne Datei (bewusst kein Ordner-Modus). `keep_original` (Standard
+`false`): bei `false` ersetzt die gedrehte Datei das Original an Ort und Stelle (die Nextcloud-Dateiversionierung hält den Stand vor dem Drehen); bei `true`
+wird das Original vor dem Ersetzen unter `.originals/pdf-rotate/<name>` geparkt (Opt-in). Die Drehung ist reine Metadaten-Änderung (`/Rotate`): Inhalts-Streams,
+Textebenen und OCR-Ergebnisse bleiben unberührt, die Operation ist also voll umkehrbar, indem man die inverse Drehung anwendet (90 \<-> 270, 180 \<-> 180).
+
+**Input**:
+
+```json
+{
+  "target_path": "/Ordner/Dokument.pdf",
+  "pages": [],
+  "rotation": 90,
+  "keep_original": false,
+  "apply_changes": true,
+  "connector": ""
+}
+```
+
+- `pages`: optionale Liste 1-basierter Seitenzahlen (konsistent mit `split_at` und `start_page`/`end_page`). Leer oder weggelassen = alle Seiten. Seitenzahlen
+  außerhalb des Dokuments sind ein harter `error`, niemals ein stilles No-Op.
+- `rotation`: Ganzzahl aus der abgeschlossenen Menge `{-90, 90, 180, 270}` (Standard `90`). Der Wert wird zum vorhandenen pro-Seite-`/Rotate`-Wert addiert,
+  modulo 360 (`((existing + rotation) % 360 + 360) % 360`), sodass das PDF-Wörterbuch immer den kanonischen positiven Bereich 0 bis 270 behält. `-90` ist das
+  akzeptierte Alias für `270` (links drehen). Jeder andere Wert (0, 45, -180, ...) wird vom Schema mit klarer Fehlermeldung abgelehnt.
+- `apply_changes: false` (Dry-Run) meldet `action: "planned"` mit der resultierenden Drehung pro Seite und schreibt nichts.
+
+**Ergebnis**: einheitlicher Run-Report `{target, kind, applied, actions[]}` mit `kind` = `file` und genau einem `actions`-Eintrag mit `path`, `action` aus
+`rotated` / `planned` / `error`, `pages` (die gewählte Liste oder `"all"`), `rotation`, pro Seite `page_details` (`rotate_before` / `rotate_after` in Grad) und
+`original?` (Backup-Pfad bei `keep_original`).
 
 ### pdf-split
 

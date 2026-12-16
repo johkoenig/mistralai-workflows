@@ -2,8 +2,8 @@
 
 > Language: English · [Deutsche Version](README.de.md)
 
-**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**. Today: PDF scans — OCR, duplex merge, split and
-compression, end to end.
+**`mistralai-workflows`** — ready-made workflows for Mistral AI that run on the files in **your own storage**: PDF scan automation end to end, ODF-to-PDF
+conversion, server-side HTTP requests and plain-text status mails.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
@@ -68,6 +68,7 @@ input):
 | ➕ `pdf-merge`        | Concatenates an ordered list of PDFs into one new PDF                       |
 | 📝 `pdf-ocr`          | Adds a searchable text layer to PDFs                                        |
 | 🖼️ `pdf-resize`       | Resizes pages to a target frame and scales content (A3/A4/A5/Letter/custom) |
+| 🔄 `pdf-rotate`       | Rotates all or selected pages by 90/180/270 degrees                         |
 | ✂️ `pdf-split`        | Splits a PDF into parts (explicit or AI-planned split points)               |
 | 👁️ `pdf-vision`       | Vision fallback for weak OCR results (sidecar text, PDF untouched)          |
 

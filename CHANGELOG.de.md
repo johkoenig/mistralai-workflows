@@ -15,6 +15,11 @@ auf Tag oder PR.
 
 ### Added
 
+- Neuer Step-Workflow `pdf-rotate`: dreht alle oder ausgewählte Seiten einer einzelnen PDF um `-90`/`90`/`180`/`270` Grad — reine Metadaten-Änderung (`/Rotate`,
+  kanonischer Bereich 0–270, `-90` als Alias für 270), sodass Textebenen und OCR-Ergebnisse erhalten bleiben und die Operation durch die inverse Drehung voll
+  umkehrbar ist; Seitenzahlen außerhalb des Dokuments sind ein harter `error`; Dry-Run, `keep_original`-Backup unter `.originals/pdf-rotate/` und die
+  Standard-Input-Limits gelten. ([#229](https://github.com/johkoenig/mistralai-workflows/issues/229))
+
 - Neuer Step-Workflow `pdf-resize`: skaliert jede Seite einer einzelnen PDF auf einen Zielrahmen (`A3`/`A4`/`A5`/`Letter`/`custom` mit `width_mm`/`height_mm`,
   Orientierung `auto`/`portrait`/`landscape`) und den Inhalt je nach Skaliermodus (`none` zentriert und unverändert, `shrink` gerade passend verkleinert, `fit`
   füllt den Rahmen in einer Dimension) über eine einheitliche Transformationsmatrix pro Seite, sodass Textebenen und OCR-Ergebnisse erhalten bleiben und die

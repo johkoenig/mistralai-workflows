@@ -2,8 +2,8 @@
 
 > Sprache: Deutsch · [English version](README.md)
 
-**`mistralai-workflows`** — fertige Workflows für Mistral AI, die auf den Dateien in **deinem eigenen Speicher** laufen. Aktuell: PDF-Scans — OCR,
-Duplex-Mischen, Split und Komprimierung, komplett durchgereicht.
+**`mistralai-workflows`** — fertige Workflows für Mistral AI, die auf den Dateien in **deinem eigenen Speicher** laufen: PDF-Scan-Automatisierung komplett
+durchgereicht, ODF-zu-PDF-Konvertierung, serverseitige HTTP-Requests und Klartext-Statusmails.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/ci.yml?branch=main&label=CI)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/johkoenig/mistralai-workflows/codeql.yml?branch=main&label=CodeQL)](https://github.com/johkoenig/mistralai-workflows/actions/workflows/codeql.yml)
@@ -70,6 +70,7 @@ Pflicht-Start-Eingabe):
 | ➕ `pdf-merge`        | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF                               |
 | 📝 `pdf-ocr`          | Fügt PDFs eine durchsuchbare Textebene hinzu                                                |
 | 🖼️ `pdf-resize`       | Skaliert Seiten auf einen Zielrahmen und den Inhalt mit (A3/A4/A5/Letter/benutzerdefiniert) |
+| 🔄 `pdf-rotate`       | Dreht alle oder ausgewählte Seiten um 90/180/270 Grad                                       |
 | ✂️ `pdf-split`        | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen)                           |
 | 👁️ `pdf-vision`       | Vision-Fallback bei schwachem OCR-Ergebnis (Sidecar-Text, PDF unangetastet)                 |
 
