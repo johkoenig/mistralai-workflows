@@ -62,6 +62,8 @@ Every workflow run returns the same report shape:
 - `kind`: string — one of `file` | `folder` | `pairs` | `request` | `mail`.
 - `applied`: bool — false on dry runs.
 - `actions`: list, always present; single-shot workflows return exactly one entry.
+- `errors`: list, present on the `odf-*-to-pdf` runs — the aggregated per-file deviation reports (same dicts as the `error` actions); an empty list means every
+  file converted faithfully to the source's declared properties (converter purity, #216).
 - `error`: string — only when the run aborted early.
 
 Each entry in `actions[]` always carries `path` (source input file/entry), `output` (destination when something new was written), `action` (`planned` | `error`

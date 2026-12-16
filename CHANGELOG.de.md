@@ -15,6 +15,17 @@ auf Tag oder PR.
 
 ### Added
 
+- Die `odf-*-to-pdf`-Steps melden die PDF-Seitenzahl jeder konvertierten Datei als `pages` und unterstützen den optionalen Input `expected_pages` (positive
+  ganze Zahl, oder Basename -> ganze Zahl-Map im Ordnermodus): Bei einer Seitenzahl-Abweichung schlägt die Datei mit `error_kind` `page_count_mismatch`
+  (erwartet vs. tatsächlich) fehl, und es wird keine PDF geschrieben, sodass stilles Layout-Drifting zwischen Autoren- und Worker-Umgebung (z. B. Umbruch durch
+  Schriftarten-Ersetzung, der Inhalt auf eine Zusatzseite schiebt) erkannt statt ausgeliefert wird.
+  ([#215](https://github.com/johkoenig/mistralai-workflows/issues/215))
+
+- Converter-Purity-Prinzip für die `odf-*-to-pdf`-Workflows, dokumentiert in WORKFLOWS.md und den Workflow-Spezifikationen: strikte In/Out-Konvertierung, keine
+  hartkodierten Alias-/Fallback-Tabellen, Ersetzungen nur über die vom Aufrufer angegebenen Input-Maps (`substitute_missing_fonts`, `replace_missing_glyphs`),
+  Fail-closed bei jeder Abweichung (fehlende Schriftart, fehlendes Glyph, Seitenzahl-Abweichung), und der Run-Report trägt eine strukturierte `errors`-Liste,
+  die alle Datei-Abweichungen aggregiert (leer = getreue Konvertierung). ([#216](https://github.com/johkoenig/mistralai-workflows/issues/216))
+
 - Neuer Step-Workflow `pdf-rotate`: dreht alle oder ausgewählte Seiten einer einzelnen PDF um `-90`/`90`/`180`/`270` Grad — reine Metadaten-Änderung (`/Rotate`,
   kanonischer Bereich 0–270, `-90` als Alias für 270), sodass Textebenen und OCR-Ergebnisse erhalten bleiben und die Operation durch die inverse Drehung voll
   umkehrbar ist; Seitenzahlen außerhalb des Dokuments sind ein harter `error`; Dry-Run, `keep_original`-Backup unter `.originals/pdf-rotate/` und die

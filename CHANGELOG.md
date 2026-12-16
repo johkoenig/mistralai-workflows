@@ -15,6 +15,16 @@ bottom.
 
 ### Added
 
+- The `odf-*-to-pdf` steps report the PDF page count of every converted file as `pages` and support the optional `expected_pages` input (a positive integer, or
+  a basename -> integer map in folder mode): on a page-count mismatch the file fails closed with `error_kind` `page_count_mismatch` (expected vs. actual) and no
+  PDF is written, so silent layout drift between authoring and worker environments (e.g. font-substitution reflow pushing content onto an extra page) is
+  detected instead of shipped. ([#215](https://github.com/johkoenig/mistralai-workflows/issues/215))
+
+- Converter purity principle for the `odf-*-to-pdf` workflows, documented in WORKFLOWS.md and the workflow specs: strict in/out conversion, no hardcoded
+  alias/fallback tables, substitutions only via the caller-provided input maps (`substitute_missing_fonts`, `replace_missing_glyphs`), fail closed on any
+  deviation (missing font, missing glyph, page-count mismatch), and the run report carries a structured `errors` list aggregating all per-file deviations (empty
+  = faithful conversion). ([#216](https://github.com/johkoenig/mistralai-workflows/issues/216))
+
 - New step workflow `pdf-rotate`: rotates all or selected pages of a single PDF by `-90`/`90`/`180`/`270` degrees — metadata-only (`/Rotate`, canonical range
   0–270, `-90` as the alias for 270), so text layers and OCR results survive and the operation is fully reversible by the inverse rotation; out-of-range page
   numbers are a hard `error`; dry run, `keep_original` backup under `.originals/pdf-rotate/`, and the standard input limits apply.

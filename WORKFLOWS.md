@@ -236,7 +236,8 @@ a new file and never modifies, moves or deletes them. Not called by the orchestr
   "apply_changes": true,
   "connector": "",
   "substitute_missing_fonts": {},
-  "replace_missing_glyphs": {}
+  "replace_missing_glyphs": {},
+  "expected_pages": null
 }
 ```
 
@@ -256,10 +257,24 @@ A given map is validated strictly (malformed entry, key that is not a missing gl
 effective font, or a missing glyph not covered: each is an error and rejects the run before conversion) and then applied by rewriting the working copy — the
 uploaded original is never modified.
 
-**Result**: `{target, kind, applied, actions[]}`; `action` per file from `converted` / `planned` / `error`, with `output` (target path) and `size_after`.
-Successful per-file reports carry `substitutions` (a list of `{requested, replacement}`, empty when nothing was substituted) and `glyph_substitutions` (a list
-of `{character, codepoint, replacement, replacement_codepoint}`, empty when nothing was replaced); missing-font failures carry `missing_fonts`, missing-glyph
-failures carry `missing_glyphs`.
+`expected_pages` is the optional page-count assertion (#215): a single positive integer (applied to the target file, or to every file in folder mode) or a map
+of file basename -> positive integer (folder mode; map keys must be basenames of the targets of the run). Every converted file reports its PDF page count as
+`pages`; when the actual count differs from the asserted one, the file fails closed with `action: "error"`, `error_kind: "page_count_mismatch"`,
+`expected_pages` and `pages`, and no PDF is written. Page-sensitive documents (letters, one-pagers) should always be converted with `expected_pages`, because
+same-name fonts do not guarantee identical metrics across environments and a small reflow can push content onto an extra page; callers who explicitly order font
+substitutions via `substitute_missing_fonts` accept that drift risk and should assert `expected_pages`.
+
+**Result**: `{target, kind, applied, actions[], errors}`; `action` per file from `converted` / `planned` / `error`, with `output` (target path) and
+`size_after`. Successful per-file reports carry `pages` (the PDF page count), `substitutions` (a list of `{requested, replacement}`, empty when nothing was
+substituted) and `glyph_substitutions` (a list of `{character, codepoint, replacement, replacement_codepoint}`, empty when nothing was replaced); missing-font
+failures carry `missing_fonts`, missing-glyph failures carry `missing_glyphs`, page-count mismatches carry `error_kind: "page_count_mismatch"` with
+`expected_pages` and `pages`. The top-level `errors` list aggregates all per-file deviations (empty list = every file converted faithfully, #216).
+
+**Converter purity (#216)**: the three `odf-*-to-pdf` workflows are strict in/out converters. They contain no hardcoded alias, replacement or fallback tables;
+every substitution (font or glyph) takes effect only through the caller-provided input maps and is fully reported. Any detected deviation from the source
+document's declared properties — a referenced font not installed in the worker, a character without a glyph in its effective font, or a page count that differs
+from `expected_pages` — aborts the file with an error instead of producing a best-effort PDF. Identical inputs produce identical outputs across runs; nothing
+environment-dependent is decided implicitly.
 
 ## PDF Workflows (`pdf-*`) — orchestrator
 

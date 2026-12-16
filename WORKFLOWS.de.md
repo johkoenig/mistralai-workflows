@@ -241,7 +241,8 @@ manuell (Studio, Chat, MCP).
   "apply_changes": true,
   "connector": "",
   "substitute_missing_fonts": {},
-  "replace_missing_glyphs": {}
+  "replace_missing_glyphs": {},
+  "expected_pages": null
 }
 ```
 
@@ -263,10 +264,25 @@ Eintrag, Key, der kein fehlendes Glyph dieses Dokuments ist, Selbst-Ersetzung, E
 fehlendes Glyph: jeder Fall ist ein Fehler und verwirft den Lauf vor der Konvertierung) und dann angewendet, indem die Arbeitskopie umgeschrieben wird — das
 hochgeladene Original wird nie verändert.
 
-**Ergebnis**: `{target, kind, applied, actions[]}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `output` (Zielpfad) und `size_after`.
-Erfolgreiche Datei-Reports enthalten `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde) und `glyph_substitutions` (Liste aus
-`{character, codepoint, replacement, replacement_codepoint}`, leer wenn nichts ersetzt wurde); Fehlende-Schriftarten-Fehler enthalten `missing_fonts`,
-Fehlende-Glyph-Fehler enthalten `missing_glyphs`.
+`expected_pages` ist die optionale Seitenzahl-Assertion (#215): eine einzelne positive ganze Zahl (gilt für die Zieldatei bzw. im Ordnermodus für jede Datei)
+oder eine Map Dateibasename -> positive ganze Zahl (Ordnermodus; die Keys müssen Basenames der Ziele des Laufs sein). Jede konvertierte Datei meldet ihre
+PDF-Seitenzahl als `pages`; weicht die tatsächliche Zahl von der assertierten ab, schlägt die Datei mit `action: "error"`, `error_kind: "page_count_mismatch"`,
+`expected_pages` und `pages` fehl, und es wird keine PDF geschrieben. Seitenkritische Dokumente (Briefe, One-Pager) sollten immer mit `expected_pages`
+konvertiert werden, weil gleichnamige Schriftarten keine identischen Metriken über Umgebungen hinweg garantieren und eine kleine Umbruch-Drift Inhalt auf eine
+Zusatzseite schieben kann; Aufrufer, die Schriftarten-Ersetzungen über `substitute_missing_fonts` ausdrücklich anordnen, akzeptieren dieses Drift-Risiko und
+sollten `expected_pages` assertieren.
+
+**Ergebnis**: `{target, kind, applied, actions[], errors}`; `action` pro Datei aus `converted` / `planned` / `error`, mit `output` (Zielpfad) und `size_after`.
+Erfolgreiche Datei-Reports enthalten `pages` (die PDF-Seitenzahl), `substitutions` (Liste aus `{requested, replacement}`, leer wenn nichts ersetzt wurde) und
+`glyph_substitutions` (Liste aus `{character, codepoint, replacement, replacement_codepoint}`, leer wenn nichts ersetzt wurde); Fehlende-Schriftarten-Fehler
+enthalten `missing_fonts`, Fehlende-Glyph-Fehler enthalten `missing_glyphs`, Seitenzahl-Abweichungen enthalten `error_kind: "page_count_mismatch"` mit
+`expected_pages` und `pages`. Die Top-Level-Liste `errors` aggregiert alle Datei-Abweichungen (leere Liste = jede Datei getreu konvertiert, #216).
+
+**Converter Purity (#216)**: die drei `odf-*-to-pdf`-Workflows sind strikte In/Out-Konverter. Sie enthalten keine hartkodierten Alias-, Ersatz- oder
+Fallback-Tabellen; jede Ersetzung (Schriftart oder Glyph) wirkt nur über die vom Aufrufer angegebenen Input-Maps und wird vollständig berichtet. Jede erkannte
+Abweichung von den deklarierten Eigenschaften des Quelldokuments — eine referenzierte, im Worker nicht installierte Schriftart, ein Zeichen ohne Glyph in seiner
+effektiven Schriftart oder eine Seitenzahl, die von `expected_pages` abweicht — bricht die Datei mit einem Fehler ab, statt eine Best-Effort-PDF zu erzeugen.
+Gleiche Eingaben erzeugen gleiche Ausgaben über Läufe hinweg; nichts Umgebungsabhängiges wird implizit entschieden.
 
 ## PDF-Workflows (`pdf-*`) — Orchestrator
 
