@@ -15,10 +15,11 @@ bottom.
 
 ### Added
 
-- New step workflow `pdf-reframe`: sets the page frame (MediaBox/CropBox) of every page of a single PDF to a target size (`A3`/`A4`/`A5`/`Letter`/`custom` with
-  `width_mm`/`height_mm`, orientation `auto`/`portrait`/`landscape`); the content adapts per scale mode (`none` centered and untouched, `shrink` just enough to
-  fit, `fit` filling the frame in one dimension) via one uniform transformation matrix per page, so text layers survive; dry run, `keep_original` backup under
-  `.originals/pdf-reframe/`, and the standard input limits apply. ([#230](https://github.com/johkoenig/mistralai-workflows/issues/230))
+- New step workflow `pdf-resize`: resizes every page of a single PDF to a target frame (`A3`/`A4`/`A5`/`Letter`/`custom` with `width_mm`/`height_mm`,
+  orientation `auto`/`portrait`/`landscape`) and scales the content per scale mode (`none` centered and untouched, `shrink` just enough to fit, `fit` filling
+  the frame in one dimension) via one uniform transformation matrix per page, so text layers and OCR results survive and the operation is fully reversible; dry
+  run, `keep_original` backup under `.originals/pdf-resize/`, and the standard input limits apply.
+  ([#230](https://github.com/johkoenig/mistralai-workflows/issues/230), [#231](https://github.com/johkoenig/mistralai-workflows/issues/231))
 
 - Blocking Markdown quality gate in CI (`markdown-lint` job): `markdownlint-cli2` and `mdformat --check` on all Markdown files with pinned configs
   (`.markdownlint.yaml`, `.mdformat.toml`) and pinned tool versions; table separator rows use the space-free `|----|` style (enforced via the repo-local

@@ -9,7 +9,7 @@ ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch 
 `email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell
 den einen Step `http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`,
 `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps
-`pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` und `pdf-reframe` sind eigenständige
+`pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge` und `pdf-resize` sind eigenständige
 manuelle Steps. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung) folgen der
 Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in
 [README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines
@@ -17,14 +17,14 @@ Datei-Connectors aus `FILE_CONNECTORS_NEXTCLOUD_MCP` (leer = Default), damit ein
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
-| Area                    | Rolle        | Workflows                                                                                                                                                                      | Typischer Input                                                                                          |
-|-----------------------|------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
-| Email (`email-*`)       | Step         | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment))                                    | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils                               |
-| HTTP (`http-*`)         | Step         | `http-request` (in dieser Area noch kein Orchestrator)                                                                                                                         | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben                  |
-| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                 | eine einzelne ODF-Datei oder ein Ordner                                                                  |
-| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                                                                      | eine einzelne ODT/OTT-Datei oder ein Ordner                                                              |
-| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                                        | ein Scanner-Eingangsordner, eine einzelne PDF oder \`"                                                   |
-| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge`, `pdf-reframe` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
+| Area                    | Rolle        | Workflows                                                                                                                                                                     | Typischer Input                                                                                          |
+|-----------------------|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| Email (`email-*`)       | Step         | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment))                                   | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils                               |
+| HTTP (`http-*`)         | Step         | `http-request` (in dieser Area noch kein Orchestrator)                                                                                                                        | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben                  |
+| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                | eine einzelne ODF-Datei oder ein Ordner                                                                  |
+| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                                                                     | eine einzelne ODT/OTT-Datei oder ein Ordner                                                              |
+| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                                       | ein Scanner-Eingangsordner, eine einzelne PDF oder \`"                                                   |
+| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge`, `pdf-resize` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 
 Registry-Metadaten: `display_name` und `description` stehen nur in den Workflow-Modulen als `WORKFLOW_META` (Konvention in [AGENTS.md](AGENTS.md), Issue #151);
 der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.de.md), Update-Prozess). Diese Referenz wiederholt sie
@@ -56,7 +56,7 @@ Jedes Laufergebnis folgt dem einheitlichen Run-Report-Schema (`target`, `kind`, 
 | `converted`        | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen                 | odf-text-to-pdf                                                  |
 | `merged`           | Duplex-Paar gemischt                                                                               | Merge-Step (auch Orchestrator-Step `merge`)                      |
 | `replaced`         | PDF wurde (per OCR) ersetzt                                                                        | ocr                                                              |
-| `reframed`         | Seitenrahmen (MediaBox/CropBox) auf die Zielgröße gesetzt, Inhalt je nach Skaliermodus angepasst   | reframe                                                          |
+| `resized`          | Seiten auf den Zielrahmen skaliert, Inhalt je nach Skaliermodus proportional angepasst             | resize                                                           |
 | `skipped`          | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei)                      | ocr                                                              |
 | `renamed`          | Datei nach `<Name>_processed.pdf` umbenannt                                                        | Orchestrator (Step `name`)                                       |
 | `renamed_parts`    | Split-Teile nach `<Stamm>_processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen)            | Orchestrator (Step `name`)                                       |
@@ -471,13 +471,22 @@ pro Lauf.
 **Ergebnis**: `{target, kind, applied, actions[]}` mit `action` pro Datei aus `planned` / `replaced` / `skipped` / `error`; `note` meldet Limits und leere
 Ergebnisse.
 
-### pdf-reframe
+### pdf-resize
 
-Setzt den Seitenrahmen (MediaBox/CropBox) jeder Seite einer einzelnen PDF auf eine Zielgröße; wie sich der Inhalt anpasst, steuert ein Skaliermodus. Nur eine
-einzelne Datei (bewusst kein Ordner-Modus). `keep_original` (Standard `false`): bei `false` ersetzt die umgerahmte Datei das Original an Ort und Stelle (die
-Nextcloud-Dateiversionierung hält den Stand vor dem Umrahmen); bei `true` wird das Original vor dem Ersetzen unter `.originals/pdf-reframe/<name>` geparkt
-(Opt-in). Textebenen und OCR-Ergebnisse bleiben in jedem Modus erhalten (eine einheitliche Transformationsmatrix pro Seite über Vektoren, Text und Bilder — kein
-Neu-Rastern); die Operation ist in jedem Modus umkehrbar, indem man auf die Originalgröße zurück rahmt (bis auf Fließkomma-Rundung).
+Verkleinert bzw. vergrößert die Seiten einer einzelnen PDF auf einen Zielrahmen und skaliert den Inhalt je nach Skaliermodus proportional mit — der eine Step
+für beides, Rahmenänderung und proportionale Skalierung (ein separater `pdf-scale`-Step wird bewusst nicht gebaut; KISS: ein Step, drei Skaliermodi). Nur eine
+einzelne Datei (bewusst kein Ordner-Modus). `keep_original` (Standard `false`): bei `false` ersetzt die skalierte Datei das Original an Ort und Stelle (die
+Nextcloud-Dateiversionierung hält den Stand vor dem Resize); bei `true` wird das Original vor dem Ersetzen unter `.originals/pdf-resize/<name>` geparkt
+(Opt-in). Qualitätsversprechen beim Skalieren: Text und Vektoren bleiben bei jedem Faktor scharf, eingebettete Bilder behalten ihre vollen Pixeldaten (nie neu
+gerastert), Textebenen und OCR-Ergebnisse bleiben erhalten, und die Operation ist in jedem Modus voll umkehrbar, indem man auf die Originalgröße zurück skaliert
+(bis auf Fließkomma-Rundung).
+
+Skalier-Anwendungsfälle als Rezepte:
+
+- A3-Scan -> A4 für einheitliche Archivierung: `target_size: "A4"`, `scale: "fit"` (exakter Sitz, kein Rand)
+- A4 -> A5 Booklet: `target_size: "A5"`, `scale: "fit"`
+- A5 -> A4 hochskalieren: gleiche Logik, Faktor > 1 (die Grenze ist die Druck-Lesbarkeit, nicht die Datenintegrität)
+- Reine Rahmen-Verschiebung ohne Skalierung: `scale: "none"`
 
 **Input**:
 
@@ -506,7 +515,7 @@ Neu-Rastern); die Operation ist in jedem Modus umkehrbar, indem man auf die Orig
 - `apply_changes: false` (Dry-Run) meldet `action: "planned"` mit der Seitenvorschau und schreibt nichts.
 
 **Ergebnis**: einheitlicher Run-Report `{target, kind, applied, actions[]}` mit `kind` = `file` und genau einem `actions`-Eintrag mit `path`, `action` aus
-`reframed` / `planned` / `error`, `target_size`, `orientation`, `scale`, `pages`, pro Seite `page_details` (`size_before` / `size_after` in mm, `offset` in mm
+`resized` / `planned` / `error`, `target_size`, `orientation`, `scale`, `pages`, pro Seite `page_details` (`size_before` / `size_after` in mm, `offset` in mm
 sowie `scale_factor` bei `shrink` / `fit`) und `original?` (Backup-Pfad bei `keep_original`).
 
 ### pdf-split

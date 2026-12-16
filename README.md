@@ -61,15 +61,15 @@ input):
 
 **Steps** — each also runs standalone on a single PDF (or any folder) in your storage:
 
-| Step                  | What it does                                                       |
-|---------------------|------------------------------------------------------------------|
-| 🗜️ `pdf-compress`     | Shrinks scans (300 dpi floor, optional PDF/A)                      |
-| 📄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF                   |
-| ➕ `pdf-merge`        | Concatenates an ordered list of PDFs into one new PDF              |
-| 📝 `pdf-ocr`          | Adds a searchable text layer to PDFs                               |
-| 🖼️ `pdf-reframe`      | Sets the page frame to a target size (A3/A4/A5/Letter/custom)      |
-| ✂️ `pdf-split`        | Splits a PDF into parts (explicit or AI-planned split points)      |
-| 👁️ `pdf-vision`       | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
+| Step                  | What it does                                                                |
+|---------------------|---------------------------------------------------------------------------|
+| 🗜️ `pdf-compress`     | Shrinks scans (300 dpi floor, optional PDF/A)                               |
+| 📄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF                            |
+| ➕ `pdf-merge`        | Concatenates an ordered list of PDFs into one new PDF                       |
+| 📝 `pdf-ocr`          | Adds a searchable text layer to PDFs                                        |
+| 🖼️ `pdf-resize`       | Resizes pages to a target frame and scales content (A3/A4/A5/Letter/custom) |
+| ✂️ `pdf-split`        | Splits a PDF into parts (explicit or AI-planned split points)               |
+| 👁️ `pdf-vision`       | Vision fallback for weak OCR results (sidecar text, PDF untouched)          |
 
 Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#pdf-workflows-pdf--steps).
 

@@ -9,22 +9,22 @@ in **areas** (the current areas are listed in [ARCHITECTURE.md](ARCHITECTURE.md)
 [OPERATIONS.md](OPERATIONS.md#deployment)) — no orchestrator yet. The HTTP area currently has the single step `http-request` (Stateless Request) — no
 orchestrator yet. The Open Document area currently has the three steps `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf` and `odf-text-to-pdf` — no
 orchestrator yet. The PDF area has the orchestrator `pdf-scanner-processor`, which drives the steps `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`
-and `pdf-vision` as child workflows; `pdf-merge` and `pdf-reframe` are standalone manual steps. File naming follows fixed conventions (see the Naming row
-below); the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in
+and `pdf-vision` as child workflows; `pdf-merge` and `pdf-resize` are standalone manual steps. File naming follows fixed conventions (see the Naming row below);
+the LLM steps (duplex-pair detection, split planning) follow the language of the document. Conventions and architecture are in
 [ARCHITECTURE.md](ARCHITECTURE.md), usage and deployment operations in [README.md](README.md) and [OPERATIONS.md](OPERATIONS.md). Every start input also accepts
 an optional `connector` field: the name of a file connector from `FILE_CONNECTORS_NEXTCLOUD_MCP` (empty = default), so one call can target any of the configured
 connectors.
 
 Areas and roles at a glance — each area has workflows in the roles orchestrator / steps:
 
-| Area                    | Role         | Workflows                                                                                                                                                      | Typical input                                                                                  |
-|-----------------------|------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| Email (`email-*`)       | Step         | `email-smtp-send` (no orchestrator in this area yet; fail-closed registration, see [OPERATIONS.md](OPERATIONS.md#deployment))                                  | one profile name plus recipients from that profile's server-side allowlist                     |
-| HTTP (`http-*`)         | Step         | `http-request` (no orchestrator in this area yet)                                                                                                              | a single URL — returned inline or written to a Nextcloud file path                             |
-| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (no orchestrator in this area yet)                                                      | a single ODF file or a folder                                                                  |
-| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (no orchestrator in this area yet)                                                                                                           | a single ODT/OTT file or a folder                                                              |
-| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                        | a scanner-inbox folder, a single PDF, or \`"                                                   |
-| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (called by the orchestrator as children) and `pdf-merge`, `pdf-reframe` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
+| Area                    | Role         | Workflows                                                                                                                                                     | Typical input                                                                                  |
+|-----------------------|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| Email (`email-*`)       | Step         | `email-smtp-send` (no orchestrator in this area yet; fail-closed registration, see [OPERATIONS.md](OPERATIONS.md#deployment))                                 | one profile name plus recipients from that profile's server-side allowlist                     |
+| HTTP (`http-*`)         | Step         | `http-request` (no orchestrator in this area yet)                                                                                                             | a single URL — returned inline or written to a Nextcloud file path                             |
+| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (no orchestrator in this area yet)                                                     | a single ODF file or a folder                                                                  |
+| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (no orchestrator in this area yet)                                                                                                          | a single ODT/OTT file or a folder                                                              |
+| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                       | a scanner-inbox folder, a single PDF, or \`"                                                   |
+| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (called by the orchestrator as children) and `pdf-merge`, `pdf-resize` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
 
 Registry metadata: `display_name` and `description` live only in each workflow module as `WORKFLOW_META` (convention in [AGENTS.md](AGENTS.md), issue #151); the
 mandatory deploy sync applies them via the Update Workflow API (procedure: [OPERATIONS.md](OPERATIONS.md), Update process). This reference deliberately does not
@@ -56,7 +56,7 @@ action vocabulary:
 | `converted`        | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source                 | odf-text-to-pdf                                                  |
 | `merged`           | duplex pair merged                                                                          | merge step (also orchestrator step `merge`)                      |
 | `replaced`         | PDF was replaced (via OCR)                                                                  | ocr                                                              |
-| `reframed`         | page frame (MediaBox/CropBox) set to the target size, content adapted per scale mode        | reframe                                                          |
+| `resized`          | pages resized to the target frame, content proportionally scaled per scale mode             | resize                                                           |
 | `skipped`          | file skipped (text layer present, `force` not set)                                          | ocr                                                              |
 | `renamed`          | file renamed to `<name>_processed.pdf`                                                      | orchestrator (step `name`)                                       |
 | `renamed_parts`    | split parts renamed to `<stem>_processed.pdf`, `_2`, ... (`from`/`to` are lists)            | orchestrator (step `name`)                                       |
@@ -460,13 +460,21 @@ error message, and a backup without a target file resumes an interrupted run. At
 **Result**: `{target, kind, applied, actions[]}` with `action` per file from `planned` / `replaced` / `skipped` / `error`; `note` reports limits and empty
 results.
 
-### pdf-reframe
+### pdf-resize
 
-Sets the page frame (MediaBox/CropBox) of every page of a single PDF to a target size; how the content reacts is controlled by a scale mode. Single file only
-(deliberately no folder mode). `keep_original` (default `false`): with `false` the reframed file replaces the original in place (Nextcloud file versioning keeps
-the pre-reframe state); with `true` the original is parked under `.originals/pdf-reframe/<name>` before replacing (opt-in). Text layers and OCR results survive
-in every mode (one uniform transformation matrix per page over vectors, text and images — no re-rastering); the operation is reversible in every mode by
-reframing to the original size (within floating-point rounding).
+Resizes the pages of a single PDF to a target frame and, depending on the scale mode, proportionally rescales the content — the single step for both frame
+changes and proportional scaling (a separate `pdf-scale` step is deliberately not built; KISS: one step, three scale modes). Single file only (deliberately no
+folder mode). `keep_original` (default `false`): with `false` the resized file replaces the original in place (Nextcloud file versioning keeps the pre-resize
+state); with `true` the original is parked under `.originals/pdf-resize/<name>` before replacing (opt-in). Quality properties where scaling is relevant: text
+and vectors stay sharp at any factor, embedded images keep their full pixel data (never re-rastered), text layers and OCR results survive, and the operation is
+fully reversible in every mode by resizing to the original size (within floating-point rounding).
+
+Scaling use cases as recipes:
+
+- A3 scan -> A4 for uniform archiving: `target_size: "A4"`, `scale: "fit"` (exact fit, no margin)
+- A4 -> A5 booklet: `target_size: "A5"`, `scale: "fit"`
+- Upscale A5 -> A4: same logic, factor > 1 (the limit is print readability, not data integrity)
+- Frame-only move without scaling: `scale: "none"`
 
 **Input**:
 
@@ -494,7 +502,7 @@ reframing to the original size (within floating-point rounding).
   per page — distortion is never applied.
 - `apply_changes: false` (dry run) reports `action: "planned"` with the per-page preview and writes nothing.
 
-**Result**: uniform run report `{target, kind, applied, actions[]}` with `kind` = `file` and exactly one `actions` entry with `path`, `action` from `reframed` /
+**Result**: uniform run report `{target, kind, applied, actions[]}` with `kind` = `file` and exactly one `actions` entry with `path`, `action` from `resized` /
 `planned` / `error`, `target_size`, `orientation`, `scale`, `pages`, per-page `page_details` (`size_before` / `size_after` in mm, `offset` in mm, and
 `scale_factor` for `shrink` / `fit`) and `original?` (backup path when `keep_original`).
 
