@@ -1,4 +1,4 @@
-"""Tests for the pdf-reframe workflow: frame resolution, scale factors, the real PDF operation, input schema, and discovery."""
+"""Tests for the pdf-resize workflow: frame resolution, scale factors, the real PDF operation, input schema, and discovery."""
 
 import json
 import re
@@ -12,16 +12,16 @@ from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DecodedStreamObject, NameObject
-from worker.workflows.pdf.steps import pdf_reframe
-from worker.workflows.pdf.steps.pdf_reframe import (
-    PdfReframeInput,
-    PdfReframeWorkflow,
+from worker.workflows.pdf.steps import pdf_resize
+from worker.workflows.pdf.steps.pdf_resize import (
+    PdfResizeInput,
+    PdfResizeWorkflow,
 )
 from worker.workflows.util import pdf_ops
 from worker.workflows.util.pdf_ops import (
     PT_PER_MM,
-    reframe_pdf,
-    reframe_scale_factor,
+    resize_pdf,
+    resize_scale_factor,
     resolve_target_frame_mm,
 )
 
@@ -101,13 +101,13 @@ class TestResolveTargetFrame:
         ) == (100.5, 50.0)
 
 
-class TestReframeScaleFactor:
+class TestResizeScaleFactor:
     def test_none_never_scales(self):
-        assert reframe_scale_factor("none", 100, 100, 500, 500) == 1.0
+        assert resize_scale_factor("none", 100, 100, 500, 500) == 1.0
 
     def test_shrink_only_on_overflow(self):
         # Letter (612x792) into A4: width overflows, factor = 595.28/612 <= 1
-        factor = reframe_scale_factor(
+        factor = resize_scale_factor(
             "shrink", LETTER_W_PT, LETTER_H_PT, A4_W_PT, A4_H_PT
         )
         assert factor == pytest.approx(A4_W_PT / LETTER_W_PT)
@@ -116,7 +116,7 @@ class TestReframeScaleFactor:
     def test_shrink_noop_when_fitting(self):
         # A4 into A3 (larger frame): no overflow, nothing scaled
         assert (
-            reframe_scale_factor(
+            resize_scale_factor(
                 "shrink", A4_W_PT, A4_H_PT, 297.0 * PT_PER_MM, 420.0 * PT_PER_MM
             )
             == 1.0
@@ -124,25 +124,25 @@ class TestReframeScaleFactor:
 
     def test_fit_fills_one_dimension_and_may_enlarge(self):
         # A4 -> A5 is a sqrt(2) pair: exact fit, factor = 1/sqrt(2)
-        factor = reframe_scale_factor(
+        factor = resize_scale_factor(
             "fit", A4_W_PT, A4_H_PT, 148.0 * PT_PER_MM, 210.0 * PT_PER_MM
         )
         assert factor == pytest.approx(210.0 / 297.0)
         # A5 -> A4 enlarges (A5's 148 mm is the rounded DIN value, so the
         # exact ratio is 210/148, slightly above sqrt(2))
-        factor_up = reframe_scale_factor(
+        factor_up = resize_scale_factor(
             "fit", 148.0 * PT_PER_MM, 210.0 * PT_PER_MM, A4_W_PT, A4_H_PT
         )
         assert factor_up == pytest.approx(210.0 / 148.0)
         assert factor_up > 1.0
 
 
-class TestReframePdf:
+class TestResizePdf:
     def test_none_centers_and_sets_boxes(self, tmp_path):
         src = str(tmp_path / "letter.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, [(LETTER_W_PT, LETTER_H_PT)])
-        details = reframe_pdf(src, out, "A4", "auto", 0, 0, "none")
+        details = resize_pdf(src, out, "A4", "auto", 0, 0, "none")
         page = PdfReader(out).pages[0]
         assert _mediabox_mm(page) == (210.0, 297.0)
         assert _mediabox_mm(page) == (
@@ -162,7 +162,7 @@ class TestReframePdf:
         src = str(tmp_path / "letter.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf_with_text(src, LETTER_W_PT, LETTER_H_PT)
-        (detail,) = reframe_pdf(src, out, "A4", "auto", 0, 0, "shrink")
+        (detail,) = resize_pdf(src, out, "A4", "auto", 0, 0, "shrink")
         expected = A4_W_PT / LETTER_W_PT
         assert detail["scale_factor"] == pytest.approx(round(expected, 6), abs=1e-6)
         # content stream carries one uniform ctm: factor on both axes
@@ -175,7 +175,7 @@ class TestReframePdf:
         src = str(tmp_path / "a4.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, [(A4_W_PT, A4_H_PT)])
-        (detail,) = reframe_pdf(src, out, "A5", "auto", 0, 0, "fit")
+        (detail,) = resize_pdf(src, out, "A5", "auto", 0, 0, "fit")
         assert detail["scale_factor"] == pytest.approx(
             round(210.0 / 297.0, 6), abs=1e-6
         )
@@ -188,11 +188,11 @@ class TestReframePdf:
         src = str(tmp_path / "landscape.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, [(LETTER_H_PT, LETTER_W_PT)])  # 792x612 = landscape
-        (auto,) = reframe_pdf(
+        (auto,) = resize_pdf(
             src, str(tmp_path / "auto.pdf"), "A4", "auto", 0, 0, "none"
         )
         assert auto["size_after"] == [297.0, 210.0]
-        (portrait,) = reframe_pdf(src, out, "A4", "portrait", 0, 0, "none")
+        (portrait,) = resize_pdf(src, out, "A4", "portrait", 0, 0, "none")
         assert portrait["size_after"] == [210.0, 297.0]
         assert _mediabox_mm(PdfReader(out).pages[0]) == (210.0, 297.0)
 
@@ -200,7 +200,7 @@ class TestReframePdf:
         src = str(tmp_path / "a4.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, [(A4_W_PT, A4_H_PT)])
-        (detail,) = reframe_pdf(src, out, "custom", "auto", 100.5, 50.0, "none")
+        (detail,) = resize_pdf(src, out, "custom", "auto", 100.5, 50.0, "none")
         assert detail["size_after"] == [100.5, 50.0]
         assert _mediabox_mm(PdfReader(out).pages[0]) == (100.5, 50.0)
 
@@ -208,7 +208,7 @@ class TestReframePdf:
         src = str(tmp_path / "rot.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, [(LETTER_W_PT, LETTER_H_PT)], rotation=90)
-        (detail,) = reframe_pdf(src, out, "A4", "auto", 0, 0, "none")
+        (detail,) = resize_pdf(src, out, "A4", "auto", 0, 0, "none")
         page = PdfReader(out).pages[0]
         # /Rotate 90 kept: visible size is the swapped user-space box
         assert page.rotation == 90
@@ -220,17 +220,17 @@ class TestReframePdf:
         src = str(tmp_path / "text.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf_with_text(src, LETTER_W_PT, LETTER_H_PT)
-        reframe_pdf(src, out, "A4", "auto", 0, 0, "fit")
+        resize_pdf(src, out, "A4", "auto", 0, 0, "fit")
         data = PdfReader(out).pages[0].get_contents().get_data()
         assert b"(Hello) Tj" in data
 
-    def test_reversible_by_reframing_to_original_size(self, tmp_path):
+    def test_reversible_by_resizing_to_original_size(self, tmp_path):
         src = str(tmp_path / "letter.pdf")
         mid = str(tmp_path / "a4.pdf")
         back = str(tmp_path / "back.pdf")
         _pdf_with_text(src, LETTER_W_PT, LETTER_H_PT)
-        reframe_pdf(src, mid, "A4", "auto", 0, 0, "none")
-        reframe_pdf(mid, back, "Letter", "auto", 0, 0, "none")
+        resize_pdf(src, mid, "A4", "auto", 0, 0, "none")
+        resize_pdf(mid, back, "Letter", "auto", 0, 0, "none")
         page = PdfReader(back).pages[0]
         assert _mediabox_mm(page) == (215.9, 279.4)
         # the two stacked ctm matrices compose to (approximately) the identity
@@ -259,12 +259,12 @@ class TestReframePdf:
         src = str(tmp_path / "two.pdf")
         _pdf(src, [(A4_W_PT, A4_H_PT), (A4_W_PT, A4_H_PT)])
         with pytest.raises(ValueError, match="MAX_PAGES"):
-            reframe_pdf(src, str(tmp_path / "out.pdf"), "A4", "auto", 0, 0, "none")
+            resize_pdf(src, str(tmp_path / "out.pdf"), "A4", "auto", 0, 0, "none")
 
 
-class TestReframeInputSchema:
+class TestResizeInputSchema:
     def test_defaults(self):
-        model = PdfReframeInput(target_path="/D/doc.pdf")
+        model = PdfResizeInput(target_path="/D/doc.pdf")
         assert model.target_size == "A4"
         assert model.orientation == "auto"
         assert model.scale == "none"
@@ -273,25 +273,25 @@ class TestReframeInputSchema:
 
     def test_target_size_case_insensitive_and_rejected(self):
         assert (
-            PdfReframeInput(target_path="/D/doc.pdf", target_size="a4").target_size
+            PdfResizeInput(target_path="/D/doc.pdf", target_size="a4").target_size
             == "A4"
         )
         assert (
-            PdfReframeInput(target_path="/D/doc.pdf", target_size="Letter").target_size
+            PdfResizeInput(target_path="/D/doc.pdf", target_size="Letter").target_size
             == "Letter"
         )
         with pytest.raises(pydantic.ValidationError, match="target_size"):
-            PdfReframeInput(target_path="/D/doc.pdf", target_size="A2")
+            PdfResizeInput(target_path="/D/doc.pdf", target_size="A2")
 
     def test_orientation_and_scale_rejected(self):
         with pytest.raises(pydantic.ValidationError, match="orientation"):
-            PdfReframeInput(target_path="/D/doc.pdf", orientation="diagonal")
+            PdfResizeInput(target_path="/D/doc.pdf", orientation="diagonal")
         with pytest.raises(pydantic.ValidationError, match="scale"):
-            PdfReframeInput(target_path="/D/doc.pdf", scale="stretch")
-        assert PdfReframeInput(target_path="/D/doc.pdf", scale="FIT").scale == "fit"
+            PdfResizeInput(target_path="/D/doc.pdf", scale="stretch")
+        assert PdfResizeInput(target_path="/D/doc.pdf", scale="FIT").scale == "fit"
 
     def test_custom_requires_positive_one_decimal_dims(self):
-        ok = PdfReframeInput(
+        ok = PdfResizeInput(
             target_path="/D/doc.pdf", target_size="custom", width_mm=100.5, height_mm=50
         )
         assert (ok.width_mm, ok.height_mm) == (100.5, 50.0)
@@ -300,9 +300,9 @@ class TestReframeInputSchema:
             {"width_mm": 100, "height_mm": -1},
         ):
             with pytest.raises(pydantic.ValidationError, match="positive"):
-                PdfReframeInput(target_path="/D/doc.pdf", target_size="custom", **bad)
+                PdfResizeInput(target_path="/D/doc.pdf", target_size="custom", **bad)
         with pytest.raises(pydantic.ValidationError, match="one decimal"):
-            PdfReframeInput(
+            PdfResizeInput(
                 target_path="/D/doc.pdf",
                 target_size="custom",
                 width_mm=100.55,
@@ -310,7 +310,7 @@ class TestReframeInputSchema:
             )
 
     def test_dims_ignored_without_custom(self):
-        model = PdfReframeInput(
+        model = PdfResizeInput(
             target_path="/D/doc.pdf", target_size="A4", width_mm=999, height_mm=999
         )
         assert model.target_size == "A4"
@@ -322,8 +322,8 @@ class TestDiscovery:
             workflows.get_workflow_definition(c).name
             for c in workflows.discover_all_workflows_in_package("worker.workflows")
         }
-        assert "pdf-reframe" in names
-        assert pdf_reframe.WORKFLOW_META["display_name"] == "PDF: Reframe"
+        assert "pdf-resize" in names
+        assert pdf_resize.WORKFLOW_META["display_name"] == "PDF: Resize"
 
 
 def _write_calls(record_path: str, entry: dict) -> None:
@@ -353,9 +353,9 @@ PAGE_DETAILS = [
 ]
 
 
-def _fake_reframe(record_path: str, result: dict[str, Any]):
-    @workflows.activity(name="reframe-file")
-    async def fake_reframe(
+def _fake_resize(record_path: str, result: dict[str, Any]):
+    @workflows.activity(name="resize-file")
+    async def fake_resize(
         target_path: str,
         target_size: str,
         orientation: str,
@@ -369,7 +369,7 @@ def _fake_reframe(record_path: str, result: dict[str, Any]):
         _write_calls(
             record_path,
             {
-                "activity": "reframe",
+                "activity": "resize",
                 "path": target_path,
                 "target_size": target_size,
                 "orientation": orientation,
@@ -381,11 +381,11 @@ def _fake_reframe(record_path: str, result: dict[str, Any]):
                 "connector": connector,
             },
         )
-        action = result.get("action", "reframed")
+        action = result.get("action", "resized")
         return {
             "target": target_path,
             "kind": "file",
-            "applied": action == "reframed",
+            "applied": action == "resized",
             "actions": [
                 {
                     "path": target_path,
@@ -398,39 +398,39 @@ def _fake_reframe(record_path: str, result: dict[str, Any]):
             ],
         }
 
-    return fake_reframe
+    return fake_resize
 
 
-async def _run(temporal_env, record_path, wf_input, reframe_result):
+async def _run(temporal_env, record_path, wf_input, resize_result):
     async with create_test_worker(
         temporal_env,
-        [PdfReframeWorkflow],
-        activities=[_fake_reframe(record_path, reframe_result)],
+        [PdfResizeWorkflow],
+        activities=[_fake_resize(record_path, resize_result)],
     ):
         raw = await temporal_env.client.execute_workflow(
-            PdfReframeWorkflow.run,
+            PdfResizeWorkflow.run,
             wf_input,
-            id=f"test-reframe-{Path(record_path).stem}",
+            id=f"test-resize-{Path(record_path).stem}",
             task_queue="test-task-queue",
             execution_timeout=timedelta(seconds=60),
         )
         return _unwrap_result(raw)
 
 
-async def test_apply_run_reports_reframed(temporal_env, tmp_path, monkeypatch):
+async def test_apply_run_reports_resized(temporal_env, tmp_path, monkeypatch):
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     raw = await _run(
         temporal_env,
         record_path,
-        PdfReframeInput(target_path="/D/Scan.pdf", target_size="A4", scale="shrink"),
-        {"action": "reframed", "pages": 1, "page_details": PAGE_DETAILS},
+        PdfResizeInput(target_path="/D/Scan.pdf", target_size="A4", scale="shrink"),
+        {"action": "resized", "pages": 1, "page_details": PAGE_DETAILS},
     )
     assert raw["target"] == "/D/Scan.pdf"
     assert raw["kind"] == "file"
     assert raw["applied"] is True
     (entry,) = raw["actions"]
-    assert entry["action"] == "reframed"
+    assert entry["action"] == "resized"
     assert entry["path"] == "/D/Scan.pdf"
     assert entry["target_size"] == "A4"
     assert entry["orientation"] == "auto"
@@ -438,7 +438,7 @@ async def test_apply_run_reports_reframed(temporal_env, tmp_path, monkeypatch):
     assert entry["pages"] == 1
     assert entry["page_details"][0]["scale_factor"] == 0.972418
     calls = _read_calls(record_path)
-    assert [c["activity"] for c in calls] == ["reframe"]
+    assert [c["activity"] for c in calls] == ["resize"]
     assert calls[0]["connector"] == "nextcloud"
     assert calls[0]["apply"] is True
 
@@ -451,7 +451,7 @@ async def test_dry_run_reports_planned_and_applies_nothing(
     raw = await _run(
         temporal_env,
         record_path,
-        PdfReframeInput(
+        PdfResizeInput(
             target_path="/D/Scan.pdf",
             target_size="custom",
             width_mm=100.5,
@@ -478,8 +478,8 @@ async def test_activity_error_is_reported(temporal_env, tmp_path, monkeypatch):
     raw = await _run(
         temporal_env,
         record_path,
-        PdfReframeInput(target_path="/D/Scan.pdf"),
-        {"action": "error", "error": "reframing failed: PDF is encrypted"},
+        PdfResizeInput(target_path="/D/Scan.pdf"),
+        {"action": "error", "error": "resizing failed: PDF is encrypted"},
     )
     assert raw["applied"] is False
     (entry,) = raw["actions"]
@@ -495,8 +495,8 @@ async def test_non_pdf_target_aborts_before_activity(
     raw = await _run(
         temporal_env,
         record_path,
-        PdfReframeInput(target_path="/D/notes.txt"),
-        {"action": "reframed"},
+        PdfResizeInput(target_path="/D/notes.txt"),
+        {"action": "resized"},
     )
     assert raw["applied"] is False
     (entry,) = raw["actions"]
@@ -513,8 +513,8 @@ async def test_unknown_connector_aborts_before_activity(
     raw = await _run(
         temporal_env,
         record_path,
-        PdfReframeInput(target_path="/D/Scan.pdf", connector="bogus"),
-        {"action": "reframed"},
+        PdfResizeInput(target_path="/D/Scan.pdf", connector="bogus"),
+        {"action": "resized"},
     )
     (entry,) = raw["actions"]
     assert entry["action"] == "error"

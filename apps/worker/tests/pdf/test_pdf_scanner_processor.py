@@ -721,7 +721,7 @@ def test_all_eight_workflows_are_discovered():
         "pdf-vision",
         "pdf-merge",
         "pdf-compress",
-        "pdf-reframe",
+        "pdf-resize",
         "pdf-scanner-processor",
     }
 

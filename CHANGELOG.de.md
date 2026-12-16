@@ -15,11 +15,11 @@ auf Tag oder PR.
 
 ### Added
 
-- Neuer Step-Workflow `pdf-reframe`: setzt den Seitenrahmen (MediaBox/CropBox) jeder Seite einer einzelnen PDF auf eine Zielgröße
-  (`A3`/`A4`/`A5`/`Letter`/`custom` mit `width_mm`/`height_mm`, Orientierung `auto`/`portrait`/`landscape`); der Inhalt passt sich je nach Skaliermodus an
-  (`none` zentriert und unverändert, `shrink` gerade passend verkleinert, `fit` füllt den Rahmen in einer Dimension) über eine einheitliche
-  Transformationsmatrix pro Seite, sodass Textebenen erhalten bleiben; Dry-Run, `keep_original`-Backup unter `.originals/pdf-reframe/` und die
-  Standard-Input-Limits gelten. ([#230](https://github.com/johkoenig/mistralai-workflows/issues/230))
+- Neuer Step-Workflow `pdf-resize`: skaliert jede Seite einer einzelnen PDF auf einen Zielrahmen (`A3`/`A4`/`A5`/`Letter`/`custom` mit `width_mm`/`height_mm`,
+  Orientierung `auto`/`portrait`/`landscape`) und den Inhalt je nach Skaliermodus (`none` zentriert und unverändert, `shrink` gerade passend verkleinert, `fit`
+  füllt den Rahmen in einer Dimension) über eine einheitliche Transformationsmatrix pro Seite, sodass Textebenen und OCR-Ergebnisse erhalten bleiben und die
+  Operation voll umkehrbar ist; Dry-Run, `keep_original`-Backup unter `.originals/pdf-resize/` und die Standard-Input-Limits gelten.
+  ([#230](https://github.com/johkoenig/mistralai-workflows/issues/230), [#231](https://github.com/johkoenig/mistralai-workflows/issues/231))
 
 - Blockierendes Markdown-Qualitäts-Gate in der CI (Job `markdown-lint`): `markdownlint-cli2` und `mdformat --check` über alle Markdown-Dateien mit gepinnten
   Konfigurationen (`.markdownlint.yaml`, `.mdformat.toml`) und gepinnten Werkzeugversionen; Tabellen-Trennzeilen im Leerzeichen-freien `|----|`-Stil (erzwungen

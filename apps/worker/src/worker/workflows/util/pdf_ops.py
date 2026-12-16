@@ -1045,7 +1045,7 @@ def split_pdf_into_ranges(
             writer.write(handle)
 
 
-# pdf-reframe vocabulary and page sizes (issue #230)
+# pdf-resize vocabulary and page sizes (issues #230, #231)
 # target page sizes in mm, portrait orientation (Letter = 8.5x11 in)
 PAGE_SIZES_MM = {
     "A3": (297.0, 420.0),
@@ -1053,9 +1053,9 @@ PAGE_SIZES_MM = {
     "A5": (148.0, 210.0),
     "Letter": (215.9, 279.4),
 }
-REFRAME_TARGET_SIZES = ("A3", "A4", "A5", "Letter", "custom")
-REFRAME_ORIENTATIONS = ("auto", "portrait", "landscape")
-REFRAME_SCALE_MODES = ("none", "shrink", "fit")
+RESIZE_TARGET_SIZES = ("A3", "A4", "A5", "Letter", "custom")
+RESIZE_ORIENTATIONS = ("auto", "portrait", "landscape")
+RESIZE_SCALE_MODES = ("none", "shrink", "fit")
 # PDF points per millimetre (1 pt = 1/72 in, 1 in = 25.4 mm)
 PT_PER_MM = 72.0 / 25.4
 
@@ -1068,10 +1068,10 @@ def resolve_target_frame_mm(
     visible_w_mm: float,
     visible_h_mm: float,
 ) -> tuple[float, float]:
-    """Visible target frame (W, H) in mm of one page for pdf-reframe.
+    """Visible target frame (W, H) in mm of one page for pdf-resize.
 
     Args:
-        target_size: One of REFRAME_TARGET_SIZES; "custom" uses width_mm/height_mm.
+        target_size: One of RESIZE_TARGET_SIZES; "custom" uses width_mm/height_mm.
         orientation: "auto" applies the named size in the orientation of the page
             (visible_w_mm/visible_h_mm decide portrait vs landscape), "portrait" and
             "landscape" force the frame orientation. Ignored for "custom".
@@ -1095,17 +1095,17 @@ def resolve_target_frame_mm(
     return (base_w, base_h) if visible_w_mm <= visible_h_mm else (base_h, base_w)
 
 
-def reframe_scale_factor(
+def resize_scale_factor(
     mode: str,
     visible_w_pt: float,
     visible_h_pt: float,
     target_w_pt: float,
     target_h_pt: float,
 ) -> float:
-    """Uniform per-page scale factor of one pdf-reframe scale mode.
+    """Uniform per-page scale factor of one pdf-resize scale mode.
 
     Args:
-        mode: One of REFRAME_SCALE_MODES: "none" never scales, "shrink" shrinks
+        mode: One of RESIZE_SCALE_MODES: "none" never scales, "shrink" shrinks
             just enough to fit (factor <= 1, only on overflow), "fit" scales until
             the content fills the frame in one dimension (factor may be > 1).
         visible_w_pt: Effective visible width of the page in pt.
@@ -1123,7 +1123,7 @@ def reframe_scale_factor(
     return max(target_w_pt / visible_w_pt, target_h_pt / visible_h_pt)
 
 
-def reframe_pdf(
+def resize_pdf(
     pdf_path: str,
     out_path: str,
     target_size: str,
@@ -1132,7 +1132,7 @@ def reframe_pdf(
     height_mm: float,
     scale: str,
 ) -> list[dict[str, Any]]:
-    """Reframes every page of a PDF to the target frame (pdf-reframe core).
+    """Resizes every page of a PDF to the target frame (pdf-resize core).
 
     Sets MediaBox and CropBox of every page to the target frame and applies one
     uniform transformation matrix per page (scale + centering translation), so
@@ -1145,11 +1145,11 @@ def reframe_pdf(
     Args:
         pdf_path: Local source PDF.
         out_path: Local output path to write.
-        target_size: One of REFRAME_TARGET_SIZES; "custom" uses width_mm/height_mm.
-        orientation: One of REFRAME_ORIENTATIONS (ignored for "custom").
+        target_size: One of RESIZE_TARGET_SIZES; "custom" uses width_mm/height_mm.
+        orientation: One of RESIZE_ORIENTATIONS (ignored for "custom").
         width_mm: Custom frame width in mm (only for target_size "custom").
         height_mm: Custom frame height in mm (only for target_size "custom").
-        scale: One of REFRAME_SCALE_MODES.
+        scale: One of RESIZE_SCALE_MODES.
 
     Returns:
         Per-page details (1-based "page", visible "size_before"/"size_after" in mm
@@ -1194,7 +1194,7 @@ def reframe_pdf(
         # the frame is set in user space; /Rotate applies on top of it
         user_w = target_h_pt if swap else target_w_pt
         user_h = target_w_pt if swap else target_h_pt
-        factor = reframe_scale_factor(
+        factor = resize_scale_factor(
             scale, visible_w_pt, visible_h_pt, target_w_pt, target_h_pt
         )
         # center the scaled old frame on the new frame (symmetric margins)
@@ -1220,7 +1220,7 @@ def reframe_pdf(
     return details
 
 
-async def reframe_pdf_bounded(
+async def resize_pdf_bounded(
     pdf_path: str,
     out_path: str,
     target_size: str,
@@ -1229,7 +1229,7 @@ async def reframe_pdf_bounded(
     height_mm: float,
     scale: str,
 ) -> list[dict[str, Any]]:
-    """reframe_pdf in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
+    """resize_pdf in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
 
     Keeps the event loop (and the activity heartbeats) responsive while an
     untrusted PDF is parsed and rewritten.
@@ -1237,22 +1237,22 @@ async def reframe_pdf_bounded(
     Args:
         pdf_path: Local source PDF.
         out_path: Local output path to write.
-        target_size: One of REFRAME_TARGET_SIZES.
-        orientation: One of REFRAME_ORIENTATIONS.
+        target_size: One of RESIZE_TARGET_SIZES.
+        orientation: One of RESIZE_ORIENTATIONS.
         width_mm: Custom frame width in mm (only for target_size "custom").
         height_mm: Custom frame height in mm (only for target_size "custom").
-        scale: One of REFRAME_SCALE_MODES.
+        scale: One of RESIZE_SCALE_MODES.
 
     Returns:
-        The reframe_pdf result (per-page details).
+        The resize_pdf result (per-page details).
 
     Raises:
         TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
-        ValueError: From reframe_pdf (encrypted or over the cap).
+        ValueError: From resize_pdf (encrypted or over the cap).
     """
     return await asyncio.wait_for(
         asyncio.to_thread(
-            reframe_pdf,
+            resize_pdf,
             pdf_path,
             out_path,
             target_size,
