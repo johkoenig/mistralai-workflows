@@ -11,6 +11,20 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the
 bottom.
 
+## Unreleased
+
+### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
 ## [0.10.0] - 2026-12-19
 
 ### Added
