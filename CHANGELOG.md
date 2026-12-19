@@ -19,36 +19,29 @@ bottom.
   a basename -> integer map in folder mode): on a page-count mismatch the file fails closed with `error_kind` `page_count_mismatch` (expected vs. actual) and no
   PDF is written, so silent layout drift between authoring and worker environments (e.g. font-substitution reflow pushing content onto an extra page) is
   detected instead of shipped. ([#215](https://github.com/johkoenig/mistralai-workflows/issues/215))
-
 - Converter purity principle for the `odf-*-to-pdf` workflows, documented in WORKFLOWS.md and the workflow specs: strict in/out conversion, no hardcoded
   alias/fallback tables, substitutions only via the caller-provided input maps (`substitute_missing_fonts`, `replace_missing_glyphs`), fail closed on any
   deviation (missing font, missing glyph, page-count mismatch), and the run report carries a structured `errors` list aggregating all per-file deviations (empty
   = faithful conversion). ([#216](https://github.com/johkoenig/mistralai-workflows/issues/216))
-
 - New step workflow `pdf-rotate`: rotates all or selected pages of a single PDF by `-90`/`90`/`180`/`270` degrees — metadata-only (`/Rotate`, canonical range
   0–270, `-90` as the alias for 270), so text layers and OCR results survive and the operation is fully reversible by the inverse rotation; out-of-range page
   numbers are a hard `error`; dry run, `keep_original` backup under `.originals/pdf-rotate/`, and the standard input limits apply.
   ([#229](https://github.com/johkoenig/mistralai-workflows/issues/229))
-
 - New step workflow `pdf-resize`: resizes every page of a single PDF to a target frame (`A3`/`A4`/`A5`/`Letter`/`custom` with `width_mm`/`height_mm`,
   orientation `auto`/`portrait`/`landscape`) and scales the content per scale mode (`none` centered and untouched, `shrink` just enough to fit, `fit` filling
   the frame in one dimension) via one uniform transformation matrix per page, so text layers and OCR results survive and the operation is fully reversible; dry
   run, `keep_original` backup under `.originals/pdf-resize/`, and the standard input limits apply.
   ([#230](https://github.com/johkoenig/mistralai-workflows/issues/230), [#231](https://github.com/johkoenig/mistralai-workflows/issues/231))
-
 - Blocking Markdown quality gate in CI (`markdown-lint` job): `markdownlint-cli2` and `mdformat --check` on all Markdown files with pinned configs
   (`.markdownlint.yaml`, `.mdformat.toml`) and pinned tool versions; table separator rows use the space-free `|----|` style (enforced via the repo-local
   `mdformat-tight-table-sep` plugin); the language banner in the ten bilingual docs moved below the H1 and all existing violations resolved.
   ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
-
 - The `odf-*-to-pdf` steps check every non-trivial document character for glyph coverage in its effective font (`fc-list :charset=...`), fail closed with a
   `missing_glyphs` list (character, codepoint, font) when a glyph is missing, and support a strictly validated `replace_missing_glyphs` escape hatch applied to
   a working copy and reported as `glyph_substitutions`. ([#214](https://github.com/johkoenig/mistralai-workflows/issues/214))
-
 - `pdf-vision` writes a single Markdown sidecar `<stem>.md` (metadata header, one `## Page N` section per page, trailing detected-elements section), reads all
   pages of the optional inclusive `start_page`/`end_page` range by default (no more skipping of pages with a text layer, #218), and never modifies the source
   PDF. ([#218](https://github.com/johkoenig/mistralai-workflows/issues/218))
-
 - ARCHITECTURE.md gains the single-source "Interface conventions" section (input keys, file-name suffixes, run-report schema, backup/disposal rules); AGENTS.md
   and WORKFLOWS.md reference it instead of restating it. ([#225](https://github.com/johkoenig/mistralai-workflows/issues/225)) — implementing issues:
   ([#221](https://github.com/johkoenig/mistralai-workflows/issues/221)), ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222)),
@@ -80,7 +73,6 @@ bottom.
 - `http-request`: `_safe_url` now strips URL userinfo as well, so credentials embedded as `https://user:pass@host/` no longer appear in worker logs or run
   reports, and `validate_url` rejects such URLs outright (credentials come from server-side profiles only).
   ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
-
 - PDF/ODF downloads: connector-listed file names are reduced to their basename before joining the local workdir, so a name containing path segments can never
   write outside the per-run download directory (hardens the scan-probe, `pdf-vision` and ODF conversion sinks).
   ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
@@ -201,11 +193,9 @@ bottom.
 
 - `http-request`: the `body_base64` decoded-size cap is now enforced on the encoded length before decoding, so an over-cap payload is rejected without
   allocating the decoded bytes. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
-
 - `http-request`: on a redirect to a different origin (scheme + host + port), the session cookie, `Authorization` header and basic auth are now stripped and the
   request continues anonymously, so credentials can no longer leak to a redirect target; per-hop public-egress re-validation unchanged.
   ([#174](https://github.com/johkoenig/mistralai-workflows/issues/174))
-
 - `http-request`: logs, run results and error messages now carry the request URL without query string and fragment (new `_safe_url` helper), so signed URLs
   (`?sig=...`) never appear in logs or results anymore. ([#175](https://github.com/johkoenig/mistralai-workflows/issues/175)) (fix(http): strip query string
   from URLs in logs, results and errors (#175))
