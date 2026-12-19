@@ -64,12 +64,12 @@ guards, computes the version, creates the three branches with their commits, and
   - repo secret `RELEASE_TOKEN` is set (presence only, never printed)
   - no open PR labeled `release` and no existing `release/v<computed>` branch (idempotent: re-dispatching just reports what to approve)
 - **Version**: computed from the dev version in the five `pyproject.toml` files on main (`X.Y.(Z+1).dev0` → patch `X.Y.(Z+1)`, minor `X.(Y+1).0`, major
-  `(X+1).0.0`), with the bump type taken from the merged PR titles since the last bump commit (`feat:` → minor, `breaking` → major, otherwise patch); the `bump`
-  input overrides. An aborted (ghost) release is skipped automatically because its bump PR already moved the dev version past the never-released number. The
-  merged PR titles are collected after the last `chore(release): bump to vX.Y.(Z+1).dev0` commit on main (the commit PR #B leaves right after a release; older
-  bump commits without the scope are still recognized); before the first v2 release, after the last tag reachable from main. Tags are NOT the version source -
-  release tags point at `release/vX.Y.Z`, which is never merged into main, so `git describe` from main cannot see the newest tag (issue #142); the highest
-  repo-wide tag is only used for a fail-closed consistency check (computed next must be newer) and for the "already exists" guards.
+  `(X+1).0.0`), with the bump type taken from the merged PR titles since the last bump commit (`feat` with or without a scope → minor, `breaking` → major,
+  otherwise patch); the `bump` input overrides. An aborted (ghost) release is skipped automatically because its bump PR already moved the dev version past the
+  never-released number. The merged PR titles are collected after the last `chore(release): bump to vX.Y.(Z+1).dev0` commit on main (the commit PR #B leaves
+  right after a release; older bump commits without the scope are still recognized); before the first v2 release, after the last tag reachable from main. Tags
+  are NOT the version source - release tags point at `release/vX.Y.Z`, which is never merged into main, so `git describe` from main cannot see the newest tag
+  (issue #142); the highest repo-wide tag is only used for a fail-closed consistency check (computed next must be newer) and for the "already exists" guards.
 - **Branches + commits**, each with a diff whitelist so a pipeline bug cannot smuggle code into a release:
   - `release/vX.Y.Z` — commit 1 `chore(release): prepare release vX.Y.Z (rc1)`: `prepare_release.py X.Y.Z --rc 1` → changelog `## Unreleased` becomes
     `## [X.Y.Z] - <date>` in both changelogs (empty categories stripped, link definition added), all 5 pyprojects → `X.Y.Zrc1`. Allowed files: 5 pyprojects + 2

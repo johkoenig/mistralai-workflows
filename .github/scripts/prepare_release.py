@@ -84,10 +84,17 @@ def release_changelog(path: pathlib.Path, version: str, date: str) -> None:
     lines[start:end] = [f"## [{version}] - {date}", ""] + section
     text = "\n".join(lines) + "\n"
     link = f"[{version}]: https://github.com/{REPO}/releases/tag/v{version}"
-    if LINK_DEF_RE.search(text):
-        text = LINK_DEF_RE.sub(
-            link + "\n" + LINK_DEF_RE.search(text).group(0), text, count=1
-        )
+    lines = text.splitlines()
+    def_indices = [i for i, line in enumerate(lines) if LINK_DEF_RE.match(line)]
+    if def_indices:
+        first, last = def_indices[0], def_indices[-1]
+        if def_indices != list(range(first, last + 1)):
+            raise SystemExit(f"{path}: link definitions are not contiguous")
+        # mdformat sorts reference definitions; insert the new one in sorted
+        # order so the rollover output passes the mdformat gate unchanged.
+        block = sorted([lines[i] for i in def_indices] + [link])
+        lines[first : last + 1] = block
+        text = "\n".join(lines) + "\n"
     else:
         text = text.rstrip("\n") + "\n\n" + link + "\n"
     path.write_text(text, encoding="utf-8")
