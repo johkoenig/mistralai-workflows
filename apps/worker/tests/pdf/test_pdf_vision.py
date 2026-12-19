@@ -256,3 +256,23 @@ def test_all_workflows_run_on_behalf_of_the_triggering_user():
     for cls in classes:
         definition = workflows.get_workflow_definition(cls)
         assert definition.on_behalf_of is True, definition.name
+
+
+def test_load_confines_traversal_names_to_workdir(monkeypatch):
+    """A connector-listed name with path segments must not escape the workdir (#236)."""
+    _LoadFakeIo(monkeypatch, FIXTURES / "lorem-ipsum-2pages.pdf")
+    dests: list[str] = []
+    fake_get = pdf_vision.http_get
+
+    def recording_get(url: str, dest: str) -> None:
+        dests.append(dest)
+        fake_get(url, dest)
+
+    monkeypatch.setattr(pdf_vision, "http_get", recording_get)
+
+    loaded = asyncio.run(vision_load_file(_entry("../escape.pdf"), None, None))
+    assert loaded["action"] == "vision_pass", loaded
+    (dest,) = dests
+    assert Path(dest).name == "escape.pdf"
+    assert Path(dest).parent.name.startswith("pdfvision-")
+    shutil.rmtree(loaded["workdir"], ignore_errors=True)
