@@ -402,12 +402,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Worker integration tests with coverage (gate)
-        # --cov-append accumulates onto the unit run's data file; the 75% floor is checked
+        # --cov-append accumulates onto the unit run's data file; the 80% floor is checked
         # once over the combined coverage at the end of this run.
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
           python -m pytest -m integration -q
-          --cov=worker --cov-append --cov-fail-under=75
+          --cov=worker --cov-append --cov-fail-under=80
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-integration.xml
           --junitxml="$CI_REPORTS"/junit-worker-integration.xml
@@ -442,11 +442,11 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: CLI package tests with coverage (gate)
-        # Baseline measured in #140: 71% total; floor set to 70% (documented in TESTING.md).
+        # Floor 80% (documented in TESTING.md); the entrypoint tests brought the baseline to 100%.
         run: >
           bash tools/uv.sh run --directory packages/py/cli --frozen --with pytest-cov
           python -m pytest -q
-          --cov=cli --cov-fail-under=70
+          --cov=cli --cov-fail-under=80
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-cli.xml
           --junitxml="$CI_REPORTS"/junit-cli.xml
@@ -479,11 +479,11 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Utils package tests with coverage (gate)
-        # Baseline measured in #140: 59% total; floor set to 55% (documented in TESTING.md).
+        # Floor 80% (documented in TESTING.md); the telemetry and logging tests brought the baseline to 98%.
         run: >
           bash tools/uv.sh run --directory packages/py/utils --frozen --with pytest-cov
           python -m pytest -q
-          --cov=utils --cov-fail-under=55
+          --cov=utils --cov-fail-under=80
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-utils.xml
           --junitxml="$CI_REPORTS"/junit-utils.xml
