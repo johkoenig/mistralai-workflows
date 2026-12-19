@@ -294,3 +294,36 @@ def test_run_rejects_expected_pages_map_with_unknown_basenames(monkeypatch):
     assert result["errors"] == []
     assert "invalid expected_pages" in result["error"]
     assert "zzz.odt" in result["error"]
+
+
+def test_traversal_name_stays_confined_to_workdir(monkeypatch, tmp_path):
+    """A connector-listed name with path segments must not escape the workdir (#236)."""
+    odf = _make_odf(tmp_path)
+    _PagesFakeIo(monkeypatch, odf, pages=1)
+    dests: list[str] = []
+    out_paths: list[str] = []
+    fake_get = common.http_get
+    fake_run = common.run_soffice
+
+    def recording_get(url: str, dest: str) -> None:
+        dests.append(dest)
+        fake_get(url, dest)
+
+    async def recording_run(command, out_path, base="", timeout_s=0):
+        out_paths.append(out_path)
+        return await fake_run(command, out_path, base=base, timeout_s=timeout_s)
+
+    monkeypatch.setattr(common, "http_get", recording_get)
+    monkeypatch.setattr(common, "run_soffice", recording_run)
+
+    entry = {"name": "../escape.odt", "path": "/Docs/../escape.odt", "size": 1234}
+    report = asyncio.run(convert_file_inner(entry, True, object()))
+
+    assert report["action"] == "converted", report
+    (dest,) = dests
+    assert Path(dest).name == "escape.odt"
+    assert Path(dest).parent.name.startswith("odfconvert-")
+    (out_path,) = out_paths
+    assert Path(out_path).name == "escape.pdf"
+    assert Path(out_path).parent.name == "out"
+    assert Path(out_path).parent.parent.name.startswith("odfconvert-")

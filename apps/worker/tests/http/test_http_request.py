@@ -63,6 +63,30 @@ def test_safe_url_strips_query_and_fragment():
     assert _safe_url("https://example.org") == "https://example.org"
 
 
+def test_safe_url_strips_userinfo():
+    from worker.workflows.http.http_request import _safe_url
+
+    assert (
+        _safe_url("https://dummy-user:dummy-pass@files.example.org/dl?sig=x")
+        == "https://files.example.org/dl"
+    )
+    assert (
+        _safe_url("https://dummy-user:dummy-pass@example.org:8443/x")
+        == "https://example.org:8443/x"
+    )
+    assert (
+        _safe_url("https://dummy-user:dummy-pass@[2001:db8::1]/x")
+        == "https://[2001:db8::1]/x"
+    )
+
+
+def test_validate_url_rejects_userinfo():
+    error = validate_url("https://dummy-user:dummy-pass@example.org/x")
+    assert error is not None
+    assert "dummy-pass" not in error
+    assert "dummy-user" not in error
+
+
 def test_validate_url_error_never_contains_query_string():
     error = validate_url("ftp://example.org/x?sig=dummy-secret")
     assert error is not None

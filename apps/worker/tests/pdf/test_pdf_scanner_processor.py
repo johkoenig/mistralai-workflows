@@ -9,9 +9,11 @@ run the fakes. The fakes derive everything from their (serialized) input, since
 module-level monkeypatching is not visible inside the workflow sandbox.
 """
 
+import asyncio
 import inspect
 import json
 import re
+import shutil
 import uuid
 from datetime import timedelta
 from pathlib import Path
@@ -35,6 +37,8 @@ from worker.workflows.pdf.steps.pdf_vision import PdfVisionInput
 from worker.workflows.util import pdf_ops
 
 pytestmark = pytest.mark.integration
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @workflows.workflow.define(name="pdf-ocr")
@@ -982,3 +986,39 @@ async def test_dry_run_plans_file_target_without_writing(temporal_env, tmp_path)
     name_actions = _by_step(result)["name"]
     assert name_actions[0]["action"] == "planned"
     assert name_actions[0]["to"] == "DOCS/brief_processed.pdf"
+
+
+def test_analyze_confines_traversal_names_to_workdir(monkeypatch):
+    """A connector-listed name with path segments must not escape the workdir (#236)."""
+    from worker.workflows.util import ocr as ocr_util
+
+    dests: list[str] = []
+
+    async def fake_nc_call(nc: Any, tool: str, arguments: dict[str, Any]) -> Any:
+        if tool == "files_checkout":
+            return {"download_url": "https://files.example.invalid/checkout"}
+        raise AssertionError(f"unexpected tool call: {tool}")
+
+    def fake_http_get(url: str, dest: str) -> None:
+        dests.append(dest)
+        shutil.copyfile(FIXTURES / "lorem-ipsum-2pages.pdf", dest)
+
+    monkeypatch.setattr(ocr_util, "activity_heartbeat", lambda payload: None)
+    monkeypatch.setattr(
+        pdf_scanner_processor, "file_client", lambda connector: object()
+    )
+    monkeypatch.setattr(pdf_scanner_processor, "nc_call", fake_nc_call)
+    monkeypatch.setattr(pdf_scanner_processor, "http_get", fake_http_get)
+
+    entry = {
+        "name": "../escape.pdf",
+        "path": "/Inbox/../escape.pdf",
+        "size": 1,
+        "order": 1,
+    }
+    result = asyncio.run(pdf_scanner_processor.analyze_scan_file(entry))
+
+    assert result["page_count"] == 2, result
+    (dest,) = dests
+    assert Path(dest).name == "escape.pdf"
+    assert Path(dest).parent.name.startswith("scan-")

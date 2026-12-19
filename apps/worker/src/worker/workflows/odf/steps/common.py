@@ -392,7 +392,7 @@ async def convert_file_inner(
             "files_checkout",
             {"path": entry["path"], "confirm": True, "confirm_shared": True},
         )
-        local = os.path.join(workdir, entry["name"])
+        local = os.path.join(workdir, os.path.basename(entry["name"]))
         await run_with_heartbeat(
             http_get,
             pick_url(checkout, "download_url", "downloadUrl"),
@@ -457,7 +457,9 @@ async def convert_file_inner(
 
         out_dir = os.path.join(workdir, "out")
         os.mkdir(out_dir)
-        out_path = os.path.join(out_dir, pdf_target_name(entry["name"]))
+        out_path = os.path.join(
+            out_dir, pdf_target_name(os.path.basename(entry["name"]))
+        )
         run = await run_soffice(
             build_soffice_command(local, out_dir), out_path, base=entry["name"]
         )

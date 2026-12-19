@@ -214,7 +214,7 @@ async def vision_load_file(
             "files_checkout",
             {"path": entry["path"], "confirm": True, "confirm_shared": True},
         )
-        local = os.path.join(workdir, entry["name"])
+        local = os.path.join(workdir, os.path.basename(entry["name"]))
         await run_with_heartbeat(
             http_get,
             pick_url(checkout, "download_url", "downloadUrl"),
