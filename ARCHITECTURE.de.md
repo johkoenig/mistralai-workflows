@@ -63,6 +63,8 @@ Jeder Workflow-Lauf liefert dieselbe Ergebnisform:
 - `kind`: string — eines von `file` | `folder` | `pairs` | `request` | `mail`.
 - `applied`: bool — false bei Dry-Runs.
 - `actions`: Liste, immer vorhanden; Single-Shot-Workflows liefern genau einen Eintrag.
+- `errors`: Liste, bei den `odf-*-to-pdf`-Laeufen vorhanden — die aggregierten Datei-Abweichungs-Reports (dieselben Dicts wie die `error`-Aktionen); eine leere
+  Liste bedeutet, dass jede Datei getreu den deklarierten Eigenschaften der Quelle konvertiert wurde (Converter Purity, #216).
 - `error`: string — nur wenn der Lauf frueh abgebrochen ist.
 
 Jeder Eintrag in `actions[]` traegt immer `path` (Quelldatei/-eintrag), `output` (Ziel, wenn etwas Neues geschrieben wurde), `action` (`planned` | `error` |
