@@ -11,7 +11,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the
 bottom.
 
-## Unreleased
+## [0.10.0] - 2026-12-19
 
 ### Added
 
@@ -61,12 +61,6 @@ bottom.
   ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222))
 - Uniform run-report schema for all 12 workflows (`target`, `kind`, `applied`, `actions[]` with `path`/`output`/`action`, `error` on early abort; dry runs
   report `applied=false`, `action=planned`). ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
-
-### Deprecated
-
-### Removed
-
-### Fixed
 
 ### Security
 
@@ -404,6 +398,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
 [0.1.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.1.0
+[0.10.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.10.0
 [0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
 [0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
