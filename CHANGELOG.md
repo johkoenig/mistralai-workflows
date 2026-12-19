@@ -77,9 +77,13 @@ bottom.
 
 ### Security
 
-- `http-request`: `_safe_url` now strips URL userinfo as well, so credentials embedded as `https://user:pass@host/` no longer appear in worker logs or run reports, and `validate_url` rejects such URLs outright (credentials come from server-side profiles only). ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
+- `http-request`: `_safe_url` now strips URL userinfo as well, so credentials embedded as `https://user:pass@host/` no longer appear in worker logs or run
+  reports, and `validate_url` rejects such URLs outright (credentials come from server-side profiles only).
+  ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
 
-- PDF/ODF downloads: connector-listed file names are reduced to their basename before joining the local workdir, so a name containing path segments can never write outside the per-run download directory (hardens the scan-probe, `pdf-vision` and ODF conversion sinks). ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
+- PDF/ODF downloads: connector-listed file names are reduced to their basename before joining the local workdir, so a name containing path segments can never
+  write outside the per-run download directory (hardens the scan-probe, `pdf-vision` and ODF conversion sinks).
+  ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
 
 ## [0.9.0] - 2026-12-13
 

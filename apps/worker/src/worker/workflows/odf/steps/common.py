@@ -457,7 +457,9 @@ async def convert_file_inner(
 
         out_dir = os.path.join(workdir, "out")
         os.mkdir(out_dir)
-        out_path = os.path.join(out_dir, pdf_target_name(os.path.basename(entry["name"])))
+        out_path = os.path.join(
+            out_dir, pdf_target_name(os.path.basename(entry["name"]))
+        )
         run = await run_soffice(
             build_soffice_command(local, out_dir), out_path, base=entry["name"]
         )

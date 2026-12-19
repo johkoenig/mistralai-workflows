@@ -81,9 +81,13 @@ auf Tag oder PR.
 
 ### Security
 
-- `http-request`: `_safe_url` entfernt jetzt auch die Userinfo aus URLs, sodass als `https://user:pass@host/` eingebettete Zugangsdaten nicht mehr in Worker-Logs oder Run-Reports auftauchen; `validate_url` lehnt solche URLs jetzt komplett ab (Zugangsdaten kommen nur aus serverseitigen Profilen). ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
+- `http-request`: `_safe_url` entfernt jetzt auch die Userinfo aus URLs, sodass als `https://user:pass@host/` eingebettete Zugangsdaten nicht mehr in
+  Worker-Logs oder Run-Reports auftauchen; `validate_url` lehnt solche URLs jetzt komplett ab (Zugangsdaten kommen nur aus serverseitigen Profilen).
+  ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
 
-- PDF/ODF-Downloads: Vom Connector gemeldete Dateinamen werden vor dem Zusammenfügen mit dem lokalen Arbeitsverzeichnis auf ihren Basisnamen reduziert, sodass ein Name mit Pfadbestandteilen niemals außerhalb des Download-Verzeichnisses pro Lauf schreiben kann (härtet die Scan-Prüf-, `pdf-vision`- und ODF-Konvertierungs-Sinks ab). ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
+- PDF/ODF-Downloads: Vom Connector gemeldete Dateinamen werden vor dem Zusammenfügen mit dem lokalen Arbeitsverzeichnis auf ihren Basisnamen reduziert, sodass
+  ein Name mit Pfadbestandteilen niemals außerhalb des Download-Verzeichnisses pro Lauf schreiben kann (härtet die Scan-Prüf-, `pdf-vision`- und
+  ODF-Konvertierungs-Sinks ab). ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
 
 ## [0.9.0] - 2026-12-13
 
