@@ -258,22 +258,31 @@ def _is_public_ip_literal(host: str) -> bool | None:
 
 
 def _safe_url(url: str) -> str:
-    """The URL without query string and fragment, for logs, results and errors.
+    """The URL without query string, fragment and userinfo, for logs, results and errors.
 
-    Signed URLs carry their token in the query string; the documented rule is that
-    signed URLs never appear in logs, results or error messages, so every URL that
-    leaves the module goes through this helper.
+    Signed URLs carry their token in the query string and callers may embed
+    credentials as userinfo; the documented rule is that neither ever appears in
+    logs, results or error messages, so every URL that leaves the module goes
+    through this helper.
 
     Args:
         url: The full request URL.
 
     Returns:
-        scheme://host[:port]/path — query and fragment stripped.
+        scheme://host[:port]/path — query, fragment and userinfo stripped.
     """
     import urllib.parse
 
     parts = urllib.parse.urlsplit(url)
-    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    host = parts.hostname or ""
+    if ":" in host:  # IPv6 literal: hostname strips the brackets
+        host = f"[{host}]"
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    netloc = f"{host}:{port}" if port is not None else host
+    return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, "", ""))
 
 
 def validate_url(url: str) -> str | None:
@@ -281,7 +290,8 @@ def validate_url(url: str) -> str | None:
 
     IP literals are checked directly (pure, no DNS); DNS names are resolved and
     checked per request inside the activity (see ensure_public_target), also on
-    every redirect hop.
+    every redirect hop. URLs carrying userinfo are rejected: credentials come
+    from server-side profiles only, never from workflow parameters.
 
     Args:
         url: The URL from the start input.
@@ -294,6 +304,8 @@ def validate_url(url: str) -> str | None:
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.netloc:
         return f"url must be absolute with scheme http or https: {_safe_url(url)!r}"
+    if parts.username is not None or parts.password is not None:
+        return "url must not contain userinfo; credentials come from server-side profiles only"
     host = parts.hostname or ""
     if _is_public_ip_literal(host) is False:
         return f"url host {host!r} is not a public, globally routable address"

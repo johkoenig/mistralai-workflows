@@ -81,6 +81,8 @@ auf Tag oder PR.
 
 ### Security
 
+- `http-request`: `_safe_url` entfernt jetzt auch die Userinfo aus URLs, sodass als `https://user:pass@host/` eingebettete Zugangsdaten nicht mehr in Worker-Logs oder Run-Reports auftauchen; `validate_url` lehnt solche URLs jetzt komplett ab (Zugangsdaten kommen nur aus serverseitigen Profilen). ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
