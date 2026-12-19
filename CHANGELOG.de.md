@@ -20,37 +20,30 @@ auf Tag oder PR.
   (erwartet vs. tatsächlich) fehl, und es wird keine PDF geschrieben, sodass stilles Layout-Drifting zwischen Autoren- und Worker-Umgebung (z. B. Umbruch durch
   Schriftarten-Ersetzung, der Inhalt auf eine Zusatzseite schiebt) erkannt statt ausgeliefert wird.
   ([#215](https://github.com/johkoenig/mistralai-workflows/issues/215))
-
 - Converter-Purity-Prinzip für die `odf-*-to-pdf`-Workflows, dokumentiert in WORKFLOWS.md und den Workflow-Spezifikationen: strikte In/Out-Konvertierung, keine
   hartkodierten Alias-/Fallback-Tabellen, Ersetzungen nur über die vom Aufrufer angegebenen Input-Maps (`substitute_missing_fonts`, `replace_missing_glyphs`),
   Fail-closed bei jeder Abweichung (fehlende Schriftart, fehlendes Glyph, Seitenzahl-Abweichung), und der Run-Report trägt eine strukturierte `errors`-Liste,
   die alle Datei-Abweichungen aggregiert (leer = getreue Konvertierung). ([#216](https://github.com/johkoenig/mistralai-workflows/issues/216))
-
 - Neuer Step-Workflow `pdf-rotate`: dreht alle oder ausgewählte Seiten einer einzelnen PDF um `-90`/`90`/`180`/`270` Grad — reine Metadaten-Änderung (`/Rotate`,
   kanonischer Bereich 0–270, `-90` als Alias für 270), sodass Textebenen und OCR-Ergebnisse erhalten bleiben und die Operation durch die inverse Drehung voll
   umkehrbar ist; Seitenzahlen außerhalb des Dokuments sind ein harter `error`; Dry-Run, `keep_original`-Backup unter `.originals/pdf-rotate/` und die
   Standard-Input-Limits gelten. ([#229](https://github.com/johkoenig/mistralai-workflows/issues/229))
-
 - Neuer Step-Workflow `pdf-resize`: skaliert jede Seite einer einzelnen PDF auf einen Zielrahmen (`A3`/`A4`/`A5`/`Letter`/`custom` mit `width_mm`/`height_mm`,
   Orientierung `auto`/`portrait`/`landscape`) und den Inhalt je nach Skaliermodus (`none` zentriert und unverändert, `shrink` gerade passend verkleinert, `fit`
   füllt den Rahmen in einer Dimension) über eine einheitliche Transformationsmatrix pro Seite, sodass Textebenen und OCR-Ergebnisse erhalten bleiben und die
   Operation voll umkehrbar ist; Dry-Run, `keep_original`-Backup unter `.originals/pdf-resize/` und die Standard-Input-Limits gelten.
   ([#230](https://github.com/johkoenig/mistralai-workflows/issues/230), [#231](https://github.com/johkoenig/mistralai-workflows/issues/231))
-
 - Blockierendes Markdown-Qualitäts-Gate in der CI (Job `markdown-lint`): `markdownlint-cli2` und `mdformat --check` über alle Markdown-Dateien mit gepinnten
   Konfigurationen (`.markdownlint.yaml`, `.mdformat.toml`) und gepinnten Werkzeugversionen; Tabellen-Trennzeilen im Leerzeichen-freien `|----|`-Stil (erzwungen
   via das repo-lokale `mdformat-tight-table-sep`-Plugin); das Sprach-Banner in den zehn zweisprachigen Dokumenten steht nun unterhalb der H1, alle bisherigen
   Verstöße sind behoben. ([#213](https://github.com/johkoenig/mistralai-workflows/issues/213))
-
 - Die `odf-*-to-pdf`-Steps prüfen jedes nicht-triviale Dokumentzeichen auf Glyph-Abdeckung in seiner effektiven Schriftart (`fc-list :charset=...`), schlagen
   bei fehlendem Glyph mit einer `missing_glyphs`-Liste (Zeichen, Codepoint, Schriftart) fehl (fail closed) und bieten mit der streng validierten
   `replace_missing_glyphs`-Map eine Arbeitskopie-basierte Ersetzung, die als `glyph_substitutions` berichtet wird.
   ([#214](https://github.com/johkoenig/mistralai-workflows/issues/214))
-
 - `pdf-vision` schreibt ein einzelnes Markdown-Sidecar `<Stamm>.md` (Metadaten-Header, ein Abschnitt `## Page N` pro Seite, abschließender Abschnitt mit
   erkannten Elementen), liest standardmäßig alle Seiten des optionalen inklusiven Bereichs `start_page`/`end_page` (Seiten mit Textebene werden nicht mehr
   übersprungen, #218) und verändert die Quell-PDF nie. ([#218](https://github.com/johkoenig/mistralai-workflows/issues/218))
-
 - ARCHITECTURE.de.md erhält den Single-Source-of-Truth-Abschnitt „Interface-Konventionen" (Input-Keys, Dateinamen-Suffixe, Run-Report-Schema,
   Backup-/Entsorgungsregeln); AGENTS.md und WORKFLOWS.de.md verweisen nur noch darauf. ([#225](https://github.com/johkoenig/mistralai-workflows/issues/225)) —
   umsetzende Issues: ([#221](https://github.com/johkoenig/mistralai-workflows/issues/221)),
@@ -84,7 +77,6 @@ auf Tag oder PR.
 - `http-request`: `_safe_url` entfernt jetzt auch die Userinfo aus URLs, sodass als `https://user:pass@host/` eingebettete Zugangsdaten nicht mehr in
   Worker-Logs oder Run-Reports auftauchen; `validate_url` lehnt solche URLs jetzt komplett ab (Zugangsdaten kommen nur aus serverseitigen Profilen).
   ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
-
 - PDF/ODF-Downloads: Vom Connector gemeldete Dateinamen werden vor dem Zusammenfügen mit dem lokalen Arbeitsverzeichnis auf ihren Basisnamen reduziert, sodass
   ein Name mit Pfadbestandteilen niemals außerhalb des Download-Verzeichnisses pro Lauf schreiben kann (härtet die Scan-Prüf-, `pdf-vision`- und
   ODF-Konvertierungs-Sinks ab). ([#236](https://github.com/johkoenig/mistralai-workflows/issues/236))
@@ -207,11 +199,9 @@ auf Tag oder PR.
 
 - `http-request`: das `body_base64`-Groessencap wird jetzt anhand der kodierten Laenge vor dem Dekodieren durchgesetzt, ein uebercap-Payload wird also
   abgelehnt, ohne die dekodierten Bytes zu allozieren. ([#176](https://github.com/johkoenig/mistralai-workflows/issues/176))
-
 - `http-request`: bei einem Redirect auf eine andere Origin (Scheme + Host + Port) werden Session-Cookie, `Authorization`-Header und Basic-Auth jetzt entfernt,
   der Request laeuft ab dort anonym weiter, damit Credentials nicht mehr an ein Redirect-Ziel leaken; die oeffentliche Egress-Neupruefung pro Hop bleibt
   unveraendert. ([#174](https://github.com/johkoenig/mistralai-workflows/issues/174))
-
 - `http-request`: Logs, Run-Ergebnisse und Fehlermeldungen enthalten die Request-URL jetzt ohne Query-String und Fragment (neuer `_safe_url`-Helfer), sodass
   signierte URLs (`?sig=...`) nie mehr in Logs oder Ergebnissen auftauchen. ([#175](https://github.com/johkoenig/mistralai-workflows/issues/175)) (fix(http):
   strip query string from URLs in logs, results and errors (#175))
