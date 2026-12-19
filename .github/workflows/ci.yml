@@ -216,6 +216,47 @@ jobs:
           path: .ci-reports/workflow-lints.log
           if-no-files-found: ignore
 
+  commit-lint:
+    name: commit-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Full history is required: the gate lints every non-merge commit between
+      # the event's base and HEAD, so the checkout must not be shallow.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Conventional Commits gate
+        # Pinned via bun x (19.8.1), config in commitlint.config.mjs. Merge commits
+        # are excluded (--no-merges): the autocomplete workflow merges with merge
+        # commits whose subjects are not conventional. Event values go via env,
+        # never interpolated into the run script (zizmor template injection).
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "no base sha for this event; nothing to lint"
+            exit 0
+          fi
+          for sha in $(git rev-list --no-merges "$BASE_SHA"..HEAD); do
+            echo "linting $sha"
+            git log -1 --format=%B "$sha" | bun x @commitlint/cli@19.8.1
+          done 2>&1 | tee .ci-reports/commit-lint.log
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Upload the job log for the quality report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-log-commit-lint
+          path: .ci-reports/commit-lint.log
+          if-no-files-found: ignore
+
   static-security:
     name: static-security
     runs-on: ubuntu-latest
@@ -513,6 +554,7 @@ jobs:
       - markdown-lint
       - type-check
       - workflow-lints
+      - commit-lint
       - static-security
       - docker
       - test-worker
@@ -527,6 +569,7 @@ jobs:
       MARKDOWN_LINT: ${{ needs.markdown-lint.result }}
       TYPE_CHECK: ${{ needs.type-check.result }}
       WORKFLOW_LINTS: ${{ needs.workflow-lints.result }}
+      COMMIT_LINT: ${{ needs.commit-lint.result }}
       STATIC_SECURITY: ${{ needs.static-security.result }}
       DOCKER: ${{ needs.docker.result }}
       TEST_WORKER: ${{ needs.test-worker.result }}
