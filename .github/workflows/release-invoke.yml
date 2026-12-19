@@ -101,7 +101,7 @@ jobs:
           # "$last_tag..HEAD" would collect every PR ever merged). Before the first
           # v2 release (no bump commit yet) fall back to the tag range, or all of
           # HEAD when even the tag is not reachable from main.
-          base=$(git log -1 --format=%H --grep='^chore: bump to ' HEAD)
+          base=$(git log -1 --format=%H --grep='^chore: bump to ' --grep='^chore(release): bump to ' HEAD)
           if [ -z "$base" ] && [ -n "$last_tag" ] && git merge-base --is-ancestor "$last_tag" HEAD; then
             base=$last_tag
           fi
@@ -116,7 +116,7 @@ jobs:
           : > /tmp/merged_titles.txt
           while IFS=$'\t' read -r sha title; do
             # skip the bump PR itself: its merge commit sits in <bump>..HEAD
-            case "$title" in "chore: bump to v"*) continue ;; esac
+            case "$title" in "chore: bump to v"* | "chore(release): bump to v"*) continue ;; esac
             if grep -qx "$sha" /tmp/merged_shas.txt; then printf '%s\n' "$title" >> /tmp/merged_titles.txt; fi
           done < /tmp/merged_prs.tsv
           if [ ! -s /tmp/merged_titles.txt ]; then
@@ -192,7 +192,7 @@ jobs:
               echo "::error::release commit touches unexpected file $f (allowed: $allowed)"; exit 1;; esac
           done
           git add -A
-          git commit -m "chore: prepare release v$next (rc1)"
+          git commit -m "chore(release): prepare release v$next (rc1)"
           git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release/v$next"
           echo "pushed release/v$next (commit 1: changelog [v$next] + pyprojects ${next}rc1)"
 
@@ -217,7 +217,7 @@ jobs:
               echo "::error::finalize commit touches unexpected file $f (allowed: $allowed)"; exit 1;; esac
           done
           git add -A
-          git commit -m "chore: finalize release v$next"
+          git commit -m "chore(release): finalize release v$next"
           git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release-flow/finalize-v$next"
 
           cat > /tmp/pr-a-body.md <<EOF
@@ -270,7 +270,7 @@ jobs:
               echo "::error::bump commit touches unexpected file $f (allowed: $allowed)"; exit 1;; esac
           done
           git add -A
-          git commit -m "chore: bump to v${next_dev}"
+          git commit -m "chore(release): bump to v${next_dev}"
           git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release-flow/bump-to-v$next"
 
           cat > /tmp/pr-b-body.md <<EOF
@@ -285,7 +285,7 @@ jobs:
           EOF
           pr_url=$(GH_TOKEN="$RELEASE_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" \
             --base main --head "release-flow/bump-to-v$next" \
-            --title "chore: bump to v$next_dev" --label release --body-file /tmp/pr-b-body.md)
+            --title "chore(release): bump to v$next_dev" --label release --body-file /tmp/pr-b-body.md)
           echo "pr_b=$pr_url" >> "$GITHUB_OUTPUT"
           echo "opened PR #B: $pr_url"
 
