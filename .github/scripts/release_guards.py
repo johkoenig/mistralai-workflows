@@ -46,7 +46,10 @@ PYPROJECT_PATHS = [
 
 
 def last_bump_sha(repo_dir: str) -> str | None:
-    """Returns the sha of the last `chore: bump to vX.Y.(Z+1).dev0` commit on HEAD.
+    """Returns the sha of the last bump commit on HEAD.
+
+    The subject is `chore(release): bump to vX.Y.(Z+1).dev0`; historical bump
+    commits without the scope (`chore: bump to ...`) are still recognized.
 
     The bump commit is the one the bump PR (PR #B) leaves on main right after a
     release; everything after it is new, unreleased work.
@@ -67,6 +70,7 @@ def last_bump_sha(repo_dir: str) -> str | None:
             "-1",
             "--format=%H",
             "--grep=^chore: bump to ",
+            "--grep=^chore(release): bump to ",
             "HEAD",
         ],
         capture_output=True,
@@ -99,8 +103,9 @@ def latest_release_tag(tags: list[str]) -> str:
 def commits_since_last_bump(repo_dir: str) -> int:
     """Counts the commits on the checked-out ref since the last bump commit.
 
-    The bump commit is the `chore: bump to vX.Y.(Z+1).dev0` commit that the bump
-    PR (PR #B) leaves on main; everything after it is new, unreleased work. When
+    The bump commit is the `chore(release): bump to vX.Y.(Z+1).dev0` commit that
+    the bump PR (PR #B) leaves on main (historically without the scope);
+    everything after it is new, unreleased work. When
     no bump commit exists yet (before the first v2 release), all commits count.
 
     Args:
