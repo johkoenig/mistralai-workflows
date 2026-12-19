@@ -35,10 +35,10 @@ Fehler werden im PR inline annotiert (JUnit-XML plus `pytest-github-actions-anno
 
 ## Coverage
 
-- Worker: `--cov=worker` pro Aufruf, per `--cov-append` kombiniert; die Floor von **75 %** wird einmal über die kombinierte Coverage geprüft. `term-missing`
+- Worker: `--cov=worker` pro Aufruf, per `--cov-append` kombiniert; die Floor von **80 %** wird einmal über die kombinierte Coverage geprüft. `term-missing`
   steht im Log; `coverage-worker-<kategorie>.xml` wird als CI-Artefakt hochgeladen.
-- Paket CLI: Floor **70 %** (Baseline in #140 gemessen: 71 %).
-- Paket Utils: Floor **55 %** (Baseline in #140 gemessen: 59 %).
+- Paket CLI: Floor **80 %** (Baseline 100 % mit den Entrypoint-Tests).
+- Paket Utils: Floor **80 %** (Baseline 98 % mit den Telemetrie- und Logging-Tests).
 - Per-Modul-Floors sind ein bewusstes Follow-up, nicht Teil der Baseline.
 
 ## Testdaten und Lizenzen
@@ -55,7 +55,7 @@ sie per apt installiert.
 ```bash
 # komplette Worker-Suite (vom Repo-Root)
 bash tools/uv.sh run --directory apps/worker --frozen --with pytest-cov \
-  python -m pytest --cov=worker --cov-fail-under=75
+  python -m pytest --cov=worker --cov-fail-under=80
 
 # Paket-Suiten
 bash tools/uv.sh run --directory packages/py/cli --frozen pytest -q
@@ -72,6 +72,6 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `workflow-lints`          | actionlint + zizmor akzeptieren `.github/workflows`                                                             |
 | `static-security`         | semgrep (Capability-Regeln + repo-weit), gitleaks, Skill-Drift, CodeQL-Alerts                                   |
 | `docker`                  | Basis-Image passt zu `requires-python`, hadolint sauber, Image baut, trivy image + config bestehen              |
-| `test-worker`             | Unit- + Integrations-Suite bestehen, kombinierte Coverage ≥ 75 %, JUnit + Annotationen + Coverage-Artefakte     |
+| `test-worker`             | Unit- + Integrations-Suite bestehen, kombinierte Coverage ≥ 80 %, JUnit + Annotationen + Coverage-Artefakte     |
 | `test-cli` / `test-utils` | Paket-Suiten bestehen mit ihren Coverage-Floors                                                                 |
 | `quality-report`          | aggregiert alle Job-Ergebnisse zum einzelnen aktualisierten PR-Kommentar (und der Job-Zusammenfassung auf main) |

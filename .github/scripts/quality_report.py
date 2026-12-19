@@ -107,6 +107,11 @@ SECTIONS = [
         "workflow-lints.log",
     ),
     (
+        "COMMIT_LINT",
+        "commit-lint: conventional commits (gate)",
+        "commit-lint.log",
+    ),
+    (
         "STATIC_SECURITY",
         "static-security: semgrep, gitleaks, skill drift, CodeQL alerts (gate)",
         "static-security.log",

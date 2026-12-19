@@ -64,6 +64,11 @@ exclude = ["apps/web"]
 
 # Central tool policy (AGENTS.md): rule exemptions live here, never as per-line noqa in code.
 [tool.mypy]
+# The pinned configuration is the binding catalog (CI also passes these as flags):
+# strict type checking, namespace packages for the src layouts, error codes in messages.
+strict = true
+namespace_packages = true
+show_error_codes = true
 # pypdfium2 ships no py.typed marker; its use is confined to render_pdf_pages (worker/pdf/ocr.py),
 # which keeps the returned values narrowly typed itself.
 [[tool.mypy.overrides]]

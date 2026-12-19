@@ -33,10 +33,10 @@ Failures are annotated inline on the PR (JUnit XML plus `pytest-github-actions-a
 
 ## Coverage
 
-- Worker: `--cov=worker` per invocation, combined with `--cov-append`; the floor **75%** is checked once over the combined coverage. `term-missing` is in the
+- Worker: `--cov=worker` per invocation, combined with `--cov-append`; the floor **80%** is checked once over the combined coverage. `term-missing` is in the
   log; `coverage-worker-<category>.xml` is uploaded as a CI artifact.
-- CLI package: floor **70%** (baseline measured at 71% in #140).
-- Utils package: floor **55%** (baseline measured at 59% in #140).
+- CLI package: floor **80%** (baseline 100% with the entrypoint tests).
+- Utils package: floor **80%** (baseline 98% with the telemetry and logging tests).
 - Per-module floors are a deliberate follow-up, not part of the baseline.
 
 ## Test data and licenses
@@ -52,7 +52,7 @@ skip on runners without it and run in CI, which installs them via apt.
 ```bash
 # whole worker suite (from the repo root)
 bash tools/uv.sh run --directory apps/worker --frozen --with pytest-cov \
-  python -m pytest --cov=worker --cov-fail-under=75
+  python -m pytest --cov=worker --cov-fail-under=80
 
 # package suites
 bash tools/uv.sh run --directory packages/py/cli --frozen pytest -q
@@ -69,6 +69,6 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `workflow-lints`          | actionlint + zizmor accept `.github/workflows`                                                      |
 | `static-security`         | semgrep (capability rules + repo-wide), gitleaks, vendored-skill drift, CodeQL alerts               |
 | `docker`                  | base image matches `requires-python`, hadolint clean, image builds, trivy image + config scans pass |
-| `test-worker`             | unit + integration suites pass, combined coverage ≥ 75%, JUnit + annotations + coverage artifacts   |
+| `test-worker`             | unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts   |
 | `test-cli` / `test-utils` | package suites pass with their coverage floors                                                      |
 | `quality-report`          | aggregates all job outcomes into the single upserted PR comment (and the main-branch job summary)   |
