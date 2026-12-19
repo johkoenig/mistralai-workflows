@@ -15,6 +15,20 @@ bottom.
 
 ### Added
 
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [0.10.0] - 2026-12-19
+
+### Added
+
 - The `odf-*-to-pdf` steps report the PDF page count of every converted file as `pages` and support the optional `expected_pages` input (a positive integer, or
   a basename -> integer map in folder mode): on a page-count mismatch the file fails closed with `error_kind` `page_count_mismatch` (expected vs. actual) and no
   PDF is written, so silent layout drift between authoring and worker environments (e.g. font-substitution reflow pushing content onto an extra page) is
@@ -61,12 +75,6 @@ bottom.
   ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222))
 - Uniform run-report schema for all 12 workflows (`target`, `kind`, `applied`, `actions[]` with `path`/`output`/`action`, `error` on early abort; dry runs
   report `applied=false`, `action=planned`). ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
-
-### Deprecated
-
-### Removed
-
-### Fixed
 
 ### Security
 
@@ -404,6 +412,7 @@ First public release of `mistralai-workflows` — Mistral workflows for scanner 
 The git history was squashed when the repository was recreated for publication; earlier PR references no longer resolve.
 
 [0.1.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.1.0
+[0.10.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.10.0
 [0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
 [0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0

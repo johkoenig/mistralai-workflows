@@ -15,6 +15,20 @@ auf Tag oder PR.
 
 ### Added
 
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [0.10.0] - 2026-12-19
+
+### Added
+
 - Die `odf-*-to-pdf`-Steps melden die PDF-Seitenzahl jeder konvertierten Datei als `pages` und unterstützen den optionalen Input `expected_pages` (positive
   ganze Zahl, oder Basename -> ganze Zahl-Map im Ordnermodus): Bei einer Seitenzahl-Abweichung schlägt die Datei mit `error_kind` `page_count_mismatch`
   (erwartet vs. tatsächlich) fehl, und es wird keine PDF geschrieben, sodass stilles Layout-Drifting zwischen Autoren- und Worker-Umgebung (z. B. Umbruch durch
@@ -65,12 +79,6 @@ auf Tag oder PR.
   Dot-Verzeichnisse. ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222))
 - Einheitliches Run-Report-Schema für alle 12 Workflows (`target`, `kind`, `applied`, `actions[]` mit `path`/`output`/`action`, `error` bei frühem Abbruch;
   Dry-Runs melden `applied=false`, `action=planned`). ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
-
-### Deprecated
-
-### Removed
-
-### Fixed
 
 ### Security
 
@@ -416,6 +424,7 @@ Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffen
 - `MAX_CONCURRENT_OCR` ist jetzt eine Umgebungsvariable (Default `2`, OOM-Schutz). ([#33](https://github.com/johkoenig/mistralai-workflows/issues/33))
 
 [0.1.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.1.0
+[0.10.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.10.0
 [0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
 [0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
