@@ -11,7 +11,7 @@ Einträge sind Einzeiler; am Ende ist in Klammern manuell das Ticket verlinkt (`
 `Unreleased` trägt keine Link-Definition (die müsste bei jedem Push aktualisiert werden); freigegebene Versionen verlinken über die Definitionen am Dateiende
 auf Tag oder PR.
 
-## Unreleased
+## [0.9.1] - 2026-12-19
 
 ### Added
 
@@ -65,12 +65,6 @@ auf Tag oder PR.
   Dot-Verzeichnisse. ([#222](https://github.com/johkoenig/mistralai-workflows/issues/222))
 - Einheitliches Run-Report-Schema für alle 12 Workflows (`target`, `kind`, `applied`, `actions[]` mit `path`/`output`/`action`, `error` bei frühem Abbruch;
   Dry-Runs melden `applied=false`, `action=planned`). ([#224](https://github.com/johkoenig/mistralai-workflows/issues/224))
-
-### Deprecated
-
-### Removed
-
-### Fixed
 
 ### Security
 
@@ -415,6 +409,7 @@ Die Git-Historie wurde bei der Neuerstellung des Repositories für die Veröffen
   ([#32](https://github.com/johkoenig/mistralai-workflows/issues/32))
 - `MAX_CONCURRENT_OCR` ist jetzt eine Umgebungsvariable (Default `2`, OOM-Schutz). ([#33](https://github.com/johkoenig/mistralai-workflows/issues/33))
 
+[0.9.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.9.1
 [0.1.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.1.0
 [0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
 [0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
