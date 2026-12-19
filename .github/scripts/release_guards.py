@@ -34,6 +34,8 @@ _TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
 
 # minimal PEP 440 dev version on main: X.Y.Z.devN
 _DEV_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.dev\d+$")
+# Conventional-Commits feat title, with or without a scope: "feat: ..." / "feat(scope): ..."
+_FEAT_TITLE_RE = re.compile(r"^feat(\([^)]*\))?:")
 
 # the five pyproject.toml files that always carry the same project version
 PYPROJECT_PATHS = [
@@ -244,14 +246,15 @@ def detect_bump_from_titles(titles: list[str], bump: str) -> str:
 
     Returns:
         The effective bump: "major" when any title contains "breaking",
-        "minor" when any title starts with "feat:" (and no explicit bump),
-        otherwise "patch".
+        "minor" when any title is a feat title with or without a scope
+        ("feat: ..." / "feat(scope): ...", and no explicit bump), otherwise
+        "patch".
     """
     if bump != "auto":
         return bump
     if any("breaking" in title.lower() for title in titles):
         return "major"
-    if any(title.startswith("feat:") for title in titles):
+    if any(_FEAT_TITLE_RE.match(title) for title in titles):
         return "minor"
     return "patch"
 

@@ -65,13 +65,13 @@ Version berechnen, drei Branches mit ihren Commits anlegen, zwei PRs öffnen - d
   - Repo-Secret `RELEASE_TOKEN` ist gesetzt (nur Anwesenheit wird geprüft, nie ausgegeben)
   - es gibt keinen offenen PR mit Label `release` und keinen Branch `release/v<berechnet>` (idempotent: erneutes Dispatchen meldet nur, was zu genehmigen ist)
 - **Version**: aus der Dev-Version in den fünf `pyproject.toml`-Dateien auf main berechnet (`X.Y.(Z+1).dev0` → Patch `X.Y.(Z+1)`, Minor `X.(Y+1).0`, Major
-  `(X+1).0.0`), mit dem Bump-Typ aus den seit dem letzten Bump-Commit gemergten PR-Titeln (`feat:` → minor, `breaking` → major, sonst patch); der Input `bump`
-  überschreibt das. Ein abgebrochenes (Ghost-)Release wird automatisch übersprungen, weil sein Bump-PR die Dev-Version schon über die nie releaste Nummer
-  hinausbewegt hat. Die gemergten PR-Titel werden nach dem letzten `chore(release): bump to vX.Y.(Z+1).dev0`-Commit auf main gesammelt (den PR #B direkt nach
-  einem Release hinterlässt; ältere Bump-Commits ohne Scope werden weiterhin erkannt); vor dem ersten v2-Release nach dem letzten von main erreichbaren Tag.
-  Tags sind NICHT die Versionsquelle - Release-Tags zeigen auf `release/vX.Y.Z`, das nie nach main gemergt wird, daher kann `git describe` von main aus den
-  neuesten Tag nicht sehen (Issue #142); der höchste Repo-weite Tag dient nur einer fail-closed Konsistenzprüfung (berechnetes Next muss neuer sein) und den
-  „existiert-schon"-Guards.
+  `(X+1).0.0`), mit dem Bump-Typ aus den seit dem letzten Bump-Commit gemergten PR-Titeln (`feat` mit oder ohne Scope → minor, `breaking` → major, sonst patch);
+  der Input `bump` überschreibt das. Ein abgebrochenes (Ghost-)Release wird automatisch übersprungen, weil sein Bump-PR die Dev-Version schon über die nie
+  releaste Nummer hinausbewegt hat. Die gemergten PR-Titel werden nach dem letzten `chore(release): bump to vX.Y.(Z+1).dev0`-Commit auf main gesammelt (den PR
+  #B direkt nach einem Release hinterlässt; ältere Bump-Commits ohne Scope werden weiterhin erkannt); vor dem ersten v2-Release nach dem letzten von main
+  erreichbaren Tag. Tags sind NICHT die Versionsquelle - Release-Tags zeigen auf `release/vX.Y.Z`, das nie nach main gemergt wird, daher kann `git describe` von
+  main aus den neuesten Tag nicht sehen (Issue #142); der höchste Repo-weite Tag dient nur einer fail-closed Konsistenzprüfung (berechnetes Next muss neuer
+  sein) und den „existiert-schon"-Guards.
 - **Branches + Commits**, jeder mit Diff-Whitelist, damit ein Pipeline-Bug keinen Code in ein Release schmuggeln kann:
   - `release/vX.Y.Z` — Commit 1 `chore(release): prepare release vX.Y.Z (rc1)`: `prepare_release.py X.Y.Z --rc 1` → Changelog `## Unreleased` wird in beiden
     Changelogs zu `## [X.Y.Z] - <Datum>` (leere Kategorien gestrichen, Link-Definition ergänzt), alle 5 pyprojects → `X.Y.Zrc1`. Erlaubte Dateien: 5 pyprojects
