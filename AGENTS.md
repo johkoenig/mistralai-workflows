@@ -11,14 +11,11 @@ a machine can and you enforce where it cannot.
 ## Non-negotiables
 
 - **CI is the gate.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every PR and on every push to `main`.
-- **Never merge before the PR's CI run is green.** While this is a private solo repo, self-approving your own PR is allowed — the green-CI rule holds
-  regardless. Merging with a red or still-running CI is a rule violation, not a style choice.
+- **Never merge before the PR's CI run is green.** Merging with a red or still-running CI is a rule violation, not a style choice.
 - **Never commit secrets, tokens, API keys**, and never commit personal data that the disclosure rules in `OPERATIONS.md` neutralize (real scan-folder names,
   health-insurance details, personal paths).
 - **Never push placeholder content** (`__CONTENT__`, `TODO-fill-me`, stub bodies). A push contains final file content, always. A half-done change stays on a
   local branch, not on the remote.
-- **Deletion is the owner's job.** Agents delete branches and files only when the repository owner explicitly asks; otherwise list what has to go and let them
-  delete.
 
 ## Quality gates
 
@@ -128,8 +125,6 @@ every future PR, not just the current one.
 ## Branching and PRs
 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
-- Branch names: `<area>/<topic>` (`ci/`, `docs/`, `feat/`, `fix/`, `quality/`).
-- PR titles: `<area>: <summary>` (`ci:`, `docs:`, `feat:`, `fix:`, `quality:`).
 - Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (the current areas are listed in
   [ARCHITECTURE.md](ARCHITECTURE.md)) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert, profiles)
   in `util/`. Workflows are discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in
