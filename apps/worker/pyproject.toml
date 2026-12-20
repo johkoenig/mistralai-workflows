@@ -6,7 +6,7 @@ dependencies = [
     "utils",
     "env",
     "httpx>=0.29.0",
-    "mistralai>=3.11.0",
+    "mistralai>=3.12.0",
     "mistralai-workflows[mistralai]>=4.0.0",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.2",
