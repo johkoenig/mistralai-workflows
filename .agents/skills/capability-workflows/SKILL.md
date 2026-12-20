@@ -39,6 +39,8 @@ class MyWorkflow:
         ...
 ```
 
+For a tested starting point, `mistral apps capability add workflows-hello-world` adds a `hello_world` workflow, its activity and its test: copy them under names of your own, then `mistral apps capability remove workflows-hello-world`.
+
 This skill targets the **`mistralai-workflows` SDK v3.17.1 and higher**, the floor `apps/worker/pyproject.toml` pins. Before deploying, make sure the lock file is on a recent SDK too (`uv lock --upgrade-package mistralai-workflows`): an older lock can still pin a version below that floor, and a managed deployment on SDK 3.9 or earlier crashes at worker startup asking for `MISTRAL_API_KEY`. The import style above is canonical; focused snippets may use `from mistralai.workflows import workflow, activity, ...` instead.
 
 - Call activities directly (`await my_activity(args)`); timeouts and retries live on the `@activity(...)` decorator, not at the call site.
