@@ -1043,7 +1043,7 @@ wheels = [
 
 [[package]]
 name = "mistralai-workflows"
-version = "4.0.0"
+version = "4.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "asynciolimiter" },
@@ -1066,9 +1066,9 @@ dependencies = [
     { name = "tenacity" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/9b/5de3ab3355545eb78515eee94fd2f69bfd6bbf51cb57684af34810de3bf1/mistralai_workflows-4.0.0.tar.gz", hash = "sha256:4df33b0ef57e7628a84f650dfabd0011df369596369b9f26929e4a5e2969feb2", size = 712291, upload-time = "2026-11-26T17:36:24.246Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a0/6e/36a37f6f484d480b949a9b59026644828b39da755408883b715b28bab740/mistralai_workflows-4.0.2.tar.gz", hash = "sha256:09338c1482355809882730aaf863dbf0ba7766398adf1e07705af98b8c7046d7", size = 736372, upload-time = "2026-12-07T09:31:38.003Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f9/4a/d18d18a7171d7336ca4010f348e54e82b38dafdba279867b64ffa9c0e83e/mistralai_workflows-4.0.0-py3-none-any.whl", hash = "sha256:4fef4d9e82d13068e8977cffa0f6f4294b412fc82540420f380d6e6ed6995b80", size = 522109, upload-time = "2026-11-26T17:36:22.085Z" },
+    { url = "https://files.pythonhosted.org/packages/8e/c9/66f7bae0aeed8df31496bdc06aeac11a562387f306572e36122946b4d3c5/mistralai_workflows-4.0.2-py3-none-any.whl", hash = "sha256:78399801314be0db68c013985f836b433c1b476b1d37e6cfb639f066cdaaefb5", size = 538053, upload-time = "2026-12-07T09:31:35.71Z" },
 ]
 
 [package.optional-dependencies]
@@ -2320,7 +2320,7 @@ requires-dist = [
     { name = "env", editable = "packages/py/env" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "mistralai", specifier = ">=3.12.0" },
-    { name = "mistralai-workflows", extras = ["mistralai"], specifier = ">=4.0.0", index = "https://pypi.org/simple" },
+    { name = "mistralai-workflows", extras = ["mistralai"], specifier = ">=4.0.2", index = "https://pypi.org/simple" },
     { name = "ocrmypdf", specifier = ">=17.14.2" },
     { name = "pikepdf", specifier = ">=10.18.3" },
     { name = "pydantic", specifier = ">=2.14.4" },
