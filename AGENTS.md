@@ -85,6 +85,8 @@ main ruleset.
   proves what.
 - Every bug fix and every behavior change ships its test in the same PR. A deliberate exception is stated and justified in the PR description.
 - Tests fake I/O (connector calls, subprocesses, HTTP); no workflow test touches Nextcloud or the internet.
+- **Accepted testing deviation:** no live round trip against a deployed revision is required before merging. Hermetic tests remain the merge gate; operational
+  dry runs against a deployment happen after deployment as described in [OPERATIONS.md](OPERATIONS.md).
 - For a quick manual run of a single workflow against a deployment, the skill's quick-test runner is vendored at
   `.agents/skills/capability-workflows/scripts/test_workflow.py`:
   `cd apps/worker && uv run --all-packages python ../../.agents/skills/capability-workflows/scripts/test_workflow.py <workflow_file> --input '{"target_path": "/x.pdf"}'`
@@ -102,6 +104,7 @@ main ruleset.
   (`.../pull/NN`). Context and details belong in the PR description, not in the changelog.
 - Operational procedures change: update `OPERATIONS.md` and `OPERATIONS.de.md`.
 - English files are the source of truth; the `.de` mirror is updated in the same commit, not later.
+- **Architecture decisions** are recorded in [ARCHITECTURE.md](ARCHITECTURE.md); separate ADR files under `docs/` are deliberately not used.
 
 ## General documentation rules (owner decisions, recorded 2026-11-30)
 
@@ -125,6 +128,12 @@ every future PR, not just the current one.
 ## Branching and PRs
 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
+- **AI-assisted commits:** the human developer is the Author. Credit the AI tool with `Co-Authored-By: <Tool-Name> <Tool-Email>` and put the exact model on its
+  own `AI: <model>` line. This applies to new commits only; existing history is not rewritten.
+- **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. The prefix
+  is the author's initials or one of `fix`, `feat`, `feature`, `release`, `maint`, `dependabot`. Vibe sessions are a platform exception and use their mandated
+  `vibe/<slug>-<suffix>` branches.
+- **Issues and pull requests** carry at least one type label (`bug`, `enhancement`, `documentation`, `question`) and, where applicable, an area label.
 - Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (the current areas are listed in
   [ARCHITECTURE.md](ARCHITECTURE.md)) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert, profiles)
   in `util/`. Workflows are discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in

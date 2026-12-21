@@ -2,6 +2,8 @@
 
 # Pull request
 
+<!-- Assign at least one type label (bug, enhancement, documentation, or question) and an area label where applicable before submitting. -->
+
 ## Summary
 
 ## Verification
