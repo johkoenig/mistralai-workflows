@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # shellcheck shell=bash
 # Stable cross-cutting shell policy shared by the capability tool scripts. Source it with
 # `. "${0%/*}/lib.sh"` (resolves beside the sourcing script regardless of CWD, with no external

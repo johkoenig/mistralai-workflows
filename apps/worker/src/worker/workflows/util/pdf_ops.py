@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Shared building blocks of all workflows of this app.
 
 Pure logic (file-name sanitizing, duplex interleaving, front/back detection)

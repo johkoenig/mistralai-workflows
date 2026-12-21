@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """OTLP export of GenAI evaluation results.
 
 An evaluation is an OTLP log record with the standard ``gen_ai.evaluation.result`` event name and

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """mdformat parser extension: render table separator rows without spaces.
 
 mdformat-gfm pads table cells so the pipes align, which also puts spaces around

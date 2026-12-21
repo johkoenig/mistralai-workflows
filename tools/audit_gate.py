@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """CI gate for the dependency audits with a known-unfixed-vulnerabilities list.
 
 Runs ``uv audit --frozen --output-format json`` (Python lock) and ``bun audit --json``

@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # Installs the ODF font coverage of the worker image that is not a plain apt package
 # (issue #197). Runs in the workflows/development stages of Dockerfile.worker as root.
 #

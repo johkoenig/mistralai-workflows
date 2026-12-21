@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """HTTP auth profiles: profile-scoped, server-side credentials for http-request.
 
 An auth profile is a named group of ``HTTP__<PROFILE>__<KEY>`` environment variables

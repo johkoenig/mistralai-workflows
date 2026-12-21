@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the odf glyph coverage check (#214): run extraction, fc-list charset
 coverage, strict replace_missing_glyphs validation, working-copy rewrite, and the
 convert flow with the CC0 fixtures."""

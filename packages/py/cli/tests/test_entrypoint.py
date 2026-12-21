@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """The module entry point and the command mounting keep their contract.
 
 `python -m cli` invokes the application, and every command module on disk is

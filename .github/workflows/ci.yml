@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 name: CI
 
 # The quality gate for this repository (AGENTS.md): runs on every pull request and on every
@@ -6,7 +9,7 @@ name: CI
 # category (issue #140), so a PR shows exactly which gate is red; all jobs run in parallel
 # under the same concurrency guard. All quality checks stay blocking gates (enforcement
 # phase): repository contract, lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
-# docker-base compatibility, ruff lint, ruff format, markdownlint-cli2 + mdformat on all
+# docker-base compatibility, ruff lint, ruff format, SPDX headers, markdownlint-cli2 + mdformat on all
 # Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
 # mypy, and all test suites with coverage floors. The
 # `quality-report` job collects the per-job outcomes and publishes the same aggregated report
@@ -116,6 +119,9 @@ jobs:
 
       - name: Ruff formatting (gate)
         run: bash tools/uv.sh tool run ruff@0.17.6 format --check . 2>&1 | tee -a .ci-reports/lint.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: SPDX headers (gate)
+        run: python3 .github/scripts/check_spdx_headers.py 2>&1 | tee -a .ci-reports/lint.log; test "${PIPESTATUS[0]}" -eq 0
 
       - name: Upload the job log for the quality report
         if: always()

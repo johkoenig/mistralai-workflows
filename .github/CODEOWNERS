@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # CODEOWNERS — every path requires the repo owner as reviewer (solo repo: @johkoenig).
 # Security-critical paths are listed explicitly so future contributors see them.
 # Effective as a hard gate together with "require code owner review" in the main

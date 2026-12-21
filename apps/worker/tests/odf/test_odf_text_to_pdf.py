@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the odf-text-to-pdf workflow: helpers, faked-activity runs, faked soffice."""
 
 import asyncio

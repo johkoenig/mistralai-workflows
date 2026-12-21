@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """PDF scanner processor: orchestrates the step workflows over a scanner inbox.
 
 The target is given at start via the required target_path: a scanner inbox

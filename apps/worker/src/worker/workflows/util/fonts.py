@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Font inventory, ODF font-name extraction and caller-ordered substitution for the odf area (#197).
 
 The odf-*-to-pdf steps never let the renderer substitute a missing font on its own.

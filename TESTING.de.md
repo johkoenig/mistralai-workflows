@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<!-- SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors -->
+
 # Testing (deutsche Version)
 
 > Sprache: Deutsch · [English version](TESTING.md)
@@ -68,7 +72,7 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 |-------------------------|---------------------------------------------------------------------------------------------------------------|
 | `dependencies`            | `uv.lock`/`bun.lock` synchronisieren frozen und sind frei bekannter Schwachstellen (`uv audit`, `bun audit`)    |
 | `repo-contract`           | Pflichtdateien, Issue-/PR-Templates, CODEOWNERS, `src`-Layouts und `py.typed`-Marker sind vorhanden             |
-| `lint`                    | ruff check und ruff format sind sauber                                                                          |
+| `lint`                    | ruff check, ruff format und generische SPDX-Header sind sauber                                                  |
 | `type-check`              | `mypy --strict` besteht auf allen src-Bäumen                                                                    |
 | `workflow-lints`          | actionlint + zizmor akzeptieren `.github/workflows`                                                             |
 | `static-security`         | semgrep (Capability-Regeln + repo-weit), gitleaks, Skill-Drift, CodeQL-Alerts                                   |

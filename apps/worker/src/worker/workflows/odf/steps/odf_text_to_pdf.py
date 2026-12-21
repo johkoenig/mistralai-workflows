@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Convert ODF text documents (ODT/OTT) to PDF with LibreOffice headless (odf-text-to-pdf).
 
 target_path is either a single ODF text file (.odt/.ott, case insensitive)

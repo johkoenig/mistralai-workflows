@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<!-- SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors -->
+
 # Third-party licenses
 
 > English only (dev-facing file, like `AGENTS.md`). Inventory of the licenses of everything this project depends on or ships in its worker image. The repository

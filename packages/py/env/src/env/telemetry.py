@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Settings for optional OTLP log export.
 
 Export uses the configured application credential and remains inert when no credential is present.

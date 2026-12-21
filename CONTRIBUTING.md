@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<!-- SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors -->
+
 # Contributing / Development
 
 > English only. Dev-facing files (this file, `AGENTS.md`, code, comments, docstrings) are English; only the `*.de.md` user docs have German mirrors. See
@@ -39,7 +43,8 @@ cd apps/worker && uv run --all-packages python -m pytest tests -q   # tests
 bunx nx run worker:semgrep                                          # workflow lint
 ```
 
-A local dev worker (`mistral apps dev`) needs `MISTRAL_API_KEY` in `.env` (see `.env.example`; `.env` is gitignored).
+A local dev worker (`mistral apps dev`) needs `MISTRAL_API_KEY` in `.env` (see `.env.example`; `.env` is gitignored). After installing pre-commit in your
+development environment, run `pre-commit install` to activate the repository's SPDX header hook.
 
 ## Quality gates (run before pushing)
 
@@ -51,6 +56,7 @@ CI (`.github/workflows/ci.yml`) is the gate and runs on every PR and every push 
 | Lock integrity      | `sync --all-packages --frozen`                                                                                                                                                                                                                     |
 | Lint                | `tool run ruff check .`                                                                                                                                                                                                                            |
 | Formatting          | `tool run ruff@0.17.6 format --check .`                                                                                                                                                                                                            |
+| SPDX headers        | `run --frozen python .github/scripts/check_spdx_headers.py` *(blocking)*                                                                                                                                                                           |
 | Workflow lint       | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (the workflows package tree; ulimit cap required on Python 3.15, see AGENTS.md) |
 | Type-check          | `run --all-packages --frozen --with mypy==2.4.1 mypy apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src --strict --namespace-packages --show-error-codes`                                                               |
 | Tests               | worker: `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=55`, plus the `packages/py/cli` and `packages/py/utils` suites                                                                      |

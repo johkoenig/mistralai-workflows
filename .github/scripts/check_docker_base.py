@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Gate: the worker Docker image's Python base must match the project's Python policy.
 
 CI runs on a runner whose interpreter comes from `.python-version`, so a base-image

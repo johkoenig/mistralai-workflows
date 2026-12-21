@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Discover every workflow class in the ``worker.workflows`` package and serve them.
 
 Workflows live in ``apps/worker/src/worker/workflows/<area>/`` (package ``worker.workflows``; the current areas

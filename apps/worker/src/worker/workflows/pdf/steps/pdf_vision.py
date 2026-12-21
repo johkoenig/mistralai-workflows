@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Vision OCR step (pdf-vision) - roadmap point G, reworked in #218.
 
 Renders pages of a scanned PDF (300 dpi JPEG by default, see

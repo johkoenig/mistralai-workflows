@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Rebase the maintenance flow chain onto a moved release branch (RC fixes).
 
 Run by .github/workflows/release-finalize.yml (job rebase-chain) on every push to

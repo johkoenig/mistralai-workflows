@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<!-- SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors -->
+
 # PDF test fixtures
 
 Real PDF files used by `../test_pdf_content_functional.py` for content tests that run the actual PDF processing (split, merge, text extraction, OCR) instead of

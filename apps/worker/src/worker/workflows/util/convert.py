@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """ODF-to-PDF conversion helpers (LibreOffice headless) for the odf area."""
 
 from __future__ import annotations

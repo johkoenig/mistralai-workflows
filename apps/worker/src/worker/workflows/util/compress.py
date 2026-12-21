@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Ghostscript compression pipeline for scanned PDFs (used by pdf-compress).
 
 Profiles differ in JPEG quality (QFactor) and color handling ABOVE the

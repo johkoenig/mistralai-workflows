@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the odf page-count reporting and the expected_pages assertion (#215)
 and the structured errors list of the odf run report (#216)."""
 

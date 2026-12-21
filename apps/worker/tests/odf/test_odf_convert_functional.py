@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Functional tests for the odf-*-to-pdf conversion: real ODF fixtures, real LibreOffice.
 
 Unlike the workflow tests (faked activities and faked subprocess), these tests run

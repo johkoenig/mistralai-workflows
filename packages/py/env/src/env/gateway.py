@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Where the Mistral API is reachable through the Apps gateway.
 
 Only the gateway sets it, so an app with no value here has no gateway in front of it. The two names

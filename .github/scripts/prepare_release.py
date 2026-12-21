@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Turn `## Unreleased` into a released section and bump the project version (commit 1).
 
 Run by .github/workflows/release-invoke.yml on the new `release/vX.Y.Z` branch: with

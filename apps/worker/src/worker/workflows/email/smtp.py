@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """SMTP machinery of the email area: message building, TLS-enforced send, audit, rate limit.
 
 All SMTP I/O happens here, inside activities of the ``email-smtp-send`` step. TLS is

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 // Pinned Conventional Commits rules, enforced in CI via @commitlint/cli (see ci.yml).
 // Merge commits are excluded by the CI job (git rev-list --no-merges).
 

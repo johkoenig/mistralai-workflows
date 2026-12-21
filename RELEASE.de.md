@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<!-- SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors -->
+
 # Release-Prozess (Release-Flow v2)
 
 Dieses Dokument beschreibt, wie Releases dieses Repos gemacht werden. Lies es, wenn du zum ersten Mal ein Release auslöst oder verstehen willst, was die

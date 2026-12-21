@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Compression of scanned PDFs with Ghostscript (pdf-compress).
 
 target_path is either a single PDF file (extension .pdf, case insensitive)

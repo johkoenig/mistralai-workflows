@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # Bootstrap the workspace: install the uv (Python) and Bun (JS) halves, plus any configured hooks,
 # then regenerate the web API client when the app has one.
 # The command is deterministic and non-interactive and does not run checks or application services.

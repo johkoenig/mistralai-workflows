@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Which credential a Mistral call spends, and where its traffic goes.
 
 Background work spends the app's own credential: a deployed worker's service-account token, else

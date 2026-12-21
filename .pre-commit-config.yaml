@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+repos:
+  - repo: local
+    hooks:
+      - id: spdx-headers
+        name: SPDX headers
+        entry: python3 .github/scripts/check_spdx_headers.py
+        language: system
+        pass_filenames: false
+        always_run: true

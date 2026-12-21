@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # hadolint configuration for this repository (gate: hadolint --failure-threshold warning,
 # config passed explicitly via --config). Rules ignored here carry their reason; review
 # them on every base-image bump.

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """The CLI must expose exactly one command per vendored command module.
 
 The expected command set is derived from modules on disk, including the valid empty set. Each module

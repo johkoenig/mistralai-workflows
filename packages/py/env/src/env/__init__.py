@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Typed application settings.
 
 Import a settings instance from its concern module, for example ``from env.mistral import env``.
