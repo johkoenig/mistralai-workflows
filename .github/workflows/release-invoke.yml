@@ -224,12 +224,16 @@ jobs:
           git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/maint/finalize-v$next"
 
           cat > /tmp/pr-a-body.md <<EOF
-          Finalize PR of the release flow v2 (see RELEASE.md, issue #95).
+          Refs #95. Finalize PR of the release flow v2 (see RELEASE.md).
 
           Merging this PR puts the final version v$next (pyprojects only; the changelog
           heading was already written by commit 1) onto \`release/v$next\`. The push then
           triggers the \`release-finalize\` workflow: annotated tag v$next + GitHub release
           with sbom.spdx.json + milestone close + health check.
+
+          ## Acceptance criteria
+          - The release branch contains final version v$next in all five pyprojects.
+          - The existing changelog heading and release-finalize inputs match v$next.
 
           Approve and let auto-merge do the rest (queued automatically for release/* bases).
 
@@ -277,11 +281,15 @@ jobs:
           git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/maint/bump-to-v$next"
 
           cat > /tmp/pr-b-body.md <<EOF
-          Bump PR of the release flow v2 (see RELEASE.md, issue #95): after the release
+          Refs #95. Bump PR of the release flow v2 (see RELEASE.md): after the release
           v$next is finalized, main moves to the next development version v$next_dev
           (all 5 pyprojects) and both changelogs get a fresh empty \`## Unreleased\`
           section. This PR also carries the finalize commit, so main never holds a
           non-dev version.
+
+          ## Acceptance criteria
+          - Main moves to v$next_dev in all five pyprojects after finalization.
+          - Both changelogs start a fresh empty Unreleased section.
 
           Approve and let auto-merge do the rest; the head branch is auto-deleted after
           the merge (repo setting).

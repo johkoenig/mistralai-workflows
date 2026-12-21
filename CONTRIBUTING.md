@@ -66,6 +66,15 @@ Rules that CI cannot enforce are in [AGENTS.md](AGENTS.md): no `type: ignore` (m
 convention), every behavior change ships its test, content PRs update the required docs (EN + DE mirrors) and both CHANGELOG files, and CI is green before
 merge. Branch names, PR labels and AI-assisted commit authorship follow [AGENTS.md](AGENTS.md#branching-and-prs).
 
+## Issues and pull requests
+
+Every issue defines observable acceptance criteria. The bug and feature templates provide the section; task issues add it explicitly. Every pull request body
+references its governing issue with `Refs #42`, `Closes #42`, `Fixes #42`, or `Resolves #42`. Review implements those acceptance criteria and nothing more or
+less.
+
+Only typo and link repairs may omit the issue reference. They state `Trivial fix exception: <reason>` in the pull request body; dependency updates and all other
+changes are not exempt. CI validates the reference on pull-request creation, updates, and body edits, and the aggregate quality gate blocks an invalid body.
+
 ## Update process (deployment)
 
 1. Branch from `main`, push, open a PR; merge only with green CI.

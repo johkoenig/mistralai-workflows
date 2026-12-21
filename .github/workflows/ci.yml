@@ -8,7 +8,7 @@ name: CI
 # this run is green. The former single `quality` job is split into one named job per gate
 # category (issue #140), so a PR shows exactly which gate is red; all jobs run in parallel
 # under the same concurrency guard. All quality checks stay blocking gates (enforcement
-# phase): repository contract, lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
+# phase): repository contract, pull-request issue references, lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
 # docker-base compatibility, ruff lint, ruff format, SPDX headers, markdownlint-cli2 + mdformat on all
 # Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
 # mypy, all test suites with coverage floors, and real HTTP protocol tests on every supported Python major. The
@@ -17,6 +17,7 @@ name: CI
 # CodeQL runs as a separate workflow (codeql.yml) and its analyze check is required in the main ruleset.
 on:
   pull_request:
+    types: [opened, reopened, ready_for_review, synchronize, edited]
   push:
     branches: [main]
 
@@ -93,6 +94,30 @@ jobs:
         with:
           name: ci-log-repo-contract
           path: .ci-reports/repo-contract.log
+          if-no-files-found: ignore
+
+  pr-body:
+    name: pr-body
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare the CI report directory
+        run: mkdir -p .ci-reports
+
+      - name: Validate the pull request body (gate)
+        run: python3 .github/scripts/check_pr_body.py 2>&1 | tee .ci-reports/pr-body.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Upload the job log for the quality report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-log-pr-body
+          path: .ci-reports/pr-body.log
           if-no-files-found: ignore
 
   lint:
@@ -629,6 +654,7 @@ jobs:
     needs:
       - dependencies
       - repo-contract
+      - pr-body
       - lint
       - markdown-lint
       - type-check
@@ -646,6 +672,7 @@ jobs:
       REPOSITORY: ${{ github.repository }}
       DEPENDENCIES: ${{ needs.dependencies.result }}
       REPO_CONTRACT: ${{ needs.repo-contract.result }}
+      PR_BODY: ${{ needs.pr-body.result }}
       LINT: ${{ needs.lint.result }}
       MARKDOWN_LINT: ${{ needs.markdown-lint.result }}
       TYPE_CHECK: ${{ needs.type-check.result }}

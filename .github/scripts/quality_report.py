@@ -105,6 +105,11 @@ SECTIONS = [
         "repo-contract: required files, src layouts + py.typed markers (gate)",
         "repo-contract.log",
     ),
+    (
+        "PR_BODY",
+        "pr-body: governing issue reference (EG-GIT-16, gate)",
+        "pr-body.log",
+    ),
     ("LINT", "lint: ruff check + ruff format (gate)", "lint.log"),
     (
         "MARKDOWN_LINT",
