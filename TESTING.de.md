@@ -7,8 +7,8 @@ Gate-Kategorie einen benannten Job aus; jeder Gate ist blockierend, und ein fehl
 
 ## Test-Layout und Namenskonvention
 
-- `apps/worker/tests/` — die Worker-Suite, ein Verzeichnis pro Workflow-Area (Areas in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet) plus Entrypoint-Tests
-  auf oberster Ebene.
+- `apps/worker/tests/` — die Worker-Suite, ein Verzeichnis pro Workflow-Area (Areas in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet) plus Entrypoint- und
+  Repository-Automation-Tests auf oberster Ebene.
 - Namenskonvention: `test_<step-name>.py` pro Workflow-Step (z. B. `test_pdf_ocr.py` für `pdf-ocr`), `test_<module>_helpers.py` für Util-Modul-Tests (z. B.
   `test_ocr_helpers.py` für `apps/worker/src/worker/workflows/util/ocr.py`), `test_<area>_functional.py` für Tests, die reale Binärdateien gegen reale Fixtures
   laufen lassen (z. B. `test_pdf_content_functional.py`, `test_odf_convert_functional.py`), und `support/` für gemeinsame Fakes.

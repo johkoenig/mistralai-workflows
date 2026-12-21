@@ -76,10 +76,10 @@ Der Release-Flow v2 (Issue #95) ist vollständig automatisiert und event-getrieb
 
 Kurzfassung: Workflow **release-invoke** starten (`workflow_dispatch`; `bump` default `auto`). Er prüft die Guards (Commits auf main seit dem letzten Bump,
 neueste main-CI grün - wartet, solange sie läuft, berechneter Tag existiert noch nicht, `RELEASE_TOKEN` vorhanden), ermittelt vX.Y.Z aus den gemergten PR-Titeln
-seit dem letzten Tag und legt an: `release/vX.Y.Z` (Commit 1: Changelog `[X.Y.Z]` + 5 pyprojects `X.Y.Zrc1`), `release-flow/finalize-vX.Y.Z` (Commit 2: finale
-Version) mit PR #A in den Release-Branch sowie `release-flow/bump-to-vX.Y.Z` (Commit 3: nächste `.dev0`-Version + frischer Unreleased) mit PR #B nach main.
-Beide PRs approven - Auto-Merge wird automatisch eingereiht (`pr-enable-autocomplete.yaml` deckt main und `release/*`-Bases ab); die einzigen manuellen Schritte
-sind Pipeline starten und die zwei PRs genehmigen.
+seit dem letzten Tag und legt an: `release/vX.Y.Z` (Commit 1: Changelog `[X.Y.Z]` + 5 pyprojects `X.Y.Zrc1`), `maint/finalize-vX.Y.Z` (Commit 2: finale Version)
+mit PR #A in den Release-Branch sowie `maint/bump-to-vX.Y.Z` (Commit 3: nächste `.dev0`-Version + frischer Unreleased) mit PR #B nach main. Beide PRs approven -
+Auto-Merge wird automatisch eingereiht (`pr-enable-autocomplete.yaml` deckt main und `release/*`-Bases ab); die einzigen manuellen Schritte sind Pipeline
+starten und die zwei PRs genehmigen.
 
 Das Mergen von PR #A pusht den Commit mit der finalen Version auf `release/*` und triggert **release-finalize**: annotierter Tag `vX.Y.Z` über das Repo-Secret
 `RELEASE_TOKEN` (einmalige Einrichtung: Fine-Grained-PAT des Repo-Owners mit `Contents: write`, `Pull requests: write`, `Issues: write`, `Metadata: read` und
@@ -90,11 +90,11 @@ Die Repo-Einstellung „Allow GitHub Actions to create and approve pull requests
 erstellt/gepusht.
 
 Rulesets (Owner, einmalig): `release/*` wie main (keine direkten Pushes, PR + Genehmigung + Code-Owner-Review + required checks; Admin-Bypass für das Token;
-dauerhaft gelockt) und `release-flow/*` (technisch, keine menschlichen Pushes). Repo-Setting „Automatically delete head branches“ an, damit `release-flow/*`
-nach den PR-Merges gelöscht wird. Release-Branches bleiben für immer bestehen und sind die einzigen Branches mit finaler Version; main trägt immer nur `.dev0`.
-RC-Fixes: PR gegen `release/vX.Y.Z` - die Rebase-Kette in `release-finalize` trägt sie automatisch in beide Flow-PRs (kein Cherry-pick nötig, solange PR #B
-offen ist). Rollback ist immer ein neues Patch-Release; Tags werden nie umgeschrieben (Tag-Ruleset). Das Worker-Image wird in der CI gescannt (Trivy-Gate); ein
-Image-SBOM an Releases ist ein möglicher Folgepunkt; SBOM-Signierung ist vorerst außer Scope.
+dauerhaft gelockt) und `maint/*` (technisch, keine menschlichen Pushes). Repo-Setting „Automatically delete head branches“ an, damit `maint/*` nach den
+PR-Merges gelöscht wird. Release-Branches bleiben für immer bestehen und sind die einzigen Branches mit finaler Version; main trägt immer nur `.dev0`. RC-Fixes:
+PR gegen `release/vX.Y.Z` - die Rebase-Kette in `release-finalize` trägt sie automatisch in beide Flow-PRs (kein Cherry-pick nötig, solange PR #B offen ist).
+Rollback ist immer ein neues Patch-Release; Tags werden nie umgeschrieben (Tag-Ruleset). Das Worker-Image wird in der CI gescannt (Trivy-Gate); ein Image-SBOM
+an Releases ist ein möglicher Folgepunkt; SBOM-Signierung ist vorerst außer Scope.
 
 ## Logs
 

@@ -37,9 +37,9 @@ flowchart TD
     G -->|yes| V["compute vX.Y.Z from the pyproject dev version + merged PR titles since the last bump"]:::pipeline
     G -->|no| STOP(["abort with reasons - nothing happens"]):::pipeline
     V --> R["branch release/vX.Y.Z - commit 1: changelog to [X.Y.Z], 5 pyprojects to X.Y.Zrc1"]:::branch
-    R --> F["branch release-flow/finalize-vX.Y.Z - commit 2: pyprojects rc1 to X.Y.Z"]:::branch
+    R --> F["branch maint/finalize-vX.Y.Z - commit 2: pyprojects rc1 to X.Y.Z"]:::branch
     F --> PRA(["PR #A: finalize -> release/vX.Y.Z (you approve; auto-merge queued)"]):::pr
-    F --> B["branch release-flow/bump-to-vX.Y.Z - commit 3: pyprojects to X.Y.(Z+1).dev0, fresh Unreleased"]:::branch
+    F --> B["branch maint/bump-to-vX.Y.Z - commit 3: pyprojects to X.Y.(Z+1).dev0, fresh Unreleased"]:::branch
     B --> PRB(["PR #B: bump -> main (you approve; auto-merge queued; head branch auto-deleted)"]):::pr
     R -->|"push while rc: RC fix merged via PR"| REB["release-finalize / rebase-chain: finalize rebased onto release tip, bump onto new finalize tip (only while PR #B is open; otherwise the fix must be cherry-picked to main manually)"]:::action
     REB --> PRA
@@ -74,11 +74,10 @@ guards, computes the version, creates the three branches with their commits, and
   - `release/vX.Y.Z` — commit 1 `chore(release): prepare release vX.Y.Z (rc1)`: `prepare_release.py X.Y.Z --rc 1` → changelog `## Unreleased` becomes
     `## [X.Y.Z] - <date>` in both changelogs (empty categories stripped, link definition added), all 5 pyprojects → `X.Y.Zrc1`. Allowed files: 5 pyprojects + 2
     changelogs.
-  - `release-flow/finalize-vX.Y.Z` — commit 2 `chore(release): finalize release vX.Y.Z`: `finalize_release.py X.Y.Z` → pyprojects rc1 → `X.Y.Z`. Allowed: 5
-    pyprojects only. Opens **PR #A** (base `release/vX.Y.Z`, label `release`).
-  - `release-flow/bump-to-vX.Y.Z` (from the finalize tip) — commit 3 `chore(release): bump to vX.Y.(Z+1).dev0`: `bump_unreleased.py` → pyprojects → next dev
-    version, fresh empty `## Unreleased` (all six categories) in both changelogs. Allowed: 5 pyprojects + 2 changelogs. Opens **PR #B** (base `main`, label
-    `release`).
+  - `maint/finalize-vX.Y.Z` — commit 2 `chore(release): finalize release vX.Y.Z`: `finalize_release.py X.Y.Z` → pyprojects rc1 → `X.Y.Z`. Allowed: 5 pyprojects
+    only. Opens **PR #A** (base `release/vX.Y.Z`, label `release`).
+  - `maint/bump-to-vX.Y.Z` (from the finalize tip) — commit 3 `chore(release): bump to vX.Y.(Z+1).dev0`: `bump_unreleased.py` → pyprojects → next dev version,
+    fresh empty `## Unreleased` (all six categories) in both changelogs. Allowed: 5 pyprojects + 2 changelogs. Opens **PR #B** (base `main`, label `release`).
 - All git pushes and both PR creations authenticate with `RELEASE_TOKEN` via an `http.extraHeader` `Authorization: Basic …` header - the token is never embedded
   in a URL, never printed.
 
@@ -88,10 +87,10 @@ Workflow `.github/workflows/release-finalize.yml`, triggered by **every push to 
 
 - Job `detect` reads the project version from the root `pyproject.toml` at the pushed commit and classifies the phase: `X.Y.ZrcN` → **rc**, plain `X.Y.Z` →
   **final**.
-- Job `rebase-chain` (rc phase): an RC fix was merged onto `release/vX.Y.Z` via PR. `release_rebase.py` rebases `release-flow/finalize-vX.Y.Z` onto the new
-  release tip and pushes with `--force-with-lease` (PR #A updates itself), then rebases `release-flow/bump-to-vX.Y.Z` onto the new finalize tip - **but only
-  while PR #B is still open**; if #B is already merged, the script logs that the fix must be cherry-picked to main manually. Rebase conflicts abort cleanly with
-  an error (RC fixes must not touch the pyproject version lines).
+- Job `rebase-chain` (rc phase): an RC fix was merged onto `release/vX.Y.Z` via PR. `release_rebase.py` rebases `maint/finalize-vX.Y.Z` onto the new release tip
+  and pushes with `--force-with-lease` (PR #A updates itself), then rebases `maint/bump-to-vX.Y.Z` onto the new finalize tip - **but only while PR #B is still
+  open**; if #B is already merged, the script logs that the fix must be cherry-picked to main manually. Rebase conflicts abort cleanly with an error (RC fixes
+  must not touch the pyproject version lines).
 - Job `finalize` (final phase - arrives via the merge of PR #A): idempotent.
   1. Push the annotated tag `vX.Y.Z` (`git tag -a`, git identity set, `RELEASE_TOKEN` via `http.extraHeader`; skipped if the tag already exists). The tag
      ruleset allows this only through the admin bypass, which is why the token must belong to the repo owner.
@@ -109,12 +108,12 @@ gate.
 
 ## Branches and PRs
 
-| Name                           | Purpose                                                                                             | Lifecycle                                       |
-|------------------------------|---------------------------------------------------------------------------------------------------|-----------------------------------------------|
-| `main`                         | development; always a `.dev0` version                                                               | protected by the main ruleset (PR required)     |
-| `release/vX.Y.Z`               | the release: rc1 after commit 1, final `X.Y.Z` after PR #A merges; tag + GitHub release hang off it | kept forever, locked by the `release/*` ruleset |
-| `release-flow/finalize-vX.Y.Z` | technical branch for commit 2 / PR #A                                                               | auto-deleted after PR #A merges (repo setting)  |
-| `release-flow/bump-to-vX.Y.Z`  | technical branch for commit 3 / PR #B                                                               | auto-deleted after PR #B merges (repo setting)  |
+| Name                    | Purpose                                                                                             | Lifecycle                                       |
+|-----------------------|---------------------------------------------------------------------------------------------------|-----------------------------------------------|
+| `main`                  | development; always a `.dev0` version                                                               | protected by the main ruleset (PR required)     |
+| `release/vX.Y.Z`        | the release: rc1 after commit 1, final `X.Y.Z` after PR #A merges; tag + GitHub release hang off it | kept forever, locked by the `release/*` ruleset |
+| `maint/finalize-vX.Y.Z` | technical branch for commit 2 / PR #A                                                               | auto-deleted after PR #A merges (repo setting)  |
+| `maint/bump-to-vX.Y.Z`  | technical branch for commit 3 / PR #B                                                               | auto-deleted after PR #B merges (repo setting)  |
 
 ## A release, step by step (the human part)
 
@@ -142,8 +141,7 @@ skipped).
 - [ ] **Settings → General → Pull requests**:
   - [ ] **Allow merge commits** — ON (exact wording; the `pr-enable-autocomplete.yaml` workflow merges with `--merge`)
   - [ ] **Allow auto-merge** — ON (the `pr-enable-autocomplete.yaml` workflow queues it)
-  - [ ] **Automatically delete head branches** — ON (deletes `release-flow/*` after their PRs merge; `release/*` branches are base branches and are never
-    auto-deleted)
+  - [ ] **Automatically delete head branches** — ON (deletes `maint/*` after their PRs merge; `release/*` branches are base branches and are never auto-deleted)
 - [ ] **Settings → Actions → General**:
   - [ ] "Allow GitHub Actions to create and approve pull requests" — **OFF** (least privilege; PRs and tags are created with `RELEASE_TOKEN`)
 
@@ -172,7 +170,7 @@ skipped).
   - [ ] **Require status checks to pass before merging** — ON:
     - [ ] **Require branches to be up to date before merging** — ON
     - [ ] required checks: `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`,
-      `quality-report` (ci.yml) and `Analyze (python)` (codeql.yml)
+      `quality-report`, `commit-lint` (ci.yml) and `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — ON
 - [ ] **Release tags**:
   - [ ] bypass list: **Repository admin**, "Always allow" (so `RELEASE_TOKEN` can create tags, `GITHUB_TOKEN` cannot)
@@ -191,13 +189,13 @@ skipped).
     - [ ] **Require review from Code Owners** — ON
     - [ ] **Allowed merge methods**: only **Allow merge commits** (the autocomplete workflow merges with `--merge`)
   - [ ] **Require status checks to pass before merging** — ON, both pipelines explicitly:
-    - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report`
-      (ci.yml)
+    - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report`,
+      `commit-lint` (ci.yml)
     - [ ] `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — ON
-- [ ] **Release-flow branches**:
+- [ ] **Maint branches**:
   - [ ] bypass list: **Repository admin**, "Always allow" (the pipeline pushes/force-pushes these)
-  - [ ] target branches: `release-flow/*` (without the `refs/heads/` prefix)
+  - [ ] target branches: `maint/*` (without the `refs/heads/` prefix)
   - [ ] **Restrict updates** — ON
   - [ ] **Restrict deletions** — ON
   - [ ] **Block force pushes** — ON
@@ -207,7 +205,8 @@ skipped).
 - [ ] `ci.yml` triggers on `pull_request` (all bases) and on pushes to `main`
 - [ ] `codeql.yml` triggers on `pull_request` for bases `main` and `release/*` and on pushes to `main`
 - [ ] the required status checks named in the rule sets above exist as check names:
-  - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report` (ci.yml)
+  - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report`,
+    `commit-lint` (ci.yml)
   - [ ] `Analyze (python)` (codeql.yml)
 
 ## Scripts (`.github/scripts/`)

@@ -72,8 +72,8 @@ The release flow v2 (issue #95) is fully automated and event-driven; the normati
 
 In short: run workflow **release-invoke** (`workflow_dispatch`; `bump` defaults to `auto`). It guards (commits on main since the last bump, latest main CI green
 \- waits while running, computed tag absent, `RELEASE_TOKEN` present), computes vX.Y.Z from the merged PR titles since the last tag, and creates `release/vX.Y.Z`
-(commit 1: changelog `[X.Y.Z]` + 5 pyprojects `X.Y.Zrc1`), `release-flow/finalize-vX.Y.Z` (commit 2: final version) with PR #A into the release branch, and
-`release-flow/bump-to-vX.Y.Z` (commit 3: next `.dev0` + fresh Unreleased) with PR #B into main. Approve both PRs - auto-merge is queued automatically
+(commit 1: changelog `[X.Y.Z]` + 5 pyprojects `X.Y.Zrc1`), `maint/finalize-vX.Y.Z` (commit 2: final version) with PR #A into the release branch, and
+`maint/bump-to-vX.Y.Z` (commit 3: next `.dev0` + fresh Unreleased) with PR #B into main. Approve both PRs - auto-merge is queued automatically
 (`pr-enable-autocomplete.yaml` covers main and `release/*` bases); the only human steps are starting the pipeline and approving the two PRs.
 
 Merging PR #A pushes the final-version commit onto `release/*`, which triggers **release-finalize**: annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret
@@ -84,11 +84,11 @@ rejected with GH013; passed as `http.extraHeader`, never in the URL; the tag rul
 setting "Allow GitHub Actions to create and approve pull requests" stays **off** (least privilege): PRs and the tag are created/pushed with `RELEASE_TOKEN`.
 
 Rulesets (owner, one-time): `release/*` like main (no direct pushes, PR + approval + code-owner review + required checks; admin bypass for the token; locked
-forever) and `release-flow/*` (technical, no human pushes). Repo setting "Automatically delete head branches" on, so `release-flow/*` is deleted after its PRs
-merge. Release branches are kept forever and are the only branches carrying a final version; main always carries only `.dev0`. RC fixes: PR against
-`release/vX.Y.Z` - the rebase chain in `release-finalize` carries them into both flow PRs (no cherry-pick needed while PR #B is open). Rollback is always a new
-patch release; tags are never rewritten (tag ruleset). The worker image is scanned in CI (trivy gate); an image SBOM on releases is a possible follow-up; SBOM
-signing/provenance is out of scope for now.
+forever) and `maint/*` (technical, no human pushes). Repo setting "Automatically delete head branches" on, so `maint/*` is deleted after its PRs merge. Release
+branches are kept forever and are the only branches carrying a final version; main always carries only `.dev0`. RC fixes: PR against `release/vX.Y.Z` - the
+rebase chain in `release-finalize` carries them into both flow PRs (no cherry-pick needed while PR #B is open). Rollback is always a new patch release; tags are
+never rewritten (tag ruleset). The worker image is scanned in CI (trivy gate); an image SBOM on releases is a possible follow-up; SBOM signing/provenance is out
+of scope for now.
 
 ## Logs
 

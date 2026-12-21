@@ -163,15 +163,15 @@ every future PR, not just the current one.
   `## [X.Y.Z] - YYYY-MM-DD` in both changelogs, **strip the empty categories** from the released section, and add the version's link definition pointing at the
   tag ref (`vX.Y.Z`). Feature content in a release PR is a rule violation.
 - Automated release flow v2 (issue #95, normative description in [RELEASE.md](RELEASE.md)): `release-invoke` (`workflow_dispatch`) creates `release/vX.Y.Z`
-  (commit 1: changelog rollover to `[X.Y.Z]` + 5 pyprojects to `X.Y.Zrc1` via `prepare_release.py --rc 1`), `release-flow/finalize-vX.Y.Z` (commit 2: final
-  version via `finalize_release.py`) with PR #A into the release branch, and `release-flow/bump-to-vX.Y.Z` (commit 3: next `X.Y.(Z+1).dev0` + fresh Unreleased
-  via `bump_unreleased.py`) with PR #B into main; each commit is diff-whitelisted. Merging PR #A pushes a final-version commit onto `release/*`, which triggers
+  (commit 1: changelog rollover to `[X.Y.Z]` + 5 pyprojects to `X.Y.Zrc1` via `prepare_release.py --rc 1`), `maint/finalize-vX.Y.Z` (commit 2: final version via
+  `finalize_release.py`) with PR #A into the release branch, and `maint/bump-to-vX.Y.Z` (commit 3: next `X.Y.(Z+1).dev0` + fresh Unreleased via
+  `bump_unreleased.py`) with PR #B into main; each commit is diff-whitelisted. Merging PR #A pushes a final-version commit onto `release/*`, which triggers
   `release-finalize`: annotated tag `vX.Y.Z` via `RELEASE_TOKEN` (owner PAT, `http.extraHeader`, never in a URL), GitHub release with the `sbom.spdx.json` asset
   in the same release-create call (immutable releases), milestone close, health check. RC fixes go as PRs onto `release/vX.Y.Z` and are rebased into both flow
   PRs automatically (`release-finalize` / rebase-chain). main always carries only a `.dev0` version; release branches are locked by a ruleset and kept forever;
-  `release-flow/*` branches are auto-deleted after their PRs merge; rollback is always a new patch release, never a tag rewrite (tag ruleset).
+  `maint/*` branches are auto-deleted after their PRs merge; rollback is always a new patch release, never a tag rewrite (tag ruleset).
 - **One project version, everywhere**: the root `pyproject.toml` and the four member pyprojects always carry the same version and are only ever updated together
-  in one commit (release-flow commits via `prepare_release.py` / `finalize_release.py` / `bump_unreleased.py`, see [RELEASE.md](RELEASE.md)). Between releases
+  in one commit (maint-branch commits via `prepare_release.py` / `finalize_release.py` / `bump_unreleased.py`, see [RELEASE.md](RELEASE.md)). Between releases
   `main` carries a PEP 440 development version: after releasing `X.Y.Z` all five files say `X.Y.(Z+1).dev0`; the release branch goes `X.Y.Zrc1` (commit 1) then
   plain `X.Y.Z` (commit 2, the finalize PR), while main stays on `.dev0` via the bump PR. The next release version is computed from the last tag plus the merged
   PR titles, never read from a pyproject.

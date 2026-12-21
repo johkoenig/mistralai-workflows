@@ -1,6 +1,6 @@
 """Set the final release version in all pyproject.toml files (commit 2 of the release flow).
 
-Run by .github/workflows/release-invoke.yml on the `release-flow/finalize-vX.Y.Z` branch:
+Run by .github/workflows/release-invoke.yml on the `maint/finalize-vX.Y.Z` branch:
 the release candidate version `X.Y.ZrcN` in all five pyproject.toml files (workspace root
 plus the four members - one project version everywhere, see AGENTS.md) becomes the plain
 final version `X.Y.Z`. The changelog is NOT touched: commit 1 of the release flow already
