@@ -73,6 +73,7 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `dependencies`            | `uv.lock`/`bun.lock` synchronisieren frozen und sind frei bekannter Schwachstellen (`uv audit`, `bun audit`)    |
 | `repo-contract`           | Pflichtdateien, Issue-/PR-Templates, CODEOWNERS, `src`-Layouts und `py.typed`-Marker sind vorhanden             |
 | `lint`                    | ruff check, ruff format und generische SPDX-Header sind sauber                                                  |
+| `markdown-lint`           | Markdown-Lint/Format bestehen; eine MD033-Negativkontrolle weist Inline-HTML ab und erlaubt Kommentare          |
 | `type-check`              | `mypy --strict` besteht auf allen src-Bäumen                                                                    |
 | `workflow-lints`          | actionlint + zizmor akzeptieren `.github/workflows`                                                             |
 | `static-security`         | semgrep (Capability-Regeln + repo-weit), gitleaks, Skill-Drift, CodeQL-Alerts                                   |

@@ -91,11 +91,11 @@ file by convention; the standalone merge step (pdf-duplex-merge) names an explic
 front/back pair first gets the intermediate name `Scan_merged_<N>.pdf` (N = larger scan number of the pair); the orchestrator renames it to the final name in
 the naming step. The merge step checks that front and back have the same page count; a mismatch reports the pair as `error` and nothing is written. Merging
 needs no text layer. Scanned are the targets of the required start parameter target_path: the scanner inbox folder (never subfolders) or a single PDF file
-anywhere in the storage. pdf-ocr with keep_original=true (opt-in, default false) moves the original to .originals/pdf-ocr/<name> before replacing it; in folder
-mode dot-directories are never descended into, so backups are never reprocessed; if a backup already exists, the file is left behind with an error message, and
-a backup without a target file resumes an interrupted run. pdf-ocr processes PDFs only (any case), no images, and at most 200 files per run (the rest is
-reported). Per file, downloads and parsing are bounded (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`, `PDF_PARSE_TIMEOUT_S`, issue #87); over-limit
-files are reported as error.
+anywhere in the storage. pdf-ocr with keep_original=true (opt-in, default false) moves the original to `.originals/pdf-ocr/<name>` before replacing it; in
+folder mode dot-directories are never descended into, so backups are never reprocessed; if a backup already exists, the file is left behind with an error
+message, and a backup without a target file resumes an interrupted run. pdf-ocr processes PDFs only (any case), no images, and at most 200 files per run (the
+rest is reported). Per file, downloads and parsing are bounded (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`, `PDF_PARSE_TIMEOUT_S`, issue #87);
+over-limit files are reported as error.
 
 ## pdf-duplex-merge input
 
@@ -131,15 +131,15 @@ pdf-split has two AI steps, both individually switchable:
 
 ## Code conventions
 
-- One workflow = one module in its area package apps/worker/src/worker/workflows/<area>/ (today: pdf/ - orchestrator plus steps/; odf/ - steps/; http/ - steps/;
-  email/ - steps/), plus tests in apps/worker/tests/<area>/ (file names mirror the workflow name). The worker discovers the workflows package recursively
-  (discover_all_workflows_in_package on worker.workflows in worker/entrypoints/worker.py), so a new area subpackage needs no entrypoint change.
+- One workflow = one module in its area package `apps/worker/src/worker/workflows/<area>/` (today: pdf/ - orchestrator plus steps/; odf/ - steps/; http/ -
+  steps/; email/ - steps/), plus tests in `apps/worker/tests/<area>/` (file names mirror the workflow name). The worker discovers the workflows package
+  recursively (discover_all_workflows_in_package on worker.workflows in worker/entrypoints/worker.py), so a new area subpackage needs no entrypoint change.
 - Shared logic (file-name sanitizing, duplex interleaving, front/back detection, scan-name handling, Nextcloud transfer, the front-back-check and plan-split
   activities) lives in apps/worker/src/worker/workflows/util/pdf_ops.py and is imported, never duplicated. The constant MAX_CONCURRENT_OCR also lives only
   there.
 - The OCR pipeline (OCRmyPDF call, page rotation, deskew, text-layer check) lives in apps/worker/src/worker/workflows/util/ocr.py and is imported, never
   duplicated. Rotate and deskew are options of a single ocrmypdf call; separate passes would be a quality loss without benefit.
-- Repository is `mistralai-workflows`, deployment is `mistralai-workflows`; workflow names follow the schema <domain>-<action> (pdf-scanner-processor,
+- Repository is `mistralai-workflows`, deployment is `mistralai-workflows`; workflow names follow the schema `<domain>-<action>` (pdf-scanner-processor,
   pdf-duplex-merge, pdf-merge, pdf-ocr, pdf-resize, pdf-rotate, pdf-split, pdf-vision, pdf-compress).
 - Orchestrator mechanics: the step classes live in the STEPS registry of pdf_scanner_processor.py; child workflows are started by name via
   workflows.workflow.execute_workflow with stable execution IDs ({run}-{step}-{item}, run = uuid4 of the run, stable on replay), per-file children in parallel

@@ -43,6 +43,10 @@ MD029:
 MD031: true
 # Blank lines around lists
 MD032: true
+# No inline HTML elements; SPDX and machine-readable HTML comments remain allowed
+MD033:
+  allowed_elements: []
+  table_allowed_elements: []
 # No bare URLs, use link syntax with descriptive text
 MD034: true
 # No emphasis used as a heading replacement
