@@ -134,6 +134,26 @@ SECTIONS = [
         f"test-worker: unit + integration runs, coverage floor {worker_floor()}% (gate)",
         "test-worker.log",
     ),
+    (
+        "HTTP_PROTOCOL",
+        "http-protocol Python 3.12: real loopback origin tests (gate)",
+        "http-protocol-3.12.log",
+    ),
+    (
+        "HTTP_PROTOCOL",
+        "http-protocol Python 3.13: real loopback origin tests (gate)",
+        "http-protocol-3.13.log",
+    ),
+    (
+        "HTTP_PROTOCOL",
+        "http-protocol Python 3.14: real loopback origin tests (gate)",
+        "http-protocol-3.14.log",
+    ),
+    (
+        "HTTP_PROTOCOL",
+        "http-protocol Python 3.15: real loopback origin tests (gate)",
+        "http-protocol-3.15.log",
+    ),
     ("TEST_CLI", "test-cli: cli tests + coverage floor (gate)", "test-cli.log"),
     ("TEST_UTILS", "test-utils: utils tests + coverage floor (gate)", "test-utils.log"),
 ]

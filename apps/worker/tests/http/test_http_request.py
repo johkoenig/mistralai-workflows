@@ -229,14 +229,18 @@ async def test_request_core_same_origin_redirect_keeps_credentials(
 ):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/a":
-            return _response(302, str(request.url), headers={"location": "/b"})
+            return _response(
+                302,
+                str(request.url),
+                headers={"location": "https://unmatched.example.org/b"},
+            )
         assert request.headers.get("Cookie") == "session=abc123"
         assert request.headers.get("Authorization") == "Bearer dummy-token"
         return _response(200, str(request.url), b"ok")
 
     seen = _mock_transport(monkeypatch, handler)
     result = await http_request._request_core(
-        "https://unmatched.example.org/a",
+        "https://unmatched.example.org:443/a",
         "GET",
         {"Cookie": "session=abc123", "Authorization": "Bearer dummy-token"},
         "",
@@ -390,7 +394,24 @@ def test_resolve_profile_valid(monkeypatch):
     profile = resolve_profile("files", "https://files.example.org/doc?x=1")
     assert profile.name == "files"
     assert profile.scheme == "basic"
-    assert profile.allowed_hosts == frozenset({"files.example.org"})
+    assert profile.allowed_origins == frozenset({("https", "files.example.org", 443)})
+
+
+def test_resolve_profile_with_explicit_origin(monkeypatch):
+    monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
+    monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
+    monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
+    monkeypatch.setenv("HTTP__FILES__ALLOWED_ORIGINS", "http://files.example.org:8080")
+    profile = resolve_profile("files", "http://files.example.org:8080/doc")
+    assert profile.allowed_origins == frozenset({("http", "files.example.org", 8080)})
+    for url in (
+        "http://files.example.org/doc",
+        "https://files.example.org:8080/doc",
+        "http://other.example.org:8080/doc",
+    ):
+        with pytest.raises(http_request.RequestError) as excinfo:
+            resolve_profile("files", url)
+        assert "no credentials sent" in str(excinfo.value)
 
 
 def test_resolve_profile_unknown():
@@ -412,14 +433,17 @@ def test_resolve_profile_disabled_at_call_time(monkeypatch):
     assert "dummy-user" not in message
 
 
-def test_resolve_profile_host_not_in_allowed_hosts(monkeypatch):
+def test_resolve_profile_origin_mismatch_fails_closed(monkeypatch):
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
     monkeypatch.setenv("HTTP__FILES__ALLOWED_HOSTS", "files.example.org")
     for url in (
         "https://attacker.example/",
-        "https://files.example.org.evil.example/",  # lookalike host
+        "https://files.example.org.evil.example/",
+        "http://files.example.org/",
+        "https://files.example.org:8443/",
+        "https://files.example.org:invalid/",
     ):
         with pytest.raises(http_request.RequestError) as excinfo:
             resolve_profile("files", url)
@@ -520,8 +544,16 @@ async def test_request_core_anonymous_when_profile_empty(dns_stub, monkeypatch):
     assert "Authorization" not in seen[0].headers
 
 
-async def test_request_core_profile_on_foreign_host_sends_nothing(
-    http_files_profile, dns_stub, monkeypatch
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://attacker.example/",
+        "http://files.example.org/",
+        "https://files.example.org:8443/",
+    ],
+)
+async def test_request_core_profile_on_foreign_origin_sends_nothing(
+    url, http_files_profile, dns_stub, monkeypatch
 ):
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request may leave the process")
@@ -529,7 +561,7 @@ async def test_request_core_profile_on_foreign_host_sends_nothing(
     seen = _mock_transport(monkeypatch, handler)
     with pytest.raises(http_request.RequestError) as excinfo:
         await http_request._request_core(
-            "https://attacker.example/",
+            url,
             "GET",
             {},
             "",
@@ -577,15 +609,23 @@ async def test_request_core_credentials_never_in_logs_or_results(
     assert "dummy-pass-a" not in str(result)
 
 
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://other-public.example.org/x",
+        "http://files.example.org/x",
+        "https://files.example.org:8443/x",
+    ],
+)
 async def test_request_core_cross_origin_redirect_drops_basic_auth(
-    http_files_profile, dns_stub, monkeypatch
+    location, http_files_profile, dns_stub, monkeypatch
 ):
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "files.example.org":
+        if request.url.path == "/doc":
             return _response(
                 302,
                 str(request.url),
-                headers={"location": "https://other-public.example.org/x"},
+                headers={"location": location},
             )
         return _response(200, str(request.url), b"ok")
 

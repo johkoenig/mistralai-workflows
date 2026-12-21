@@ -25,14 +25,16 @@ Jede Worker-Testdatei deklariert ihre Kategorie per `pytestmark` auf Modulebene:
 - `unit` — reine Logik mit gefaktem Subprozess-/Konnektor-I/O (Helper, Kommando-Builder, Validierung, Parser).
 - `integration` — mehrere Module zusammen (komplette Workflow-Läufe über den Test-Worker des SDK, funktionale Tests mit echten Fixtures), weiterhin ohne
   Netzwerk.
+- `protocol` — echte Loopback-HTTP-Protokolltests gegen den exakten Checkout, wiederholt auf jeder unterstützten Python-Major-Version.
 
-Beide Marker sind in `apps/worker/pyproject.toml` registriert, und `addopts = "--strict-markers"` lässt unmarkierte Tests bereits beim Sammeln fehlschlagen. Die
-CI führt die beiden Kategorien als getrennte pytest-Aufrufe, damit das Log die fehlschlagende Kategorie sofort zeigt:
+Alle Marker sind in `apps/worker/pyproject.toml` registriert, und `addopts = "--strict-markers"` lässt unmarkierte Tests bereits beim Sammeln fehlschlagen. Die
+CI führt die drei Kategorien als getrennte pytest-Aufrufe, damit das Log die fehlschlagende Kategorie sofort zeigt:
 
 ```bash
 cd apps/worker
 uv run --frozen --with pytest-cov python -m pytest -m unit -q
 uv run --frozen --with pytest-cov python -m pytest -m integration -q
+uv run --all-packages --frozen python -m pytest tests/http/test_http_protocol.py -q
 ```
 
 Fehler werden im PR inline annotiert (JUnit-XML plus `pytest-github-actions-annotate-failures`, aktiv bei `GITHUB_ACTIONS=true`).
@@ -79,5 +81,6 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `static-security`         | semgrep (Capability-Regeln + repo-weit), gitleaks, Skill-Drift, CodeQL-Alerts                                   |
 | `docker`                  | Basis-Image passt zu `requires-python`, hadolint sauber, Image baut, trivy image + config bestehen              |
 | `test-worker`             | Unit- + Integrations-Suite bestehen, kombinierte Coverage ≥ 80 %, JUnit + Annotationen + Coverage-Artefakte     |
+| `http-protocol`           | echte Loopback-Origin-Tests bestehen auf Python 3.12-3.15 gegen den exakten Head-SHA                            |
 | `test-cli` / `test-utils` | Paket-Suiten bestehen mit ihren Coverage-Floors                                                                 |
 | `quality-report`          | aggregiert alle Job-Ergebnisse zum einzelnen aktualisierten PR-Kommentar (und der Job-Zusammenfassung auf main) |

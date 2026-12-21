@@ -11,7 +11,7 @@ name: CI
 # phase): repository contract, lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
 # docker-base compatibility, ruff lint, ruff format, SPDX headers, markdownlint-cli2 + mdformat on all
 # Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
-# mypy, and all test suites with coverage floors. The
+# mypy, all test suites with coverage floors, and real HTTP protocol tests on every supported Python major. The
 # `quality-report` job collects the per-job outcomes and publishes the same aggregated report
 # as one upserted PR comment (and as the job summary on main). CodeQL runs as a separate
 # workflow (codeql.yml) and its analyze check is required in the main ruleset.
@@ -451,6 +451,48 @@ jobs:
           path: .ci-reports/docker.log
           if-no-files-found: ignore
 
+  http-protocol:
+    name: http-protocol (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Prepare the CI report directory
+        run: mkdir -p .ci-reports
+
+      - name: Real HTTP origin protocol tests (gate)
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+          EXPECTED_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: >
+          bash tools/uv.sh run --all-packages --python "$PYTHON_VERSION"
+          --directory apps/worker --frozen python -m pytest
+          tests/http/test_http_protocol.py -q
+          2>&1 | tee "$CI_REPORTS/http-protocol-$PYTHON_VERSION.log";
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Upload the job log for the quality report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-log-http-protocol-${{ matrix.python-version }}
+          path: .ci-reports/http-protocol-${{ matrix.python-version }}.log
+          if-no-files-found: ignore
+
   test-worker:
     name: test-worker
     runs-on: ubuntu-latest
@@ -595,6 +637,7 @@ jobs:
       - static-security
       - docker
       - test-worker
+      - http-protocol
       - test-cli
       - test-utils
     if: always()
@@ -611,6 +654,7 @@ jobs:
       STATIC_SECURITY: ${{ needs.static-security.result }}
       DOCKER: ${{ needs.docker.result }}
       TEST_WORKER: ${{ needs.test-worker.result }}
+      HTTP_PROTOCOL: ${{ needs.http-protocol.result }}
       TEST_CLI: ${{ needs.test-cli.result }}
       TEST_UTILS: ${{ needs.test-utils.result }}
     steps:

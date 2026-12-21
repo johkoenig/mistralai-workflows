@@ -29,6 +29,9 @@ bottom.
 
 ### Security
 
+- HTTP auth profiles bind credentials to parsed scheme, host and effective port; legacy host allowlists default to HTTPS port 443 and cross-origin redirects
+  strip credentials. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

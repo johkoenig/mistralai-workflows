@@ -66,7 +66,7 @@ the underlying HTTP library identifies itself honestly (httpx sends its own
 `python-httpx/<version>` identifier). An explicitly configured identity is consistent
 per request, never randomized.
 
-Authentication (profile-based, host-bound): the start input carries `url` plus an
+Authentication (profile-based, origin-bound): the start input carries `url` plus an
 optional `profile`; empty `profile` is an anonymous request. Credentials
 never live in workflow parameters, logs, results or the repository: they are read from
 per-profile environment variables on the deployment host (declared by name in
@@ -75,16 +75,16 @@ per-profile environment variables on the deployment host (declared by name in
 - `HTTP__<PROFILE>__SCHEME`: `basic` in the first iteration (HTTP Basic, RFC 7617)
 - `HTTP__<PROFILE>__USERNAME`
 - `HTTP__<PROFILE>__PASSWORD`
-- `HTTP__<PROFILE>__ALLOWED_HOSTS`: comma-separated hostnames this profile may be used
-  with; mandatory, fail-closed
+- `HTTP__<PROFILE>__ALLOWED_ORIGINS`: comma-separated absolute HTTP(S) origins this
+  profile may be used with; scheme, host and effective port must all match
+- `HTTP__<PROFILE>__ALLOWED_HOSTS`: legacy hostnames, mapped to HTTPS port 443
 
-The host binding preserves the security property of the former origin mapping (audit
-finding #161): if the URL host is not in the profile's `ALLOWED_HOSTS`, the run fails
-cleanly before any request is sent. Profiles are validated at startup (incomplete
-ones are logged with their reason and refused at call time, mirroring the email
-area); the workflow itself stays registered without any profile (anonymous works).
-Authentication failures surface as credential-free errors, e.g. "auth profile `files`
-is not allowed for host 'attacker.example'".
+One of `ALLOWED_ORIGINS` or `ALLOWED_HOSTS` is mandatory and fail-closed. If the
+parsed request origin does not match, the run fails cleanly before any request is
+sent. Profiles are validated at startup (incomplete ones are logged with their reason
+and refused at call time, mirroring the email area); the workflow itself stays
+registered without any profile (anonymous works). Authentication failures surface as
+credential-free errors that name only the normalized origin, never credentials.
 
 connector: name of the file connector from FILE_CONNECTORS_NEXTCLOUD_MCP (empty = default); only
 used in write-to-file mode.
@@ -107,8 +107,9 @@ from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
 
 from worker.workflows.http.profiles import (
     HttpAuthProfile,
-    host_allowed,
+    format_origin,
     load_http_profiles,
+    url_origin,
 )
 
 # The env package does filesystem work at import time (root .env discovery), which the
@@ -216,8 +217,9 @@ class HttpRequestInput(pydantic.BaseModel):
         max_redirects: Bound on followed redirects (clamped to HTTP_MAX_REDIRECTS_CAP).
         profile: Secret profile name (server-side configured via
             HTTP__<PROFILE>__*). Empty: anonymous request, unchanged behavior. The
-            URL host must be in the profile's ALLOWED_HOSTS, otherwise the run fails
-            before any request is sent.
+            parsed URL origin must match the profile's ALLOWED_ORIGINS (or legacy
+            ALLOWED_HOSTS mapped to HTTPS port 443), otherwise the run fails before
+            any request is sent.
         output_path: Nextcloud file path for write-to-file mode (text and binary);
             empty (default) returns the body inline in the result.
         apply_changes: False = dry run: the request is validated and performed,
@@ -309,6 +311,10 @@ def validate_url(url: str) -> str | None:
         return f"url must be absolute with scheme http or https: {_safe_url(url)!r}"
     if parts.username is not None or parts.password is not None:
         return "url must not contain userinfo; credentials come from server-side profiles only"
+    try:
+        _ = parts.port
+    except ValueError:
+        return "url must have a valid port"
     host = parts.hostname or ""
     if _is_public_ip_literal(host) is False:
         return f"url host {host!r} is not a public, globally routable address"
@@ -370,11 +376,15 @@ async def ensure_public_target(
     host = parts.hostname.lower()
     if HTTP_REQUEST_ALLOWED_HOSTS and host not in HTTP_REQUEST_ALLOWED_HOSTS:
         raise RequestError(f"host {host!r} is not in HTTP_REQUEST_ALLOWED_HOSTS")
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise RequestError("url must have a valid port") from exc
     literal = _is_public_ip_literal(host)
     if literal is False:
         raise RequestError(f"host {host!r} is not a public, globally routable address")
     if literal is None:
-        port = parts.port or (443 if parts.scheme == "https" else 80)
+        port = port or (443 if parts.scheme == "https" else 80)
         resolve = resolver or _resolve_host
         try:
             addresses = await asyncio.to_thread(resolve, host, port)
@@ -604,8 +614,8 @@ def resolve_profile(profile: str, url: str) -> HttpAuthProfile:
 
     Reads the ``HTTP__<PROFILE>__*`` environment variables of the deployment host.
     A profile disabled at startup (incomplete configuration) is refused here at call
-    time, and a URL host outside the profile's ALLOWED_HOSTS fails before any
-    request is sent - credentials are never sent to an unrelated host.
+    time, and a request origin outside the profile's allowed origins fails before
+    any request is sent - credentials are never sent to an unrelated origin.
 
     Args:
         profile: The profile name from the start input.
@@ -615,12 +625,9 @@ def resolve_profile(profile: str, url: str) -> HttpAuthProfile:
         The validated profile.
 
     Raises:
-        RequestError: On an unknown or disabled profile, or when the URL host is
-            not in the profile's ALLOWED_HOSTS; the message never contains any
-            credential value.
+        RequestError: On an unknown or disabled profile, an invalid port, or an
+            origin mismatch; the message never contains any credential value.
     """
-    import urllib.parse
-
     profiles, disabled = load_http_profiles()
     if profile in disabled:
         raise RequestError(f"auth profile {profile!r} is disabled: {disabled[profile]}")
@@ -629,35 +636,20 @@ def resolve_profile(profile: str, url: str) -> HttpAuthProfile:
             f"unknown auth profile {profile!r}; configured profiles: {sorted(profiles)}"
         )
     resolved = profiles[profile]
-    host = (urllib.parse.urlsplit(url).hostname or "").lower()
-    if not host_allowed(resolved.allowed_hosts, host):
+    try:
+        origin = url_origin(url)
+    except ValueError as exc:
         raise RequestError(
-            f"auth profile {profile!r} is not allowed for host {host!r} "
-            f"(ALLOWED_HOSTS: {sorted(resolved.allowed_hosts)}); "
+            "request URL has an invalid port; no credentials sent"
+        ) from exc
+    if origin not in resolved.allowed_origins:
+        allowed = sorted(format_origin(item) for item in resolved.allowed_origins)
+        raise RequestError(
+            f"auth profile {profile!r} is not allowed for origin "
+            f"{format_origin(origin)!r} (ALLOWED_ORIGINS: {allowed}); "
             "request refused, no credentials sent"
         )
     return resolved
-
-
-def _url_origin(url: str) -> tuple[str, str, int]:
-    """The origin (scheme, host, effective port) of a URL, for cross-origin checks.
-
-    Args:
-        url: An absolute URL.
-
-    Returns:
-        Tuple (scheme, lowercase host, effective port with scheme defaults); the port
-        is 0 when the URL has no parseable port.
-    """
-    import urllib.parse
-
-    parts = urllib.parse.urlsplit(url)
-    try:
-        port = parts.port
-    except ValueError:
-        port = None
-    default = {"http": 80, "https": 443}.get(parts.scheme.lower(), 0)
-    return parts.scheme.lower(), (parts.hostname or "").lower(), port or default
 
 
 def _write_file(path: str, data: bytes) -> None:
@@ -755,7 +747,11 @@ async def _stream_response(
                     )
                 redirects_left -= 1
                 next_url = urllib.parse.urljoin(current_url, location)
-                if _url_origin(next_url) != _url_origin(current_url):
+                try:
+                    cross_origin = url_origin(next_url) != url_origin(current_url)
+                except ValueError as exc:
+                    raise RequestError("redirect target has an invalid port") from exc
+                if cross_origin:
                     current_headers = {
                         key: value
                         for key, value in current_headers.items()

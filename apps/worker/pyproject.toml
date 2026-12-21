@@ -43,10 +43,11 @@ dev = [
 asyncio_mode = "auto"
 testpaths = ["tests"]
 # Unmarked tests fail: every test file declares its category via a module-level
-# `pytestmark` (see TESTING.md); CI runs the two categories in separate invocations.
+# `pytestmark` (see TESTING.md); CI runs the three categories in separate invocations.
 addopts = "--strict-markers"
 markers = [
     "unit: pure logic, faked subprocess/connector I/O",
     "integration: multiple modules together, still no network",
+    "protocol: real loopback HTTP protocol tests against the exact checkout",
 ]
 
