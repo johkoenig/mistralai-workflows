@@ -55,8 +55,8 @@ CI (`.github/workflows/ci.yml`) is the gate and runs on every PR and every push 
 | Tests          | worker: `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=55`, plus the `packages/py/cli` and `packages/py/utils` suites                                                                      |
 
 Rules that CI cannot enforce are in [AGENTS.md](AGENTS.md): no `type: ignore` (mypy strict), no per-line `noqa`, docstrings English (ruff `D`, google
-convention), every behavior change ships its test, every PR updates the docs (EN + DE mirrors) and both CHANGELOG files, branch names `<area>/<topic>`, PR
-titles `<area>: <summary>`, CI green before merge.
+convention), every behavior change ships its test, content PRs update the required docs (EN + DE mirrors) and both CHANGELOG files, and CI is green before
+merge. Branch names, PR labels and AI-assisted commit authorship follow [AGENTS.md](AGENTS.md#branching-and-prs).
 
 ## Update process (deployment)
 
