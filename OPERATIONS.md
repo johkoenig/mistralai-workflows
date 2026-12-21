@@ -55,7 +55,8 @@ incomplete profiles are logged with their reason at startup.
 `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (capability workflow rules), strict mypy, the worker/cli/utils test suites, and a
 worker-coverage floor of **75%** (`--cov-fail-under=75`; current level ~76%, to be ratcheted upward deliberately). Tool versions are pinned in the workflow
 (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. The outcome of every step lands as one upserted PR comment (marker
-`<!--ci-quality-report-->`) and, on main, in the job summary.
+`<!--ci-quality-report-->`) and, on main, in the job summary. The required `quality-report` job fails when any gate result is missing or unsuccessful, so every
+gate blocks merging even when its own check is not separately required.
 
 ## Update process
 

@@ -12,9 +12,9 @@ name: CI
 # docker-base compatibility, ruff lint, ruff format, SPDX headers, markdownlint-cli2 + mdformat on all
 # Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
 # mypy, all test suites with coverage floors, and real HTTP protocol tests on every supported Python major. The
-# `quality-report` job collects the per-job outcomes and publishes the same aggregated report
-# as one upserted PR comment (and as the job summary on main). CodeQL runs as a separate
-# workflow (codeql.yml) and its analyze check is required in the main ruleset.
+# `quality-report` job collects the per-job outcomes, publishes the same aggregated report as one
+# upserted PR comment (and as the job summary on main), and fails on every missing or unsuccessful gate outcome.
+# CodeQL runs as a separate workflow (codeql.yml) and its analyze check is required in the main ruleset.
 on:
   pull_request:
   push:
@@ -696,3 +696,15 @@ jobs:
       - name: Publish the quality report as the job summary on main
         if: github.event_name == 'push'
         run: python3 .github/scripts/quality_report.py
+
+      - name: Verify the aggregate gate negative control
+        if: always()
+        run: |
+          if DEPENDENCIES=failure python3 .github/scripts/quality_report.py --check-gates > /dev/null 2>&1; then
+            echo "Aggregate gate negative control unexpectedly passed"
+            exit 1
+          fi
+
+      - name: Fail when any quality gate did not pass
+        if: always()
+        run: python3 .github/scripts/quality_report.py --check-gates

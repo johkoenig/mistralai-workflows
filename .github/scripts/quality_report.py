@@ -10,7 +10,8 @@ same report to the job step summary. The log files under `.ci-reports/` are writ
 jobs and collected by the `quality-report` job via artifacts; the per-job outcomes arrive as
 environment variables (needs.<job>.result). The GitHub API is reached with `urllib`
 so the script needs only the runner's stock python3. Publishing must never be the reason a run
-looks red: any problem while publishing is printed to the job log and swallowed.
+looks red: any problem while publishing is printed to the job log and swallowed. The optional
+`--check-gates` mode performs no publishing and exits nonzero for every missing or unsuccessful gate outcome.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ import json
 import os
 import pathlib
 import re
+import sys
 import urllib.request
+from collections.abc import Mapping
 
 MARKER = "<!--ci-quality-report-->"
 LOG_DIR = pathlib.Path(".ci-reports")
@@ -167,6 +170,27 @@ STATUSES = {
 }
 
 
+def unsuccessful_gates(env: Mapping[str, str]) -> list[str]:
+    """Return one structured entry per missing or unsuccessful gate outcome.
+
+    Args:
+        env: Mapping of gate environment variable names to their job results.
+
+    Returns:
+        Entries formatted as `ENV_KEY: outcome`, with duplicate matrix keys reported once.
+    """
+    failures: list[str] = []
+    seen: set[str] = set()
+    for key, _title, _log in SECTIONS:
+        if key in seen:
+            continue
+        seen.add(key)
+        outcome = env.get(key)
+        if outcome != "success":
+            failures.append(f"{key}: {outcome or 'missing'}")
+    return failures
+
+
 def read_tail(name: str, max_lines: int = MAX_LOG_LINES) -> str:
     """The last lines of a step log, in a fenced block, ready to embed."""
     path = LOG_DIR / name
@@ -200,16 +224,13 @@ def build_body(max_lines: int = MAX_LOG_LINES) -> str:
     """One markdown report: the outcome of every gate, then each log in a foldable section."""
     env = os.environ
     lines = [MARKER, "## CI quality report", ""]
-    failed: list[str] = []
     for key, title, _log in SECTIONS:
         outcome = env.get(key)
         lines.append(
             f"{ICONS.get(outcome, '❓')} **{title}** - {STATUSES.get(outcome, 'not reached')}"
         )
-        if outcome == "failure":
-            failed.append(title)
-    if failed:
-        lines += ["", "⚠️ **Gates failed. Do not merge.**"]
+    if unsuccessful_gates(env):
+        lines += ["", "⚠️ **Gates failed or did not run. Do not merge.**"]
     lines += ["", versions()]
     for _key, title, log in SECTIONS:
         lines += [
@@ -289,7 +310,14 @@ def upsert_comment(repository: str, pr_number: int, body: str) -> None:
 
 
 def main() -> None:
-    """Publish the report to the PR or the job summary; publishing never fails the run."""
+    """Publish the report or enforce gate outcomes in check mode."""
+    if sys.argv[1:] == ["--check-gates"]:
+        failures = unsuccessful_gates(os.environ)
+        if failures:
+            raise SystemExit("Quality gates did not pass: " + "; ".join(failures))
+        return
+    if sys.argv[1:]:
+        raise SystemExit("Usage: quality_report.py [--check-gates]")
     body = build_report()
     pr_number = os.environ.get("PR_NUMBER", "")
     try:

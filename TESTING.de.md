@@ -83,4 +83,4 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `test-worker`             | Unit- + Integrations-Suite bestehen, kombinierte Coverage ≥ 80 %, JUnit + Annotationen + Coverage-Artefakte     |
 | `http-protocol`           | echte Loopback-Origin-Tests bestehen auf Python 3.12-3.15 gegen den exakten Head-SHA                            |
 | `test-cli` / `test-utils` | Paket-Suiten bestehen mit ihren Coverage-Floors                                                                 |
-| `quality-report`          | aggregiert alle Job-Ergebnisse zum einzelnen aktualisierten PR-Kommentar (und der Job-Zusammenfassung auf main) |
+| `quality-report`          | aggregiert alle Job-Ergebnisse, veröffentlicht den Report und schlägt bei fehlenden oder erfolglosen Gates fehl |

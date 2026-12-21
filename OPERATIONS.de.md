@@ -59,7 +59,8 @@ protokolliert.
 **blockierend**: `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (Fähigkeits-Regeln für Workflows), striktes mypy, die Test-Suiten
 worker/cli/utils sowie eine Coverage-Untergrenze von **75 %** für den Worker (`--cov-fail-under=75`; aktuelles Niveau etwa 76 %, bewusst nach oben zu
 schrauben). Tool-Versionen sind im Workflow gepinnt (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0), damit Läufe reproduzierbar sind. Das Ergebnis jeder Stufe landet
-als genau ein PR-Kommentar (Marker `<!--ci-quality-report-->`) und auf main in der Job-Summary.
+als genau ein PR-Kommentar (Marker `<!--ci-quality-report-->`) und auf main in der Job-Summary. Der erforderliche `quality-report`-Job schlägt fehl, wenn ein
+Gate-Ergebnis fehlt oder nicht erfolgreich ist. Damit blockiert jedes Gate den Merge, auch wenn sein eigener Check nicht gesondert erforderlich ist.
 
 ## Update-Prozess
 
