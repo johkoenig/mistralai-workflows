@@ -10,6 +10,14 @@ Dieses Repository enthaelt die Mistral-Workflows der Scan- und PDF-Automatisieru
 (`mistralai-workflows`), mehrere Workflows. Details zur Bedienung stehen in der README, die vollstaendige Workflow-Referenz mit Ergebnis- und Action-Glossar in
 WORKFLOWS.md, Deployment-Betrieb in OPERATIONS.md. Hier sind Konventionen und Arbeitsteilung festgehalten.
 
+## Architekturentscheidungen (ADRs)
+
+Dieser Abschnitt ist das autoritative ADR-Log des Repositories. Die owner-genehmigte Projektabweichung von EG-DOC-05 fuehrt ADRs hier statt in einzelnen Dateien
+unter `docs/`; es wird kein paralleler ADR-Baum angelegt.
+
+Jede neue Entscheidung erhaelt eine fortlaufende ADR-Nummer und ein Datum und haelt Kontext, Entscheidung, Auswirkungen, Status sowie das zugehoerige Issue oder
+den Pull Request fest. Die folgenden Abschnitte enthalten die aktuellen Architekturkonventionen und ihre Entscheidungsgruende.
+
 ## Arbeitsteilung
 
 Das Projekt ist in **Areas** (Bereiche) organisiert (Code: `apps/worker/src/worker/workflows/` mit Area-Unterpackages `<Area>/` und gemeinsamem `util/`;

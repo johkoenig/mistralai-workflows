@@ -81,3 +81,13 @@ def test_agents_contains_review_conventions_without_duplicate_authorship_rule():
     assert "**AI-generated code comments**" in agents
     assert "**Final revision review:**" in agents
     assert "the human developer is the Author" not in agents
+
+
+def test_architecture_decision_log_is_authoritative_and_mirrored():
+    agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    architecture = (REPO_ROOT / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    german = (REPO_ROOT / "ARCHITECTURE.de.md").read_text(encoding="utf-8")
+    assert "owner-approved project deviation from EG-DOC-05" in agents
+    assert "## Architecture decision records" in architecture
+    assert "## Architekturentscheidungen (ADRs)" in german
+    assert "separate ADR files under `docs/` are deliberately not used" not in agents

@@ -11,6 +11,14 @@ This repository contains the Mistral workflows for scan and PDF automation. One 
 WORKFLOWS.md, deployment operations in OPERATIONS.md. German version: [ARCHITECTURE.de.md](ARCHITECTURE.de.md). This file records conventions and the division
 of work.
 
+## Architecture decision records
+
+This section is the authoritative ADR log for the repository. The owner-approved project deviation from EG-DOC-05 keeps ADRs here instead of in separate files
+under `docs/`; no parallel ADR tree is created.
+
+Each new decision receives a sequential ADR number and a date, and records its context, decision, consequences, status, and governing issue or pull request. The
+following sections contain the current architecture conventions and their decision rationale.
+
 ## Division of work
 
 The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the

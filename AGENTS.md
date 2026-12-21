@@ -111,7 +111,9 @@ main ruleset.
   (`.../pull/NN`). Context and details belong in the PR description, not in the changelog.
 - Operational procedures change: update `OPERATIONS.md` and `OPERATIONS.de.md`.
 - English files are the source of truth; the `.de` mirror is updated in the same commit, not later.
-- **Architecture decisions** are recorded in [ARCHITECTURE.md](ARCHITECTURE.md); separate ADR files under `docs/` are deliberately not used.
+- **Architecture decisions** are recorded as ADRs in the "Architecture decision records" section of
+  [ARCHITECTURE.md](ARCHITECTURE.md#architecture-decision-records). The owner-approved project deviation from EG-DOC-05 keeps them there instead of in separate
+  files under `docs/`; do not create a parallel ADR tree.
 
 ## General documentation rules (owner decisions, recorded 2026-11-30)
 
