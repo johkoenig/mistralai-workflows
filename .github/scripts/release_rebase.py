@@ -1,12 +1,12 @@
-"""Rebase the release-flow chain onto a moved release branch (RC fixes).
+"""Rebase the maintenance flow chain onto a moved release branch (RC fixes).
 
 Run by .github/workflows/release-finalize.yml (job rebase-chain) on every push to
 release/vX.Y.Z while the branch is still in the RC phase (pyproject version X.Y.ZrcN).
 An RC fix lands on the release branch via PR; this script then replays the flow branches
 on top of the new release tip, so PR #A and PR #B pick the fix up automatically:
 
-  release-flow/finalize-vX.Y.Z  rebase onto the release branch tip
-  release-flow/bump-to-vX.Y.Z   rebase onto the NEW finalize tip - but only while its
+  maint/finalize-vX.Y.Z  rebase onto the release branch tip
+  maint/bump-to-vX.Y.Z   rebase onto the NEW finalize tip - but only while its
                                 PR is still open (not merged/finalized yet); otherwise
                                 the fix must be cherry-picked to main manually
 

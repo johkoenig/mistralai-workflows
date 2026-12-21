@@ -6,10 +6,10 @@ name: release-invoke
 #
 #   release/vX.Y.Z                    commit 1: CHANGELOG Unreleased -> [X.Y.Z],
 #                                     5 pyprojects -> X.Y.Zrc1      (prepare_release.py --rc 1)
-#     └─ release-flow/finalize-vX.Y.Z  commit 2: 5 pyprojects rc1 -> X.Y.Z (finalize_release.py)
+#     └─ maint/finalize-vX.Y.Z  commit 2: 5 pyprojects rc1 -> X.Y.Z (finalize_release.py)
 #          └─ PR #A  finalize -> release/vX.Y.Z     (approve; auto-merge is queued by
 #                                                     pr-enable-autocomplete.yaml for release/* bases)
-#     └─ release-flow/bump-to-vX.Y.Z    commit 3: 5 pyprojects -> X.Y.(Z+1).dev0,
+#     └─ maint/bump-to-vX.Y.Z    commit 3: 5 pyprojects -> X.Y.(Z+1).dev0,
 #                                     CHANGELOG gets a fresh empty Unreleased (bump_unreleased.py)
 #          └─ PR #B  bump -> main                  (approve; auto-merge queued; head branch
 #                                                     auto-deleted after merge)
@@ -196,7 +196,7 @@ jobs:
           git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release/v$next"
           echo "pushed release/v$next (commit 1: changelog [v$next] + pyprojects ${next}rc1)"
 
-      - name: Commit 2 on release-flow/finalize + PR #A
+      - name: Commit 2 on maint/finalize + PR #A
         if: steps.compute.outputs.next_version != ''
         id: pr_a
         env:
@@ -207,7 +207,7 @@ jobs:
           set -euo pipefail
           next=$NEXT_VERSION
           auth="Authorization: Basic $(printf 'x-access-token:%s' "$RELEASE_TOKEN" | base64 | tr -d '\n')"
-          git checkout -b "release-flow/finalize-v$next" "release/v$next"
+          git checkout -b "maint/finalize-v$next" "release/v$next"
           python3 .github/scripts/finalize_release.py "$next"
           # diff whitelist: commit 2 only touches the 5 pyprojects
           allowed="pyproject.toml apps/worker/pyproject.toml packages/py/utils/pyproject.toml packages/py/cli/pyproject.toml packages/py/env/pyproject.toml"
@@ -218,7 +218,7 @@ jobs:
           done
           git add -A
           git commit -m "chore(release): finalize release v$next"
-          git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release-flow/finalize-v$next"
+          git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/maint/finalize-v$next"
 
           cat > /tmp/pr-a-body.md <<EOF
           Finalize PR of the release flow v2 (see RELEASE.md, issue #95).
@@ -239,12 +239,12 @@ jobs:
             awk -v v="## [$next]" '$0 == v {p=1; print; next} p && /^## \[/ {exit} p {print}' CHANGELOG.md
           } >> /tmp/pr-a-body.md
           pr_url=$(GH_TOKEN="$RELEASE_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" \
-            --base "release/v$next" --head "release-flow/finalize-v$next" \
+            --base "release/v$next" --head "maint/finalize-v$next" \
             --title "release: finalize v$next" --label release --body-file /tmp/pr-a-body.md)
           echo "pr_a=$pr_url" >> "$GITHUB_OUTPUT"
           echo "opened PR #A: $pr_url"
 
-      - name: Commit 3 on release-flow/bump + PR #B
+      - name: Commit 3 on maint/bump + PR #B
         if: steps.compute.outputs.next_version != ''
         id: pr_b
         env:
@@ -260,7 +260,7 @@ jobs:
           from bump_unreleased import dev_version
           print(dev_version("'"$next"'"))
           ')
-          git checkout -b "release-flow/bump-to-v$next" "release-flow/finalize-v$next"
+          git checkout -b "maint/bump-to-v$next" "maint/finalize-v$next"
           RELEASE_VERSION="$next" python3 .github/scripts/bump_unreleased.py
           # diff whitelist: commit 3 may only touch the 7 expected files
           allowed="pyproject.toml apps/worker/pyproject.toml packages/py/utils/pyproject.toml packages/py/cli/pyproject.toml packages/py/env/pyproject.toml CHANGELOG.md CHANGELOG.de.md"
@@ -271,7 +271,7 @@ jobs:
           done
           git add -A
           git commit -m "chore(release): bump to v${next_dev}"
-          git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/release-flow/bump-to-v$next"
+          git -c "http.extraHeader=$auth" push origin "HEAD:refs/heads/maint/bump-to-v$next"
 
           cat > /tmp/pr-b-body.md <<EOF
           Bump PR of the release flow v2 (see RELEASE.md, issue #95): after the release
@@ -284,7 +284,7 @@ jobs:
           the merge (repo setting).
           EOF
           pr_url=$(GH_TOKEN="$RELEASE_TOKEN" gh pr create --repo "$GITHUB_REPOSITORY" \
-            --base main --head "release-flow/bump-to-v$next" \
+            --base main --head "maint/bump-to-v$next" \
             --title "chore(release): bump to v$next_dev" --label release --body-file /tmp/pr-b-body.md)
           echo "pr_b=$pr_url" >> "$GITHUB_OUTPUT"
           echo "opened PR #B: $pr_url"

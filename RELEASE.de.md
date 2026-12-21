@@ -38,9 +38,9 @@ flowchart TD
     G -->|ja| V["Version vX.Y.Z aus pyproject-Dev-Version + gemergten PR-Titeln seit letztem Bump berechnen"]:::pipeline
     G -->|nein| STOP(["Abbruch mit Begruendung - es passiert nichts"]):::pipeline
     V --> R["Branch release/vX.Y.Z - Commit 1: Changelog auf [X.Y.Z], 5 pyprojects auf X.Y.Zrc1"]:::branch
-    R --> F["Branch release-flow/finalize-vX.Y.Z - Commit 2: pyprojects rc1 auf X.Y.Z"]:::branch
+    R --> F["Branch maint/finalize-vX.Y.Z - Commit 2: pyprojects rc1 auf X.Y.Z"]:::branch
     F --> PRA(["PR #A: finalize -> release/vX.Y.Z (du genehmigst; Auto-Merge queued)"]):::pr
-    F --> B["Branch release-flow/bump-to-vX.Y.Z - Commit 3: pyprojects auf X.Y.(Z+1).dev0, frischer Unreleased"]:::branch
+    F --> B["Branch maint/bump-to-vX.Y.Z - Commit 3: pyprojects auf X.Y.(Z+1).dev0, frischer Unreleased"]:::branch
     B --> PRB(["PR #B: bump -> main (du genehmigst; Auto-Merge queued; Head-Branch auto-geloescht)"]):::pr
     R -->|"Push in RC-Phase: RC-Fix per PR gemerged"| REB["release-finalize / rebase-chain: finalize auf Release-Tip gerebased, bump auf neuen Finalize-Tip (nur solange PR #B offen; sonst Cherry-pick nach main manuell)"]:::action
     REB --> PRA
@@ -76,11 +76,11 @@ Version berechnen, drei Branches mit ihren Commits anlegen, zwei PRs öffnen - d
   - `release/vX.Y.Z` — Commit 1 `chore(release): prepare release vX.Y.Z (rc1)`: `prepare_release.py X.Y.Z --rc 1` → Changelog `## Unreleased` wird in beiden
     Changelogs zu `## [X.Y.Z] - <Datum>` (leere Kategorien gestrichen, Link-Definition ergänzt), alle 5 pyprojects → `X.Y.Zrc1`. Erlaubte Dateien: 5 pyprojects
     \+ 2 Changelogs.
-  - `release-flow/finalize-vX.Y.Z` — Commit 2 `chore(release): finalize release vX.Y.Z`: `finalize_release.py X.Y.Z` → pyprojects rc1 → `X.Y.Z`. Erlaubt: nur
-    die 5 pyprojects. Öffnet **PR #A** (Base `release/vX.Y.Z`, Label `release`).
-  - `release-flow/bump-to-vX.Y.Z` (vom Finalize-Tip) — Commit 3 `chore(release): bump to vX.Y.(Z+1).dev0`: `bump_unreleased.py` → pyprojects auf nächste
-    Dev-Version, frischer leerer `## Unreleased` (alle sechs Kategorien) in beiden Changelogs. Erlaubt: 5 pyprojects + 2 Changelogs. Öffnet **PR #B** (Base
-    `main`, Label `release`).
+  - `maint/finalize-vX.Y.Z` — Commit 2 `chore(release): finalize release vX.Y.Z`: `finalize_release.py X.Y.Z` → pyprojects rc1 → `X.Y.Z`. Erlaubt: nur die 5
+    pyprojects. Öffnet **PR #A** (Base `release/vX.Y.Z`, Label `release`).
+  - `maint/bump-to-vX.Y.Z` (vom Finalize-Tip) — Commit 3 `chore(release): bump to vX.Y.(Z+1).dev0`: `bump_unreleased.py` → pyprojects auf nächste Dev-Version,
+    frischer leerer `## Unreleased` (alle sechs Kategorien) in beiden Changelogs. Erlaubt: 5 pyprojects + 2 Changelogs. Öffnet **PR #B** (Base `main`, Label
+    `release`).
 - Alle git-Pushes und beide PR-Erstellungen authentifizieren mit `RELEASE_TOKEN` per `http.extraHeader` (`Authorization: Basic …`) - das Token steht nie in
   einer URL und wird nie ausgegeben.
 
@@ -90,10 +90,10 @@ Workflow `.github/workflows/release-finalize.yml`, ausgelöst durch **jeden Push
 
 - Job `detect` liest die Projektversion aus dem Root-`pyproject.toml` des gepushten Commits und klassifiziert die Phase: `X.Y.ZrcN` → **rc**, plain `X.Y.Z` →
   **final**.
-- Job `rebase-chain` (RC-Phase): Ein RC-Fix wurde per PR auf `release/vX.Y.Z` gemerged. `release_rebase.py` rebased `release-flow/finalize-vX.Y.Z` auf den neuen
-  Release-Tip und pusht mit `--force-with-lease` (PR #A aktualisiert sich von allein), danach `release-flow/bump-to-vX.Y.Z` auf den neuen Finalize-Tip - **aber
-  nur, solange PR #B noch offen ist**; ist #B bereits gemerged, loggt das Skript, dass der Fix manuell auf main gecherry-pickt werden muss. Rebase-Konflikte
-  brechen sauber mit Fehler ab (RC-Fixes dürfen die Versionszeilen der pyprojects nicht anfassen).
+- Job `rebase-chain` (RC-Phase): Ein RC-Fix wurde per PR auf `release/vX.Y.Z` gemerged. `release_rebase.py` rebased `maint/finalize-vX.Y.Z` auf den neuen
+  Release-Tip und pusht mit `--force-with-lease` (PR #A aktualisiert sich von allein), danach `maint/bump-to-vX.Y.Z` auf den neuen Finalize-Tip - **aber nur,
+  solange PR #B noch offen ist**; ist #B bereits gemerged, loggt das Skript, dass der Fix manuell auf main gecherry-pickt werden muss. Rebase-Konflikte brechen
+  sauber mit Fehler ab (RC-Fixes dürfen die Versionszeilen der pyprojects nicht anfassen).
 - Job `finalize` (Final-Phase - kommt durch den Merge von PR #A): idempotent.
   1. Annotierten Tag `vX.Y.Z` pushen (`git tag -a`, git-Identität gesetzt, `RELEASE_TOKEN` per `http.extraHeader`; wird übersprungen, falls der Tag schon
      existiert). Das Tag-Ruleset erlaubt das nur über den Admin-Bypass - deshalb muss das Token dem Repo-Owner gehören.
@@ -111,12 +111,12 @@ selbst**; diese Genehmigung plus grüne CI ist das eigentliche Gate.
 
 ## Branches und PRs
 
-| Name                           | Zweck                                                                                                 | Lebenszyklus                                             |
-|------------------------------|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------|
-| `main`                         | Entwicklung; immer eine `.dev0`-Version                                                               | durch das main-Ruleset geschützt (PR-Pflicht)            |
-| `release/vX.Y.Z`               | das Release: rc1 nach Commit 1, final `X.Y.Z` nach Merge von PR #A; Tag + GitHub-Release hängen daran | bleibt für immer, per `release/*`-Ruleset gelockt        |
-| `release-flow/finalize-vX.Y.Z` | technischer Branch für Commit 2 / PR #A                                                               | nach Merge von PR #A automatisch gelöscht (Repo-Setting) |
-| `release-flow/bump-to-vX.Y.Z`  | technischer Branch für Commit 3 / PR #B                                                               | nach Merge von PR #B automatisch gelöscht (Repo-Setting) |
+| Name                    | Zweck                                                                                                 | Lebenszyklus                                             |
+|-----------------------|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------|
+| `main`                  | Entwicklung; immer eine `.dev0`-Version                                                               | durch das main-Ruleset geschützt (PR-Pflicht)            |
+| `release/vX.Y.Z`        | das Release: rc1 nach Commit 1, final `X.Y.Z` nach Merge von PR #A; Tag + GitHub-Release hängen daran | bleibt für immer, per `release/*`-Ruleset gelockt        |
+| `maint/finalize-vX.Y.Z` | technischer Branch für Commit 2 / PR #A                                                               | nach Merge von PR #A automatisch gelöscht (Repo-Setting) |
+| `maint/bump-to-vX.Y.Z`  | technischer Branch für Commit 3 / PR #B                                                               | nach Merge von PR #B automatisch gelöscht (Repo-Setting) |
 
 ## Ein Release Schritt für Schritt (der manuelle Teil)
 
@@ -145,8 +145,7 @@ wird erkannt und übersprungen).
 - [ ] **Settings → General → Pull requests**:
   - [ ] **Allow merge commits** — AN (exaktes Wording; der Workflow `pr-enable-autocomplete.yaml` merged mit `--merge`)
   - [ ] **Allow auto-merge** — AN (darauf queued der Workflow `pr-enable-autocomplete.yaml`)
-  - [ ] **Automatically delete head branches** — AN (löscht `release-flow/*` nach dem Merge ihrer PRs; `release/*` sind Base-Branches und werden nie
-    auto-gelöscht)
+  - [ ] **Automatically delete head branches** — AN (löscht `maint/*` nach dem Merge ihrer PRs; `release/*` sind Base-Branches und werden nie auto-gelöscht)
 - [ ] **Settings → Actions → General**:
   - [ ] „Allow GitHub Actions to create and approve pull requests" — **AUS** (Least Privilege; PRs und Tags werden mit `RELEASE_TOKEN` erstellt)
 
@@ -175,7 +174,7 @@ wird erkannt und übersprungen).
   - [ ] **Require status checks to pass before merging** — AN:
     - [ ] **Require branches to be up to date before merging** — AN
     - [ ] required checks: `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`,
-      `quality-report` (ci.yml) und `Analyze (python)` (codeql.yml)
+      `quality-report`, `commit-lint` (ci.yml) und `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
 - [ ] **Release tags**:
   - [ ] Bypass-Liste: **Repository admin**, „Always allow" (damit `RELEASE_TOKEN` Tags anlegen kann, `GITHUB_TOKEN` nicht)
@@ -194,13 +193,13 @@ wird erkannt und übersprungen).
     - [ ] **Require review from Code Owners** — AN
     - [ ] **Allowed merge methods**: nur **Allow merge commits** (der Autocomplete-Workflow merged mit `--merge`)
   - [ ] **Require status checks to pass before merging** — AN, beide Pipelines explizit:
-    - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report`
-      (ci.yml)
+    - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report`,
+      `commit-lint` (ci.yml)
     - [ ] `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
-- [ ] **Release-flow branches**:
+- [ ] **Maint branches**:
   - [ ] Bypass-Liste: **Repository admin**, „Always allow" (die Pipeline pusht/force-pusht diese Branches)
-  - [ ] Target-Branches: `release-flow/*` (ohne `refs/heads/`-Präfix)
+  - [ ] Target-Branches: `maint/*` (ohne `refs/heads/`-Präfix)
   - [ ] **Restrict updates** — AN
   - [ ] **Restrict deletions** — AN
   - [ ] **Block force pushes** — AN
@@ -210,7 +209,8 @@ wird erkannt und übersprungen).
 - [ ] `ci.yml` feuert auf `pull_request` (alle Bases) und auf Pushes nach `main`
 - [ ] `codeql.yml` feuert auf `pull_request` für die Bases `main` und `release/*` sowie auf Pushes nach `main`
 - [ ] die in den Rule sets genannten required checks existieren als Check-Namen:
-  - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report` (ci.yml)
+  - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report`,
+    `commit-lint` (ci.yml)
   - [ ] `Analyze (python)` (codeql.yml)
 
 ## Skripte (`.github/scripts/`)
