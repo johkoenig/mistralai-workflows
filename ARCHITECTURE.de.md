@@ -94,7 +94,7 @@ benennt jede verarbeitete Datei nach Konvention um; der standalone-Merge-Step (p
 Scan-Nummer des Paares); der Orchestrator benennt ihn im Benennungsschritt um. Der Merge-Step prueft, dass Vorder- und Rueckseite dieselbe Seitenzahl haben; bei
 Abweichung wird das Paar als `error` gemeldet und nichts geschrieben. Zum Mischen wird keine Textebene gebraucht. Gescannt werden die Ziele der
 Pflicht-Start-Eingabe target_path: der Scanner-Eingang (nie Unterordner) oder eine einzelne PDF-Datei irgendwo im Speicher. pdf-ocr verschiebt das Original mit
-keep_original=true (Opt-in, Standard false) vor dem Ersetzen nach .originals/pdf-ocr/<Name>; im Ordner-Modus werden Dot-Verzeichnisse nie betreten, Backups
+keep_original=true (Opt-in, Standard false) vor dem Ersetzen nach `.originals/pdf-ocr/<Name>`; im Ordner-Modus werden Dot-Verzeichnisse nie betreten, Backups
 werden also nie erneut verarbeitet; existiert ein Backup bereits, bleibt die Datei mit Fehlermeldung liegen, und ein Backup ohne Zieldatei setzt einen
 unterbrochenen Lauf fort. pdf-ocr verarbeitet nur PDFs (Schreibweise egal), keine Bilder, und pro Lauf maximal 200 Dateien (der Rest wird gemeldet). Je Datei
 sind Download und Parsen begrenzt (`MAX_DOWNLOAD_BYTES`, `MAX_PAGES`, `MAX_TOTAL_TEXT_CHARS`, `PDF_PARSE_TIMEOUT_S`, Issue #87); ueberlimitierte Dateien werden
@@ -139,15 +139,16 @@ pdf-split kennt zwei AI-Schritte, beide einzeln abschaltbar:
 
 ## Code-Konventionen
 
-- Ein Workflow = ein Modul im jeweiligen Area-Package apps/worker/src/worker/workflows/<Area>/ (heute: pdf/ - Orchestrator plus steps/; odf/ - steps/; http/ -
-  steps/; email/ - steps/), plus Tests in apps/worker/tests/<Area>/ (Dateinamen spiegeln den Workflow-Namen). Der Worker entdeckt das Workflows-Package rekursiv
-  (discover_all_workflows_in_package auf worker.workflows in worker/entrypoints/worker.py), ein neues Area-Unterpackage braucht also keine Entrypoint-Aenderung.
+- Ein Workflow = ein Modul im jeweiligen Area-Package `apps/worker/src/worker/workflows/<Area>/` (heute: pdf/ - Orchestrator plus steps/; odf/ - steps/; http/ -
+  steps/; email/ - steps/), plus Tests in `apps/worker/tests/<Area>/` (Dateinamen spiegeln den Workflow-Namen). Der Worker entdeckt das Workflows-Package
+  rekursiv (discover_all_workflows_in_package auf worker.workflows in worker/entrypoints/worker.py), ein neues Area-Unterpackage braucht also keine
+  Entrypoint-Aenderung.
 - Gemeinsame Logik (Dateinamen-Bereinigung, Duplex-Interleaving, Vorder-/Rueckseiten- Erkennung, Scan-Namen-Behandlung, Nextcloud-Transfer, die Activities
   front-back-check und plan-split) liegt in apps/worker/src/worker/workflows/util/pdf_ops.py und wird importiert, nie dupliziert. Auch die Konstante
   MAX_CONCURRENT_OCR liegt nur dort.
 - Die OCR-Pipeline (OCRmyPDF-Aufruf, Seitenrotation, Deskew, Pruefung der Textebene) liegt in apps/worker/src/worker/workflows/util/ocr.py und wird importiert,
   nie dupliziert. Rotate und Deskew sind Optionen eines einzigen ocrmypdf-Aufrufs; separate Durchlaeufe waeren Qualitaetsverlust ohne Nutzen.
-- Repositorium heisst `mistralai-workflows`, Deployment `mistralai-workflows`; Workflow-Namen folgen dem Schema <Domae>-<Aktion> (pdf-scanner-processor,
+- Repositorium heisst `mistralai-workflows`, Deployment `mistralai-workflows`; Workflow-Namen folgen dem Schema `<Domae>-<Aktion>` (pdf-scanner-processor,
   pdf-duplex-merge, pdf-merge, pdf-ocr, pdf-resize, pdf-rotate, pdf-split, pdf-vision, pdf-compress).
 - Orchestrator-Mechanik: die Step-Klassen liegen in der STEPS-Registry von pdf_scanner_processor.py; Child-Workflows werden per Name ueber
   workflows.workflow.execute_workflow mit stabilen Ausfuehrungs-IDs ({run}-{step}-{item}, run = uuid4 des Laufs, stabil beim Replay) gestartet,

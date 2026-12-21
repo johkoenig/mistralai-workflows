@@ -155,6 +155,14 @@ jobs:
           bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**" 2>&1 | tee .ci-reports/markdown-lint.log
           test "${PIPESTATUS[0]}" -eq 0
 
+      - name: MD033 negative control (gate)
+        run: |
+          if bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml .github/fixtures/inline-html.mdx >> .ci-reports/markdown-lint.log 2>&1; then
+            echo "MD033 negative control unexpectedly passed"
+            exit 1
+          fi
+          grep -q 'MD033/no-inline-html' .ci-reports/markdown-lint.log
+
       - name: mdformat --check on all Markdown files (gate)
         # Pinned via PyPI (mdformat 1.0.0 + mdformat-gfm 1.0.0); the pinned .mdformat.toml
         # (wrap = 160) at the repo root is picked up automatically. The repo-local
