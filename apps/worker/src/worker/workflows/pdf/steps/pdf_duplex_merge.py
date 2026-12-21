@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Duplex merge of front/back pairs via the pairs start input (alternating interleave).
 
 Example:

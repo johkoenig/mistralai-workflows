@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """The generated app's command-line entry point.
 
 `cli` is a Typer application whose command modules each define a `typer.Typer()` app. `cli.main`

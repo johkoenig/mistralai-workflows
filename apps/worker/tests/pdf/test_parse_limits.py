@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the untrusted-input bounds of the PDF pipeline (issue #87).
 
 Download byte cap (http_get), page/text caps (extract_texts) and the parse

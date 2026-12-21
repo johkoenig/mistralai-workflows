@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Fail the required CI check when CodeQL reports open high/critical alerts on the PR head.
 
 The CodeQL workflow (`.github/workflows/codeql.yml`) uploads analysis results to the

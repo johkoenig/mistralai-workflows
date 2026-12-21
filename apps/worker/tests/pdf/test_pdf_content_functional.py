@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Content tests for the pdf-* workflows: real CC0 fixtures, real PDF processing.
 
 Unlike the step tests (faked activities and subprocesses), these tests run the

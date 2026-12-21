@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # Installs the Debian packages capabilities need in the worker image. A capability whose worker code
 # needs a system tool lists it in deploy/docker/worker-packages/<capability>.txt (one package per
 # line, `#` comments); Dockerfile.worker runs this with the directory bind-mounted, so the image

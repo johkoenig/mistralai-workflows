@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # Run `uv` with this app's reproducible index selection. When sourced, this wrapper prepares the
 # same environment for all package-manager commands in the workspace.
 #

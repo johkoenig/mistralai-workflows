@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """A second stop signal, which Ctrl+C or `mistral apps dev` plus the dev entrypoint send, leaves the
 teardown the first one started to finish."""
 

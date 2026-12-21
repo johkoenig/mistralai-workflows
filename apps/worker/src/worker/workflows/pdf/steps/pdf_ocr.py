@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Generic PDF OCR processor: one file, one folder or a folder tree.
 
 target_path is either a single PDF file (extension .pdf, case

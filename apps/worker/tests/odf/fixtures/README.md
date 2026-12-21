@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<!-- SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors -->
+
 # ODF test fixtures
 
 Real OpenDocument files used by `../test_odf_convert_functional.py` for end-to-end conversion tests with a real LibreOffice

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """The worker's SDKs send through two HTTP libraries: `mistralai` through `httpx2`, `mistralai-workflows`
 and any plain client a capability builds through `httpx`. A test stands in for both here, the one place
 that changes when either SDK moves its client boundary.

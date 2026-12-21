@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Publish the CI quality report of this workflow run.
 
 On a pull request: creates or updates exactly one PR comment carrying the marker

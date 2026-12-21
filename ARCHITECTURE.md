@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<!-- SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors -->
+
 # Architecture
 
 > Language: English · [Deutsche Version](ARCHITECTURE.de.md)

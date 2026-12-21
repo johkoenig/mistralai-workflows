@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the pdf-vision step workflow (#218 rework).
 
 The per-file I/O activities (vision-load-file, vision-ocr-pass,

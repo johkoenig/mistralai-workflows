@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Behavior tests for worker.workflows.util.ocr: command building, PDF inspection/rendering,
 heartbeat wrapper and the ocrmypdf subprocess runner (faked process, no binary)."""
 

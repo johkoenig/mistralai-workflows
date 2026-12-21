@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Rotation of all or selected pages of a PDF by 90, 180 or 270 degrees (pdf-rotate).
 
 Start input:

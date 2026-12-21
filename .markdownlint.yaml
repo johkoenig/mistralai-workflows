@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # Pinned markdownlint rules, enforced in CI via markdownlint-cli2.
 default: false
 # Heading levels must increment by one, never skip a level

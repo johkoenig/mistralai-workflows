@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the pdf-resize workflow: frame resolution, scale factors, the real PDF operation, input schema, and discovery."""
 
 import json

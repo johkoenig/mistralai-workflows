@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """A settings source reading the workspace secrets managed at https://console.mistral.ai/secrets.
 
 With ``MISTRAL_SECRETS_ENABLED=true`` and ``MISTRAL_API_KEY`` set, a setting marked

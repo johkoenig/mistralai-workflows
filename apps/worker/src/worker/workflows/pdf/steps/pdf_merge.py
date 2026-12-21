@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Ordered concatenation of several PDFs into one new PDF (pdf-merge).
 
 Example start input:

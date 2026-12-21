@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """The app's Mistral SDK clients: one acting as the app itself, one acting for the caller served.
 
 Background work, a deployed worker's included, uses ``mistral_client()``. It authenticates with the

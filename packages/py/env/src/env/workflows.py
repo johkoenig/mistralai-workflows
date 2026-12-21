@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Workflows SDK settings: API base URL and deployment name."""
 
 from env._base import BaseEnv

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Stateless server-side HTTP request (http-request): executes one request and returns or stores the body.
 
 The design of `http-request` is the **Stateless Request**: every run is complete in

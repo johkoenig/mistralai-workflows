@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the LLM activities in pdf_ops: greedy sampling (temperature=0.0) must also send top_p=1, otherwise the Chat API rejects the request with HTTP 400 (invalid_request_greedy_sampling)."""
 
 import json

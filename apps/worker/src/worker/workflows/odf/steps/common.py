@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Shared machinery for the odf-*-to-pdf step workflows (text/spreadsheet/presentation).
 
 All three converters (odf-text-to-pdf, odf-spreadsheet-to-pdf,

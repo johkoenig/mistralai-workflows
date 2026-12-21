@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Preflight guards for the release-invoke pipeline (issue #95, release flow v2).
 
 Every check fails closed: on any violation the script prints the reasons as JSON

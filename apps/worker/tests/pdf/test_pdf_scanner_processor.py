@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the pdf-scanner-processor orchestrator.
 
 Pure helpers (scan_order, merged_scan_name, detect_front_back prefilter) and

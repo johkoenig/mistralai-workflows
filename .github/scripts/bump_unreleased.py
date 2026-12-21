@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Re-create the empty `## Unreleased` section and set the dev version after a release.
 
 Run by .github/workflows/post_release.yaml on every tag push `vX.Y.Z` (job `bump`), after the

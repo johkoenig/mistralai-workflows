@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Unit tests for the pdf-vision helpers (#218): page-range resolution and the
 Markdown sidecar builder. Pure logic, no I/O."""
 

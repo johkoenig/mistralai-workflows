@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Shared parsing for environment variables that carry lists.
 
 One convention applies to every list-shaped environment variable in this

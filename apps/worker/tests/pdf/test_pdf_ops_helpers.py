@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Behavior tests for the pure helpers and real-PDF operations in worker.workflows.util.pdf_ops."""
 
 from __future__ import annotations

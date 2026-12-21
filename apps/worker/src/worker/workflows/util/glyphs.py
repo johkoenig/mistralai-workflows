@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Glyph coverage validation for the odf-*-to-pdf steps (#214).
 
 A font-name check (#197) cannot detect silent character loss: when a document

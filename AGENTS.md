@@ -1,3 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+<!-- SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors -->
+
 # AGENTS.md — Working rules for this repository
 
 > Language: English. User-facing documentation has German mirrors next to the English files (`README.de.md` etc.); code, commits and these rules are
@@ -35,6 +39,7 @@ Every change must pass (CI runs exactly these):
 | Worker image scan         | `docker build --target workflows ...` then `trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore` (pinned release binary, trivy-action deliberately not used; OS layer excluded, fixed via base bumps) *(blocking)*; accepted library CVEs live in `.trivyignore` with reasons                                                            |
 | Lint                      | `tool run ruff check .`                                                                                                                                                                                                                                                                                                                                                                               |
 | Formatting                | `tool run ruff@0.17.6 format --check .` *(blocking)*                                                                                                                                                                                                                                                                                                                                                  |
+| SPDX headers              | `run --frozen python .github/scripts/check_spdx_headers.py` *(blocking)*                                                                                                                                                                                                                                                                                                                              |
 | Markdown lint + format    | `bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**"` and `tool run --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep mdformat --check` on all `*.md` except the vendored `.agents/` skill (table separator rows are \`                                                                                     |
 | Workflow-specific lint    | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (the workflows package tree, areas as subpackages; the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979)            |
 | Repo-wide semgrep         | same semgrep + ulimit guard with `--config p/secrets --config p/security-audit --config p/owasp-top-ten` on `apps/worker/src packages/py`, excluding the two documented FP rules (logger-credential-leak, dynamic-urllib-use-detected — reasons in ci.yml) *(blocking)*                                                                                                                               |
@@ -125,6 +130,10 @@ every future PR, not just the current one.
   convention, `Args:`/`Returns:`), as far as that aids readability.
 - **Magic numbers carry a one-line explanation.** Every module-level constant (thresholds, limits, sizes, timeouts) gets a short comment saying what it is and
   why the value.
+- **SPDX headers are generic.** Every first-party comment-capable file carries `SPDX-License-Identifier: AGPL-3.0-only` and
+  `SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors`; human contributors are listed in [AUTHORS.md](AUTHORS.md). The vendored `.agents/` tree,
+  generated lockfiles, JSON manifests, binary fixtures, `py.typed` markers, `.python-version`, and `LICENSE` are exempt. The pinned check runs in CI and through
+  `.pre-commit-config.yaml`.
 
 ## Branching and PRs
 

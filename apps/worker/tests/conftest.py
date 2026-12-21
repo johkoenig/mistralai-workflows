@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 import os
 
 # The worker reads FILE_CONNECTORS_NEXTCLOUD_MCP at import time (no default since

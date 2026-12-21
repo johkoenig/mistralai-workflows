@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # System toolchain for the worker workflows: OCRmyPDF (pip) drives these.
 # Tesseract ships only the default OCR languages deu+eng plus osd (page orientation);
 # when a deployment needs more languages, add their packs here (e.g. tesseract-ocr-fra).

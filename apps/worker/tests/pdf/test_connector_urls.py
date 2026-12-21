@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """Tests for the connector URL checks in apps/worker/src/worker/workflows/util/pdf_ops.py (#88, #202).
 
 http_get/http_put must refuse non-https URLs (urllib would read file://), hosts

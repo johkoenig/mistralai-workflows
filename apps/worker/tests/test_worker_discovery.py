@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 """The worker entrypoint discovers every workflow of every area in ``worker.workflows``."""
 
 from __future__ import annotations

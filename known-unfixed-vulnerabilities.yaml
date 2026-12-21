@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
 # Known vulnerabilities WITHOUT an upstream fix, tolerated with a warning by the
 # dependencies CI gate (tools/audit_gate.py). One entry per advisory.
 #
