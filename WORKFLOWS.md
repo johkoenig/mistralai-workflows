@@ -156,14 +156,14 @@ browser-string list exists in the repository: the identity is either given expli
 changed at all — then the underlying HTTP library identifies itself honestly (httpx sends `python-httpx/<version>`). An explicit identity is consistent per
 request, never randomized.
 
-**Authentication** (profile-based, host-bound): every call carries `url` plus an optional `profile`; empty `profile` is an anonymous request (unchanged
+**Authentication** (profile-based, origin-bound): every call carries `url` plus an optional `profile`; empty `profile` is an anonymous request (unchanged
 behavior). Credentials live in **per-profile environment variables on the deployment host** (declared by name in `.env.example`, real values only on the host) —
 never in workflow parameters, logs, results or errors: `HTTP__<PROFILE>__SCHEME` (`basic`, RFC 7617, in the first iteration), `HTTP__<PROFILE>__USERNAME`,
-`HTTP__<PROFILE>__PASSWORD`, and the mandatory fail-closed allowlist `HTTP__<PROFILE>__ALLOWED_HOSTS` (comma-separated hostnames this profile may be used with).
-The URL host must be in `ALLOWED_HOSTS`, otherwise the run fails with a credential-free error **before any request is sent** — credentials never reach an
-unrelated host. Profiles are validated at startup: incomplete profiles (missing scheme/username/password/allowlist) are logged with their reason and refused at
-call time; the workflow itself stays registered without any profile. No origin configuration lives in the repository. Authentication failures surface as
-credential-free errors, e.g. an `auth profile ... is not allowed for host ...` message.
+`HTTP__<PROFILE>__PASSWORD`, and either `HTTP__<PROFILE>__ALLOWED_ORIGINS` (comma-separated absolute HTTP(S) origins) or legacy `HTTP__<PROFILE>__ALLOWED_HOSTS`
+(hostnames mapped to HTTPS port 443). One of the two keys is mandatory and fail-closed. The parsed scheme, host and effective port must all match an allowed
+origin, otherwise the run fails with a credential-free error **before any request is sent** — credentials never reach an unrelated origin. Profiles are
+validated at startup: incomplete profiles are logged with their reason and refused at call time; the workflow itself stays registered without any profile. No
+origin configuration lives in the repository. Authentication failures name only the normalized origin, never credentials.
 
 **Input**:
 

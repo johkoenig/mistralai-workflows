@@ -6,9 +6,9 @@
 An auth profile is a named group of ``HTTP__<PROFILE>__<KEY>`` environment variables
 (the generic ``<PREFIX>__<PROFILE>__<KEY>`` resolution lives in
 ``worker.workflows.util.profiles``; this module holds the HTTP-specific registry).
-The URL stays part of every request; the credentials stay host-bound via the
-mandatory per-profile ``ALLOWED_HOSTS`` allowlist, so a profile is never sent to
-an unrelated host (the security property of the former origin mapping, issue #161).
+The URL stays part of every request; credentials are bound to the parsed request
+origin (scheme, host and effective port) via ``ALLOWED_ORIGINS``. Legacy
+``ALLOWED_HOSTS`` entries remain supported as HTTPS origins on port 443.
 
 This module is pure: it never reads ``os.environ`` itself and never handles credential
 values in errors or logs. A malformed profile disables that profile (fail-closed).
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import re
+import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -41,11 +42,12 @@ REQUIRED_KEYS = (
     "SCHEME",
     "USERNAME",
     "PASSWORD",
-    "ALLOWED_HOSTS",
 )
 
 # hostname or IPv4 literal, lowercased; no wildcards, no whitespace, no port
 _HOST_PATTERN = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
+
+Origin = tuple[str, str, int]
 
 
 class HttpProfileError(ValueError):
@@ -61,19 +63,60 @@ class HttpAuthProfile:
         scheme: Auth scheme (``basic`` in the first iteration).
         username: Username (workspace secret; never logged).
         password: Password (workspace secret; never logged).
-        allowed_hosts: Lowercased hostnames this profile may be used with
-            (mandatory, fail-closed).
+        allowed_origins: Normalized ``(scheme, host, effective port)`` tuples this
+            profile may be used with (mandatory, fail-closed).
     """
 
     name: str
     scheme: str
     username: str
     password: str
-    allowed_hosts: frozenset[str]
+    allowed_origins: frozenset[Origin]
+
+
+def url_origin(url: str) -> Origin:
+    """Parse a URL into its scheme, lowercase host and effective port.
+
+    Args:
+        url: The absolute URL to parse.
+
+    Returns:
+        The normalized ``(scheme, host, effective port)`` tuple. HTTP defaults to
+        port 80 and HTTPS to port 443; other schemes use port 0.
+
+    Raises:
+        ValueError: When the URL contains an invalid port.
+    """
+    parts = urllib.parse.urlsplit(url)
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError("URL has an invalid port") from exc
+    default = {"http": 80, "https": 443}.get(parts.scheme.lower(), 0)
+    return (
+        parts.scheme.lower(),
+        (parts.hostname or "").lower(),
+        port if port is not None else default,
+    )
+
+
+def format_origin(origin: Origin) -> str:
+    """Format a normalized origin without path, query, fragment or userinfo.
+
+    Args:
+        origin: The ``(scheme, host, effective port)`` tuple to format.
+
+    Returns:
+        A credential-free ``scheme://host:port`` representation.
+    """
+    scheme, host, port = origin
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{scheme}://{host}:{port}"
 
 
 def parse_allowed_hosts(raw: str) -> frozenset[str]:
-    """Parses the ALLOWED_HOSTS allowlist into a normalized host set.
+    """Parses the legacy ALLOWED_HOSTS allowlist into a normalized host set.
 
     Args:
         raw: The raw ``HTTP__<PROFILE>__ALLOWED_HOSTS`` value (list-separated:
@@ -96,17 +139,47 @@ def parse_allowed_hosts(raw: str) -> frozenset[str]:
     return frozenset(hosts)
 
 
-def host_allowed(allowed_hosts: frozenset[str], host: str) -> bool:
-    """Whether one URL host is in the profile's allowlist.
+def parse_allowed_origins(raw: str) -> frozenset[Origin]:
+    """Parse absolute HTTP(S) origins into normalized origin tuples.
 
     Args:
-        allowed_hosts: Normalized hosts from :func:`parse_allowed_hosts`.
-        host: The URL hostname (lowercased by the caller).
+        raw: The raw ``HTTP__<PROFILE>__ALLOWED_ORIGINS`` value (list-separated:
+            comma, semicolon or whitespace). Every entry needs a scheme and host;
+            paths other than `/`, query strings, fragments and userinfo are rejected.
 
     Returns:
-        True when the host is explicitly allowed.
+        The normalized origins; an empty input returns an empty frozenset.
+
+    Raises:
+        HttpProfileError: When an entry is malformed. Messages identify only the
+            entry position, never its value.
     """
-    return host.strip().lower() in allowed_hosts
+    origins: set[Origin] = set()
+    for position, entry in enumerate(parse_env_list(raw), start=1):
+        try:
+            parts = urllib.parse.urlsplit(entry)
+            origin = url_origin(entry)
+        except ValueError as exc:
+            raise HttpProfileError(
+                f"malformed allowed origin entry at position {position}"
+            ) from exc
+        host = (parts.hostname or "").lower()
+        if (
+            parts.scheme.lower() not in ("http", "https")
+            or not host
+            or not _HOST_PATTERN.match(host)
+            or ".." in host
+            or parts.username is not None
+            or parts.password is not None
+            or parts.path not in ("", "/")
+            or parts.query
+            or parts.fragment
+        ):
+            raise HttpProfileError(
+                f"malformed allowed origin entry at position {position}"
+            )
+        origins.add(origin)
+    return frozenset(origins)
 
 
 def build_profile(name: str, values: Mapping[str, str]) -> HttpAuthProfile:
@@ -137,14 +210,25 @@ def build_profile(name: str, values: Mapping[str, str]) -> HttpAuthProfile:
             f"got {scheme!r}"
         )
 
-    allowed = parse_allowed_hosts(values["ALLOWED_HOSTS"])
+    allowed = parse_allowed_origins(values.get("ALLOWED_ORIGINS", ""))
+    if values.get("ALLOWED_HOSTS", "").strip():
+        allowed |= frozenset(
+            ("https", host, 443)
+            for host in parse_allowed_hosts(values["ALLOWED_HOSTS"])
+        )
+    if not allowed:
+        names = " or ".join(
+            f"{HTTP_ENV_PREFIX}__{name.upper()}__{key}"
+            for key in ("ALLOWED_ORIGINS", "ALLOWED_HOSTS")
+        )
+        raise HttpProfileError(f"profile {name!r} is incomplete, missing: {names}")
 
     return HttpAuthProfile(
         name=name,
         scheme=scheme,
         username=values["USERNAME"].strip(),
         password=values["PASSWORD"],
-        allowed_hosts=allowed,
+        allowed_origins=allowed,
     )
 
 

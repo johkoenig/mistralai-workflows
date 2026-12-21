@@ -24,14 +24,16 @@ Every worker test file declares its category with a module-level `pytestmark`:
 
 - `unit` — pure logic with faked subprocess/connector I/O (helpers, command builders, validation, parsers).
 - `integration` — multiple modules together (full workflow runs via the SDK's test worker, functional tests with real fixtures), still no network.
+- `protocol` — real loopback HTTP protocol tests against the exact checkout, repeated on every supported Python major.
 
-Both markers are registered in `apps/worker/pyproject.toml`, and `addopts = "--strict-markers"` makes an unmarked test fail collection. CI runs the two
+All markers are registered in `apps/worker/pyproject.toml`, and `addopts = "--strict-markers"` makes an unmarked test fail collection. CI runs the three
 categories as separate pytest invocations so the log shows the failing category immediately:
 
 ```bash
 cd apps/worker
 uv run --frozen --with pytest-cov python -m pytest -m unit -q
 uv run --frozen --with pytest-cov python -m pytest -m integration -q
+uv run --all-packages --frozen python -m pytest tests/http/test_http_protocol.py -q
 ```
 
 Failures are annotated inline on the PR (JUnit XML plus `pytest-github-actions-annotate-failures`, active when `GITHUB_ACTIONS=true`).
@@ -77,5 +79,6 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `static-security`         | semgrep (capability rules + repo-wide), gitleaks, vendored-skill drift, CodeQL alerts               |
 | `docker`                  | base image matches `requires-python`, hadolint clean, image builds, trivy image + config scans pass |
 | `test-worker`             | unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts   |
+| `http-protocol`           | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                      |
 | `test-cli` / `test-utils` | package suites pass with their coverage floors                                                      |
 | `quality-report`          | aggregates all job outcomes into the single upserted PR comment (and the main-branch job summary)   |

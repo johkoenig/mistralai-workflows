@@ -29,6 +29,9 @@ auf Tag oder PR.
 
 ### Security
 
+- HTTP-Auth-Profile binden Credentials an geparstes Scheme, Host und effektiven Port; Legacy-Host-Allowlists verwenden standardmäßig HTTPS-Port 443 und
+  Cross-Origin-Redirects entfernen Credentials. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

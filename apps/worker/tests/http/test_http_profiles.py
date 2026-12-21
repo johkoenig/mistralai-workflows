@@ -7,9 +7,11 @@ import pytest
 from worker.workflows.http.profiles import (
     HttpProfileError,
     build_profile,
-    host_allowed,
+    format_origin,
     load_http_profiles,
     parse_allowed_hosts,
+    parse_allowed_origins,
+    url_origin,
     validate_http_profiles,
 )
 
@@ -27,6 +29,24 @@ def _complete(**overrides):
     return values
 
 
+def test_url_origin_normalizes_scheme_host_and_effective_port():
+    assert url_origin("HTTPS://Files.Example.ORG/path") == (
+        "https",
+        "files.example.org",
+        443,
+    )
+    assert url_origin("http://files.example.org:8080/path") == (
+        "http",
+        "files.example.org",
+        8080,
+    )
+    assert format_origin(("https", "files.example.org", 443)) == (
+        "https://files.example.org:443"
+    )
+    with pytest.raises(ValueError):
+        url_origin("https://files.example.org:invalid")
+
+
 def test_parse_allowed_hosts_normalizes_and_validates():
     hosts = parse_allowed_hosts(" Files.Example.ORG ,portal.example.org, 10.0.0.8 ")
     assert hosts == frozenset({"files.example.org", "portal.example.org", "10.0.0.8"})
@@ -38,22 +58,72 @@ def test_parse_allowed_hosts_normalizes_and_validates():
         parse_allowed_hosts("evil..example.org")
 
 
-def test_host_allowed():
-    hosts = parse_allowed_hosts("files.example.org")
-    assert host_allowed(hosts, "files.example.org")
-    assert host_allowed(hosts, "FILES.example.org")
-    assert not host_allowed(hosts, "files.example.org.evil.example")
-    assert not host_allowed(hosts, "other.example.org")
+def test_parse_allowed_origins_normalizes_and_validates():
+    origins = parse_allowed_origins(
+        " HTTPS://Files.Example.ORG ,http://portal.example.org:8080,https://secure.example.org:8443 "
+    )
+    assert origins == frozenset(
+        {
+            ("https", "files.example.org", 443),
+            ("http", "portal.example.org", 8080),
+            ("https", "secure.example.org", 8443),
+        }
+    )
+    assert parse_allowed_origins(" ") == frozenset()
+    for raw in (
+        "files.example.org",
+        "ftp://files.example.org",
+        "https://files.example.org/path",
+        "https://dummy-user:dummy-pass@files.example.org",
+        "https://files.example.org:invalid",
+        "https://evil..example.org",
+    ):
+        with pytest.raises(HttpProfileError) as excinfo:
+            parse_allowed_origins(raw)
+        assert "dummy-user" not in str(excinfo.value)
+        assert "dummy-pass" not in str(excinfo.value)
 
 
-def test_build_profile_complete():
+def test_build_profile_complete_with_legacy_hosts():
     profile = build_profile("files", _complete())
     assert profile.name == "files"
     assert profile.scheme == "basic"
     assert profile.username == "dummy-user"
     assert profile.password == "dummy-pass"
-    assert profile.allowed_hosts == frozenset(
-        {"files.example.org", "portal.example.org"}
+    assert profile.allowed_origins == frozenset(
+        {
+            ("https", "files.example.org", 443),
+            ("https", "portal.example.org", 443),
+        }
+    )
+
+
+def test_build_profile_with_explicit_origins():
+    profile = build_profile(
+        "files",
+        _complete(
+            ALLOWED_HOSTS="",
+            ALLOWED_ORIGINS="http://files.example.org:8080,https://portal.example.org",
+        ),
+    )
+    assert profile.allowed_origins == frozenset(
+        {
+            ("http", "files.example.org", 8080),
+            ("https", "portal.example.org", 443),
+        }
+    )
+
+
+def test_build_profile_combines_explicit_origins_and_legacy_hosts():
+    profile = build_profile(
+        "files", _complete(ALLOWED_ORIGINS="http://files.example.org:8080")
+    )
+    assert profile.allowed_origins == frozenset(
+        {
+            ("http", "files.example.org", 8080),
+            ("https", "files.example.org", 443),
+            ("https", "portal.example.org", 443),
+        }
     )
 
 
@@ -66,6 +136,15 @@ def test_build_profile_missing_keys_fail_closed_without_values():
         message = str(excinfo.value)
         assert "HTTP__FILES__" + missing in message
         assert "dummy-pass" not in message and "dummy-user" not in message
+
+
+def test_build_profile_requires_an_origin_key():
+    with pytest.raises(HttpProfileError) as excinfo:
+        build_profile("files", _complete(ALLOWED_HOSTS=""))
+    message = str(excinfo.value)
+    assert "HTTP__FILES__ALLOWED_ORIGINS" in message
+    assert "HTTP__FILES__ALLOWED_HOSTS" in message
+    assert "dummy-pass" not in message and "dummy-user" not in message
 
 
 def test_build_profile_rejects_unknown_scheme():
@@ -93,9 +172,11 @@ def test_load_http_profiles_from_environ(monkeypatch):
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass")
     monkeypatch.setenv("HTTP__FILES__ALLOWED_HOSTS", "files.example.org")
-    monkeypatch.setenv("HTTP__BROKEN__SCHEME", "basic")  # incomplete -> disabled
-    monkeypatch.setenv("HTTP_TIMEOUT_S", "60")  # not a profile var, must be ignored
+    monkeypatch.setenv("HTTP__BROKEN__SCHEME", "basic")
+    monkeypatch.setenv("HTTP_TIMEOUT_S", "60")
     valid, disabled = load_http_profiles()
     assert sorted(valid) == ["files"]
-    assert valid["files"].allowed_hosts == frozenset({"files.example.org"})
+    assert valid["files"].allowed_origins == frozenset(
+        {("https", "files.example.org", 443)}
+    )
     assert sorted(disabled) == ["broken"]

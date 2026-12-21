@@ -157,15 +157,15 @@ gibt keine kuratierte Browser-String-Liste im Repository: die Identität wird en
 in `headers`) oder gar nicht geändert — dann identifiziert sich die zugrunde liegende HTTP-Bibliothek ehrlich selbst (httpx sendet `python-httpx/<Version>`).
 Eine explizite Identität ist pro Request konsistent, nie randomisiert.
 
-**Authentifizierung** (profilbasiert, host-gebunden): jeder Aufruf trägt `url` plus ein optionales `profile`; leeres `profile` ist ein anonymer Request
+**Authentifizierung** (profilbasiert, origin-gebunden): jeder Aufruf trägt `url` plus ein optionales `profile`; leeres `profile` ist ein anonymer Request
 (unverändertes Verhalten). Die Credentials liegen in **profilbezogenen Umgebungsvariablen auf dem Deployment-Host** (in `.env.example` namentlich deklariert,
 Realwerte nur auf dem Host) — nie in Workflow-Parametern, Logs, Ergebnissen oder Fehlern: `HTTP__<PROFILE>__SCHEME` (`basic`, RFC 7617, in der ersten
-Iteration), `HTTP__<PROFILE>__USERNAME`, `HTTP__<PROFILE>__PASSWORD` sowie die verpflichtende Fail-Closed-Allowlist `HTTP__<PROFILE>__ALLOWED_HOSTS`
-(Komma-getrennte Hostnamen, mit denen dieses Profil genutzt werden darf). Der URL-Host muss in `ALLOWED_HOSTS` stehen, sonst schlägt der Lauf mit einem
-geheimnisfreien Fehler fehl, **bevor irgendein Request gesendet wird** — Credentials erreichen nie einen fremden Host. Profile werden beim Start validiert:
-unvollständige Profile (fehlendes Verfahren/Benutzername/Passwort/Allowlist) werden mit ihrem Grund geloggt und zur Laufzeit abgelehnt; der Workflow selbst
-bleibt ohne Profil registriert. Es liegt keine Origin-Konfiguration im Repository. Auth-Fehler erscheinen als geheimnisfreie Fehler, z. B. eine
-`auth profile ... is not allowed for host ...`-Meldung.
+Iteration), `HTTP__<PROFILE>__USERNAME`, `HTTP__<PROFILE>__PASSWORD` sowie entweder `HTTP__<PROFILE>__ALLOWED_ORIGINS` (Komma-getrennte absolute
+HTTP(S)-Origins) oder das Legacy-`HTTP__<PROFILE>__ALLOWED_HOSTS` (Hostnamen, abgebildet auf HTTPS-Port 443). Einer der beiden Schlüssel ist verpflichtend und
+fail-closed. Scheme, Host und effektiver Port müssen zusammen zu einem erlaubten Origin passen, sonst schlägt der Lauf mit einem geheimnisfreien Fehler fehl,
+**bevor irgendein Request gesendet wird** — Credentials erreichen nie einen fremden Origin. Profile werden beim Start validiert: unvollständige Profile werden
+mit ihrem Grund geloggt und zur Laufzeit abgelehnt; der Workflow selbst bleibt ohne Profil registriert. Es liegt keine Origin-Konfiguration im Repository.
+Auth-Fehler nennen ausschließlich den normalisierten Origin, niemals Credentials.
 
 **Input**:
 
