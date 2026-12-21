@@ -65,3 +65,19 @@ def test_ci_and_quality_report_include_repo_contract():
     workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "- repo-contract" in workflow
     assert "REPO_CONTRACT: ${{ needs.repo-contract.result }}" in workflow
+
+
+def test_pr_template_contains_future_review_gates():
+    template = (REPO_ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(
+        encoding="utf-8"
+    )
+    assert "CI is green for the exact head SHA" in template
+    assert "Final diff reviewed after iterative fixes" in template
+    assert "AI-generated code comments name the engine or LLM" in template
+
+
+def test_agents_contains_review_conventions_without_duplicate_authorship_rule():
+    agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "**AI-generated code comments**" in agents
+    assert "**Final revision review:**" in agents
+    assert "the human developer is the Author" not in agents
