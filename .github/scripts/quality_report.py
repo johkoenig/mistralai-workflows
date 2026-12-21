@@ -94,6 +94,11 @@ SECTIONS = [
         "dependencies: lock sync + uv/bun audits (gate)",
         "dependencies.log",
     ),
+    (
+        "REPO_CONTRACT",
+        "repo-contract: required files, src layouts + py.typed markers (gate)",
+        "repo-contract.log",
+    ),
     ("LINT", "lint: ruff check + ruff format (gate)", "lint.log"),
     (
         "MARKDOWN_LINT",

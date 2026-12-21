@@ -5,7 +5,7 @@ name: CI
 # this run is green. The former single `quality` job is split into one named job per gate
 # category (issue #140), so a PR shows exactly which gate is red; all jobs run in parallel
 # under the same concurrency guard. All quality checks stay blocking gates (enforcement
-# phase): lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
+# phase): repository contract, lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
 # docker-base compatibility, ruff lint, ruff format, markdownlint-cli2 + mdformat on all
 # Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
 # mypy, and all test suites with coverage floors. The
@@ -68,6 +68,28 @@ jobs:
         with:
           name: ci-log-dependencies
           path: .ci-reports/dependencies.log
+          if-no-files-found: ignore
+
+  repo-contract:
+    name: repo-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Repository contract (gate)
+        run: python3 .github/scripts/check_repo_contract.py 2>&1 | tee .ci-reports/repo-contract.log; test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Upload the job log for the quality report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-log-repo-contract
+          path: .ci-reports/repo-contract.log
           if-no-files-found: ignore
 
   lint:
@@ -550,6 +572,7 @@ jobs:
       pull-requests: write # upserts the aggregated quality report comment
     needs:
       - dependencies
+      - repo-contract
       - lint
       - markdown-lint
       - type-check
@@ -565,6 +588,7 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPOSITORY: ${{ github.repository }}
       DEPENDENCIES: ${{ needs.dependencies.result }}
+      REPO_CONTRACT: ${{ needs.repo-contract.result }}
       LINT: ${{ needs.lint.result }}
       MARKDOWN_LINT: ${{ needs.markdown-lint.result }}
       TYPE_CHECK: ${{ needs.type-check.result }}

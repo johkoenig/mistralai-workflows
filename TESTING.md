@@ -65,6 +65,7 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | Check (job)               | What it proves                                                                                      |
 |-------------------------|---------------------------------------------------------------------------------------------------|
 | `dependencies`            | `uv.lock`/`bun.lock` sync frozen and free of known vulnerabilities (`uv audit`, `bun audit`)        |
+| `repo-contract`           | required files, issue/PR templates, CODEOWNERS, `src` layouts, and `py.typed` markers are present   |
 | `lint`                    | ruff check and ruff format are clean                                                                |
 | `type-check`              | `mypy --strict` passes on all src trees                                                             |
 | `workflow-lints`          | actionlint + zizmor accept `.github/workflows`                                                      |
