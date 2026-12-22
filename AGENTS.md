@@ -145,6 +145,8 @@ every future PR, not just the current one.
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
 - **Final revision review:** after iterative fixes, the reviewer inspects the final diff again, including discarded or replaced approaches. Evidence from an
   earlier revision does not verify the final head SHA.
+- **AI-assisted commits:** the human developer is the Author. Credit the AI tool with `Co-Authored-By: <Tool-Name> <Tool-Email>` and put the exact model on its
+  own `AI: <model>` line. This applies to new commits only; existing history is not rewritten.
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. The prefix
   is the author's initials or one of `fix`, `feat`, `feature`, `release`, `maint`, `hotfix`, `dependabot`. Vibe sessions are a platform exception and use their
   mandated `vibe/<slug>-<suffix>` branches. CI validates the branch name of every pull request against this convention (`.github/scripts/check_branch_name.py`,

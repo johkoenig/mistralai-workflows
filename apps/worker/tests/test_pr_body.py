@@ -119,12 +119,13 @@ def test_ci_wires_pr_body_as_its_own_gate_job(pr_body):
     assert "quality_report" not in workflow
 
 
-def test_pr_template_defines_linked_issue_and_acceptance_criteria():
+def test_pr_template_defines_issue_reference_and_acceptance_criteria():
     template = (REPO_ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(
         encoding="utf-8"
     )
-    assert "## Linked issue" in template
+    assert "Closes #" in template
     assert "## Acceptance criteria" in template
+    assert "Trivial fix exception" in template
 
 
 def test_issue_templates_define_acceptance_criteria():
