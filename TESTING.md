@@ -81,4 +81,3 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `test-worker`             | unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts   |
 | `http-protocol`           | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                      |
 | `test-cli` / `test-utils` | package suites pass with their coverage floors                                                      |
-| `quality-report`          | aggregates all job outcomes, publishes the report, and fails on any missing or unsuccessful gate    |

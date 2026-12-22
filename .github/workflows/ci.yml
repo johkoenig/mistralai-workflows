@@ -12,8 +12,8 @@ name: CI
 # docker-base compatibility, ruff lint, ruff format, SPDX headers, markdownlint-cli2 + mdformat on all
 # Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
 # mypy, all test suites with coverage floors, and real HTTP protocol tests on every supported Python major. The
-# `quality-report` job collects the per-job outcomes, publishes the same aggregated report as one
-# upserted PR comment (and as the job summary on main), and fails on every missing or unsuccessful gate outcome.
+# Every job below is a required status check on `main` and `release/*` (see RELEASE.md), so a red
+# or missing gate blocks the merge by itself; no aggregate report job exists.
 # CodeQL runs as a separate workflow (codeql.yml) and its analyze check is required in the main ruleset.
 on:
   pull_request:
@@ -26,12 +26,11 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read # pull-requests: write (quality-report comment) and security-events: read
-  # (CodeQL alert gate) are scoped to the single jobs that need them, see below
+  contents: read # security-events: read (CodeQL alert gate) is scoped to the single job that needs it, see below
 
 env:
   # Paths that the pytest invocations (which run with --directory <pkg>) write relative to
-  # the repo root, so the quality-report job can collect them via artifacts.
+  # the repo root; the coverage and JUnit XML reports are uploaded as CI artifacts.
   CI_REPORTS: ${{ github.workspace }}/.ci-reports
 
 jobs:
@@ -50,7 +49,7 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Sync the workspace from the committed lock (gate)
-        run: bash tools/uv.sh sync --all-packages --frozen 2>&1 | tee .ci-reports/dependencies.log; test "${PIPESTATUS[0]}" -eq 0
+        run: bash tools/uv.sh sync --all-packages --frozen
 
       - name: Dependency audit against the committed locks (gate; known-unfixed list tolerated with warning)
         # uv.lock via `uv audit`, bun.lock via `bun audit`, classified by tools/audit_gate.py
@@ -59,20 +58,12 @@ jobs:
         # fix only WARNS. Fix availability is re-checked on every run, so the gate goes red
         # again as soon as upstream ships a fix. uv is pinned via the setup-uv `version`
         # input in the shared setup action.
-        run: bash tools/uv.sh run --all-packages --frozen python tools/audit_gate.py 2>&1 | tee -a .ci-reports/dependencies.log; test "${PIPESTATUS[0]}" -eq 0
+        run: bash tools/uv.sh run --all-packages --frozen python tools/audit_gate.py
 
       - name: Install JS dependencies from the committed lock (gate)
         # node_modules is required by the skill-drift gate in static-security;
         # --frozen also proves that bun.lock is in sync with package.json.
-        run: bun install --frozen 2>&1 | tee -a .ci-reports/dependencies.log; test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-dependencies
-          path: .ci-reports/dependencies.log
-          if-no-files-found: ignore
+        run: bun install --frozen
 
   repo-contract:
     name: repo-contract
@@ -86,15 +77,7 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Repository contract (gate)
-        run: python3 .github/scripts/check_repo_contract.py 2>&1 | tee .ci-reports/repo-contract.log; test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-repo-contract
-          path: .ci-reports/repo-contract.log
-          if-no-files-found: ignore
+        run: python3 .github/scripts/check_repo_contract.py
 
   pr-body:
     name: pr-body
@@ -106,19 +89,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Prepare the CI report directory
-        run: mkdir -p .ci-reports
-
       - name: Validate the pull request body (gate)
-        run: python3 .github/scripts/check_pr_body.py 2>&1 | tee .ci-reports/pr-body.log; test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-pr-body
-          path: .ci-reports/pr-body.log
-          if-no-files-found: ignore
+        run: python3 .github/scripts/check_pr_body.py
 
   lint:
     name: lint
@@ -135,26 +107,13 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Ruff lint (gate)
-        run: |
-          bash tools/uv.sh tool run ruff@0.17.6 check --output-format=concise . 2>&1 | tee .ci-reports/lint.log
-          exit "${PIPESTATUS[0]}"
-
-      - name: Ruff autofix diff (onboarding helper, report-only)
-        run: bash tools/uv.sh tool run ruff@0.17.6 check --fix --diff . > .ci-reports/ruff-fixdiff.log 2>&1 || true
+        run: bash tools/uv.sh tool run ruff@0.17.6 check --output-format=concise .
 
       - name: Ruff formatting (gate)
-        run: bash tools/uv.sh tool run ruff@0.17.6 format --check . 2>&1 | tee -a .ci-reports/lint.log; test "${PIPESTATUS[0]}" -eq 0
+        run: bash tools/uv.sh tool run ruff@0.17.6 format --check .
 
       - name: SPDX headers (gate)
-        run: python3 .github/scripts/check_spdx_headers.py 2>&1 | tee -a .ci-reports/lint.log; test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-lint
-          path: .ci-reports/lint.log
-          if-no-files-found: ignore
+        run: python3 .github/scripts/check_spdx_headers.py
 
   markdown-lint:
     name: markdown-lint
@@ -176,17 +135,15 @@ jobs:
         # vendored skill under .agents/ is excluded (documented deviation, AGENTS.md:
         # vendored byte-identical to the pinned package template, the skill-drift gate
         # forbids editing it); node_modules is ignored by default.
-        run: |
-          bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**" 2>&1 | tee .ci-reports/markdown-lint.log
-          test "${PIPESTATUS[0]}" -eq 0
+        run: bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**"
 
       - name: MD033 negative control (gate)
         run: |
-          if bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml .github/fixtures/inline-html.mdx >> .ci-reports/markdown-lint.log 2>&1; then
+          if bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml .github/fixtures/inline-html.mdx > /tmp/md033-control.log 2>&1; then
             echo "MD033 negative control unexpectedly passed"
             exit 1
           fi
-          grep -q 'MD033/no-inline-html' .ci-reports/markdown-lint.log
+          grep -q 'MD033/no-inline-html' /tmp/md033-control.log
 
       - name: mdformat --check on all Markdown files (gate)
         # Pinned via PyPI (mdformat 1.0.0 + mdformat-gfm 1.0.0); the pinned .mdformat.toml
@@ -198,16 +155,7 @@ jobs:
         run: |
           git ls-files '*.md' ':(exclude).agents/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
             --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
-            mdformat --check 2>&1 | tee -a .ci-reports/markdown-lint.log
-          test "${PIPESTATUS[1]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-markdown-lint
-          path: .ci-reports/markdown-lint.log
-          if-no-files-found: ignore
+            mdformat --check
 
   type-check:
     name: type-check
@@ -228,16 +176,6 @@ jobs:
           bash tools/uv.sh run --all-packages --frozen --with 'mypy==2.4.1' mypy
           apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src
           --strict --namespace-packages --show-error-codes
-          2>&1 | tee .ci-reports/type-check.log;
-          test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-type-check
-          path: .ci-reports/type-check.log
-          if-no-files-found: ignore
 
   workflow-lints:
     name: workflow-lints
@@ -260,22 +198,13 @@ jobs:
           curl -sSfLo /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum -c -
           tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
-          /tmp/actionlint .github/workflows/*.yml .github/workflows/*.yaml 2>&1 | tee .ci-reports/workflow-lints.log
-          test "${PIPESTATUS[0]}" -eq 0
+          /tmp/actionlint .github/workflows/*.yml .github/workflows/*.yaml
 
       - name: zizmor the workflows (gate)
         # Pinned via PyPI (zizmor 1.33.1): security anti-patterns (untrusted checkout,
         # excessive permissions, template injection, pull_request_target misuse);
         # exits non-zero on findings. Offline audits only, for deterministic CI.
-        run: bash tools/uv.sh tool run zizmor==1.33.1 --no-online-audits .github/workflows 2>&1 | tee -a .ci-reports/workflow-lints.log; test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-workflow-lints
-          path: .ci-reports/workflow-lints.log
-          if-no-files-found: ignore
+        run: bash tools/uv.sh tool run zizmor==1.33.1 --no-online-audits .github/workflows
 
   commit-lint:
     name: commit-lint
@@ -307,16 +236,7 @@ jobs:
           for sha in $(git rev-list --no-merges "$BASE_SHA"..HEAD); do
             echo "linting $sha"
             git log -1 --format=%B "$sha" | bun x @commitlint/cli@19.8.1
-          done 2>&1 | tee .ci-reports/commit-lint.log
-          test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-commit-lint
-          path: .ci-reports/commit-lint.log
-          if-no-files-found: ignore
+          done
 
   static-security:
     name: static-security
@@ -337,7 +257,7 @@ jobs:
       - name: Install JS dependencies (setup for the skill-drift gate)
         # The gate itself lives in the dependencies job; here node_modules is only needed
         # to diff the vendored skill against the pinned package's template.
-        run: bun install --frozen 2>&1 | tee .ci-reports/static-security.log; test "${PIPESTATUS[0]}" -eq 0
+        run: bun install --frozen
 
       - name: Semgrep with the capability's workflow rules (gate)
         # Python 3.15 reads an unlimited RLIMIT_STACK as 2**64-1, so semgrep derives hard/3
@@ -348,8 +268,7 @@ jobs:
           ulimit -Hs 2929688 &&
           bash tools/uv.sh tool run semgrep@1.176.0
           --config .agents/skills/capability-workflows/scripts/linting/rules
-          --metrics=off apps/worker/src/worker/workflows 2>&1 | tee -a .ci-reports/static-security.log;
-          test "${PIPESTATUS[0]}" -eq 0
+          --metrics=off apps/worker/src/worker/workflows
 
       - name: Semgrep repo-wide secrets/security/owasp rules (gate)
         # Same ulimit guard as above (Python 3.15, semgrep/semgrep#11979). Two audit rules
@@ -365,8 +284,7 @@ jobs:
           --config p/secrets --config p/security-audit --config p/owasp-top-ten
           --exclude-rule python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
           --exclude-rule python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-          --metrics=off apps/worker/src packages/py 2>&1 | tee -a .ci-reports/static-security.log;
-          test "${PIPESTATUS[0]}" -eq 0
+          --metrics=off apps/worker/src packages/py
 
       - name: gitleaks secret scan of the working tree (gate)
         # Pinned release binary v8.30.1, sha256-verified against the release's checksums
@@ -376,8 +294,7 @@ jobs:
           curl -sSfLo /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
-          /tmp/gitleaks detect --source . --no-git --redact --exit-code 1 2>&1 | tee -a .ci-reports/static-security.log
-          test "${PIPESTATUS[0]}" -eq 0
+          /tmp/gitleaks detect --source . --no-git --redact --exit-code 1
 
       - name: Vendored capability skill matches the pinned package (gate)
         # .agents/skills/capability-workflows is vendored from the template of the pinned
@@ -388,9 +305,7 @@ jobs:
         # in the same PR.
         run: |
           diff -r .agents/skills/capability-workflows \
-            node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows \
-            2>&1 | tee -a .ci-reports/static-security.log
-          test "${PIPESTATUS[0]}" -eq 0
+            node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows
 
       - name: CodeQL alerts on the PR head (gate)
         # codeql.yml uploads the analysis to the Security tab; this step fails the run on
@@ -400,15 +315,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}" 2>&1 | tee -a .ci-reports/static-security.log; test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-static-security
-          path: .ci-reports/static-security.log
-          if-no-files-found: ignore
+        run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}"
 
   docker:
     name: docker
@@ -425,7 +332,7 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Docker base image compatible with requires-python (gate)
-        run: bash tools/uv.sh run --frozen python .github/scripts/check_docker_base.py 2>&1 | tee .ci-reports/docker.log; test "${PIPESTATUS[0]}" -eq 0
+        run: bash tools/uv.sh run --frozen python .github/scripts/check_docker_base.py
 
       - name: hadolint the worker Dockerfile (gate)
         # Pinned, sha256-verified release binary (v2.15.1; checksum from the release's
@@ -435,14 +342,13 @@ jobs:
           curl -sSfLo /tmp/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-Linux-x86_64
           echo "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507  /tmp/hadolint" | sha256sum -c -
           chmod +x /tmp/hadolint
-          /tmp/hadolint --config .hadolint.yaml --failure-threshold warning deploy/docker/Dockerfile.worker 2>&1 | tee -a .ci-reports/docker.log
-          test "${PIPESTATUS[0]}" -eq 0
+          /tmp/hadolint --config .hadolint.yaml --failure-threshold warning deploy/docker/Dockerfile.worker
 
       - name: Build the worker image (workflows stage)
         # Same Dockerfile and stage the managed deployment builds, so the scan below
         # tests what is actually shipped. The registry_token secret mount gets an empty
         # source here: tools/uv.sh pins the public index, no private registry is needed.
-        run: docker build --target workflows --secret id=registry_token,src=/dev/null -f deploy/docker/Dockerfile.worker -t workflows:ci . 2>&1 | tee -a .ci-reports/docker.log; test "${PIPESTATUS[0]}" -eq 0
+        run: docker build --target workflows --secret id=registry_token,src=/dev/null -f deploy/docker/Dockerfile.worker -t workflows:ci .
 
       - name: Trivy image scan, fail on HIGH/CRITICAL (gate)
         # Pinned release binary (v0.76.1). --pkg-types library scopes the scan to the
@@ -457,24 +363,13 @@ jobs:
           curl -sSfLo /tmp/trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-64bit.tar.gz
           echo "c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0  /tmp/trivy.tar.gz" | sha256sum -c -
           tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
-          /tmp/trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore --cache-dir /tmp/trivy-cache workflows:ci 2>&1 | tee -a .ci-reports/docker.log
-          test "${PIPESTATUS[0]}" -eq 0
+          /tmp/trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore --cache-dir /tmp/trivy-cache workflows:ci
 
       - name: Trivy config scan of the Dockerfile (gate)
         # Reuses the pinned trivy binary downloaded by the image-scan step above.
         # hadolint already lints the Dockerfile; trivy config adds the CIS-style
         # misconfiguration checks on top.
-        run: |
-          /tmp/trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker 2>&1 | tee -a .ci-reports/docker.log
-          test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-docker
-          path: .ci-reports/docker.log
-          if-no-files-found: ignore
+        run: /tmp/trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker
 
   http-protocol:
     name: http-protocol (Python ${{ matrix.python-version }})
@@ -496,9 +391,6 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
 
-      - name: Prepare the CI report directory
-        run: mkdir -p .ci-reports
-
       - name: Real HTTP origin protocol tests (gate)
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
@@ -507,16 +399,6 @@ jobs:
           bash tools/uv.sh run --all-packages --python "$PYTHON_VERSION"
           --directory apps/worker --frozen python -m pytest
           tests/http/test_http_protocol.py -q
-          2>&1 | tee "$CI_REPORTS/http-protocol-$PYTHON_VERSION.log";
-          test "${PIPESTATUS[0]}" -eq 0
-
-      - name: Upload the job log for the quality report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-log-http-protocol-${{ matrix.python-version }}
-          path: .ci-reports/http-protocol-${{ matrix.python-version }}.log
-          if-no-files-found: ignore
 
   test-worker:
     name: test-worker
@@ -542,8 +424,6 @@ jobs:
           --cov=worker --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-unit.xml
           --junitxml="$CI_REPORTS"/junit-worker-unit.xml
-          2>&1 | tee .ci-reports/test-worker.log;
-          test "${PIPESTATUS[0]}" -eq 0
 
       - name: Worker integration tests with coverage (gate)
         # --cov-append accumulates onto the unit run's data file; the 80% floor is checked
@@ -555,8 +435,6 @@ jobs:
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-integration.xml
           --junitxml="$CI_REPORTS"/junit-worker-integration.xml
-          2>&1 | tee -a .ci-reports/test-worker.log;
-          test "${PIPESTATUS[0]}" -eq 0
 
       - name: Upload coverage and test reports
         if: always()
@@ -568,7 +446,6 @@ jobs:
             .ci-reports/coverage-worker-integration.xml
             .ci-reports/junit-worker-unit.xml
             .ci-reports/junit-worker-integration.xml
-            .ci-reports/test-worker.log
           if-no-files-found: ignore
 
   test-cli:
@@ -594,8 +471,6 @@ jobs:
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-cli.xml
           --junitxml="$CI_REPORTS"/junit-cli.xml
-          2>&1 | tee .ci-reports/test-cli.log;
-          test "${PIPESTATUS[0]}" -eq 0
 
       - name: Upload coverage and test reports
         if: always()
@@ -605,7 +480,6 @@ jobs:
           path: |
             .ci-reports/coverage-cli.xml
             .ci-reports/junit-cli.xml
-            .ci-reports/test-cli.log
           if-no-files-found: ignore
 
   test-utils:
@@ -631,8 +505,6 @@ jobs:
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-utils.xml
           --junitxml="$CI_REPORTS"/junit-utils.xml
-          2>&1 | tee .ci-reports/test-utils.log;
-          test "${PIPESTATUS[0]}" -eq 0
 
       - name: Upload coverage and test reports
         if: always()
@@ -642,96 +514,4 @@ jobs:
           path: |
             .ci-reports/coverage-utils.xml
             .ci-reports/junit-utils.xml
-            .ci-reports/test-utils.log
           if-no-files-found: ignore
-
-  quality-report:
-    name: quality-report
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pull-requests: write # upserts the aggregated quality report comment
-    needs:
-      - dependencies
-      - repo-contract
-      - pr-body
-      - lint
-      - markdown-lint
-      - type-check
-      - workflow-lints
-      - commit-lint
-      - static-security
-      - docker
-      - test-worker
-      - http-protocol
-      - test-cli
-      - test-utils
-    if: always()
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      REPOSITORY: ${{ github.repository }}
-      DEPENDENCIES: ${{ needs.dependencies.result }}
-      REPO_CONTRACT: ${{ needs.repo-contract.result }}
-      PR_BODY: ${{ needs.pr-body.result }}
-      LINT: ${{ needs.lint.result }}
-      MARKDOWN_LINT: ${{ needs.markdown-lint.result }}
-      TYPE_CHECK: ${{ needs.type-check.result }}
-      WORKFLOW_LINTS: ${{ needs.workflow-lints.result }}
-      COMMIT_LINT: ${{ needs.commit-lint.result }}
-      STATIC_SECURITY: ${{ needs.static-security.result }}
-      DOCKER: ${{ needs.docker.result }}
-      TEST_WORKER: ${{ needs.test-worker.result }}
-      HTTP_PROTOCOL: ${{ needs.http-protocol.result }}
-      TEST_CLI: ${{ needs.test-cli.result }}
-      TEST_UTILS: ${{ needs.test-utils.result }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.10"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-
-      - name: Prepare the CI report directory
-        run: mkdir -p .ci-reports
-
-      - name: Download the per-job logs and coverage reports
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v4.1.8
-        with:
-          pattern: ci-*
-          path: .ci-reports
-          merge-multiple: true
-
-      - name: Tool versions for the report
-        run: |
-          {
-            bash tools/uv.sh tool run ruff@0.17.6 --version
-            bash tools/uv.sh run --all-packages --frozen --with 'mypy==2.4.1' mypy --version
-            bash tools/uv.sh --version
-          } > .ci-reports/versions.log 2>&1 || true
-
-      - name: Publish the quality report to the PR
-        if: github.event_name == 'pull_request'
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python3 .github/scripts/quality_report.py
-
-      - name: Publish the quality report as the job summary on main
-        if: github.event_name == 'push'
-        run: python3 .github/scripts/quality_report.py
-
-      - name: Verify the aggregate gate negative control
-        if: always()
-        run: |
-          if DEPENDENCIES=failure python3 .github/scripts/quality_report.py --check-gates > /dev/null 2>&1; then
-            echo "Aggregate gate negative control unexpectedly passed"
-            exit 1
-          fi
-
-      - name: Fail when any quality gate did not pass
-        if: always()
-        run: python3 .github/scripts/quality_report.py --check-gates

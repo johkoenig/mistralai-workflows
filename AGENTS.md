@@ -156,8 +156,8 @@ every future PR, not just the current one.
   (`email-smtp-send`, `http-request`, `odf-text-to-pdf`, `pdf-ocr`, ...).
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
-- The CI quality report lands as one comment per PR (replaced on every push). If a report-only step shows findings, the next commit addresses them; do not wave
-  them through.
+- Every blocking CI job is a required status check on `main` and `release/*` (see [RELEASE.md](RELEASE.md)); a PR is never merged while any gate is red or
+  missing. There are no report-only steps: every CI step is a gate whose outcome is visible in the Actions check runs.
 
 ## Releases and versioning
 

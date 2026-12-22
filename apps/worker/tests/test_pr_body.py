@@ -13,7 +13,6 @@ pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 SCRIPT = REPO_ROOT / ".github/scripts/check_pr_body.py"
-QUALITY_REPORT_SCRIPT = REPO_ROOT / ".github/scripts/quality_report.py"
 
 
 def _load_script(name, path):
@@ -107,28 +106,17 @@ def test_main_rejects_invalid_pull_request_payload(pr_body, tmp_path, monkeypatc
     assert pr_body.main() == 2
 
 
-def test_ci_wires_pr_body_into_the_aggregate_gate(pr_body):
+def test_ci_wires_pr_body_as_its_own_gate_job(pr_body):
+    """The pr-body gate runs as a named CI job; no aggregate report job exists."""
     workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    quality_report = _load_script("quality_report", QUALITY_REPORT_SCRIPT)
 
     assert (
         "types: [opened, reopened, ready_for_review, synchronize, edited]" in workflow
     )
     assert "  pr-body:\n    name: pr-body" in workflow
-    assert "- pr-body" in workflow
-    assert "PR_BODY: ${{ needs.pr-body.result }}" in workflow
     assert "python3 .github/scripts/check_pr_body.py" in workflow
-    assert any(
-        key == "PR_BODY" and log == "pr-body.log"
-        for key, _title, log in quality_report.SECTIONS
-    )
-
-
-def test_aggregate_gate_rejects_pr_body_failure():
-    quality_report = _load_script("quality_report", QUALITY_REPORT_SCRIPT)
-    env = {key: "success" for key, _title, _log in quality_report.SECTIONS}
-    env["PR_BODY"] = "failure"
-    assert quality_report.unsuccessful_gates(env) == ["PR_BODY: failure"]
+    assert "quality-report" not in workflow
+    assert "quality_report" not in workflow
 
 
 def test_pr_template_defines_linked_issue_and_acceptance_criteria():

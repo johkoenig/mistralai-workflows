@@ -8,7 +8,7 @@ bump in `deploy/docker/Dockerfile.worker` is otherwise invisible until the manag
 deployment tries to build the image (the image pins `UV_NO_PYTHON_DOWNLOADS=1` and
 `only-system`, so the base image's interpreter IS the runtime). This check fails the
 CI run when any `FROM python:X.Y...` base violates `requires-python` in
-pyproject.toml or drifts from `.python-version`. Stdlib only, like quality_report.py.
+pyproject.toml or drifts from `.python-version`. Stdlib only, like the other `.github/scripts` checks.
 """
 
 from __future__ import annotations
