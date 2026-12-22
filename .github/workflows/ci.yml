@@ -451,7 +451,7 @@ jobs:
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
           python -m pytest -m integration -q
-          --cov=worker --cov-append --cov-fail-under=$COVERAGE_FLOOR
+          --cov=worker --cov-append --cov-fail-under="$COVERAGE_FLOOR"
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-integration.xml
           --junitxml="$CI_REPORTS"/junit-worker-integration.xml
@@ -487,7 +487,7 @@ jobs:
         run: >
           bash tools/uv.sh run --directory packages/py/cli --frozen --with pytest-cov
           python -m pytest -q
-          --cov=cli --cov-fail-under=$COVERAGE_FLOOR
+          --cov=cli --cov-fail-under="$COVERAGE_FLOOR"
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-cli.xml
           --junitxml="$CI_REPORTS"/junit-cli.xml
@@ -521,7 +521,7 @@ jobs:
         run: >
           bash tools/uv.sh run --directory packages/py/utils --frozen --with pytest-cov
           python -m pytest -q
-          --cov=utils --cov-fail-under=$COVERAGE_FLOOR
+          --cov=utils --cov-fail-under="$COVERAGE_FLOOR"
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-utils.xml
           --junitxml="$CI_REPORTS"/junit-utils.xml
