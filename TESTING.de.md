@@ -42,9 +42,10 @@ Fehler werden im PR inline annotiert (JUnit-XML plus `pytest-github-actions-anno
 ## Coverage
 
 - Worker: `--cov=worker` pro Aufruf, per `--cov-append` kombiniert; die Floor von **80 %** wird einmal über die kombinierte Coverage geprüft. `term-missing`
-  steht im Log; `coverage-worker-<kategorie>.xml` wird als CI-Artefakt hochgeladen.
-- Paket CLI: Floor **80 %** (Baseline 100 % mit den Entrypoint-Tests).
-- Paket Utils: Floor **80 %** (Baseline 98 % mit den Telemetrie- und Logging-Tests).
+  steht im Log; `coverage-worker-<kategorie>.xml` wird als CI-Artefakt hochgeladen. Der erzwungene Wert ist genau einmal gespeichert, als `COVERAGE_FLOOR` in
+  `.github/workflows/ci.yml`; dieses Dokument schreibt 80 % vor und verweist darauf.
+- Paket CLI: Floor **80 %** (Baseline 100 % mit den Entrypoint-Tests), gleiche `COVERAGE_FLOOR`-Quelle.
+- Paket Utils: Floor **80 %** (Baseline 98 % mit den Telemetrie- und Logging-Tests), gleiche `COVERAGE_FLOOR`-Quelle.
 - Per-Modul-Floors sind ein bewusstes Follow-up, nicht Teil der Baseline.
 
 ## Testdaten und Lizenzen

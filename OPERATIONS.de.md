@@ -57,7 +57,7 @@ protokolliert.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ist das einzige Gate. Es läuft auf jeden Pull-Request und jeden Push auf `main`, und jede Prüfung ist
 **blockierend**: `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (Fähigkeits-Regeln für Workflows), striktes mypy, die Test-Suiten
-worker/cli/utils sowie eine Coverage-Untergrenze von **75 %** für den Worker (`--cov-fail-under=75`; aktuelles Niveau etwa 76 %, bewusst nach oben zu
+worker/cli/utils sowie eine Coverage-Untergrenze von **80 %** für den Worker (einzige Quelle: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`; nur bewusst weiter
 schrauben). Tool-Versionen sind im Workflow gepinnt (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0), damit Läufe reproduzierbar sind. Jeder Job ist ein
 erforderlicher Status-Check auf `main` und `release/*` (siehe [RELEASE.md](RELEASE.md)); ein rotes oder fehlendes Gate blockiert den Merge damit von allein, das
 Ergebnis je Job ist in den Actions-Check-Runs sichtbar.
