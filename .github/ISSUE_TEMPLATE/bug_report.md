@@ -14,4 +14,8 @@ Describe the minimal steps, using synthetic data only.
 
 ## Actual behavior
 
+## Acceptance criteria
+
+List observable, testable outcomes using synthetic data only.
+
 Use synthetic data only — no personal data, real paths, or real file names. Apply the `bug` label when filing.
