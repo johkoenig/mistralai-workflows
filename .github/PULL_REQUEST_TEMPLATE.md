@@ -22,8 +22,10 @@
 
 ## Checklist
 
-- [ ] CI is green
+- [ ] CI is green for the exact head SHA
+- [ ] Final diff reviewed after iterative fixes, including discarded or replaced approaches
 - [ ] Tests added or updated for every behavior change
+- [ ] AI-generated code comments name the engine or LLM
 - [ ] Documentation updated (English source, plus the `.de.md` mirror when user-facing)
 - [ ] CHANGELOG.md and CHANGELOG.de.md carry an entry for every content PR
 - [ ] No secrets, tokens, or personal data included

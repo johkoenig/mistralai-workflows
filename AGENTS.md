@@ -111,7 +111,9 @@ main ruleset.
   (`.../pull/NN`). Context and details belong in the PR description, not in the changelog.
 - Operational procedures change: update `OPERATIONS.md` and `OPERATIONS.de.md`.
 - English files are the source of truth; the `.de` mirror is updated in the same commit, not later.
-- **Architecture decisions** are recorded in [ARCHITECTURE.md](ARCHITECTURE.md); separate ADR files under `docs/` are deliberately not used.
+- **Architecture decisions** are recorded as ADRs in the "Architecture decision records" section of
+  [ARCHITECTURE.md](ARCHITECTURE.md#architecture-decision-records). The owner-approved project deviation from EG-DOC-05 keeps them there instead of in separate
+  files under `docs/`; do not create a parallel ADR tree.
 
 ## General documentation rules (owner decisions, recorded 2026-11-30)
 
@@ -129,6 +131,8 @@ every future PR, not just the current one.
   Not every step needs its own diagram, but processes should be visualized at least once, not only described as full text.
 - **Docstrings document parameters.** Function and class docstrings describe not only what the function does but also its parameters and returns (Google
   convention, `Args:`/`Returns:`), as far as that aids readability.
+- **AI-generated code comments** name the engine or LLM on the comment line, for example `# AI: <model>` in Python or `// AI: <model>` in TypeScript. This
+  applies to new comments only; existing comments are not rewritten.
 - **Magic numbers carry a one-line explanation.** Every module-level constant (thresholds, limits, sizes, timeouts) gets a short comment saying what it is and
   why the value.
 - **SPDX headers are generic.** Every first-party comment-capable file carries `SPDX-License-Identifier: AGPL-3.0-only` and
@@ -139,8 +143,8 @@ every future PR, not just the current one.
 ## Branching and PRs
 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
-- **AI-assisted commits:** the human developer is the Author. Credit the AI tool with `Co-Authored-By: <Tool-Name> <Tool-Email>` and put the exact model on its
-  own `AI: <model>` line. This applies to new commits only; existing history is not rewritten.
+- **Final revision review:** after iterative fixes, the reviewer inspects the final diff again, including discarded or replaced approaches. Evidence from an
+  earlier revision does not verify the final head SHA.
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. The prefix
   is the author's initials or one of `fix`, `feat`, `feature`, `release`, `maint`, `dependabot`. Vibe sessions are a platform exception and use their mandated
   `vibe/<slug>-<suffix>` branches.
