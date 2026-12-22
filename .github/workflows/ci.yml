@@ -95,6 +95,23 @@ jobs:
       - name: Validate the pull request body (gate)
         run: python3 .github/scripts/check_pr_body.py
 
+  branch-name:
+    name: branch-name
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate the branch name against the AGENTS.md convention (gate)
+        # The head ref arrives via env, never interpolated into the run script
+        # (zizmor template injection); push events carry no head ref and skip.
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+        run: python3 .github/scripts/check_branch_name.py
+
   lint:
     name: lint
     runs-on: ubuntu-latest

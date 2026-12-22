@@ -175,7 +175,7 @@ skipped).
     - [ ] **Require branches to be up to date before merging** — ON
     - [ ] required checks: `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`,
       `static-security`, `docker`, `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`,
-      `http-protocol (Python 3.15)`, `test-cli`, `test-utils` (ci.yml) and `Analyze (python)` (codeql.yml)
+      `http-protocol (Python 3.15)`, `test-cli`, `test-utils`, `branch-name` (ci.yml) and `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — ON
 - [ ] **Release tags**:
   - [ ] bypass list: **Repository admin**, "Always allow" (so `RELEASE_TOKEN` can create tags, `GITHUB_TOKEN` cannot)
@@ -196,7 +196,7 @@ skipped).
   - [ ] **Require status checks to pass before merging** — ON, both pipelines explicitly:
     - [ ] `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`, `static-security`, `docker`,
       `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`, `http-protocol (Python 3.15)`, `test-cli`,
-      `test-utils` (ci.yml)
+      `test-utils`, `branch-name` (ci.yml)
     - [ ] `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — ON
 - [ ] **Maint branches**:
@@ -213,7 +213,7 @@ skipped).
 - [ ] the required status checks named in the rule sets above exist as check names:
   - [ ] `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`, `static-security`, `docker`,
     `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`, `http-protocol (Python 3.15)`, `test-cli`,
-    `test-utils` (ci.yml)
+    `test-utils`, `branch-name` (ci.yml)
   - [ ] `Analyze (python)` (codeql.yml)
 
 ## Scripts (`.github/scripts/`)

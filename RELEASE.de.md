@@ -179,7 +179,7 @@ wird erkannt und übersprungen).
     - [ ] **Require branches to be up to date before merging** — AN
     - [ ] required checks: `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`,
       `static-security`, `docker`, `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`,
-      `http-protocol (Python 3.15)`, `test-cli`, `test-utils` (ci.yml) und `Analyze (python)` (codeql.yml)
+      `http-protocol (Python 3.15)`, `test-cli`, `test-utils`, `branch-name` (ci.yml) und `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
 - [ ] **Release tags**:
   - [ ] Bypass-Liste: **Repository admin**, „Always allow" (damit `RELEASE_TOKEN` Tags anlegen kann, `GITHUB_TOKEN` nicht)
@@ -200,7 +200,7 @@ wird erkannt und übersprungen).
   - [ ] **Require status checks to pass before merging** — AN, beide Pipelines explizit:
     - [ ] `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`, `static-security`, `docker`,
       `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`, `http-protocol (Python 3.15)`, `test-cli`,
-      `test-utils` (ci.yml)
+      `test-utils`, `branch-name` (ci.yml)
     - [ ] `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
 - [ ] **Maint branches**:
@@ -217,7 +217,7 @@ wird erkannt und übersprungen).
 - [ ] die in den Rule sets genannten required checks existieren als Check-Namen:
   - [ ] `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`, `static-security`, `docker`,
     `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`, `http-protocol (Python 3.15)`, `test-cli`,
-    `test-utils` (ci.yml)
+    `test-utils`, `branch-name` (ci.yml)
   - [ ] `Analyze (python)` (codeql.yml)
 
 ## Skripte (`.github/scripts/`)
