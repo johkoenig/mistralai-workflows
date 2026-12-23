@@ -3,6 +3,8 @@
 
 // Pinned Conventional Commits rules, enforced in CI via @commitlint/cli (see ci.yml).
 // Merge commits are excluded by the CI job (git rev-list --no-merges).
+// EG-GIT-03: subject rules below plus body separated by one blank line and
+// wrapped at 160 characters (body-leading-blank, body-max-line-length).
 
 // Subject length is not a built-in rule; the subject is the header without
 // the "type(scope): " prefix.
@@ -26,5 +28,7 @@ export default {
     "subject-empty": [2, "never"],
     "subject-full-stop": [2, "never", "."],
     "subject-max-length": [2, "always", 72],
+    "body-leading-blank": [2, "always"],
+    "body-max-line-length": [2, "always", 160],
   },
 };
