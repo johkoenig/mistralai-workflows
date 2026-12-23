@@ -177,8 +177,9 @@ wird erkannt und übersprungen).
       request")
   - [ ] **Require status checks to pass before merging** — AN:
     - [ ] **Require branches to be up to date before merging** — AN
-    - [ ] required checks: `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`,
-      `quality-report`, `commit-lint` (ci.yml) und `Analyze (python)` (codeql.yml)
+    - [ ] required checks: `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`,
+      `static-security`, `docker`, `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`,
+      `http-protocol (Python 3.15)`, `test-cli`, `test-utils`, `branch-name` (ci.yml) und `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
 - [ ] **Release tags**:
   - [ ] Bypass-Liste: **Repository admin**, „Always allow" (damit `RELEASE_TOKEN` Tags anlegen kann, `GITHUB_TOKEN` nicht)
@@ -197,8 +198,9 @@ wird erkannt und übersprungen).
     - [ ] **Require review from Code Owners** — AN
     - [ ] **Allowed merge methods**: nur **Allow merge commits** (der Autocomplete-Workflow merged mit `--merge`)
   - [ ] **Require status checks to pass before merging** — AN, beide Pipelines explizit:
-    - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report`,
-      `commit-lint` (ci.yml)
+    - [ ] `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`, `static-security`, `docker`,
+      `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`, `http-protocol (Python 3.15)`, `test-cli`,
+      `test-utils`, `branch-name` (ci.yml)
     - [ ] `Analyze (python)` (codeql.yml)
   - [ ] **Block force pushes** — AN
 - [ ] **Maint branches**:
@@ -213,8 +215,9 @@ wird erkannt und übersprungen).
 - [ ] `ci.yml` feuert auf `pull_request` (alle Bases) und auf Pushes nach `main`
 - [ ] `codeql.yml` feuert auf `pull_request` für die Bases `main` und `release/*` sowie auf Pushes nach `main`
 - [ ] die in den Rule sets genannten required checks existieren als Check-Namen:
-  - [ ] `dependencies`, `lint`, `type-check`, `workflow-lints`, `static-security`, `docker`, `test-worker`, `test-cli`, `test-utils`, `quality-report`,
-    `commit-lint` (ci.yml)
+  - [ ] `dependencies`, `repo-contract`, `pr-body`, `lint`, `markdown-lint`, `type-check`, `workflow-lints`, `commit-lint`, `static-security`, `docker`,
+    `test-worker`, `http-protocol (Python 3.12)`, `http-protocol (Python 3.13)`, `http-protocol (Python 3.14)`, `http-protocol (Python 3.15)`, `test-cli`,
+    `test-utils`, `branch-name` (ci.yml)
   - [ ] `Analyze (python)` (codeql.yml)
 
 ## Skripte (`.github/scripts/`)

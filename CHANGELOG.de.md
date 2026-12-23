@@ -27,6 +27,11 @@ auf Tag oder PR.
 
 ### Fixed
 
+- Die dokumentierte Coverage-Untergrenze ist überall 80 %; `COVERAGE_FLOOR` in `.github/workflows/ci.yml` ist ihre einzige Quelle.
+  ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+- Das PR-Template übernimmt die Struktur der Engineering Guidelines (Verification Evidence, AI Disclosure, Review-Finding-Artefakt) und AGENTS.md dokumentiert
+  die Konvention für KI-unterstützte Commits wieder. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+
 ### Security
 
 - HTTP-Auth-Profile binden Credentials an geparstes Scheme, Host und effektiven Port; Legacy-Host-Allowlists verwenden standardmäßig HTTPS-Port 443 und

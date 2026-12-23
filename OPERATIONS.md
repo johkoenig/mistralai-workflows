@@ -53,10 +53,9 @@ incomplete profiles are logged with their reason at startup.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) is the single gate. It runs on every PR and on every push to `main`, and every check is **blocking**:
 `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (capability workflow rules), strict mypy, the worker/cli/utils test suites, and a
-worker-coverage floor of **75%** (`--cov-fail-under=75`; current level ~76%, to be ratcheted upward deliberately). Tool versions are pinned in the workflow
-(ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. The outcome of every step lands as one upserted PR comment (marker
-`<!--ci-quality-report-->`) and, on main, in the job summary. The required `quality-report` job fails when any gate result is missing or unsuccessful, so every
-gate blocks merging even when its own check is not separately required.
+worker-coverage floor of **80%** (single source of truth: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`; raise it further only with intent). Tool versions are
+pinned in the workflow (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. Every job is a required status check on `main` and `release/*` (see
+[RELEASE.md](RELEASE.md)), so a red or missing gate blocks the merge by itself; the per-job outcome is visible in the Actions check runs.
 
 ## Update process
 

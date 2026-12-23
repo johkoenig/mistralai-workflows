@@ -41,9 +41,10 @@ Failures are annotated inline on the PR (JUnit XML plus `pytest-github-actions-a
 ## Coverage
 
 - Worker: `--cov=worker` per invocation, combined with `--cov-append`; the floor **80%** is checked once over the combined coverage. `term-missing` is in the
-  log; `coverage-worker-<category>.xml` is uploaded as a CI artifact.
-- CLI package: floor **80%** (baseline 100% with the entrypoint tests).
-- Utils package: floor **80%** (baseline 98% with the telemetry and logging tests).
+  log; `coverage-worker-<category>.xml` is uploaded as a CI artifact. The enforced value is stored exactly once, as `COVERAGE_FLOOR` in
+  `.github/workflows/ci.yml`; this document prescribes 80% and points there.
+- CLI package: floor **80%** (baseline 100% with the entrypoint tests), same `COVERAGE_FLOOR` source.
+- Utils package: floor **80%** (baseline 98% with the telemetry and logging tests), same `COVERAGE_FLOOR` source.
 - Per-module floors are a deliberate follow-up, not part of the baseline.
 
 ## Test data and licenses
@@ -81,4 +82,3 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `test-worker`             | unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts   |
 | `http-protocol`           | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                      |
 | `test-cli` / `test-utils` | package suites pass with their coverage floors                                                      |
-| `quality-report`          | aggregates all job outcomes, publishes the report, and fails on any missing or unsuccessful gate    |

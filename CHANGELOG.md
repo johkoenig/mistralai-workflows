@@ -27,6 +27,11 @@ bottom.
 
 ### Fixed
 
+- The documented coverage floor is 80% everywhere; `COVERAGE_FLOOR` in `.github/workflows/ci.yml` is its single source of truth.
+  ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+- The PR template adopts the Engineering Guidelines structure (verification evidence, AI disclosure, review-finding artifact) and AGENTS.md documents the
+  AI-assisted commit authorship convention again. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+
 ### Security
 
 - HTTP auth profiles bind credentials to parsed scheme, host and effective port; legacy host allowlists default to HTTPS port 443 and cross-origin redirects

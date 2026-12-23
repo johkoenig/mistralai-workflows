@@ -12,7 +12,6 @@ pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 SCRIPT = REPO_ROOT / ".github/scripts/check_repo_contract.py"
-QUALITY_REPORT_SCRIPT = REPO_ROOT / ".github/scripts/quality_report.py"
 
 
 def _load_script(name, path):
@@ -56,31 +55,29 @@ def test_codeowners_needs_an_ownership_rule(contract, tmp_path):
     assert "CODEOWNERS has no ownership rules: .github/CODEOWNERS" in errors
 
 
-def test_ci_and_quality_report_include_repo_contract():
-    quality_report = _load_script("quality_report", QUALITY_REPORT_SCRIPT)
-    assert any(
-        section[0] == "REPO_CONTRACT" and section[2] == "repo-contract.log"
-        for section in quality_report.SECTIONS
-    )
+def test_ci_includes_repo_contract_as_its_own_gate_job():
     workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert "- repo-contract" in workflow
-    assert "REPO_CONTRACT: ${{ needs.repo-contract.result }}" in workflow
+    assert "  repo-contract:\n    name: repo-contract" in workflow
+    assert "python3 .github/scripts/check_repo_contract.py" in workflow
+    assert "quality-report" not in workflow
+    assert "quality_report" not in workflow
 
 
 def test_pr_template_contains_future_review_gates():
     template = (REPO_ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(
         encoding="utf-8"
     )
-    assert "CI is green for the exact head SHA" in template
+    assert "Required CI run links" in template
     assert "Final diff reviewed after iterative fixes" in template
-    assert "AI-generated code comments name the engine or LLM" in template
+    assert "## AI disclosure" in template
+    assert "durable preventive artifact" in template
 
 
-def test_agents_contains_review_conventions_without_duplicate_authorship_rule():
+def test_agents_contains_review_conventions_and_authorship_rule():
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "**AI-generated code comments**" in agents
     assert "**Final revision review:**" in agents
-    assert "the human developer is the Author" not in agents
+    assert "the human developer is the Author" in agents
 
 
 def test_architecture_decision_log_is_authoritative_and_mirrored():

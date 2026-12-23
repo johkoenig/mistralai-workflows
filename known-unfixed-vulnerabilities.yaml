@@ -40,3 +40,9 @@ advisories:
     reason: "No fix version available upstream; lock already on latest orjson 3.13.0. Heap buffer overflow in orjson.dumps() when closing nested arrays (alias CVE-2026-120506)."
     added: 2026-12-10
     review_by: 2027-01-10
+  - id: GHSA-rr9w-vmjp-9cg9
+    package: pillow
+    issue: 273
+    reason: "No fix version available upstream; lock already on latest pillow 13.0.0. ImageMath integer division and modulo can trigger a hardware exception (alias CVE-2026-137940)."
+    added: 2026-12-23
+    review_by: 2027-01-23

@@ -42,9 +42,10 @@ Fehler werden im PR inline annotiert (JUnit-XML plus `pytest-github-actions-anno
 ## Coverage
 
 - Worker: `--cov=worker` pro Aufruf, per `--cov-append` kombiniert; die Floor von **80 %** wird einmal über die kombinierte Coverage geprüft. `term-missing`
-  steht im Log; `coverage-worker-<kategorie>.xml` wird als CI-Artefakt hochgeladen.
-- Paket CLI: Floor **80 %** (Baseline 100 % mit den Entrypoint-Tests).
-- Paket Utils: Floor **80 %** (Baseline 98 % mit den Telemetrie- und Logging-Tests).
+  steht im Log; `coverage-worker-<kategorie>.xml` wird als CI-Artefakt hochgeladen. Der erzwungene Wert ist genau einmal gespeichert, als `COVERAGE_FLOOR` in
+  `.github/workflows/ci.yml`; dieses Dokument schreibt 80 % vor und verweist darauf.
+- Paket CLI: Floor **80 %** (Baseline 100 % mit den Entrypoint-Tests), gleiche `COVERAGE_FLOOR`-Quelle.
+- Paket Utils: Floor **80 %** (Baseline 98 % mit den Telemetrie- und Logging-Tests), gleiche `COVERAGE_FLOOR`-Quelle.
 - Per-Modul-Floors sind ein bewusstes Follow-up, nicht Teil der Baseline.
 
 ## Testdaten und Lizenzen
@@ -70,17 +71,16 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 
 ## CI-Checks
 
-| Check (Job)               | Was er beweist                                                                                                  |
-|-------------------------|---------------------------------------------------------------------------------------------------------------|
-| `dependencies`            | `uv.lock`/`bun.lock` synchronisieren frozen und sind frei bekannter Schwachstellen (`uv audit`, `bun audit`)    |
-| `repo-contract`           | Pflichtdateien, Issue-/PR-Templates, CODEOWNERS, `src`-Layouts und `py.typed`-Marker sind vorhanden             |
-| `lint`                    | ruff check, ruff format und generische SPDX-Header sind sauber                                                  |
-| `markdown-lint`           | Markdown-Lint/Format bestehen; eine MD033-Negativkontrolle weist Inline-HTML ab und erlaubt Kommentare          |
-| `type-check`              | `mypy --strict` besteht auf allen src-Bäumen                                                                    |
-| `workflow-lints`          | actionlint + zizmor akzeptieren `.github/workflows`                                                             |
-| `static-security`         | semgrep (Capability-Regeln + repo-weit), gitleaks, Skill-Drift, CodeQL-Alerts                                   |
-| `docker`                  | Basis-Image passt zu `requires-python`, hadolint sauber, Image baut, trivy image + config bestehen              |
-| `test-worker`             | Unit- + Integrations-Suite bestehen, kombinierte Coverage ≥ 80 %, JUnit + Annotationen + Coverage-Artefakte     |
-| `http-protocol`           | echte Loopback-Origin-Tests bestehen auf Python 3.12-3.15 gegen den exakten Head-SHA                            |
-| `test-cli` / `test-utils` | Paket-Suiten bestehen mit ihren Coverage-Floors                                                                 |
-| `quality-report`          | aggregiert alle Job-Ergebnisse, veröffentlicht den Report und schlägt bei fehlenden oder erfolglosen Gates fehl |
+| Check (Job)               | Was er beweist                                                                                               |
+|-------------------------|------------------------------------------------------------------------------------------------------------|
+| `dependencies`            | `uv.lock`/`bun.lock` synchronisieren frozen und sind frei bekannter Schwachstellen (`uv audit`, `bun audit`) |
+| `repo-contract`           | Pflichtdateien, Issue-/PR-Templates, CODEOWNERS, `src`-Layouts und `py.typed`-Marker sind vorhanden          |
+| `lint`                    | ruff check, ruff format und generische SPDX-Header sind sauber                                               |
+| `markdown-lint`           | Markdown-Lint/Format bestehen; eine MD033-Negativkontrolle weist Inline-HTML ab und erlaubt Kommentare       |
+| `type-check`              | `mypy --strict` besteht auf allen src-Bäumen                                                                 |
+| `workflow-lints`          | actionlint + zizmor akzeptieren `.github/workflows`                                                          |
+| `static-security`         | semgrep (Capability-Regeln + repo-weit), gitleaks, Skill-Drift, CodeQL-Alerts                                |
+| `docker`                  | Basis-Image passt zu `requires-python`, hadolint sauber, Image baut, trivy image + config bestehen           |
+| `test-worker`             | Unit- + Integrations-Suite bestehen, kombinierte Coverage ≥ 80 %, JUnit + Annotationen + Coverage-Artefakte  |
+| `http-protocol`           | echte Loopback-Origin-Tests bestehen auf Python 3.12-3.15 gegen den exakten Head-SHA                         |
+| `test-cli` / `test-utils` | Paket-Suiten bestehen mit ihren Coverage-Floors                                                              |
