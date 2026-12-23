@@ -24,15 +24,15 @@ AGPL-3.0-only).
 Transitive dependencies by license group:
 
 - **MIT**: annotated-doc, annotated-types, anyio, asynciolimiter, attrs, eval-type-backport, fonttools, griffe, griffelib, h11, iniconfig, joserfc, jsonpatch,
-  jsonpath-python, jsonschema, jsonschema-specifications, libcst, markdown-it-py, mdurl, mcp, mcp-types, orjson (also Apache-2.0/MIT), pillow (MIT-CMU), pluggy,
-  pydantic-core, pydantic-settings, pyjwt, pytest, python-dateutil, python-dotenv, pyyaml, referencing, rich, rpds-py, structlog, tenacity, temporalio,
-  truststore, typer, typing-inspection, tzdata, urllib3, watchfiles
+  jsonpath-python, jsonschema, jsonschema-specifications, libcst, markdown-it-py, mdurl, mcp, mcp-types, pillow (MIT-CMU), pluggy, pydantic-core,
+  pydantic-settings, pyjwt, pytest, python-dateutil, python-dotenv, pyyaml, referencing, rich, rpds-py, structlog, tenacity, temporalio, truststore, typer,
+  typing-inspection, tzdata, urllib3, watchfiles
 - **BSD-2-Clause / BSD-3-Clause**: authlib, cffi (MIT-0), click, colorama, httpcore, httpx, idna, jsonpointer, lxml, packaging, pycparser, pygments, pypdf,
   pypdfium2, sse-starlette, starlette, uvicorn, wrapt
 - **Apache-2.0**: cryptography (Apache-2.0 OR BSD-3-Clause), googleapis-common-protos, mistralai, mistralai-capabilities-backend-workflows,
   mistralai-capabilities-deployment-apps, mistralai-workflows, mistralai-workflows-plugins-mistralai, mistralai-workflows-\* extras, opentelemetry-\*
   (api/sdk/exporters/instrumentation), protobuf (3-Clause BSD), python-multipart, requests, uharfbuzz
-- **MPL-2.0**: certifi, ocrmypdf, pikepdf
+- **MPL-2.0**: certifi, meteorjson (MPL-2.0 AND (Apache-2.0 OR MIT)), ocrmypdf, pikepdf
 - **LGPL-3.0+**: img2pdf (transitive via ocrmypdf), fpdf2 (transitive)
 - **ISC**: griffecli, shellingham
 - **PSF-2.0**: typing-extensions
