@@ -26,10 +26,3 @@ CVE-2026-97689     # HIGH, urllib3 unbounded chunk-size line (same package, fix 
 # quinn-proto is only used by temporalio's bridge for remote transport negotiation;
 # the managed deployment talks to the Mistral scheduler over TLS via the SDK.
 GHSA-4w2j-m93h-cj5j # HIGH, quinn-proto
-
-# orjson: no fix available upstream; accepted in known-unfixed-vulnerabilities.yaml
-# (issues #167, #168, #170), lock already on latest orjson 3.13.0. Remove these
-# entries once uv.lock carries a fixed orjson.
-CVE-2026-111182     # HIGH, orjson JSON key cache collision (issue #167)
-CVE-2026-111186     # HIGH, orjson heap buffer overflow in dumps (issue #168)
-CVE-2026-120506     # CRITICAL, orjson heap buffer overflow closing nested arrays (issue #170)
