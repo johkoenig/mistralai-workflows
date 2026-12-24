@@ -11,10 +11,13 @@ name: CI
 # phase): repository contract, pull-request issue references, lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
 # docker-base compatibility, ruff lint, ruff format, SPDX headers, markdownlint-cli2 + mdformat on all
 # Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
-# mypy, all test suites with coverage floors, and real HTTP protocol tests on every supported Python major. The
-# Every job below is a required status check on `main` and `release/*` (see RELEASE.md), so a red
-# or missing gate blocks the merge by itself; no aggregate report job exists.
-# CodeQL runs as a separate workflow (codeql.yml) and its analyze check is required in the main ruleset.
+# mypy, all test suites with coverage floors, and real HTTP protocol tests on every supported Python major.
+# Merge control (owner decision, issue #276): exactly one aggregate job, `ci-gate` (first job below),
+# is the single required status check on `main` and `release/*` (see RELEASE.md). It runs on every
+# event, needs every other job in this file, and fails when any of them is not green, so the single
+# pin covers the whole file; all other checks are informational. CodeQL runs as a separate workflow
+# (codeql.yml); the blocking alert gate is the `CodeQL alerts on the PR head` step inside
+# `static-security`, so the analyze check itself is informational.
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize, edited]
@@ -37,6 +40,37 @@ env:
   COVERAGE_FLOOR: "80"
 
 jobs:
+  # Single required check (owner decision, issue #276): the rulesets on `main` and `release/*`
+  # pin exactly this check context. Do not rename the job without updating the rulesets in the
+  # same change. The gate runs on every event (`if: always()`, so it also evaluates failed needs)
+  # and fails when any job in this file is not green; `skipped` results are tolerated and listed
+  # (a future pull-request-only job reports "skipped" on pushes to main). All other jobs are
+  # informational; the required human review judges holistically.
+  ci-gate:
+    name: ci-gate
+    if: always()
+    needs: [dependencies, repo-contract, pr-body, branch-name, lint, markdown-lint, type-check, workflow-lints, commit-lint, static-security, docker, http-protocol, test-worker, test-cli, test-utils]
+    runs-on: ubuntu-latest
+    # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Verify all gates green
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 -c '
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          failed = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
+          skipped = sorted(k for k, v in needs.items() if v["result"] == "skipped")
+          if skipped:
+              print("Skipped jobs (tolerated): " + ", ".join(skipped))
+          if failed:
+              print("Not all checks green before merge: " + ", ".join(f"{k}={v}" for k, v in failed.items()))
+              sys.exit(1)
+          print("All checks green before merge")
+          '
   dependencies:
     name: dependencies
     runs-on: ubuntu-latest

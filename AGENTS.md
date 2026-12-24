@@ -53,8 +53,8 @@ Every change must pass (CI runs exactly these):
 Run them locally before pushing. A red local run does not become a PR.
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
-`github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow and its `Analyze (python)` check should be a required status check in the
-main ruleset.
+`github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
+`static-security` (ci.yml), so the `Analyze (python)` check itself is informational.
 
 ## Typing rules
 
@@ -160,8 +160,9 @@ every future PR, not just the current one.
   (`email-smtp-send`, `http-request`, `odf-text-to-pdf`, `pdf-ocr`, ...).
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
-- Every blocking CI job is a required status check on `main` and `release/*` (see [RELEASE.md](RELEASE.md)); a PR is never merged while any gate is red or
-  missing. There are no report-only steps: every CI step is a gate whose outcome is visible in the Actions check runs.
+- The aggregate `ci-gate` job (ci.yml) is the single required status check on `main` and `release/*` (see [RELEASE.md](RELEASE.md)); it needs every other job
+  and fails when any gate is red, so a PR is never merged while any gate is red or missing. There are no report-only steps: every CI step is a gate whose
+  outcome is visible in the Actions check runs.
 
 ## Releases and versioning
 

@@ -4,6 +4,7 @@
 """Unit tests for the repository-contract check."""
 
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -88,3 +89,20 @@ def test_architecture_decision_log_is_authoritative_and_mirrored():
     assert "## Architecture decision records" in architecture
     assert "## Architekturentscheidungen (ADRs)" in german
     assert "separate ADR files under `docs/` are deliberately not used" not in agents
+
+
+def test_ci_has_single_aggregate_gate_covering_every_job():
+    workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    jobs_section = workflow.split("\njobs:\n", 1)[1]
+    job_ids = set(re.findall(r"^  ([a-z][a-z0-9-]*):$", jobs_section, re.MULTILINE))
+    assert "ci-gate" in job_ids
+    match = re.search(
+        r"^  ci-gate:\n(.*?)(?=^  [a-z])", jobs_section, re.MULTILINE | re.DOTALL
+    )
+    assert match is not None
+    block = match.group(1)
+    assert "if: always()" in block
+    needs_match = re.search(r"needs: \[([^\]]*)\]", block)
+    assert needs_match is not None
+    needed = {item.strip() for item in needs_match.group(1).split(",")}
+    assert needed == job_ids - {"ci-gate"}
