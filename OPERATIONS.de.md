@@ -55,12 +55,13 @@ protokolliert.
 
 ## Qualitaets-Gates (CI)
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) ist das einzige Gate. Es läuft auf jeden Pull-Request und jeden Push auf `main`, und jede Prüfung ist
-**blockierend**: `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (Fähigkeits-Regeln für Workflows), striktes mypy, die Test-Suiten
-worker/cli/utils sowie eine Coverage-Untergrenze von **80 %** für den Worker (einzige Quelle: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`; nur bewusst weiter
-schrauben). Tool-Versionen sind im Workflow gepinnt (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0), damit Läufe reproduzierbar sind. Der Aggregate-Job `ci-gate` ist
-der einzige erforderliche Status-Check auf `main` und `release/*` (siehe [RELEASE.md](RELEASE.md)); er schlägt fehl, wenn irgendein anderer Job nicht grün ist,
-sodass ein rotes oder fehlendes Gate den Merge von allein blockiert, und das Ergebnis je Job ist in den Actions-Check-Runs sichtbar.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) (Produktiv-Pipeline) und [`.github/workflows/eg.yml`](.github/workflows/eg.yml)
+(Engineering-Guidelines-Pipeline) sind die zwei Gates. Beide laufen auf jeden Pull-Request und jeden Push auf `main`, und jede Prüfung ist **blockierend**:
+`uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (Fähigkeits-Regeln für Workflows), striktes mypy, die Test-Suiten worker/cli/utils sowie eine
+Coverage-Untergrenze von **80 %** für den Worker (einzige Quelle: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`; nur bewusst weiter schrauben). Tool-Versionen
+sind im Workflow gepinnt (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0), damit Läufe reproduzierbar sind. Die Aggregate-Jobs `ci-gate` (ci.yml) und `eg` (eg.yml)
+sind die erforderlichen Status-Checks auf `main` und `release/*` (siehe [RELEASE.md](RELEASE.md)); jeder schlägt fehl, wenn irgendein anderer Job seines
+Workflows nicht grün ist, sodass ein rotes oder fehlendes Gate den Merge von allein blockiert, und das Ergebnis je Job ist in den Actions-Check-Runs sichtbar.
 
 ## Update-Prozess
 
@@ -94,7 +95,7 @@ sha256-verifiziertes syft) in **demselben** Release-Create-Aufruf - immutable Re
 Die Repo-Einstellung „Allow GitHub Actions to create and approve pull requests“ bleibt **aus** (Least Privilege): PRs und Tag werden mit `RELEASE_TOKEN`
 erstellt/gepusht.
 
-Rulesets (Owner, einmalig): `release/*` wie main (keine direkten Pushes, PR + Genehmigung + Code-Owner-Review + der einzige required Check `ci-gate`;
+Rulesets (Owner, einmalig): `release/*` wie main (keine direkten Pushes, PR + Genehmigung + Code-Owner-Review + die required Checks `ci-gate` und `eg`;
 Admin-Bypass für das Token; dauerhaft gelockt) und `maint/*` (technisch, keine menschlichen Pushes). Repo-Setting „Automatically delete head branches“ an, damit
 `maint/*` nach den PR-Merges gelöscht wird. Release-Branches bleiben für immer bestehen und sind die einzigen Branches mit finaler Version; main trägt immer nur
 `.dev0`. RC-Fixes: PR gegen `release/vX.Y.Z` - die Rebase-Kette in `release-finalize` trägt sie automatisch in beide Flow-PRs (kein Cherry-pick nötig, solange

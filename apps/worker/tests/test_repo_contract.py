@@ -60,8 +60,8 @@ def test_codeowners_needs_an_ownership_rule(contract, tmp_path):
     assert "CODEOWNERS has no ownership rules: .github/CODEOWNERS" in errors
 
 
-def test_ci_includes_repo_contract_as_its_own_gate_job():
-    workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+def test_eg_includes_repo_contract_as_its_own_gate_job():
+    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
     assert "  repo-contract:\n    name: repo-contract" in workflow
     assert "python3 .github/scripts/check_repo_contract.py" in workflow
     assert "quality-report" not in workflow
@@ -115,13 +115,17 @@ def test_issue_templates_carry_frontmatter_with_name_labels_and_type():
         )
 
 
-def test_ci_has_single_aggregate_gate_covering_every_job():
-    workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+def _assert_aggregate_covers_every_job(workflow_name, aggregate_id):
+    workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
+        encoding="utf-8"
+    )
     jobs_section = workflow.split("\njobs:\n", 1)[1]
     job_ids = set(re.findall(r"^  ([a-z][a-z0-9-]*):$", jobs_section, re.MULTILINE))
-    assert "ci-gate" in job_ids
+    assert aggregate_id in job_ids
     match = re.search(
-        r"^  ci-gate:\n(.*?)(?=^  [a-z])", jobs_section, re.MULTILINE | re.DOTALL
+        rf"^  {aggregate_id}:\n(.*?)(?=^  [a-z])",
+        jobs_section,
+        re.MULTILINE | re.DOTALL,
     )
     assert match is not None
     block = match.group(1)
@@ -129,4 +133,12 @@ def test_ci_has_single_aggregate_gate_covering_every_job():
     needs_match = re.search(r"needs: \[([^\]]*)\]", block)
     assert needs_match is not None
     needed = {item.strip() for item in needs_match.group(1).split(",")}
-    assert needed == job_ids - {"ci-gate"}
+    assert needed == job_ids - {aggregate_id}
+
+
+def test_ci_has_single_aggregate_gate_covering_every_job():
+    _assert_aggregate_covers_every_job("ci.yml", "ci-gate")
+
+
+def test_eg_has_single_aggregate_gate_covering_every_job():
+    _assert_aggregate_covers_every_job("eg.yml", "eg")

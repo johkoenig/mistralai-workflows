@@ -106,9 +106,9 @@ def test_main_rejects_invalid_pull_request_payload(pr_body, tmp_path, monkeypatc
     assert pr_body.main() == 2
 
 
-def test_ci_wires_pr_body_as_its_own_gate_job(pr_body):
-    """The pr-body gate runs as a named CI job; no aggregate report job exists."""
-    workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+def test_eg_wires_pr_body_as_its_own_gate_job(pr_body):
+    """The pr-body gate runs as a named EG job; no aggregate report job exists."""
+    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
 
     assert (
         "types: [opened, reopened, ready_for_review, synchronize, edited]" in workflow

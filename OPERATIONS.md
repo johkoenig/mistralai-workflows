@@ -51,12 +51,13 @@ incomplete profiles are logged with their reason at startup.
 
 ## Quality gates (CI)
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) is the single gate. It runs on every PR and on every push to `main`, and every check is **blocking**:
-`uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (capability workflow rules), strict mypy, the worker/cli/utils test suites, and a
-worker-coverage floor of **80%** (single source of truth: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`; raise it further only with intent). Tool versions are
-pinned in the workflow (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. The aggregate `ci-gate` job is the single required status check on
-`main` and `release/*` (see [RELEASE.md](RELEASE.md)); it fails when any other job is not green, so a red or missing gate blocks the merge by itself, and the
-per-job outcome is visible in the Actions check runs.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) (productive pipeline) and [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines
+pipeline) are the two gates. Both run on every PR and on every push to `main`, and every check is **blocking**: `uv sync --all-packages --frozen`, ruff lint,
+ruff format, semgrep (capability workflow rules), strict mypy, the worker/cli/utils test suites, and a worker-coverage floor of **80%** (single source of truth:
+`COVERAGE_FLOOR` in `.github/workflows/ci.yml`; raise it further only with intent). Tool versions are pinned in the workflow (ruff 0.17.6, mypy 2.4.1, semgrep
+1.176.0) so runs are reproducible. The aggregate jobs `ci-gate` (ci.yml) and `eg` (eg.yml) are the required status checks on `main` and `release/*` (see
+[RELEASE.md](RELEASE.md)); each fails when any other job in its workflow is not green, so a red or missing gate blocks the merge by itself, and the per-job
+outcome is visible in the Actions check runs.
 
 ## Update process
 
@@ -88,9 +89,9 @@ rejected with GH013; passed as `http.extraHeader`, never in the URL; the tag rul
 (pinned, sha256-verified syft) in the **same** release-create call - immutable releases reject later uploads - plus milestone close and a health check. The repo
 setting "Allow GitHub Actions to create and approve pull requests" stays **off** (least privilege): PRs and the tag are created/pushed with `RELEASE_TOKEN`.
 
-Rulesets (owner, one-time): `release/*` like main (no direct pushes, PR + approval + code-owner review + the single required `ci-gate` check; admin bypass for
-the token; locked forever) and `maint/*` (technical, no human pushes). Repo setting "Automatically delete head branches" on, so `maint/*` is deleted after its
-PRs merge. Release branches are kept forever and are the only branches carrying a final version; main always carries only `.dev0`. RC fixes: PR against
+Rulesets (owner, one-time): `release/*` like main (no direct pushes, PR + approval + code-owner review + the required `ci-gate` and `eg` checks; admin bypass
+for the token; locked forever) and `maint/*` (technical, no human pushes). Repo setting "Automatically delete head branches" on, so `maint/*` is deleted after
+its PRs merge. Release branches are kept forever and are the only branches carrying a final version; main always carries only `.dev0`. RC fixes: PR against
 `release/vX.Y.Z` - the rebase chain in `release-finalize` carries them into both flow PRs (no cherry-pick needed while PR #B is open). Rollback is always a new
 patch release; tags are never rewritten (tag ruleset). The worker image is scanned in CI (trivy gate); an image SBOM on releases is a possible follow-up; SBOM
 signing/provenance is out of scope for now.
