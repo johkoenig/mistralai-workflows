@@ -59,7 +59,7 @@ jobs:
           '
 
   dependencies:
-    name: COD-21: deterministic builds, lock sync and dependency audits (SEC-32)
+    name: "COD-21: deterministic builds, lock sync and dependency audits (SEC-32)"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -90,7 +90,7 @@ jobs:
         run: bun install --frozen
 
   repo-contract:
-    name: COD-11: standard layout and required repository files (DEV-51, LAW-10, LAW-20, LAW-21, DOC-20, SEC-30, SEC-31)
+    name: "COD-11: standard layout and required repository files (DEV-51, LAW-10, LAW-20, LAW-21, DOC-20, SEC-30, SEC-31)"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -104,7 +104,7 @@ jobs:
         run: python3 .github/scripts/check_repo_contract.py
 
   pr-body:
-    name: DEV-30: every pull request references an issue
+    name: "DEV-30: every pull request references an issue"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -117,7 +117,7 @@ jobs:
         run: python3 .github/scripts/check_pr_body.py
 
   branch-name:
-    name: DEV-21: branch names are lowercase and carry a prefix
+    name: "DEV-21: branch names are lowercase and carry a prefix"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -134,7 +134,7 @@ jobs:
         run: python3 .github/scripts/check_branch_name.py
 
   lint:
-    name: COD-60: lint, format and SPDX headers (COD-40, LAW-11)
+    name: "COD-60: lint, format and SPDX headers (COD-40, LAW-11)"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -157,7 +157,7 @@ jobs:
         run: python3 .github/scripts/check_spdx_headers.py
 
   markdown-lint:
-    name: DOC-30: markdown formatting is canonical (DOC-31)
+    name: "DOC-30: markdown formatting is canonical (DOC-31)"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -205,7 +205,7 @@ jobs:
             mdformat --number --check
 
   type-check:
-    name: COD-20: strict typing is enforced
+    name: "COD-20: strict typing is enforced"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -225,7 +225,7 @@ jobs:
           --strict --namespace-packages --show-error-codes
 
   workflow-lints:
-    name: SEC-21: workflow actions are pinned to commit SHAs (SEC-22)
+    name: "SEC-21: workflow actions are pinned to commit SHAs (SEC-22)"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -254,7 +254,7 @@ jobs:
         run: bash tools/uv.sh tool run zizmor==1.33.1 --no-online-audits .github/workflows
 
   commit-lint:
-    name: DEV-10: commit messages follow Conventional Commits (DEV-40)
+    name: "DEV-10: commit messages follow Conventional Commits (DEV-40)"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -300,7 +300,7 @@ jobs:
           python3 tools/check_ai_attribution.py "$BASE_SHA" HEAD
 
   static-security:
-    name: SEC-20: state-of-the-art security scanning runs in the pipeline
+    name: "SEC-20: state-of-the-art security scanning runs in the pipeline"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

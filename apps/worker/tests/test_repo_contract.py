@@ -62,7 +62,7 @@ def test_codeowners_needs_an_ownership_rule(contract, tmp_path):
 
 def test_eg_includes_repo_contract_as_its_own_gate_job():
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
-    assert "  repo-contract:\n    name: COD-11:" in workflow
+    assert '  repo-contract:\n    name: "COD-11:' in workflow
     assert "python3 .github/scripts/check_repo_contract.py" in workflow
     assert "quality-report" not in workflow
     assert "quality_report" not in workflow
@@ -143,7 +143,10 @@ def test_ci_has_single_aggregate_gate_covering_every_job():
 def test_eg_pipeline_jobs_carry_rule_id_labels():
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
     jobs_section = workflow.split("\njobs:\n", 1)[1]
-    names = re.findall(r"^    name: (.+)$", jobs_section, re.MULTILINE)
+    names = [
+        n.strip('"')
+        for n in re.findall(r"^    name: (.+)$", jobs_section, re.MULTILINE)
+    ]
     assert names[0] == "eg", "aggregate keeps the pinned `eg` context"
     assert len(names) > 1
     for name in names[1:]:
@@ -156,6 +159,30 @@ def test_ci_exception_steps_carry_rule_id_labels():
     assert workflow.count("(SEC-20 gate)") == 2
     assert workflow.count("(SEC-32 gate)") == 1
     assert workflow.count("(COD-21 gate)") == 1
+
+
+def test_workflow_files_parse_as_yaml():
+    yaml = pytest.importorskip("yaml")
+    for name in ("ci.yml", "eg.yml"):
+        workflow = (REPO_ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+        data = yaml.safe_load(workflow)
+        assert isinstance(data, dict) and isinstance(data.get("jobs"), dict), name
+
+
+def test_eg_job_names_with_rule_ids_are_yaml_quoted():
+    # Regression guard (issue #276 hotfix): a rule-ID label contains ": ",
+    # which breaks YAML plain scalars — job names carrying one must be quoted.
+    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    for line in workflow.splitlines():
+        match = re.match(r"^    name: (.*)$", line)
+        if not match:
+            continue
+        value = match.group(1)
+        if value == "eg":
+            continue
+        assert value.startswith('"') and value.endswith('"'), (
+            f"unquoted job name (YAML colon hazard): {value}"
+        )
 
 
 def test_eg_has_single_aggregate_gate_covering_every_job():
