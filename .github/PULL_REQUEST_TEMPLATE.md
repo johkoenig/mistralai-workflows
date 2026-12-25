@@ -11,8 +11,8 @@ Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request reso
 <!-- Write for human readers: state the problem this PR solves, what changed at a
      high level, and how to verify the change. A reviewer who has not read the
      diff yet must be able to tell all three from this section alone.
-     Only typo and link repairs may instead state "Trivial fix exception: <reason>"
-     with the reason. -->
+     Only typo and link repairs may omit the issue reference; they state the reason
+     in the body (exemption per EG-DEV-30). -->
 
 ## Acceptance criteria
 
@@ -21,8 +21,8 @@ Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request reso
 ## Verification evidence
 
 <!-- Verification evidence per EG-DEV-50 and the repository conventions;
-     the applied Engineering Guidelines version (v2.0.0) is pinned in .eg.yaml
-     and tracked in issue #276. -->
+     the applied Engineering Guidelines version (v2.0.0) is pinned in .eg.yaml;
+     the adoption is tracked in the repository issue tracker. -->
 
 - Required CI run links (EG-DEV-50):
 - Checks not run or skipped, with reason:
@@ -30,7 +30,7 @@ Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request reso
 
 ## AI disclosure
 
-- [ ] This PR contains AI-assisted code, documentation, or tests
+- [ ] This PR contains AI-assisted changes
 - [ ] If yes: AI usage is declared here and commit trailers follow EG-DEV-40
 
 ## Checklist
@@ -39,7 +39,7 @@ Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request reso
 - [ ] Tests added or updated where applicable
 - [ ] Final diff reviewed after iterative fixes, including discarded or replaced approaches
 - [ ] Every confirmed review finding produced a durable preventive artifact
-- [ ] Documentation updated (English source, plus the `.de.md` mirror when user-facing)
+- [ ] Markdown updated (English source, plus the `.de.md` mirror when user-facing)
 - [ ] CHANGELOG.md and CHANGELOG.de.md carry an entry for every content PR
 - [ ] No secrets, tokens, or personal data included
 - [ ] Diagnostics use structured field selection and synthetic data; no raw logs, request data, cookies, or unredacted stack traces (EG-SEC-11)

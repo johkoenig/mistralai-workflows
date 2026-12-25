@@ -69,11 +69,11 @@ merge. Branch names, PR labels and AI-assisted commit authorship follow [AGENTS.
 ## Issues and pull requests
 
 Every issue defines observable acceptance criteria. The bug and feature templates provide the section; task issues add it explicitly. Every pull request body
-references its governing issue with `Refs #42`, `Closes #42`, `Fixes #42`, or `Resolves #42`. Review implements those acceptance criteria and nothing more or
-less.
+references its governing issue (for example `Refs #42` or `Closes #42`, EG-DEV-30). Review implements those acceptance criteria and nothing more or less.
 
-Only typo and link repairs may omit the issue reference. They state `Trivial fix exception: <reason>` in the pull request body; dependency updates and all other
-changes are not exempt. CI validates the reference on pull-request creation, updates, and body edits, and the aggregate quality gate blocks an invalid body.
+Few exceptions exist for trivial fixes that cannot reasonably be discussed first (for example typos): they are marked as trivial in the pull request (label or
+note in the body) and state the reason; pull requests opened by dependabot are exempt (EG-DEV-30). CI validates the reference with the adopted EG
+`check_pr_issue_ref.py` on pull-request events, and the aggregate quality gate blocks an invalid body.
 
 ## Update process (deployment)
 
