@@ -551,6 +551,12 @@ jobs:
       - name: Layer structure over pipeline tools (COD-10)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_layer_structure.py
 
+      - name: Workflow layer architecture test (COD-10, E1)
+        # Repo-own architecture test implementing the owner-confirmed E1 layer
+        # contract (util base -> steps per area -> orchestrators/entrypoints);
+        # the EG script above only covers the pipeline tools (issue #276).
+        run: bash tools/uv.sh run --frozen --directory apps/worker --with pytest python -m pytest tests/test_workflow_layer_architecture.py -q -p no:cacheprovider
+
   # Adopted EG script (1:1).
   pinned-installs:
     name: "COD-21: builds are deterministic"
