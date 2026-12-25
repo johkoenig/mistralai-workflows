@@ -78,7 +78,7 @@ changes are not exempt. CI validates the reference on pull-request creation, upd
 ## Update process (deployment)
 
 1. Branch from `main`, push, open a PR; merge only with green CI.
-1. Restart the managed deployment with the merge commit SHA; wait for readiness and check the worker logs (all workflows registered, no errors).
-1. Verify with a dry run (`apply_changes: false`) on a real document before a real run.
+2. Restart the managed deployment with the merge commit SHA; wait for readiness and check the worker logs (all workflows registered, no errors).
+3. Verify with a dry run (`apply_changes: false`) on a real document before a real run.
 
 Details in [OPERATIONS.md](OPERATIONS.md).

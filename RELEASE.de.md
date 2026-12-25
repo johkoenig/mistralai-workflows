@@ -14,14 +14,14 @@ Ein Release ist **kein** Commit auf `main`. Stattdessen:
 
 1. **main trägt immer nur eine Entwicklungsversion** (`X.Y.(Z+1).dev0` in allen fünf `pyproject.toml`). Der `## Unreleased` in beiden Changelogs ist nur direkt
    nach dem Bump auf die nächste Dev-Version leer; danach sammelt er die Einträge bis zum nächsten Release. Eine finale oder RC-Version landet nie auf main.
-1. **Ein fertiges Release hängt an seinem eigenen Branch `release/vX.Y.Z`** (bleibt für immer bestehen): Dort tragen die pyprojects die finale Version `X.Y.Z`,
+2. **Ein fertiges Release hängt an seinem eigenen Branch `release/vX.Y.Z`** (bleibt für immer bestehen): Dort tragen die pyprojects die finale Version `X.Y.Z`,
    der Branch ist per Ruleset gelockt, der annotierte Tag `vX.Y.Z` zeigt auf seinen finalen Commit, und das GitHub-Release (mit `sbom.spdx.json`-SBOM-Asset) ist
    am Tag verlinkt.
-1. **Das Starten eines Releases öffnet zwei parallele PRs**: PR #A finalisiert den Release-Branch, PR #B bumpt main auf die nächste Dev-Version. Du genehmigst
+3. **Das Starten eines Releases öffnet zwei parallele PRs**: PR #A finalisiert den Release-Branch, PR #B bumpt main auf die nächste Dev-Version. Du genehmigst
    beide, alles andere läuft automatisch.
-1. **In der RC-Phase** (pyproject-Version `X.Y.ZrcN`) nimmt der Release-Branch keine direkten Commits an. Fixes gehen als PR gegen `release/vX.Y.Z` und werden
+4. **In der RC-Phase** (pyproject-Version `X.Y.ZrcN`) nimmt der Release-Branch keine direkten Commits an. Fixes gehen als PR gegen `release/vX.Y.Z` und werden
    automatisch in beide PRs gerebased (siehe unten) - main bekommt sie so über PR #B, ohne separaten Cherry-pick.
-1. **Es gibt kein Rollback.** Ein initiiertes Release kann nie zurückgenommen werden. Wird es nie finalisiert, wird der Release-Branch einfach verworfen; falls
+5. **Es gibt kein Rollback.** Ein initiiertes Release kann nie zurückgenommen werden. Wird es nie finalisiert, wird der Release-Branch einfach verworfen; falls
    der Bump-PR bereits gemerged wurde, wird diese Version zur „Geisterversion" und nie released. Rollback ist immer ein neues Patch-Release; Tags werden nie
    umgeschrieben oder gelöscht.
 
@@ -101,12 +101,12 @@ Workflow `.github/workflows/release-finalize.yml`, ausgelöst durch **jeden Push
 - Job `finalize` (Final-Phase - kommt durch den Merge von PR #A): idempotent.
   1. Annotierten Tag `vX.Y.Z` pushen (`git tag -a`, git-Identität gesetzt, `RELEASE_TOKEN` per `http.extraHeader`; wird übersprungen, falls der Tag schon
      existiert). Das Tag-Ruleset erlaubt das nur über den Admin-Bypass - deshalb muss das Token dem Repo-Owner gehören.
-  1. SPDX-SBOM mit gepinntem, sha256-verifiziertem `syft`-Binary erzeugen.
-  1. Release-Notes aus dem Changelog-Abschnitt `## [X.Y.Z]` extrahieren.
-  1. GitHub-Release **mit dem `sbom.spdx.json`-Asset im selben `gh release create`-Aufruf** anlegen - immutable Releases verweigern spätere Asset-Uploads,
+  2. SPDX-SBOM mit gepinntem, sha256-verifiziertem `syft`-Binary erzeugen.
+  3. Release-Notes aus dem Changelog-Abschnitt `## [X.Y.Z]` extrahieren.
+  4. GitHub-Release **mit dem `sbom.spdx.json`-Asset im selben `gh release create`-Aufruf** anlegen - immutable Releases verweigern spätere Asset-Uploads,
      deshalb muss das Asset beim Anlegen mitgegeben werden.
-  1. Milestone `X.Y.Z` schließen.
-  1. Health-Check: Tag vorhanden, Release hat SBOM-Asset, Milestone geschlossen; schlägt bei jeder Lücke laut fehl (`::error::` + Exit non-zero), ein Re-Run ist
+  5. Milestone `X.Y.Z` schließen.
+  6. Health-Check: Tag vorhanden, Release hat SBOM-Asset, Milestone geschlossen; schlägt bei jeder Lücke laut fehl (`::error::` + Exit non-zero), ein Re-Run ist
      sichtbar und sicher.
 
 Beide PRs (#A und #B) durchlaufen das volle CI-Quality-Gate (`ci.yml` feuert auf jedem `pull_request`), und `pr-enable-autocomplete.yaml` reiht Auto-Merge
@@ -125,10 +125,10 @@ selbst**; diese Genehmigung plus grüne CI ist das eigentliche Gate.
 ## Ein Release Schritt für Schritt (der manuelle Teil)
 
 1. main ist grün und hat Commits seit dem letzten Bump.
-1. Workflow **release-invoke** starten (Actions → release-invoke → Run workflow; `bump` default `auto`).
-1. Der Lauf legt die drei Branches an und öffnet **PR #A** und **PR #B**. Review sie (die Diffs sind auf Versions-/Changelog-Dateien whitelisted).
-1. **PR #A** und **PR #B** approven. Auto-Merge (automatisch queued) mergt sie, sobald die CI grün ist.
-1. Der Merge von PR #A triggert `release-finalize`: Tag, GitHub-Release + SBOM, Milestone, Health. Der Merge von PR #B setzt die nächste `.dev0`-Version auf
+2. Workflow **release-invoke** starten (Actions → release-invoke → Run workflow; `bump` default `auto`).
+3. Der Lauf legt die drei Branches an und öffnet **PR #A** und **PR #B**. Review sie (die Diffs sind auf Versions-/Changelog-Dateien whitelisted).
+4. **PR #A** und **PR #B** approven. Auto-Merge (automatisch queued) mergt sie, sobald die CI grün ist.
+5. Der Merge von PR #A triggert `release-finalize`: Tag, GitHub-Release + SBOM, Milestone, Health. Der Merge von PR #B setzt die nächste `.dev0`-Version auf
    main.
 
 Das ist alles. Schlägt ein Workflow-Run fehl, im Actions-UI erneut laufen lassen - jede Stufe ist idempotent (existierender Branch / offener PR / Tag / Release

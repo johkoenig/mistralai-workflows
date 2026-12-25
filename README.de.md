@@ -87,8 +87,8 @@ unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kom
 
 1. **Deployment anlegen**: Managed-Workflow-Deployment aus diesem Repository (Dockerfile `deploy/docker/Dockerfile.worker`, `hardened=true`) — Details und
    nötige Workspace-Secrets in [OPERATIONS.de.md](OPERATIONS.de.md).
-1. **Auf deinen Speicher zeigen lassen**: deinen Datei-Connector plus den Scanner-Eingangsordner, konfiguriert über Workspace-Secrets.
-1. **Workflow starten** in Studio/Chat oder per MCP — die vollständige Referenz mit allen Start-Inputs, JSON-Beispielen und Ergebnis-Shapes steht in
+2. **Auf deinen Speicher zeigen lassen**: deinen Datei-Connector plus den Scanner-Eingangsordner, konfiguriert über Workspace-Secrets.
+3. **Workflow starten** in Studio/Chat oder per MCP — die vollständige Referenz mit allen Start-Inputs, JSON-Beispielen und Ergebnis-Shapes steht in
    [WORKFLOWS.de.md](WORKFLOWS.de.md) (inklusive Backup-Strategie und der Benennungskonventionen).
 
 ## 📚 Dokumentation

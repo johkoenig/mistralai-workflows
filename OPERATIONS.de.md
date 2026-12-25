@@ -37,12 +37,12 @@ Workspace-Secret nötig:
 
 1. Legen Sie das Secret im Secret Manager von Mistral Studio an. Secret-Namen sind dort per Design kleingeschrieben, z. B. `accept_ms_core_fonts_eula`, mit dem
    Wert `true` (der Wert wird 1:1 an den Build durchgereicht; alles außer `true` hält den Build fail-closed).
-1. Binden Sie es am Deployment als Umgebungsvariable / Dockerfile-Build-Arg `ACCEPT_MS_CORE_FONTS_EULA` (großgeschrieben, passend zum `ARG` in
+2. Binden Sie es am Deployment als Umgebungsvariable / Dockerfile-Build-Arg `ACCEPT_MS_CORE_FONTS_EULA` (großgeschrieben, passend zum `ARG` in
    `deploy/docker/Dockerfile.worker`). Die Deploy-API stellt ein gebundenes Workspace-Secret unter diesem Namen sowohl als Env-Variable als auch als Build-Arg
    bereit.
-1. Beachten Sie die Schreibweisungs-Konvention: **Secret-Manager-Namen sind kleingeschrieben, Deployment-Binding-Namen großgeschrieben**. Ein Verweis auf einen
+3. Beachten Sie die Schreibweisungs-Konvention: **Secret-Manager-Namen sind kleingeschrieben, Deployment-Binding-Namen großgeschrieben**. Ein Verweis auf einen
    nicht existierenden Secret-Namen lässt den Deploy-Aufruf mit HTTP 424 fehlschlagen, bevor ein Build startet.
-1. Ein erneutes Deployment ohne die Bindung fällt stillschweigend auf den Default `false` zurück (fail-closed) — und das Flag-aktivierte Image bleibt privat für
+4. Ein erneutes Deployment ohne die Bindung fällt stillschweigend auf den Default `false` zurück (fail-closed) — und das Flag-aktivierte Image bleibt privat für
    dieses Deployment, wie oben ausgeführt.
 
 Erkennung nach jedem Start: der Worker registriert automatisch alle Workflow-Module aus `apps/worker/src/worker/workflows/` (rekursiv, inklusive der
@@ -65,14 +65,14 @@ sodass ein rotes oder fehlendes Gate den Merge von allein blockiert, und das Erg
 ## Update-Prozess
 
 1. Branch vom `main` anlegen, Änderungen pushen (Code samt Tests, Doku mitpflegen).
-1. Pull-Request erstellen; das CI-Gate muss vor dem Merge grün sein - auch bei selbst-approved PRs (AGENTS.md). Nach `main` mergen.
-1. Deployment neu starten mit dem Merge-Commit-SHA (Parameter wie oben).
-1. **Registry-Sync (verpflichtend):** die `WORKFLOW_META` (`display_name`, `description`) aller Workflow-Module dieses Commits per Update-Workflow-API
+2. Pull-Request erstellen; das CI-Gate muss vor dem Merge grün sein - auch bei selbst-approved PRs (AGENTS.md). Nach `main` mergen.
+3. Deployment neu starten mit dem Merge-Commit-SHA (Parameter wie oben).
+4. **Registry-Sync (verpflichtend):** die `WORKFLOW_META` (`display_name`, `description`) aller Workflow-Module dieses Commits per Update-Workflow-API
    eintragen. Niemals Metadaten manuell in Studio editieren; die Module sind die einzige Quelle (AGENTS.md, Issue #151).
-1. **Registry-Abgleich (verpflichtend):** jeden registrierten Workflow archivieren, der im Code dieses Commits nicht mehr existiert — keine feste Liste,
+5. **Registry-Abgleich (verpflichtend):** jeden registrierten Workflow archivieren, der im Code dieses Commits nicht mehr existiert — keine feste Liste,
    Registrierungen gegen die Module vergleichen; Deployments stoppen, die nur archivierte Namen bedienen.
-1. Auf Bereitschaft warten, dann Worker-Logs prüfen: alle Activities registriert, keine Fehler.
-1. Verifikationslauf: empfohlen ein Dry-Run (`apply_changes: false`) auf einem echten Dokument; danach erst ein echter Lauf.
+6. Auf Bereitschaft warten, dann Worker-Logs prüfen: alle Activities registriert, keine Fehler.
+7. Verifikationslauf: empfohlen ein Dry-Run (`apply_changes: false`) auf einem echten Dokument; danach erst ein echter Lauf.
 
 ## Releases und SBOM
 
