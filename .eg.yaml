@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+# Consumer configuration for the Engineering Guidelines (ADR-0003).
+# Structure: docs/eg-conf-structure.md and eg.schema.json in the guideline repo.
+# Pinned to the released catalog v2.0.0. The deviations list is empty: all open
+# points are implementation tasks tracked in issue #276, and deviations are
+# recorded here only once owner-approved.
+guidelines_version: 2.0.0
+guidelines_repository: https://github.com/johkoenig/engineering-guidelines
+schema_version: 1
+deviations: []

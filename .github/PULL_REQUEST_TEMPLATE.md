@@ -20,12 +20,13 @@ Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request reso
 
 ## Verification evidence
 
-<!-- Rule references (EG-CI-07, EG-TST-09, EG-TST-10) follow the Engineering
-     Guidelines version tracked in issue #251. -->
+<!-- Verification evidence per EG-DEV-50 and the repository conventions;
+     the applied Engineering Guidelines version (v2.0.0) is pinned in .eg.yaml
+     and tracked in issue #276. -->
 
-- Required CI run links (EG-CI-07):
-- Checks not run or skipped, with reason (EG-TST-10):
-- Failure classification and comparable base-branch evidence, if applicable (EG-TST-09):
+- Required CI run links (EG-DEV-50):
+- Checks not run or skipped, with reason:
+- Failure classification and comparable base-branch evidence, if applicable:
 
 ## AI disclosure
 
