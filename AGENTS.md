@@ -149,9 +149,11 @@ every future PR, not just the current one.
 - **Final revision review:** after iterative fixes, the reviewer inspects the final diff again, including discarded or replaced approaches. Evidence from an
   earlier revision does not verify the final head SHA.
 
-- **AI-assisted commits:** the human developer is the Author. Credit the AI tool with `Co-Authored-By: <Tool-Name> <Tool-Email>` and put the exact model on its
-  own `AI: <model>` line. This applies to new commits only; existing history is not rewritten. CI checks the trailer consistency per commit range
-  (`tools/check_ai_attribution.py`, EG-DEV-40).
+- **AI-assisted commits:** AI involvement is disclosed per EG-DEV-40 — the attribution format is flexible: a known AI tool as `Co-Authored-By` is sufficient
+  attribution (an `AI: <model>` model line is optional but recommended); when the AI tool is the git author, a human co-author must be present. Our practice
+  remains: human developer as Author, AI tool as `Co-Authored-By`, exact model on its own `AI: <model>` line. This applies to new commits only; existing history
+  is not rewritten. CI checks attribution consistency per commit range with the adopted EG `check_ai_attribution.py`
+  (`.github/workflows/tools/check_ai_attribution.py`, EG-DEV-40).
 
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. Any
   lowercase prefix is allowed except the forbidden `feat` (use `feature`) and `bugfix` (use `fix`) (EG-DEV-21); the author's initials are the human convention.

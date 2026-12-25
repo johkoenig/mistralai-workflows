@@ -82,7 +82,7 @@ def test_agents_contains_review_conventions_and_authorship_rule():
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "**AI-generated code comments**" in agents
     assert "**Final revision review:**" in agents
-    assert "the human developer is the Author" in agents
+    assert "human developer as Author" in agents
 
 
 def test_architecture_decision_log_is_authoritative_and_mirrored():
