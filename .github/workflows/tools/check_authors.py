@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The engineering-guidelines contributors
 """Verify that AUTHORS.md names every human contributor (EG-LAW-20).
 
 Compares the git author history against AUTHORS.md at the repository root:

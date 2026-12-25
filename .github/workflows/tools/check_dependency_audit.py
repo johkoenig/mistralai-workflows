@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The engineering-guidelines contributors
 """Audit declared dependencies for known vulnerabilities (EG-SEC-32).
 
 Runs pip-audit (pinned in requirements-ci.txt) over every git-tracked

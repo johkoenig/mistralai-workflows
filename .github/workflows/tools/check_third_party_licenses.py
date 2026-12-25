@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The engineering-guidelines contributors
 """Verify that THIRD-PARTY-LICENSES.md lists every declared dependency (EG-LAW-21).
 
 Every dependency declared in a git-tracked requirements file must appear in
