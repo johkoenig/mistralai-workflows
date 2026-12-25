@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The engineering-guidelines contributors
 """Compact Markdown tables after mdformat (EG-DOC-31).
 
 Stock mdformat-gfm pads separator cells (`| --- |`) and aligns data rows to a

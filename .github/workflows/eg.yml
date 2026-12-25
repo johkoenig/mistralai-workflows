@@ -157,7 +157,7 @@ jobs:
         run: bash tools/uv.sh tool run ruff@0.17.6 format --check .
 
       - name: SPDX headers (gate)
-        run: python3 .github/scripts/check_spdx_headers.py
+        run: python3 .github/workflows/tools/check_spdx_headers.py
 
   markdown-lint:
     name: "DOC-30: markdown formatting is canonical (DOC-31)"

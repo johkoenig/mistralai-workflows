@@ -6,7 +6,7 @@ repos:
     hooks:
       - id: spdx-headers
         name: SPDX headers
-        entry: python3 .github/scripts/check_spdx_headers.py
+        entry: python3 .github/workflows/tools/check_spdx_headers.py
         language: system
         pass_filenames: false
         always_run: true

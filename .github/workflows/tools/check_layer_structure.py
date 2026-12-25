@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The engineering-guidelines contributors
 
 """Enforce the layer structure of the pipeline tools (EG-COD-10).
 

@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The engineering-guidelines contributors
 """Shared .eg.yaml configuration helpers (ADR-0003).
 
 Loads the consumer-local .eg.yaml file, validates it against the JSON Schema

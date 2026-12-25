@@ -40,7 +40,7 @@ Every change must pass (two pipelines run exactly these: `ci.yml` — productive
 | Worker image scan         | `docker build --target workflows ...` then `trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore` (pinned release binary, trivy-action deliberately not used; OS layer excluded, fixed via base bumps) *(blocking)*; accepted library CVEs live in `.trivyignore` with reasons                                                                                                                                                   |
 | Lint                      | `tool run ruff check .`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Formatting                | `tool run ruff@0.17.6 format --check .` *(blocking)*                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| SPDX headers              | `run --frozen python .github/scripts/check_spdx_headers.py` *(blocking)*                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| SPDX headers              | `python3 .github/workflows/tools/check_spdx_headers.py` *(blocking)*                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Markdown lint + format    | `bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**"` and `tool run --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep mdformat --number --check` on all `*.md` except the vendored `.agents/` skill and the issue templates under `.github/ISSUE_TEMPLATE/` (YAML frontmatter, which mdformat cannot parse) (table separator rows are \`                                                           |
 | Workflow-specific lint    | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (the workflows package tree, areas as subpackages; the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979)                                                                                                   |
 | Repo-wide semgrep         | same semgrep + ulimit guard with `--config p/secrets --config p/security-audit --config p/owasp-top-ten` on `apps/worker/src packages/py`, excluding the two documented FP rules (logger-credential-leak, dynamic-urllib-use-detected — reasons in eg.yml) *(blocking)*                                                                                                                                                                                                                      |
@@ -137,9 +137,10 @@ every future PR, not just the current one.
 - **Magic numbers carry a one-line explanation.** Every module-level constant (thresholds, limits, sizes, timeouts) gets a short comment saying what it is and
   why the value.
 - **SPDX headers are generic.** Every first-party comment-capable file carries `SPDX-License-Identifier: AGPL-3.0-only` and
-  `SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors`; human contributors are listed in [AUTHORS.md](AUTHORS.md). The vendored `.agents/` tree,
-  generated lockfiles, JSON manifests, binary fixtures, `py.typed` markers, `.python-version`, and `LICENSE` are exempt. The pinned check runs in CI and through
-  `.pre-commit-config.yaml`.
+  `SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors`; human contributors are listed in [AUTHORS.md](AUTHORS.md). Scripts adopted from
+  engineering-guidelines keep their original SPDX headers (third-party content), like the vendored `.agents/` tree; generated lockfiles, JSON manifests, binary
+  fixtures, `py.typed` markers, `.python-version`, and `LICENSE` are exempt. Enforcement runs the adopted EG `check_spdx_headers.py` (generic header presence
+  per EG-LAW-11; the vendored `.agents/` tree is excluded as third-party content) in CI and through `.pre-commit-config.yaml`.
 
 ## Branching and PRs
 
@@ -177,9 +178,9 @@ every future PR, not just the current one.
   `ci.yml` exceptions (coverage gate COD-51 in the test jobs, docker scans SEC-20/SEC-32 in the docker job) carry the ID in their step names. Contract tests
   assert the labeling (issue #276).
 
-- The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (SPDX headers adapted to this repo's license; toolchain pins follow the EG catalog). The
-  repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks (COD-20/31/40/60) wired
-  as `eg.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276).
+- The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (original SPDX headers kept as third-party content; toolchain pins follow the EG
+  catalog). The repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks
+  (COD-20/31/40/60) wired as `eg.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276).
 
 ## Releases and versioning
 
