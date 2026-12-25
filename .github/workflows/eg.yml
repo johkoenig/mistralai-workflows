@@ -129,12 +129,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate the branch name against the AGENTS.md convention (gate)
+      - name: Validate the branch name against the EG-DEV-21 convention (gate)
         # The head ref arrives via env, never interpolated into the run script
         # (zizmor template injection); push events carry no head ref and skip.
         env:
           BRANCH_NAME: ${{ github.head_ref }}
-        run: python3 .github/scripts/check_branch_name.py
+        run: |
+          if [ -z "$BRANCH_NAME" ]; then
+            echo "no head ref for this event; nothing to check"
+            exit 0
+          fi
+          python3 .github/workflows/tools/check_branch_name.py "$BRANCH_NAME"
 
   lint:
     name: "COD-60: lint, format and SPDX headers (COD-40, LAW-11)"
