@@ -207,9 +207,13 @@ jobs:
         # enforces that style too. --number renumbers ordered lists sequentially,
         # so --check also enforces the EG-DOC-30 list style (markdownlint MD029
         # ordered backs it). Same .agents/ exclusion as above, via the
-        # git-tracked file list.
+        # git-tracked file list. Issue templates under .github/ISSUE_TEMPLATE/
+        # are excluded as well: they carry YAML frontmatter (name/labels/type),
+        # which mdformat cannot parse — it would rewrite the frontmatter as
+        # setext headings. The engineering-guidelines repo applies the same
+        # exclusion to its own .github templates.
         run: |
-          git ls-files '*.md' ':(exclude).agents/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
+          git ls-files '*.md' ':(exclude).agents/**' ':(exclude).github/ISSUE_TEMPLATE/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
             --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
             mdformat --number --check
 
