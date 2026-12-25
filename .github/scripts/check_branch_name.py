@@ -13,8 +13,12 @@ import sys
 # platform-mandated form for Vibe sessions, `dependabot` nests an ecosystem
 # segment, and release automation uses `release`/`maint`/`hotfix`.
 KNOWN_PREFIXES = frozenset(
-    {"fix", "feat", "feature", "release", "maint", "dependabot", "vibe", "hotfix"}
+    {"fix", "feature", "release", "maint", "dependabot", "vibe", "hotfix"}
 )
+# EG-DEV-21 forbids these prefixes outright; the value names the replacement
+# the error message points to. `feat` is not in KNOWN_PREFIXES either, so the
+# forbidden check below produces the precise message.
+FORBIDDEN_PREFIXES = {"feat": "feature", "bugfix": "fix"}
 # Author initials: 2-4 lowercase letters (AGENTS.md: "the author's initials").
 INITIALS_RE = re.compile(r"^[a-z]{2,4}$")
 # Lowercase kebab-case segment.
@@ -43,6 +47,11 @@ def validate_branch(name: str) -> list[str]:
     if any(not segment for segment in segments):
         return [f"empty segment in {name!r}"]
     prefix = segments[0]
+    if prefix in FORBIDDEN_PREFIXES:
+        replacement = FORBIDDEN_PREFIXES[prefix]
+        return [
+            f"prefix {prefix!r} is forbidden (EG-DEV-21): use {replacement!r} instead"
+        ]
     if prefix not in KNOWN_PREFIXES and not INITIALS_RE.match(prefix):
         allowed = ", ".join(sorted(KNOWN_PREFIXES))
         return [
