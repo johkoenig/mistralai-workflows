@@ -297,8 +297,10 @@ jobs:
           done
 
       - name: AI attribution consistency (EG-DEV-40)
-        # Validates Co-Authored-By / "AI: <model>" line consistency per commit
-        # (tools/check_ai_attribution.py). Same range guard as the gate above;
+        # Validates AI attribution disclosure per commit (EG-DEV-40 flexible
+        # semantics: known AI tool as Co-Authored-By is sufficient; AI as git
+        # author requires a human co-author). Adopted EG script
+        # (.github/workflows/tools/check_ai_attribution.py). Same range guard as the gate above;
         # event values go via env, never interpolated into the run script.
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -308,7 +310,7 @@ jobs:
             echo "no base sha for this event; nothing to check"
             exit 0
           fi
-          python3 tools/check_ai_attribution.py "$BASE_SHA" HEAD
+          python3 .github/workflows/tools/check_ai_attribution.py "$BASE_SHA" HEAD
 
   static-security:
     name: "SEC-20: state-of-the-art security scanning runs in the pipeline"
