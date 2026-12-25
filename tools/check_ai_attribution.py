@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
 
-"""Check AI attribution consistency in commits (EG-GIT-21).
+"""Check AI attribution consistency in commits (EG-DEV-40).
 
 Rules checked:
 1. If a commit credits a known AI tool as Co-Author (Co-Authored-By trailer),
@@ -137,7 +137,7 @@ def main() -> int:
     """Check attribution consistency for the revision range given as arguments.
 
     Returns:
-        0 when every commit in the range satisfies EG-GIT-21, 1 on
+        0 when every commit in the range satisfies EG-DEV-40, 1 on
         violations or invalid usage.
     """
     if len(sys.argv) != 3:
@@ -180,10 +180,10 @@ def main() -> int:
             errors += 1
 
     if errors > 0:
-        print(f"\n{errors} AI attribution error(s) found. See EG-GIT-21.")
+        print(f"\n{errors} AI attribution error(s) found. See EG-DEV-40.")
         return 1
 
-    print("AI attribution check passed (EG-GIT-21).")
+    print("AI attribution check passed (EG-DEV-40).")
     return 0
 
 

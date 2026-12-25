@@ -43,7 +43,7 @@ def validate_body(body: str) -> list[str]:
         body: Raw pull request body.
 
     Returns:
-        Human-readable violations; empty when the body satisfies EG-GIT-16.
+        Human-readable violations; empty when the body satisfies EG-DEV-30.
     """
     visible = _visible_body(body)
     if ISSUE_REFERENCE.search(visible):
@@ -88,7 +88,7 @@ def main() -> int:
         print(f"Pull request body check failed: {error}")
     if errors:
         return 1
-    print("Pull request body check passed (EG-GIT-16).")
+    print("Pull request body check passed (EG-DEV-30).")
     return 0
 
 

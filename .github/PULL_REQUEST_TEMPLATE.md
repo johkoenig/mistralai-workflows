@@ -6,7 +6,7 @@
 
 ## Summary
 
-Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request resolves, EG-GIT-16)
+Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request resolves, EG-DEV-30)
 
 <!-- Write for human readers: state the problem this PR solves, what changed at a
      high level, and how to verify the change. A reviewer who has not read the
@@ -31,17 +31,17 @@ Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request reso
 ## AI disclosure
 
 - [ ] This PR contains AI-assisted code, documentation, or tests
-- [ ] If yes: AI usage is declared here and commit trailers follow EG-GIT-21
+- [ ] If yes: AI usage is declared here and commit trailers follow EG-DEV-40
 
 ## Checklist
 
-- [ ] Repository-wide pre-push gates ran with pinned tooling (EG-CI-07)
+- [ ] Repository-wide pre-push gates ran with pinned tooling (EG-DEV-50)
 - [ ] Tests added or updated where applicable
-- [ ] Final diff reviewed after iterative fixes, including discarded or replaced approaches (EG-REV-14)
-- [ ] Every confirmed review finding produced a durable preventive artifact (EG-REV-13)
+- [ ] Final diff reviewed after iterative fixes, including discarded or replaced approaches
+- [ ] Every confirmed review finding produced a durable preventive artifact
 - [ ] Documentation updated (English source, plus the `.de.md` mirror when user-facing)
 - [ ] CHANGELOG.md and CHANGELOG.de.md carry an entry for every content PR
 - [ ] No secrets, tokens, or personal data included
-- [ ] Diagnostics use structured field selection and synthetic data; no raw logs, request data, cookies, or unredacted stack traces (EG-COD-08, EG-PRV-10)
-- [ ] Commit messages follow Conventional Commits with mandatory scope and EG-GIT-21 AI attribution
+- [ ] Diagnostics use structured field selection and synthetic data; no raw logs, request data, cookies, or unredacted stack traces (EG-SEC-11)
+- [ ] Commit messages follow Conventional Commits with mandatory scope and EG-DEV-40 AI attribution
 - [ ] PR description is written for human readers: problem, high-level change, and verification are clear without reading the diff
