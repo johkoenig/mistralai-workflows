@@ -32,7 +32,7 @@ Aktuell ein **Step** — noch kein Orchestrator (nur registriert, wenn mindesten
 |--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | ✉️ `email-smtp-send` | Versendet pro Lauf genau eine reine Text-Statusmail über SMTP (TLS erzwungen), ausschließlich an serverseitig erlaubte Empfänger, profilbasiert über `EMAIL__<PROFILE>__*`-Secrets |
 
-Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#email-workflows-email--step).
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#email-workflows-email---step).
 
 ## 🌐 HTTP-Workflows (`http-*`)
 
@@ -42,7 +42,7 @@ Aktuell ein **Step** — noch kein Orchestrator:
 |-----------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 🌍 `http-request` | Stateless Request: genau ein serverseitiger HTTP(S)-Request pro Lauf (konfigurierbare Methode/Header/Text- oder binärsicherer Body, Basic- oder Form-Login-Auth), Antwort exakt wie geliefert inline zurückgegeben oder auf eine Datei geschrieben |
 
-Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#http-workflows-http--step).
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#http-workflows-http---step).
 
 ## 🧾 Open-Document-Workflows (`odf-*`)
 
@@ -54,7 +54,7 @@ Aktuell drei **Steps** — noch kein Orchestrator:
 | 🧾 `odf-spreadsheet-to-pdf`  | Konvertiert ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF |
 | 🧾 `odf-text-to-pdf`         | Konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF         |
 
-Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#open-document-workflows-odf--step).
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#open-document-workflows-odf---step).
 
 ## 📄 PDF-Workflows (`pdf-*`)
 
@@ -78,7 +78,7 @@ Pflicht-Start-Eingabe):
 | ✂️ `pdf-split`        | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen)                           |
 | 👁️ `pdf-vision`       | Vision-Fallback bei schwachem OCR-Ergebnis (Sidecar-Text, PDF unangetastet)                 |
 
-Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#pdf-workflows-pdf--steps).
+Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#pdf-workflows-pdf---steps).
 
 Alle Workflows werden **ausschließlich manuell** gestartet (Studio, Chat oder MCP `execute_workflow`) — nie per Schedule oder Webhook, damit ein Lauf nie einen
 unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kompletten **Dry-Run** (`apply_changes: false`).

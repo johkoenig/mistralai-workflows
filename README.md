@@ -30,7 +30,7 @@ Currently one **step** — no orchestrator yet (registered only with at least on
 |--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | ✉️ `email-smtp-send` | Sends one plain-text status mail per run over SMTP (TLS enforced) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` secrets |
 
-Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#email-workflows-email--step).
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#email-workflows-email---step).
 
 ## 🌐 HTTP Workflows (`http-*`)
 
@@ -40,7 +40,7 @@ Currently one **step** — no orchestrator yet:
 |-----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 🌍 `http-request` | Stateless Request: executes one HTTP(S) request server-side (configurable method/headers/text or binary-safe body, Basic or form-login auth) and returns the response exactly as delivered or writes it to a file |
 
-Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http--step).
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http---step).
 
 ## 🧾 Open Document Workflows (`odf-*`)
 
@@ -52,7 +52,7 @@ Currently three **steps** — no orchestrator yet:
 | 🧾 `odf-spreadsheet-to-pdf`  | Converts ODF spreadsheets (ODS/OTS) to PDF (LibreOffice headless)   |
 | 🧾 `odf-text-to-pdf`         | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
 
-Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#open-document-workflows-odf--step).
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#open-document-workflows-odf---step).
 
 ## 📄 PDF Workflows (`pdf-*`)
 
@@ -76,7 +76,7 @@ input):
 | ✂️ `pdf-split`        | Splits a PDF into parts (explicit or AI-planned split points)               |
 | 👁️ `pdf-vision`       | Vision fallback for weak OCR results (sidecar text, PDF untouched)          |
 
-Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#pdf-workflows-pdf--steps).
+Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#pdf-workflows-pdf---steps).
 
 All workflows are started **manually** (Studio, chat, or MCP `execute_workflow`) — never by schedule or webhook, so a run never tears apart an incomplete scan
 job. Every workflow supports a full **dry run** (`apply_changes: false`).

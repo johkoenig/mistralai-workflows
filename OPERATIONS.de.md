@@ -117,7 +117,7 @@ PR #B offen ist). Rollback ist immer ein neues Patch-Release; Tags werden nie um
   alternierendes Mischen legt dann einen Unterordner `<Zielname>/` an, die uebrigen Steps parken die Datei direkt); Zwischenstaende sind ueber die
   Nextcloud-Dateiversionierung abgedeckt. `.originals` wird von Hand aufgeraeumt, sobald die Ergebnisse geprueft sind; die Workflows loeschen nie.
 
-## Bekannte Einschränkungen
+## Bekannte Limits
 
 Dieser Abschnitt ist die einzige maßgebliche Referenz (pro Sprache) für Profil-/Secret-Key-Namen, Defaults und das Registrierungsverhalten der Profile;
 `.env.example`, README, ARCHITECTURE und WORKFLOWS verlinken hierher, statt sie zu wiederholen.
