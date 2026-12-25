@@ -41,7 +41,7 @@ def branch_name():
         "maint/bump-to-v1.2.3",
         "hotfix/v1.2.4",
         "fix/251-branch-name-check",
-        "feat/issue-42-short-description",
+        "feature/user-authentication",
         "jk/251-short-description",
     ],
 )
@@ -64,10 +64,26 @@ def test_valid_branch_names(branch_name, name):
         "upstream/foo",
         "fix/Foo-Bar",
         "jk/v1.2.3",
+        "feat/issue-42-short-description",
+        "bugfix/login-issue",
     ],
 )
 def test_invalid_branch_names(branch_name, name):
     assert branch_name.validate_branch(name)
+
+
+@pytest.mark.parametrize(
+    ("name", "replacement"),
+    [
+        ("feat/issue-42-short-description", "feature"),
+        ("bugfix/login-issue", "fix"),
+    ],
+)
+def test_forbidden_prefix_names_the_replacement(branch_name, name, replacement):
+    errors = branch_name.validate_branch(name)
+    assert len(errors) == 1
+    assert "EG-DEV-21" in errors[0]
+    assert replacement in errors[0]
 
 
 def test_main_skips_events_without_head_ref(branch_name, monkeypatch):
