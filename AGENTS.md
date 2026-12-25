@@ -149,9 +149,10 @@ every future PR, not just the current one.
   own `AI: <model>` line. This applies to new commits only; existing history is not rewritten. CI checks the trailer consistency per commit range
   (`tools/check_ai_attribution.py`, EG-DEV-40).
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. The prefix
-  is the author's initials or one of `fix`, `feat`, `feature`, `release`, `maint`, `hotfix`, `dependabot`. Vibe sessions are a platform exception and use their
-  mandated `vibe/<slug>-<suffix>` branches. CI validates the branch name of every pull request against this convention (`.github/scripts/check_branch_name.py`,
-  EG-GIT-12/EG-GIT-13); release automation branches may carry dots (`release/v1.2.3`, `maint/finalize-v1.2.3`).
+  is the author's initials or one of `fix`, `feature`, `release`, `maint`, `hotfix`, `dependabot`. The prefixes `feat` and `bugfix` are forbidden (EG-DEV-21):
+  use `feature` or `fix` instead. Vibe sessions are a platform exception and use their mandated `vibe/<slug>-<suffix>` branches. CI validates the branch name of
+  every pull request against this convention (`.github/scripts/check_branch_name.py`, EG-DEV-21); release automation branches may carry dots (`release/v1.2.3`,
+  `maint/finalize-v1.2.3`).
 - **Issues and pull requests** carry at least one type label (`bug`, `enhancement`, `documentation`, `question`) and, where applicable, an area label.
 - Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (the current areas are listed in
   [ARCHITECTURE.md](ARCHITECTURE.md)) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert, profiles)
