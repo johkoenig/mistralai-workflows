@@ -106,10 +106,10 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Docker base image compatible with requires-python (gate)
+      - name: Docker base image compatible with requires-python (COD-21 gate)
         run: bash tools/uv.sh run --frozen python .github/scripts/check_docker_base.py
 
-      - name: hadolint the worker Dockerfile (gate)
+      - name: hadolint the worker Dockerfile (SEC-20 gate)
         # Pinned, sha256-verified release binary (v2.15.1; checksum from the release's
         # checksums.sha256); fails on warnings and above. Accepted rules live in
         # .hadolint.yaml with reasons (via --config).
@@ -125,7 +125,7 @@ jobs:
         # source here: tools/uv.sh pins the public index, no private registry is needed.
         run: docker build --target workflows --secret id=registry_token,src=/dev/null -f deploy/docker/Dockerfile.worker -t workflows:ci .
 
-      - name: Trivy image scan, fail on HIGH/CRITICAL (gate)
+      - name: Trivy image scan, fail on HIGH/CRITICAL (SEC-32 gate)
         # Pinned release binary (v0.76.1). --pkg-types library scopes the scan to the
         # language packages we control (python/rust in the venv); OS-layer (debian base)
         # findings are excluded on purpose - they are fixed by base-image bumps, which
@@ -140,7 +140,7 @@ jobs:
           tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
           /tmp/trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore --cache-dir /tmp/trivy-cache workflows:ci
 
-      - name: Trivy config scan of the Dockerfile (gate)
+      - name: Trivy config scan of the Dockerfile (SEC-20 gate)
         # Reuses the pinned trivy binary downloaded by the image-scan step above.
         # hadolint already lints the Dockerfile; trivy config adds the CIS-style
         # misconfiguration checks on top.
@@ -189,7 +189,7 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Worker unit tests with coverage (gate)
+      - name: Worker unit tests with coverage (COD-51 gate)
         # Markers are registered in apps/worker/pyproject.toml and --strict-markers is
         # enforced there, so an unmarked test fails collection. JUnit XML feeds the PR
         # annotations (pytest-github-actions-annotate-failures, active on GITHUB_ACTIONS).
@@ -200,7 +200,7 @@ jobs:
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-unit.xml
           --junitxml="$CI_REPORTS"/junit-worker-unit.xml
 
-      - name: Worker integration tests with coverage (gate)
+      - name: Worker integration tests with coverage (COD-51 gate)
         # --cov-append accumulates onto the unit run's data file; the floor from COVERAGE_FLOOR is checked
         # once over the combined coverage at the end of this run.
         run: >
@@ -237,7 +237,7 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: CLI package tests with coverage (gate)
+      - name: CLI package tests with coverage (COD-51 gate)
         # Floor from COVERAGE_FLOOR (prescribed 80%, documented in TESTING.md); the entrypoint tests brought the baseline to 100%.
         run: >
           bash tools/uv.sh run --directory packages/py/cli --frozen --with pytest-cov
@@ -271,7 +271,7 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Utils package tests with coverage (gate)
+      - name: Utils package tests with coverage (COD-51 gate)
         # Floor from COVERAGE_FLOOR (prescribed 80%, documented in TESTING.md); the telemetry and logging tests brought the baseline to 98%.
         run: >
           bash tools/uv.sh run --directory packages/py/utils --frozen --with pytest-cov

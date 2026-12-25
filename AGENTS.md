@@ -144,27 +144,38 @@ every future PR, not just the current one.
 ## Branching and PRs
 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
+
 - **Final revision review:** after iterative fixes, the reviewer inspects the final diff again, including discarded or replaced approaches. Evidence from an
   earlier revision does not verify the final head SHA.
+
 - **AI-assisted commits:** the human developer is the Author. Credit the AI tool with `Co-Authored-By: <Tool-Name> <Tool-Email>` and put the exact model on its
   own `AI: <model>` line. This applies to new commits only; existing history is not rewritten. CI checks the trailer consistency per commit range
   (`tools/check_ai_attribution.py`, EG-DEV-40).
+
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. The prefix
   is the author's initials or one of `fix`, `feature`, `release`, `maint`, `hotfix`, `dependabot`. The prefixes `feat` and `bugfix` are forbidden (EG-DEV-21):
   use `feature` or `fix` instead. Vibe sessions are a platform exception and use their mandated `vibe/<slug>-<suffix>` branches. CI validates the branch name of
   every pull request against this convention (`.github/scripts/check_branch_name.py`, EG-DEV-21); release automation branches may carry dots (`release/v1.2.3`,
   `maint/finalize-v1.2.3`).
+
 - **Issues and pull requests** carry at least one type label (`bug`, `enhancement`, `documentation`, `question`) and, where applicable, an area label.
+
 - Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (the current areas are listed in
   [ARCHITECTURE.md](ARCHITECTURE.md)) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert, profiles)
   in `util/`. Workflows are discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in
   `worker/entrypoints/worker.py`) - no registration list to update. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>`
   (`email-smtp-send`, `http-request`, `odf-text-to-pdf`, `pdf-ocr`, ...).
+
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
+
 - The aggregate jobs `ci-gate` (ci.yml, productive pipeline) and `eg` (eg.yml, Engineering Guidelines pipeline) are the required status checks on `main` and
   `release/*` (see [RELEASE.md](RELEASE.md)); each needs every other job of its workflow and fails when any gate is red, so a PR is never merged while any gate
   is red or missing. There are no report-only steps: every CI step is a gate whose outcome is visible in the Actions check runs.
+
+- Every sub-job in `eg.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
+  `ci.yml` exceptions (coverage gate COD-51 in the test jobs, docker scans SEC-20/SEC-32 in the docker job) carry the ID in their step names. Contract tests
+  assert the labeling (issue #276).
 
 ## Releases and versioning
 
