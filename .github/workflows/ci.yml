@@ -292,7 +292,7 @@ jobs:
             git log -1 --format=%B "$sha" | bun x @commitlint/cli@19.8.1
           done
 
-      - name: AI attribution consistency (EG-GIT-21)
+      - name: AI attribution consistency (EG-DEV-40)
         # Validates Co-Authored-By / "AI: <model>" line consistency per commit
         # (tools/check_ai_attribution.py). Same range guard as the gate above;
         # event values go via env, never interpolated into the run script.

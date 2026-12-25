@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
 
-"""Unit tests for AI attribution consistency enforcement (EG-GIT-21)."""
+"""Unit tests for AI attribution consistency enforcement (EG-DEV-40)."""
 
 import importlib.util
 import io
