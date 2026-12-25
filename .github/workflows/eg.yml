@@ -38,7 +38,7 @@ jobs:
     needs: [dependencies, repo-contract, pr-body, branch-name, lint, markdown-lint, type-check,
       workflow-lints, commit-lint, static-security, issue-metadata, changelog, authorship-scan,
       docstrings, exception-handling, layer-structure, pinned-installs, return-types, strict-typing,
-      workflow-hygiene, eg-config, secrets-scan]
+      workflow-hygiene, eg-config, secrets-scan, authors]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
     timeout-minutes: 2
@@ -454,6 +454,22 @@ jobs:
 
       - name: Secrets scan (SEC-10)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_secrets.py
+
+  # Adopted EG script (1:1). Requires the full git history (fetch-depth: 0).
+  authors:
+    name: "LAW-20: AUTHORS.md names every contributor"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Authors check (LAW-20)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_authors.py
 
   # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt).
   docstrings:
