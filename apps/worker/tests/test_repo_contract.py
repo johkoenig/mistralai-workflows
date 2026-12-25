@@ -36,6 +36,10 @@ def test_current_repository_satisfies_contract(contract):
 def test_empty_root_reports_missing_files_templates_and_layout(contract, tmp_path):
     errors = contract.contract_errors(tmp_path)
     assert "missing required file: LICENSE" in errors
+    assert "missing required file: README.md" in errors
+    assert "missing required file: SECURITY.md" in errors
+    assert "missing required file: AUTHORS.md" in errors
+    assert "missing required file: THIRD-PARTY-LICENSES.md" in errors
     assert "missing issue templates: .github/ISSUE_TEMPLATE/*.md" in errors
     assert "missing src layout: apps/worker/src/worker" in errors
 
@@ -94,6 +98,21 @@ def test_architecture_decision_log_is_authoritative_and_mirrored():
 def test_markdownlint_config_requires_sequential_ordered_lists():
     config = (REPO_ROOT / ".markdownlint.yaml").read_text(encoding="utf-8")
     assert re.search(r"MD029:\s*\n\s*style: ordered", config)
+
+
+def test_issue_templates_carry_frontmatter_with_name_labels_and_type():
+    templates = sorted((REPO_ROOT / ".github/ISSUE_TEMPLATE").glob("*.md"))
+    assert templates, "no issue templates found"
+    for template in templates:
+        lines = template.read_text(encoding="utf-8").splitlines()
+        assert lines[0] == "---", f"{template.name} lacks frontmatter"
+        end = lines.index("---", 1)
+        frontmatter = "\n".join(lines[1:end])
+        assert re.search(r"^name: .+", frontmatter, re.MULTILINE), template.name
+        assert re.search(r"^labels: \[.+\]", frontmatter, re.MULTILINE), template.name
+        assert re.search(r"^type: (Bug|Feature|Task)$", frontmatter, re.MULTILINE), (
+            template.name
+        )
 
 
 def test_ci_has_single_aggregate_gate_covering_every_job():

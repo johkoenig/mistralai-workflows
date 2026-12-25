@@ -7,8 +7,12 @@ from pathlib import Path
 
 REQUIRED_FILES = (
     "LICENSE",
+    "README.md",
     "CONTRIBUTING.md",
     "AGENTS.md",
+    "SECURITY.md",
+    "AUTHORS.md",
+    "THIRD-PARTY-LICENSES.md",
     ".github/CODEOWNERS",
     ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/dependabot.yml",
