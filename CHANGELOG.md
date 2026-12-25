@@ -29,6 +29,8 @@ bottom.
 
 - The documented coverage floor is 80% everywhere; `COVERAGE_FLOOR` in `.github/workflows/ci.yml` is its single source of truth.
   ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+- Fixed nine stale documentation anchor links, renamed the German operations heading to 'Bekannte Limits' for an ASCII anchor, and wired the EG doc-link check
+  as a DOC-32 gate ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
 - The PR template adopts the Engineering Guidelines structure (verification evidence, AI disclosure, review-finding artifact) and AGENTS.md documents the
   AI-assisted commit authorship convention again. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
 

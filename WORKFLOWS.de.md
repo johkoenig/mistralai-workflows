@@ -85,7 +85,7 @@ auf dem Deployment-Host gebunden): SMTP-Postfach und Credentials, fester Absende
 Betreff-Präfix und das stündliche Cap pro Profil. Die KI kann nie einen Empfänger, Absender oder Präfix erfinden — sie kann nur innerhalb serverseitig
 definierter Kreise wählen. Der Step ist nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); der Aufruf eines unbekannten
 oder unvollständigen Profils zur Laufzeit schlägt sauber fehl. Die maßgebliche Referenz für Profil-Keys, Defaults und Registrierungsverhalten ist
-[OPERATIONS.de.md](OPERATIONS.de.md#known-limitations). Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+[OPERATIONS.de.md](OPERATIONS.de.md#bekannte-limits). Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
 
 **Erlaubte Empfänger** (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`): Einträge getrennt durch Komma, Semikolon oder Leerzeichen; eine exakte Adresse
 (`name@example.com`) matcht nur diese Adresse, ein Domain-Muster (`@example.com`, äquivalent `*@example.com`) matcht jeden Local-Part dieser Domain. Jede

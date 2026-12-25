@@ -29,6 +29,8 @@ auf Tag oder PR.
 
 - Die dokumentierte Coverage-Untergrenze ist überall 80 %; `COVERAGE_FLOOR` in `.github/workflows/ci.yml` ist ihre einzige Quelle.
   ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+- Neun veraltete Anker-Links in der Dokumentation korrigiert, die deutsche Operations-Überschrift zu 'Bekannte Limits' (ASCII-Anker) umbenannt und den
+  EG-Doc-Link-Check als DOC-32-Gate verdrahtet ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
 - Das PR-Template übernimmt die Struktur der Engineering Guidelines (Verification Evidence, AI Disclosure, Review-Finding-Artefakt) und AGENTS.md dokumentiert
   die Konvention für KI-unterstützte Commits wieder. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
 
