@@ -14,7 +14,7 @@ name: EG
 # is the `CodeQL alerts on the PR head` step inside `static-security`.
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize, edited]
+    types: [opened, reopened, ready_for_review, synchronize, edited, labeled, unlabeled]
   push:
     branches: [main]
 
@@ -35,7 +35,10 @@ jobs:
   eg:
     name: eg
     if: always()
-    needs: [dependencies, repo-contract, pr-body, branch-name, lint, markdown-lint, type-check, workflow-lints, commit-lint, static-security]
+    needs: [dependencies, repo-contract, pr-body, branch-name, lint, markdown-lint, type-check,
+      workflow-lints, commit-lint, static-security, issue-metadata, changelog, authorship-scan,
+      docstrings, exception-handling, layer-structure, pinned-installs, return-types, strict-typing,
+      workflow-hygiene, eg-config]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
     timeout-minutes: 2
@@ -361,4 +364,180 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}"
+
+  # Adopted EG catalog scripts (PR-B1, issue #276): 1:1 from the Engineering Guidelines
+  # v2.0.0 catalog into .github/workflows/tools/ (SPDX headers adapted to this repo's
+  # license; toolchain pins follow the EG catalog requirements-ci.txt). Scripts with open
+  # findings are NOT wired yet — PR-C backlog in issue #276: check_doc_links (9 anchor
+  # findings), check_authors (name variant), check_secrets (vendored .agents hit),
+  # check_action_pins (sub-path action regex). compact_tables is not adopted (conflicts
+  # with the repo's mdformat table style; DOC-31 stays enforced via the mdformat plugin).
+  # check_dependency_audit/check_third_party_licenses skip cleanly (no requirements*.txt
+  # in the uv/bun ecosystem) and are not wired.
+
+  # Adopted EG script (1:1). Validates the type label of the pull request in the event payload; push events skip (no PR subject). PRs need one of: bug, enhancement, documentation, question, dependencies.
+  issue-metadata:
+    name: "DEV-31: issues and pull requests carry type metadata"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: PR metadata check (DEV-31)
+        if: github.event_name == 'pull_request'
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_issue_metadata.py
+
+  # Adopted EG script (1:1).
+  changelog:
+    name: "DOC-41: changelog entries are short and contain a link"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Changelog structure (DOC-41)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_changelog.py
+
+  # Adopted EG script (1:1).
+  authorship-scan:
+    name: "SEC-12: authorship appears only in allowed places"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Authorship scan (SEC-12)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_authorship.py
+
+  # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt).
+  docstrings:
+    name: "COD-60: code is fully documented at every level"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Code documentation over pipeline tools (COD-60)
+        run: bash tools/uv.sh run --no-project --with ruff==0.17.8 --with pydoclint==0.12.0 python .github/workflows/tools/check_docstrings.py
+
+  # Adopted EG script (1:1). Toolchain pin follows the EG catalog.
+  exception-handling:
+    name: "COD-40: exceptions are never swallowed"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Exception safety over pipeline tools (COD-40)
+        run: bash tools/uv.sh run --no-project --with ruff==0.17.8 python .github/workflows/tools/check_exception_handling.py
+
+  # Adopted EG script (1:1). EG-variant scope: pipeline tools never import the test package. The repo's own E1 layer contract (util/ -> steps/ -> orchestrator) remains a separate custom test (issue #276).
+  layer-structure:
+    name: "COD-10: code is organized in clear layers"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Layer structure over pipeline tools (COD-10)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_layer_structure.py
+
+  # Adopted EG script (1:1).
+  pinned-installs:
+    name: "COD-21: builds are deterministic"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Pinning check (COD-21)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_pinned_installs.py
+
+  # Adopted EG script (1:1).
+  return-types:
+    name: "COD-31: return values use distinct types"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Return type distinctness over pipeline tools (COD-31)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_return_types.py
+
+  # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt), incl. type stubs for the yaml/jsonschema imports.
+  strict-typing:
+    name: "COD-20: strict typing is enforced"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Strict typing over pipeline tools (COD-20)
+        run: bash tools/uv.sh run --no-project --with mypy==2.5.0 --with types-PyYAML==6.0.12.20261223 --with types-jsonschema==4.26.0.20261224 --with pyyaml==6.0.5 --with jsonschema==4.26.0 python .github/workflows/tools/check_strict_typing.py
+
+  # Adopted EG script (1:1).
+  workflow-hygiene:
+    name: "SEC-22: workflow permissions are least privilege"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Workflow permission hygiene (SEC-22)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_workflow_hygiene.py --check permissions
+
+  # Adopted EG script (1:1) + eg_config.py + eg.schema.json at the repo root. Validates .eg.yaml against the EG schema.
+  eg-config:
+    name: "ADR-0003: consumer configuration is valid"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: EG config check (ADR-0003)
+        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 python .github/workflows/tools/check_eg_config.py
 

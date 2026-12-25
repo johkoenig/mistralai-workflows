@@ -150,7 +150,7 @@ def test_eg_pipeline_jobs_carry_rule_id_labels():
     assert names[0] == "eg", "aggregate keeps the pinned `eg` context"
     assert len(names) > 1
     for name in names[1:]:
-        assert re.match(r"^[A-Z]{3}-\d{2}:", name), name
+        assert re.match(r"^([A-Z]{3}-\d{2}|ADR-\d{4}):", name), name
 
 
 def test_ci_exception_steps_carry_rule_id_labels():

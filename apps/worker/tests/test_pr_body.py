@@ -111,7 +111,8 @@ def test_eg_wires_pr_body_as_its_own_gate_job(pr_body):
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
 
     assert (
-        "types: [opened, reopened, ready_for_review, synchronize, edited]" in workflow
+        "types: [opened, reopened, ready_for_review, synchronize, edited, labeled, unlabeled]"
+        in workflow
     )
     assert '  pr-body:\n    name: "DEV-30:' in workflow
     assert "python3 .github/scripts/check_pr_body.py" in workflow

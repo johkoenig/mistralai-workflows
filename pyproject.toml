@@ -93,7 +93,10 @@ ignore_missing_imports = true
 # npm package template (pinned in package.json/bun.lock) and maintained outside this repo; the repo's
 # own lint rules do not apply to it. CI keeps the whole skill byte-identical to the installed template
 # (skill_drift gate in .github/workflows/ci.yml).
-extend-exclude = [".agents"]
+# .github/workflows/tools holds the EG catalog scripts adopted 1:1 (issue #276, PR-B); they stay
+# byte-identical to the catalog (SPDX headers adapted) and their quality is enforced by the EG
+# tool-quality checks (COD-20/31/40/60) wired as eg.yml sub-jobs instead of this repo's ruff rules.
+extend-exclude = [".agents", ".github/workflows/tools"]
 
 [tool.ruff.lint]
 # B008: the workflows SDK injects tool clients via `Depends(...)` argument defaults, the
