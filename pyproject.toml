@@ -103,10 +103,11 @@ extend-exclude = [".agents", ".github/workflows/tools", "tests"]
 [tool.ruff.lint]
 # B008: the workflows SDK injects tool clients via `Depends(...)` argument defaults, the
 # established FastAPI idiom; the SDK reads the default in exactly that position.
-# BLE001: workflow activities must not raise - opaque SDK failures become structured error results
-# (`action: "error"`). A broad catch has to bind and log or report the exception; S110 stays
-# active, so nothing may be swallowed silently.
-ignore = ["B008", "BLE001"]
+# BLE001 is NOT ignored globally (EG-COD-40 strict interpretation, issue #276): it is exempted
+# only for the workflows package below, where activities must not raise - opaque SDK failures
+# become structured error results (`action: "error"`). A broad catch still binds and logs or
+# reports the exception; S110 stays active everywhere, so nothing may be swallowed silently.
+ignore = ["B008"]
 # Documentation duty (AGENTS.md): every maintained module, class, public method and function
 # needs a docstring. Tests document behaviour through their cases and are exempt.
 extend-select = ["D"]
@@ -116,3 +117,7 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["D"]
+# EG-COD-40 (issue #276): workflow activities must not raise; opaque SDK failures flow on as
+# structured error results. The exemption is scoped to the workflows package only - everywhere
+# else BLE001 is enforced. S110 (try-except-pass) stays active inside the package as well.
+"apps/worker/src/worker/workflows/**" = ["BLE001"]

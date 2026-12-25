@@ -77,8 +77,9 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - `B008` (call in argument default) is exempt repo-wide: the workflows SDK injects tool clients through `Depends(...)` defaults, the established FastAPI idiom.
 
-- `BLE001` (blind exception catch) is exempt for workflow activities, which must not raise: opaque SDK failures flow on as structured error results. A broad
-  catch still binds and logs or reports the exception; `S110` stays active, so nothing is swallowed silently.
+- `BLE001` (blind exception catch) is enforced everywhere except the workflows package (`apps/worker/src/worker/workflows/**`, per-file-ignore in
+  `pyproject.toml`), where activities must not raise: opaque SDK failures flow on as structured error results. A broad catch still binds and logs or reports the
+  exception; `S110` stays active everywhere, so nothing is swallowed silently (EG-COD-40 strict interpretation, issue #276).
 
 - The Mistral capability scaffold under `.agents` is vendored from the template of the pinned npm package `@mistralai-capabilities/backend-workflows`
   (`template/.agents/skills/capability-workflows` inside the package; version pinned in `package.json`/`bun.lock`) and excluded from repo linting. The whole

@@ -187,3 +187,13 @@ def test_eg_job_names_with_rule_ids_are_yaml_quoted():
 
 def test_eg_has_single_aggregate_gate_covering_every_job():
     _assert_aggregate_covers_every_job("eg.yml", "eg")
+
+
+def test_ble001_is_scoped_to_the_workflows_package():
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    global_ignore = re.search(r"^ignore = \[(.*)\]$", pyproject, re.MULTILINE)
+    assert global_ignore is not None, "global ruff ignore list missing"
+    assert "BLE001" not in global_ignore.group(1), (
+        "BLE001 must not be ignored globally (EG-COD-40 strict interpretation)"
+    )
+    assert '"apps/worker/src/worker/workflows/**" = ["BLE001"]' in pyproject
