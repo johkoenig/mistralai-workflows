@@ -91,6 +91,11 @@ def test_architecture_decision_log_is_authoritative_and_mirrored():
     assert "separate ADR files under `docs/` are deliberately not used" not in agents
 
 
+def test_markdownlint_config_requires_sequential_ordered_lists():
+    config = (REPO_ROOT / ".markdownlint.yaml").read_text(encoding="utf-8")
+    assert re.search(r"MD029:\s*\n\s*style: ordered", config)
+
+
 def test_ci_has_single_aggregate_gate_covering_every_job():
     workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     jobs_section = workflow.split("\njobs:\n", 1)[1]

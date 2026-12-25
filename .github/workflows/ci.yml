@@ -204,12 +204,14 @@ jobs:
         # (wrap = 160) at the repo root is picked up automatically. The repo-local
         # mdformat-tight-table-sep plugin (tools/mdformat_tight_table_sep) makes the
         # formatter emit table separator rows without spaces (`|----|`), so --check
-        # enforces that style too. Same .agents/ exclusion as above, via the
+        # enforces that style too. --number renumbers ordered lists sequentially,
+        # so --check also enforces the EG-DOC-30 list style (markdownlint MD029
+        # ordered backs it). Same .agents/ exclusion as above, via the
         # git-tracked file list.
         run: |
           git ls-files '*.md' ':(exclude).agents/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
             --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
-            mdformat --check
+            mdformat --number --check
 
   type-check:
     name: type-check

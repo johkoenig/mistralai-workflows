@@ -85,8 +85,8 @@ job. Every workflow supports a full **dry run** (`apply_changes: false`).
 
 1. **Deploy** the managed workflow deployment from this repository (Dockerfile `deploy/docker/Dockerfile.worker`, `hardened=true`) — details and required
    workspace secrets in [OPERATIONS.md](OPERATIONS.md).
-1. **Point it at your storage**: your file connector plus the scanner-inbox folder, configured via workspace secrets.
-1. **Run a workflow** in Studio/chat or via MCP — the complete reference with all start inputs, JSON examples and result shapes is in
+2. **Point it at your storage**: your file connector plus the scanner-inbox folder, configured via workspace secrets.
+3. **Run a workflow** in Studio/chat or via MCP — the complete reference with all start inputs, JSON examples and result shapes is in
    [WORKFLOWS.md](WORKFLOWS.md) (including the backup strategy and the naming conventions).
 
 ## 📚 Documentation

@@ -36,9 +36,9 @@ MD022: true
 MD025: true
 # No trailing punctuation in headings
 MD026: true
-# Ordered lists either use 1. for every item or are numbered sequentially
+# Ordered lists are numbered sequentially (1, 2, 3, ...), never all-1 (EG-DOC-30)
 MD029:
-  style: one_or_ordered
+  style: ordered
 # Blank lines around fenced code blocks
 MD031: true
 # Blank lines around lists

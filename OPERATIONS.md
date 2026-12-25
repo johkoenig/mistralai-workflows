@@ -35,11 +35,11 @@ must never be pushed to a public registry. The base images and the build fronten
 
 1. Create the workspace secret in the Mistral Studio secret manager. Secret names there are lowercase by design, e.g. `accept_ms_core_fonts_eula`, with the
    value `true` (the value is passed to the build verbatim; anything other than `true` keeps the build fail-closed).
-1. Bind it on the deployment as the environment variable / Dockerfile build arg `ACCEPT_MS_CORE_FONTS_EULA` (uppercase, matching the `ARG` in
+2. Bind it on the deployment as the environment variable / Dockerfile build arg `ACCEPT_MS_CORE_FONTS_EULA` (uppercase, matching the `ARG` in
    `deploy/docker/Dockerfile.worker`). The deploy API exposes a bound workspace secret as both an env var and a build arg under that name.
-1. Note the case convention: **secret-manager names are lowercase, deployment binding names are uppercase**. Referencing a secret name that does not exist in
+3. Note the case convention: **secret-manager names are lowercase, deployment binding names are uppercase**. Referencing a secret name that does not exist in
    the workspace makes the deploy call fail with HTTP 424 before any build starts.
-1. Redeploying without the binding silently returns to the default `false` (fail-closed) — and the flag-enabled image stays private to that deployment, as
+4. Redeploying without the binding silently returns to the default `false` (fail-closed) — and the flag-enabled image stays private to that deployment, as
    stated above.
 
 Discovery after every start: the worker automatically registers all workflow modules from `apps/worker/src/worker/workflows/` (recursively, including the area
@@ -61,14 +61,14 @@ per-job outcome is visible in the Actions check runs.
 ## Update process
 
 1. Create a branch from `main`, push the changes (code with tests, keep the docs up to date).
-1. Create a pull request; the CI gate must be green before the merge - also for self-approved PRs (AGENTS.md). Merge into `main`.
-1. Restart the deployment with the merge commit SHA (parameters as above).
-1. **Registry sync (mandatory):** apply the `WORKFLOW_META` (`display_name`, `description`) of every workflow module at this commit via the Update Workflow API.
+2. Create a pull request; the CI gate must be green before the merge - also for self-approved PRs (AGENTS.md). Merge into `main`.
+3. Restart the deployment with the merge commit SHA (parameters as above).
+4. **Registry sync (mandatory):** apply the `WORKFLOW_META` (`display_name`, `description`) of every workflow module at this commit via the Update Workflow API.
    Never edit registry metadata manually in Studio; the modules are the only source (AGENTS.md, issue #151).
-1. **Registry reconciliation (mandatory):** archive every registered workflow that no longer exists in the code at this commit — no fixed list, compare
+5. **Registry reconciliation (mandatory):** archive every registered workflow that no longer exists in the code at this commit — no fixed list, compare
    registrations against the modules; stop deployments that only serve archived names.
-1. Wait for readiness, then check the worker logs: all activities registered, no errors.
-1. Verification run: recommended a dry run (`apply_changes: false`) on a real document; only then a real run.
+6. Wait for readiness, then check the worker logs: all activities registered, no errors.
+7. Verification run: recommended a dry run (`apply_changes: false`) on a real document; only then a real run.
 
 ## Releases and SBOM
 
