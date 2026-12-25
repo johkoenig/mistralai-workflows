@@ -94,9 +94,11 @@ ignore_missing_imports = true
 # own lint rules do not apply to it. CI keeps the whole skill byte-identical to the installed template
 # (skill_drift gate in .github/workflows/ci.yml).
 # .github/workflows/tools holds the EG catalog scripts adopted 1:1 (issue #276, PR-B); they stay
-# byte-identical to the catalog (SPDX headers adapted) and their quality is enforced by the EG
+# byte-identical to the catalog (original SPDX headers kept) and their quality is enforced by the EG
 # tool-quality checks (COD-20/31/40/60) wired as eg.yml sub-jobs instead of this repo's ruff rules.
-extend-exclude = [".agents", ".github/workflows/tools"]
+# tests/ holds the adopted EG tool contract tests (unittest, third-party content like the tools);
+# they are excluded from this repo's ruff rules for the same reason.
+extend-exclude = [".agents", ".github/workflows/tools", "tests"]
 
 [tool.ruff.lint]
 # B008: the workflows SDK injects tool clients via `Depends(...)` argument defaults, the
