@@ -177,8 +177,8 @@ wird erkannt und übersprungen).
       request")
   - [ ] **Require status checks to pass before merging** — AN:
     - [ ] **Require branches to be up to date before merging** — AN (offene Entscheidung auf `main`, verfolgt in Issue #276)
-    - [ ] required checks: genau einer — `ci-gate` (ci.yml), der Aggregate-Job, der fehlschlägt, wenn irgendein anderer Job des Workflows nicht grün ist; alle
-      anderen Jobs sind informativ
+    - [ ] required checks: genau zwei — `ci-gate` (ci.yml, Produktiv-Pipeline) und `eg` (eg.yml, Engineering-Guidelines-Pipeline), jeweils der Aggregate-Job,
+      der fehlschlägt, wenn irgendein anderer Job seines Workflows nicht grün ist; alle anderen Jobs sind informativ
   - [ ] **Block force pushes** — AN
 - [ ] **Release tags**:
   - [ ] Bypass-Liste: **Repository admin**, „Always allow" (damit `RELEASE_TOKEN` Tags anlegen kann, `GITHUB_TOKEN` nicht)
@@ -196,8 +196,9 @@ wird erkannt und übersprungen).
     - [ ] **Required approvals**: 1
     - [ ] **Require review from Code Owners** — AN
     - [ ] **Allowed merge methods**: nur **Allow merge commits** (der Autocomplete-Workflow merged mit `--merge`)
-  - [ ] **Require status checks to pass before merging** — AN, genau ein Check:
-    - [ ] `ci-gate` (ci.yml), der Aggregate-Job, der fehlschlägt, wenn irgendein anderer Job des Workflows nicht grün ist; alle anderen Jobs sind informativ
+  - [ ] **Require status checks to pass before merging** — AN, genau zwei Checks:
+    - [ ] `ci-gate` (ci.yml) und `eg` (eg.yml) — die Aggregate-Jobs, die fehlschlagen, wenn irgendein anderer Job ihres Workflows nicht grün ist; alle anderen
+      Jobs sind informativ
   - [ ] **Block force pushes** — AN
 - [ ] **Maint branches**:
   - [ ] Bypass-Liste: **Repository admin**, „Always allow" (die Pipeline pusht/force-pusht diese Branches)
@@ -208,12 +209,13 @@ wird erkannt und übersprungen).
 
 ### 4. CI-Verkabelung
 
-- [ ] `ci.yml` feuert auf `pull_request` (alle Bases) und auf Pushes nach `main`
+- [ ] `ci.yml` (Produktiv-Pipeline) und `eg.yml` (Engineering-Guidelines-Pipeline) feuern auf `pull_request` (alle Bases) und auf Pushes nach `main`
 - [ ] `codeql.yml` feuert auf `pull_request` für die Bases `main` und `release/*` sowie auf Pushes nach `main`
 - [ ] der in den Rule sets genannte required check existiert als Check-Name:
-  - [ ] `ci-gate` (ci.yml) — der Aggregate-Job braucht (`needs`) jeden anderen Job des Workflows und schlägt fehl, wenn irgendeiner nicht grün ist
+  - [ ] `ci-gate` (ci.yml) und `eg` (eg.yml) — jeder Aggregate-Job braucht (`needs`) jeden anderen Job seines Workflows und schlägt fehl, wenn irgendeiner nicht
+    grün ist
 - [ ] `codeql.yml` führt die CodeQL-Analyse weiterhin auf jedem Pull Request aus; das blockierende Alert-Gate ist der Schritt `CodeQL alerts on the PR head` in
-  `static-security` (ci.yml), der `Analyze (python)`-Check selbst ist informativ
+  `static-security` (eg.yml), der `Analyze (python)`-Check selbst ist informativ
 
 ## Skripte (`.github/scripts/`)
 

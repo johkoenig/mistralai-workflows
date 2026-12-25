@@ -173,8 +173,8 @@ skipped).
       request")
   - [ ] **Require status checks to pass before merging** — ON:
     - [ ] **Require branches to be up to date before merging** — ON (open decision on `main`, tracked in issue #276)
-    - [ ] required checks: exactly one — `ci-gate` (ci.yml), the aggregate job that fails when any other job in the workflow is not green; all other jobs are
-      informational
+    - [ ] required checks: exactly two — `ci-gate` (ci.yml, productive pipeline) and `eg` (eg.yml, Engineering Guidelines pipeline), each the aggregate job that
+      fails when any other job in its workflow is not green; all other jobs are informational
   - [ ] **Block force pushes** — ON
 - [ ] **Release tags**:
   - [ ] bypass list: **Repository admin**, "Always allow" (so `RELEASE_TOKEN` can create tags, `GITHUB_TOKEN` cannot)
@@ -192,8 +192,9 @@ skipped).
     - [ ] **Required approvals**: 1
     - [ ] **Require review from Code Owners** — ON
     - [ ] **Allowed merge methods**: only **Allow merge commits** (the autocomplete workflow merges with `--merge`)
-  - [ ] **Require status checks to pass before merging** — ON, exactly one check:
-    - [ ] `ci-gate` (ci.yml), the aggregate job that fails when any other job in the workflow is not green; all other jobs are informational
+  - [ ] **Require status checks to pass before merging** — ON, exactly two checks:
+    - [ ] `ci-gate` (ci.yml) and `eg` (eg.yml) — the aggregate jobs that fail when any other job in their workflow is not green; all other jobs are
+      informational
   - [ ] **Block force pushes** — ON
 - [ ] **Maint branches**:
   - [ ] bypass list: **Repository admin**, "Always allow" (the pipeline pushes/force-pushes these)
@@ -204,12 +205,12 @@ skipped).
 
 ### 4. CI wiring
 
-- [ ] `ci.yml` triggers on `pull_request` (all bases) and on pushes to `main`
+- [ ] `ci.yml` (productive pipeline) and `eg.yml` (Engineering Guidelines pipeline) trigger on `pull_request` (all bases) and on pushes to `main`
 - [ ] `codeql.yml` triggers on `pull_request` for bases `main` and `release/*` and on pushes to `main`
 - [ ] the required status check named in the rule sets above exists as a check name:
-  - [ ] `ci-gate` (ci.yml) — the aggregate job needs every other job in the workflow and fails when any is not green
+  - [ ] `ci-gate` (ci.yml) and `eg` (eg.yml) — each aggregate job needs every other job in its workflow and fails when any is not green
 - [ ] `codeql.yml` still runs the CodeQL analysis on every pull request; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
-  `static-security` (ci.yml), so the `Analyze (python)` check itself is informational
+  `static-security` (eg.yml), so the `Analyze (python)` check itself is informational
 
 ## Scripts (`.github/scripts/`)
 

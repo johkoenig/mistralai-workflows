@@ -14,7 +14,8 @@ a machine can and you enforce where it cannot.
 
 ## Non-negotiables
 
-- **CI is the gate.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every PR and on every push to `main`.
+- **CI is the gate.** Two pipelines run on every PR and on every push to `main`: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (productive checks) and
+  [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines checks).
 - **Never merge before the PR's CI run is green.** Merging with a red or still-running CI is a rule violation, not a style choice.
 - **Never commit secrets, tokens, API keys**, and never commit personal data that the disclosure rules in `OPERATIONS.md` neutralize (real scan-folder names,
   health-insurance details, personal paths).
@@ -23,7 +24,7 @@ a machine can and you enforce where it cannot.
 
 ## Quality gates
 
-Every change must pass (CI runs exactly these):
+Every change must pass (two pipelines run exactly these: `ci.yml` — productive checks — and `eg.yml` — Engineering Guidelines checks):
 
 | Gate                      | Command (run via `bash tools/uv.sh ...`)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 |-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -42,7 +43,7 @@ Every change must pass (CI runs exactly these):
 | SPDX headers              | `run --frozen python .github/scripts/check_spdx_headers.py` *(blocking)*                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Markdown lint + format    | `bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**"` and `tool run --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep mdformat --number --check` on all `*.md` except the vendored `.agents/` skill and the issue templates under `.github/ISSUE_TEMPLATE/` (YAML frontmatter, which mdformat cannot parse) (table separator rows are \`                                                           |
 | Workflow-specific lint    | `ulimit -Hs 2929688 && tool run semgrep@1.176.0 --config .agents/skills/capability-workflows/scripts/linting/rules --metrics=off apps/worker/src/worker/workflows` (the workflows package tree, areas as subpackages; the ulimit cap is required on Python 3.15: semgrep otherwise derives a ~6 EiB stack limit from the unlimited RLIMIT_STACK and semgrep-core segfaults, semgrep#11979)                                                                                                   |
-| Repo-wide semgrep         | same semgrep + ulimit guard with `--config p/secrets --config p/security-audit --config p/owasp-top-ten` on `apps/worker/src packages/py`, excluding the two documented FP rules (logger-credential-leak, dynamic-urllib-use-detected — reasons in ci.yml) *(blocking)*                                                                                                                                                                                                                      |
+| Repo-wide semgrep         | same semgrep + ulimit guard with `--config p/secrets --config p/security-audit --config p/owasp-top-ten` on `apps/worker/src packages/py`, excluding the two documented FP rules (logger-credential-leak, dynamic-urllib-use-detected — reasons in eg.yml) *(blocking)*                                                                                                                                                                                                                      |
 | Secret scan               | pinned gitleaks release binary (sha256-verified): `gitleaks detect --source . --no-git --redact --exit-code 1` *(blocking)*; git history is covered by GitHub secret scanning/push protection (issue #70)                                                                                                                                                                                                                                                                                    |
 | Dockerfile config scan    | `trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker` (reuses the pinned trivy binary from the image scan) *(blocking)*                                                                                                                                                                                                                                                                                                                                                        |
 | Type-check                | `run --all-packages --frozen --with mypy==2.4.1 mypy ...src dirs... --strict ...` *(blocking)*                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -54,7 +55,7 @@ Run them locally before pushing. A red local run does not become a PR.
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
 `github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
-`static-security` (ci.yml), so the `Analyze (python)` check itself is informational.
+`static-security` (eg.yml), so the `Analyze (python)` check itself is informational.
 
 ## Typing rules
 
@@ -81,8 +82,8 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - The Mistral capability scaffold under `.agents` is vendored from the template of the pinned npm package `@mistralai-capabilities/backend-workflows`
   (`template/.agents/skills/capability-workflows` inside the package; version pinned in `package.json`/`bun.lock`) and excluded from repo linting. The whole
-  vendored skill must stay byte-identical to the installed package's template — CI gates this (the skill-drift gate of the `static-security` job in `ci.yml`),
-  so a Dependabot bump of the capability package re-syncs the entire skill in the same PR:
+  vendored skill must stay byte-identical to the installed package's template — CI gates this (the `skill-drift` job in `ci.yml`), so a Dependabot bump of the
+  capability package re-syncs the entire skill in the same PR:
   `cp -r node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/. .agents/skills/capability-workflows/`. The
   skill's SDK floor note ("v3.17.1 and higher") covers our `mistralai-workflows >=4.0.0` pin; the v3-only API names were migrated in #77.
 
@@ -161,9 +162,9 @@ every future PR, not just the current one.
   (`email-smtp-send`, `http-request`, `odf-text-to-pdf`, `pdf-ocr`, ...).
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
-- The aggregate `ci-gate` job (ci.yml) is the single required status check on `main` and `release/*` (see [RELEASE.md](RELEASE.md)); it needs every other job
-  and fails when any gate is red, so a PR is never merged while any gate is red or missing. There are no report-only steps: every CI step is a gate whose
-  outcome is visible in the Actions check runs.
+- The aggregate jobs `ci-gate` (ci.yml, productive pipeline) and `eg` (eg.yml, Engineering Guidelines pipeline) are the required status checks on `main` and
+  `release/*` (see [RELEASE.md](RELEASE.md)); each needs every other job of its workflow and fails when any gate is red, so a PR is never merged while any gate
+  is red or missing. There are no report-only steps: every CI step is a gate whose outcome is visible in the Actions check runs.
 
 ## Releases and versioning
 

@@ -3,21 +3,15 @@
 
 name: CI
 
-# The quality gate for this repository (AGENTS.md): runs on every pull request and on every
-# push to main. A PR may be self-approved (private solo repo), but it is never merged before
-# this run is green. The former single `quality` job is split into one named job per gate
-# category (issue #140), so a PR shows exactly which gate is red; all jobs run in parallel
-# under the same concurrency guard. All quality checks stay blocking gates (enforcement
-# phase): repository contract, pull-request issue references, lock sync, dependency audits (uv.lock via `uv audit`, bun.lock via `bun audit`),
-# docker-base compatibility, ruff lint, ruff format, SPDX headers, markdownlint-cli2 + mdformat on all
-# Markdown files, semgrep, vendored-skill drift vs the pinned capability package, strict
-# mypy, all test suites with coverage floors, and real HTTP protocol tests on every supported Python major.
-# Merge control (owner decision, issue #276): exactly one aggregate job, `ci-gate` (first job below),
-# is the single required status check on `main` and `release/*` (see RELEASE.md). It runs on every
-# event, needs every other job in this file, and fails when any of them is not green, so the single
-# pin covers the whole file; all other checks are informational. CodeQL runs as a separate workflow
-# (codeql.yml); the blocking alert gate is the `CodeQL alerts on the PR head` step inside
-# `static-security`, so the analyze check itself is informational.
+# The productive pipeline (owner decision 2026-12-25, issue #276): checks that arose from
+# productive coding run here - the worker image build and its scans, the functional test
+# suites with their coverage floors, the real HTTP protocol tests on every supported
+# Python major, and the vendored-skill drift gate. Every check whose existence traces back
+# to an Engineering Guidelines v2.0.0 rule lives in eg.yml instead (own aggregate `eg`).
+# A PR is never merged before both aggregates are green. Merge control (owner decision,
+# issue #276): the aggregate job `ci-gate` (first job below) is a required status check on
+# `main` and `release/*` together with `eg` from eg.yml (see RELEASE.md). It runs on every
+# event, needs every other job in this file, and fails when any of them is not green.
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize, edited]
@@ -29,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read # security-events: read (CodeQL alert gate) is scoped to the single job that needs it, see below
+  contents: read
 
 env:
   # Paths that the pytest invocations (which run with --directory <pkg>) write relative to
@@ -40,16 +34,11 @@ env:
   COVERAGE_FLOOR: "80"
 
 jobs:
-  # Single required check (owner decision, issue #276): the rulesets on `main` and `release/*`
-  # pin exactly this check context. Do not rename the job without updating the rulesets in the
-  # same change. The gate runs on every event (`if: always()`, so it also evaluates failed needs)
-  # and fails when any job in this file is not green; `skipped` results are tolerated and listed
-  # (a future pull-request-only job reports "skipped" on pushes to main). All other jobs are
-  # informational; the required human review judges holistically.
+
   ci-gate:
     name: ci-gate
     if: always()
-    needs: [dependencies, repo-contract, pr-body, branch-name, lint, markdown-lint, type-check, workflow-lints, commit-lint, static-security, docker, http-protocol, test-worker, test-cli, test-utils]
+    needs: [skill-drift, docker, http-protocol, test-worker, test-cli, test-utils]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
     timeout-minutes: 2
@@ -71,253 +60,12 @@ jobs:
               sys.exit(1)
           print("All checks green before merge")
           '
-  dependencies:
-    name: dependencies
+  # Repo-own supply-chain rule (productive coding, not an EG rule): the vendored
+  # capability skill must stay byte-identical to the pinned package template.
+  skill-drift:
+    name: skill-drift
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: Sync the workspace from the committed lock (gate)
-        run: bash tools/uv.sh sync --all-packages --frozen
-
-      - name: Dependency audit against the committed locks (gate; known-unfixed list tolerated with warning)
-        # uv.lock via `uv audit`, bun.lock via `bun audit`, classified by tools/audit_gate.py
-        # against known-unfixed-vulnerabilities.yaml: an advisory with an available fix, or
-        # one without a fix that is not listed, FAILS the gate; a listed advisory without a
-        # fix only WARNS. Fix availability is re-checked on every run, so the gate goes red
-        # again as soon as upstream ships a fix. uv is pinned via the setup-uv `version`
-        # input in the shared setup action.
-        run: bash tools/uv.sh run --all-packages --frozen python tools/audit_gate.py
-
-      - name: Install JS dependencies from the committed lock (gate)
-        # node_modules is required by the skill-drift gate in static-security;
-        # --frozen also proves that bun.lock is in sync with package.json.
-        run: bun install --frozen
-
-  repo-contract:
-    name: repo-contract
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: Repository contract (gate)
-        run: python3 .github/scripts/check_repo_contract.py
-
-  pr-body:
-    name: pr-body
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Validate the pull request body (gate)
-        run: python3 .github/scripts/check_pr_body.py
-
-  branch-name:
-    name: branch-name
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Validate the branch name against the AGENTS.md convention (gate)
-        # The head ref arrives via env, never interpolated into the run script
-        # (zizmor template injection); push events carry no head ref and skip.
-        env:
-          BRANCH_NAME: ${{ github.head_ref }}
-        run: python3 .github/scripts/check_branch_name.py
-
-  lint:
-    name: lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: Ruff lint (gate)
-        run: bash tools/uv.sh tool run ruff@0.17.6 check --output-format=concise .
-
-      - name: Ruff formatting (gate)
-        run: bash tools/uv.sh tool run ruff@0.17.6 format --check .
-
-      - name: SPDX headers (gate)
-        run: python3 .github/scripts/check_spdx_headers.py
-
-  markdown-lint:
-    name: markdown-lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: markdownlint-cli2 on all Markdown files (gate)
-        # Pinned via npm (markdownlint-cli2 0.24.2, executed through the pinned bun);
-        # the binding rule set is the pinned .markdownlint.yaml at the repo root. The
-        # vendored skill under .agents/ is excluded (documented deviation, AGENTS.md:
-        # vendored byte-identical to the pinned package template, the skill-drift gate
-        # forbids editing it); node_modules is ignored by default.
-        run: bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**"
-
-      - name: MD033 negative control (gate)
-        run: |
-          if bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml .github/fixtures/inline-html.mdx > /tmp/md033-control.log 2>&1; then
-            echo "MD033 negative control unexpectedly passed"
-            exit 1
-          fi
-          grep -q 'MD033/no-inline-html' /tmp/md033-control.log
-
-      - name: mdformat --check on all Markdown files (gate)
-        # Pinned via PyPI (mdformat 1.0.0 + mdformat-gfm 1.0.0); the pinned .mdformat.toml
-        # (wrap = 160) at the repo root is picked up automatically. The repo-local
-        # mdformat-tight-table-sep plugin (tools/mdformat_tight_table_sep) makes the
-        # formatter emit table separator rows without spaces (`|----|`), so --check
-        # enforces that style too. --number renumbers ordered lists sequentially,
-        # so --check also enforces the EG-DOC-30 list style (markdownlint MD029
-        # ordered backs it). Same .agents/ exclusion as above, via the
-        # git-tracked file list. Issue templates under .github/ISSUE_TEMPLATE/
-        # are excluded as well: they carry YAML frontmatter (name/labels/type),
-        # which mdformat cannot parse — it would rewrite the frontmatter as
-        # setext headings. The engineering-guidelines repo applies the same
-        # exclusion to its own .github templates.
-        run: |
-          git ls-files '*.md' ':(exclude).agents/**' ':(exclude).github/ISSUE_TEMPLATE/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
-            --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
-            mdformat --number --check
-
-  type-check:
-    name: type-check
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: mypy strict (gate)
-        run: >
-          bash tools/uv.sh run --all-packages --frozen --with 'mypy==2.4.1' mypy
-          apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src
-          --strict --namespace-packages --show-error-codes
-
-  workflow-lints:
-    name: workflow-lints
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: actionlint the workflows (gate)
-        # Pinned, sha256-verified release binary (v1.7.12; checksum from the release's
-        # checksums asset): syntax/schema checks on .github/workflows/*.
-        run: |
-          curl -sSfLo /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
-          /tmp/actionlint .github/workflows/*.yml .github/workflows/*.yaml
-
-      - name: zizmor the workflows (gate)
-        # Pinned via PyPI (zizmor 1.33.1): security anti-patterns (untrusted checkout,
-        # excessive permissions, template injection, pull_request_target misuse);
-        # exits non-zero on findings. Offline audits only, for deterministic CI.
-        run: bash tools/uv.sh tool run zizmor==1.33.1 --no-online-audits .github/workflows
-
-  commit-lint:
-    name: commit-lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # Full history is required: the gate lints every non-merge commit between
-      # the event's base and HEAD, so the checkout must not be shallow.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: Conventional Commits gate
-        # Pinned via bun x (19.8.1), config in commitlint.config.mjs. Merge commits
-        # are excluded (--no-merges): the autocomplete workflow merges with merge
-        # commits whose subjects are not conventional. Event values go via env,
-        # never interpolated into the run script (zizmor template injection).
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -euo pipefail
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            echo "no base sha for this event; nothing to lint"
-            exit 0
-          fi
-          for sha in $(git rev-list --no-merges "$BASE_SHA"..HEAD); do
-            echo "linting $sha"
-            git log -1 --format=%B "$sha" | bun x @commitlint/cli@19.8.1
-          done
-
-      - name: AI attribution consistency (EG-DEV-40)
-        # Validates Co-Authored-By / "AI: <model>" line consistency per commit
-        # (tools/check_ai_attribution.py). Same range guard as the gate above;
-        # event values go via env, never interpolated into the run script.
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -euo pipefail
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            echo "no base sha for this event; nothing to check"
-            exit 0
-          fi
-          python3 tools/check_ai_attribution.py "$BASE_SHA" HEAD
-
-  static-security:
-    name: static-security
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      security-events: read # for the CodeQL alert gate
     steps:
       # A local composite action is resolved from the workspace before its steps
       # run, so every job checks out the repo itself first (pinned SHA, no
@@ -329,46 +77,9 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Install JS dependencies (setup for the skill-drift gate)
-        # The gate itself lives in the dependencies job; here node_modules is only needed
-        # to diff the vendored skill against the pinned package's template.
+        # node_modules is only needed to diff the vendored skill against the pinned
+        # package's template; --frozen also proves bun.lock is in sync with package.json.
         run: bun install --frozen
-
-      - name: Semgrep with the capability's workflow rules (gate)
-        # Python 3.15 reads an unlimited RLIMIT_STACK as 2**64-1, so semgrep derives hard/3
-        # (~6 EiB) as semgrep-core's stack limit and the OCaml engine segfaults (exit -11,
-        # semgrep/semgrep#11979). Capping the hard limit makes hard/3 land on the same 1 GiB
-        # fallback that Python <= 3.14 uses (semgrep 1.176.0..1.186.0 all lack the guard).
-        run: >
-          ulimit -Hs 2929688 &&
-          bash tools/uv.sh tool run semgrep@1.176.0
-          --config .agents/skills/capability-workflows/scripts/linting/rules
-          --metrics=off apps/worker/src/worker/workflows
-
-      - name: Semgrep repo-wide secrets/security/owasp rules (gate)
-        # Same ulimit guard as above (Python 3.15, semgrep/semgrep#11979). Two audit rules
-        # are excluded as documented false positives on this codebase:
-        # - logger-credential-leak: fires on log TEXT containing the word "secret"
-        #   (env package logs about unreadable workspace secrets, never their values)
-        # - dynamic-urllib-use-detected: the only urlopen calls are http_get/http_put in
-        #   worker/workflows/util/pdf_ops.py - URLs come from the file connector's checkout/upload
-        #   responses and every call sets an explicit timeout
-        run: >
-          ulimit -Hs 2929688 &&
-          bash tools/uv.sh tool run semgrep@1.176.0
-          --config p/secrets --config p/security-audit --config p/owasp-top-ten
-          --exclude-rule python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
-          --exclude-rule python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-          --metrics=off apps/worker/src packages/py
-
-      - name: gitleaks secret scan of the working tree (gate)
-        # Pinned release binary v8.30.1, sha256-verified against the release's checksums
-        # asset. --no-git: scanning git history is GitHub secret scanning / push
-        # protection's job (issue #70 A2); this gate covers the working tree of every PR.
-        run: |
-          curl -sSfLo /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
-          /tmp/gitleaks detect --source . --no-git --redact --exit-code 1
 
       - name: Vendored capability skill matches the pinned package (gate)
         # .agents/skills/capability-workflows is vendored from the template of the pinned
@@ -380,16 +91,6 @@ jobs:
         run: |
           diff -r .agents/skills/capability-workflows \
             node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows
-
-      - name: CodeQL alerts on the PR head (gate)
-        # codeql.yml uploads the analysis to the Security tab; this step fails the run on
-        # open high/critical alerts of the newest analysis. Without an analysis for the
-        # head yet (fork PR, run pending) it passes - then the codeql.yml check itself is
-        # the gate once required in the ruleset.
-        if: github.event_name == 'pull_request'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}"
 
   docker:
     name: docker
