@@ -117,7 +117,10 @@ jobs:
           persist-credentials: false
 
       - name: Validate the pull request body (gate)
-        run: python3 .github/scripts/check_pr_body.py
+        # The EG script exits 2 on event payloads without a pull request
+        # (push events), so the step runs on pull_request events only.
+        if: github.event_name == 'pull_request'
+        run: python3 .github/workflows/tools/check_pr_issue_ref.py
 
   branch-name:
     name: "DEV-21: branch names are lowercase and carry a prefix"
