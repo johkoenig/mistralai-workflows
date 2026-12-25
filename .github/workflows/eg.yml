@@ -38,7 +38,7 @@ jobs:
     needs: [dependencies, repo-contract, pr-body, branch-name, lint, markdown-lint, type-check,
       workflow-lints, commit-lint, static-security, issue-metadata, changelog, authorship-scan,
       docstrings, exception-handling, layer-structure, pinned-installs, return-types, strict-typing,
-      workflow-hygiene, eg-config, secrets-scan, authors, doc-links]
+      workflow-hygiene, eg-config, secrets-scan, authors, doc-links, tool-tests]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
     timeout-minutes: 2
@@ -485,6 +485,26 @@ jobs:
 
       - name: Documentation link check (DOC-32)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_doc_links.py
+
+  # Adopted EG tool contract tests (unittest, DEV-50). Documented adaptations
+  # (owner decisions 2026-12-25, issue #276): the audit-gate test asserts this
+  # repo's tools/audit_gate.py wiring, and synthetic secret fixtures carry
+  # gitleaks:allow for this repo's gitleaks gate. fetch-depth: 0 because the
+  # authors repo-integration test compares the full git history.
+  tool-tests:
+    name: "DEV-50: tool contract tests pass"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Tool contract tests (DEV-50)
+        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 python -m unittest discover -s tests -p 'test_*.py'
 
   # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt).
   docstrings:
