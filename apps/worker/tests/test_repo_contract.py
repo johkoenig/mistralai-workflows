@@ -62,7 +62,7 @@ def test_codeowners_needs_an_ownership_rule(contract, tmp_path):
 
 def test_eg_includes_repo_contract_as_its_own_gate_job():
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
-    assert "  repo-contract:\n    name: repo-contract" in workflow
+    assert "  repo-contract:\n    name: COD-11:" in workflow
     assert "python3 .github/scripts/check_repo_contract.py" in workflow
     assert "quality-report" not in workflow
     assert "quality_report" not in workflow
@@ -138,6 +138,24 @@ def _assert_aggregate_covers_every_job(workflow_name, aggregate_id):
 
 def test_ci_has_single_aggregate_gate_covering_every_job():
     _assert_aggregate_covers_every_job("ci.yml", "ci-gate")
+
+
+def test_eg_pipeline_jobs_carry_rule_id_labels():
+    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    jobs_section = workflow.split("\njobs:\n", 1)[1]
+    names = re.findall(r"^    name: (.+)$", jobs_section, re.MULTILINE)
+    assert names[0] == "eg", "aggregate keeps the pinned `eg` context"
+    assert len(names) > 1
+    for name in names[1:]:
+        assert re.match(r"^[A-Z]{3}-\d{2}:", name), name
+
+
+def test_ci_exception_steps_carry_rule_id_labels():
+    workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert workflow.count("(COD-51 gate)") == 4
+    assert workflow.count("(SEC-20 gate)") == 2
+    assert workflow.count("(SEC-32 gate)") == 1
+    assert workflow.count("(COD-21 gate)") == 1
 
 
 def test_eg_has_single_aggregate_gate_covering_every_job():
