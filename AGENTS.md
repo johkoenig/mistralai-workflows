@@ -177,6 +177,10 @@ every future PR, not just the current one.
   `ci.yml` exceptions (coverage gate COD-51 in the test jobs, docker scans SEC-20/SEC-32 in the docker job) carry the ID in their step names. Contract tests
   assert the labeling (issue #276).
 
+- The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (SPDX headers adapted to this repo's license; toolchain pins follow the EG catalog). The
+  repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks (COD-20/31/40/60) wired
+  as `eg.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276).
+
 ## Releases and versioning
 
 - Trunk-based releases: `main` is always releasable. A release is an annotated tag on `main` (`vX.Y.Z`), never a release branch.

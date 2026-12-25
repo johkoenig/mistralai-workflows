@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/johkoenig/engineering-guidelines/eg.schema.json",
+  "title": "Engineering Guidelines consumer configuration (.eg.yaml)",
+  "description": "Structure of the consumer-local .eg.yaml file defined by ADR-0003 and docs/eg-conf-structure.md. CI binds .eg.yaml to this schema through schema_version and .github/workflows/tools/check_eg_config.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["guidelines_version", "guidelines_repository", "schema_version", "deviations"],
+  "properties": {
+    "guidelines_version": {
+      "type": "string",
+      "pattern": "^v?\\d+\\.\\d+\\.\\d+([0-9A-Za-z.-]*)$",
+      "description": "Pinned guideline version; sole authoritative version source (ADR-0003)."
+    },
+    "guidelines_repository": {
+      "type": "string",
+      "pattern": "^https://",
+      "description": "HTTPS URL of the guideline catalog."
+    },
+    "schema_version": {
+      "const": 1,
+      "description": "Version of the .eg.yaml format itself; CI binds the file to this schema through it."
+    },
+    "schema": {
+      "type": "string",
+      "description": "Optional convention field pointing to the JSON Schema location; not required by YAML or JSON Schema."
+    },
+    "deviations": {
+      "type": "array",
+      "description": "Explicit rule deviations; an empty list is valid.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "status", "reason", "owner", "approved_at", "review_by"],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^EG-(COD|DOC|DEV|SEC|LAW)-[0-9]{2}$",
+            "description": "Affected guideline rule ID; must exist in the pinned rule catalog."
+          },
+          "status": {
+            "enum": ["temporary", "standing", "open"],
+            "description": "temporary expires at review_by; standing requires periodic review; open is not accepted and keeps CI or review blocked."
+          },
+          "paths": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Optional glob patterns; without this field the deviation applies repository-wide."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Rationale for the deviation."
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Responsible owner who approves the deviation; AI agents may propose but not approve."
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date",
+            "description": "Approval date as quoted ISO 8601 calendar date (YYYY-MM-DD)."
+          },
+          "review_by": {
+            "type": "string",
+            "format": "date",
+            "description": "Next review or expiry date as quoted ISO 8601 calendar date (YYYY-MM-DD)."
+          },
+          "issue": {
+            "type": "string",
+            "description": "Optional tracking reference for the deviation."
+          }
+        }
+      }
+    }
+  }
+}
