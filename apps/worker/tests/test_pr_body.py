@@ -113,7 +113,7 @@ def test_eg_wires_pr_body_as_its_own_gate_job(pr_body):
     assert (
         "types: [opened, reopened, ready_for_review, synchronize, edited]" in workflow
     )
-    assert "  pr-body:\n    name: DEV-30:" in workflow
+    assert '  pr-body:\n    name: "DEV-30:' in workflow
     assert "python3 .github/scripts/check_pr_body.py" in workflow
     assert "quality-report" not in workflow
     assert "quality_report" not in workflow

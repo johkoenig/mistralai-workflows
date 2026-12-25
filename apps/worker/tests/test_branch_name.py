@@ -103,6 +103,6 @@ def test_main_accepts_valid_branch(branch_name, monkeypatch):
 
 def test_eg_wires_branch_name_as_its_own_gate_job(branch_name):
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
-    assert "  branch-name:\n    name: DEV-21:" in workflow
+    assert '  branch-name:\n    name: "DEV-21:' in workflow
     assert "BRANCH_NAME: ${{ github.head_ref }}" in workflow
     assert "python3 .github/scripts/check_branch_name.py" in workflow
