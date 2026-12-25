@@ -11,6 +11,9 @@ are exempt.
 
 Usage:
     python3 .github/workflows/tools/check_action_pins.py
+
+Repo adaptation (owner decision 2026-12-25, consuming-repo issue #276): the pin
+pattern additionally accepts sub-path actions (owner/repo/path@sha).
 """
 
 import os
@@ -19,7 +22,10 @@ import sys
 
 WORKFLOWS_DIR = ".github/workflows"
 USES_PATTERN = re.compile(r"^\s*-?\s*uses:\s*(\S+)", re.MULTILINE)
-FULL_SHA_PIN = re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
+# Repo adaptation (documented deviation from the EG 1:1 script, owner decision
+# 2026-12-25, consuming-repo issue #276): allow sub-path actions such as
+# github/codeql-action/init@<sha> (the EG pattern allows only owner/repo@sha).
+FULL_SHA_PIN = re.compile(r"^[\w.-]+/[\w.-]+(?:/[\w.-]+)*@[0-9a-f]{40}$")
 
 
 def pin_errors(content: str) -> list[str]:

@@ -264,6 +264,13 @@ jobs:
         # exits non-zero on findings. Offline audits only, for deterministic CI.
         run: bash tools/uv.sh tool run zizmor==1.33.1 --no-online-audits .github/workflows
 
+      - name: Action pinning scan (SEC-21)
+        # Adopted EG script with one documented adaptation (sub-path actions like
+        # github/codeql-action/init@<sha> accepted; owner decision 2026-12-25,
+        # issue #276). Runs from the repository root (the script resolves
+        # .github/workflows relative to the working directory).
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_action_pins.py
+
   commit-lint:
     name: "DEV-10: commit messages follow Conventional Commits (DEV-40)"
     runs-on: ubuntu-latest
