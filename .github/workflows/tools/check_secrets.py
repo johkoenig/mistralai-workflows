@@ -13,6 +13,11 @@ line, and pattern name only; the matched text is never printed (log hygiene).
 
 Usage:
     python3 .github/workflows/tools/check_secrets.py
+
+Repo adaptation (documented deviation from the EG 1:1 script, owner decision
+2026-12-25, consuming-repo issue #276): the vendored `.agents/` tree is byte-identical
+to the npm package template (protected by a skill-drift gate) and cannot carry the
+allow pragma; it is third-party content and excluded from the scan.
 """
 
 import re
@@ -68,6 +73,9 @@ def main() -> int:
     failures = 0
     scanned = 0
     for name in result.stdout.split():
+        # Repo adaptation: exclude the vendored .agents/ tree (see module docstring).
+        if name.startswith(".agents/"):
+            continue
         try:
             text = (REPO_ROOT / name).read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
