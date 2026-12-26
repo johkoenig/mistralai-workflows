@@ -435,7 +435,8 @@ class PdfDuplexMergeWorkflow:
                 if merged.get("trashed"):
                     merged_entry["trashed"] = merged["trashed"]
                 results.append(merged_entry)
-            except Exception as exc:
+            # EG-COD-40 trust boundary: per-file isolation; one opaque failure must not abort the batch (issues #276, #299)
+            except Exception as exc:  # noqa: BLE001
                 message = str(exc) or exc.__class__.__name__
                 results.append(
                     {

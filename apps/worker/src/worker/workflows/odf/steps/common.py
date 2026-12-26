@@ -670,7 +670,8 @@ async def run_conversion(
                     replace_missing_glyphs,
                     expected_pages,
                 )
-            except Exception as exc:
+            # EG-COD-40 trust boundary: per-file isolation; one opaque failure must not abort the batch (issues #276, #299)
+            except Exception as exc:  # noqa: BLE001
                 return {
                     "path": file["path"],
                     "action": "error",

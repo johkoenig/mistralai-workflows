@@ -225,11 +225,13 @@ async def load_pages(target_path: str, connector: str = "") -> dict[str, Any]:
                 local,
                 detail={"phase": "download", "file": base_name},
             )
-        except Exception as exc:
+        # EG-COD-40 trust boundary: opaque connector/download failure must not raise; error flows on as structured result (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return {"action": "error", "error": f"source file not loadable: {exc}"}
         try:
             pages, page_count = await extract_texts_bounded(local)
-        except Exception as exc:
+        # EG-COD-40 trust boundary: PDF helper raises no closed error set; activity must not raise (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return {"action": "error", "error": f"PDF not readable: {exc}"}
         logger.info("loaded: %s (%d pages)", base_name, page_count)
         return {
@@ -313,12 +315,14 @@ async def split_file(
                 local,
                 detail={"phase": "download", "file": base_name},
             )
-        except Exception as exc:
+        # EG-COD-40 trust boundary: opaque connector/download failure must not raise; error flows on as structured result (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return report("error", error=f"source file not loadable: {exc}")
 
         try:
             _, page_count = await extract_texts_bounded(local)
-        except Exception as exc:
+        # EG-COD-40 trust boundary: PDF helper raises no closed error set; activity must not raise (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return report("error", error=f"PDF not readable: {exc}")
 
         try:
@@ -372,7 +376,8 @@ async def split_file(
         ]
         try:
             split_pdf_into_ranges(local, ranges, out_paths)
-        except Exception as exc:
+        # EG-COD-40 trust boundary: PDF helper raises no closed error set; activity must not raise (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return report("error", error=f"splitting failed: {exc}")
 
         for part, out_path in zip(parts, out_paths):

@@ -54,15 +54,16 @@ def finalize_pyprojects(version: str) -> list[str]:
                     f"{path}: rc version {match.group(1)} does not match target {version}"
                 )
             new = VERSION_LINE_RE.sub(f'version = "{version}"', text, count=1)
-        elif VERSION_LINE_RE.search(text):
-            current = VERSION_LINE_RE.search(text).group(0)
+        else:
+            version_match = VERSION_LINE_RE.search(text)
+            if version_match is None:
+                raise SystemExit(f"{path}: no version line found")
+            current = version_match.group(0)
             if current == f'version = "{version}"':
                 continue  # already final, idempotent no-op
             raise SystemExit(
                 f"{path}: version line {current!r} is neither rc nor the target {version}"
             )
-        else:
-            raise SystemExit(f"{path}: no version line found")
         path.write_text(new, encoding="utf-8")
         changed.append(str(path))
     return changed

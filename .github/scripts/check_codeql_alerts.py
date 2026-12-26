@@ -21,12 +21,13 @@ import json
 import os
 import sys
 import urllib.request
+from typing import Any, cast
 
 BLOCKING_SEVERITIES = {"critical", "high"}
 BLOCKING_SCORE = 9.0  # CVSS >= 9.0 counts as critical even if severity is lower
 
 
-def api_get(url: str, token: str) -> dict | list:
+def api_get(url: str, token: str) -> dict[str, Any] | list[Any]:
     """One authenticated GET against the GitHub API."""
     request = urllib.request.Request(
         url,
@@ -36,7 +37,7 @@ def api_get(url: str, token: str) -> dict | list:
         },
     )
     with urllib.request.urlopen(request) as response:
-        return json.load(response)
+        return cast(dict[str, Any] | list[Any], json.load(response))
 
 
 def main() -> int:
@@ -47,10 +48,13 @@ def main() -> int:
     if not sha or not repository or not token:
         print("no head SHA / REPOSITORY / GITHUB_TOKEN - skipping alert gate")
         return 0
-    analyses = api_get(
-        f"https://api.github.com/repos/{repository}/code-scanning/analyses"
-        f"?ref={sha}&per_page=100",
-        token,
+    analyses = cast(
+        list[dict[str, Any]],
+        api_get(
+            f"https://api.github.com/repos/{repository}/code-scanning/analyses"
+            f"?ref={sha}&per_page=100",
+            token,
+        ),
     )
     completed = [
         a
@@ -65,10 +69,13 @@ def main() -> int:
         )
         return 0
     latest = max(completed, key=lambda a: a.get("id", 0))
-    alerts = api_get(
-        f"https://api.github.com/repos/{repository}/code-scanning/analyses/{latest['id']}"
-        "/alerts?state=open&per_page=100",
-        token,
+    alerts = cast(
+        list[dict[str, Any]],
+        api_get(
+            f"https://api.github.com/repos/{repository}/code-scanning/analyses/{latest['id']}"
+            "/alerts?state=open&per_page=100",
+            token,
+        ),
     )
     blocking = [
         a
