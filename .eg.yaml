@@ -3,10 +3,26 @@
 
 # Consumer configuration for the Engineering Guidelines (ADR-0003).
 # Structure: docs/eg-conf-structure.md and eg.schema.json in the guideline repo.
-# Pinned to the released catalog v2.0.0. The deviations list is empty: all open
-# points are implementation tasks tracked in issue #276, and deviations are
-# recorded here only once owner-approved.
+# Pinned to the released catalog v2.0.0; the catalog itself is vendored byte-identically
+# under rules/ (from the matching tag) so that check_eg_config.py can validate deviation
+# rule IDs (EG issue #165). Deviations are recorded here only once owner-approved.
 guidelines_version: 2.0.0
 guidelines_repository: https://github.com/johkoenig/engineering-guidelines
 schema_version: 1
-deviations: []
+deviations:
+  - rule: EG-DEV-30
+    status: standing
+    reason: "Owner decision 2026-12-26: no mandatory issue reference; a missing issue reference is a soft fail (continue-on-error on the pr-body step) instead of a blocking gate. EG-internal template/script inconsistency tracked in engineering-guidelines#163."
+    owner: "repository owner (identified in AUTHORS.md)"
+    approved_at: "2026-12-26"
+    review_by: "2027-03-31"
+    issue: "https://github.com/johkoenig/engineering-guidelines/issues/163"
+  - rule: EG-COD-20
+    status: temporary
+    paths:
+      - "apps/worker/tests/**"
+    reason: "Owner decision 2026-12-26: mypy --strict over apps/worker/tests reports 831 errors in 33 files; the strict gate now covers the first-party scripts, tests stay excluded until remediation."
+    owner: "repository owner (identified in AUTHORS.md)"
+    approved_at: "2026-12-26"
+    review_by: "2027-03-31"
+    issue: "https://github.com/johkoenig/mistralai-workflows/issues/298"

@@ -16,6 +16,7 @@ REQUIRED_FILES = (
     ".github/CODEOWNERS",
     ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/dependabot.yml",
+    ".eg.yaml",
 )
 PYTHON_PACKAGES = (
     ("apps/worker", "worker"),
