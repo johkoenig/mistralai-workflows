@@ -43,6 +43,8 @@ auf Tag oder PR.
   EG-Doc-Link-Check als DOC-32-Gate verdrahtet ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
 - Das PR-Template übernimmt die Struktur der Engineering Guidelines (Verification Evidence, AI Disclosure, Review-Finding-Artefakt) und AGENTS.md dokumentiert
   die Konvention für KI-unterstützte Commits wieder. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+- `compact_tables.py` lässt Tabellen in Fenced-Code-Blöcken unverändert, ein CommonMark-Contract-Test sichert den EG-DOC-30/31-Fence-Style ab, und das
+  PR-Template verwendet rollenneutrale Reviewer-Formulierungen (Angleichung an EG 2.1.0). ([#309](https://github.com/johkoenig/mistralai-workflows/issues/309))
 
 ### Security
 
