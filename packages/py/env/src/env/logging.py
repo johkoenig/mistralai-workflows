@@ -9,7 +9,12 @@ from env._base import BaseEnv
 
 
 class Env(BaseEnv):
-    """Log level and log format settings."""
+    """Log level and log format settings.
+
+    Attributes:
+        log_level (str): The minimum log level (default: "INFO").
+        log_format (Literal["json", "console"]): The output format (default: "console").
+    """
 
     log_level: str = "INFO"
     log_format: Literal["json", "console"] = "console"

@@ -26,6 +26,11 @@ from env._mistral_secrets import MistralSecretsSettingsSource
 
 
 def _find_repo_root() -> Path:
+    """Find the repository root by looking for package.json and pyproject.toml.
+
+    Returns:
+        Path: The repository root directory, or the current working directory as fallback.
+    """
     for parent in Path(__file__).resolve().parents:
         if (parent / "package.json").is_file() and (
             parent / "pyproject.toml"
@@ -40,6 +45,16 @@ load_dotenv(dotenv_path=_ROOT_ENV_PATH, override=False)
 
 
 class BaseEnv(BaseSettings):
+    """Shared base for all per-service settings classes.
+
+    Loads the repo-root ``.env`` without overriding process values and inserts the
+    workspace-secrets source below the environment and the ``.env``.
+
+    Attributes:
+        model_config: Pydantic settings configuration (env file, encoding, extra behavior, case
+            sensitivity).
+    """
+
     model_config = SettingsConfigDict(
         env_file=str(_ROOT_ENV_PATH),
         env_file_encoding="utf-8",
@@ -60,6 +75,16 @@ class BaseEnv(BaseSettings):
 
         A blank value, such as a `KEY=` line in the generated `.env`, is dropped from both before the
         sources merge, so it cannot hide the workspace secret below it.
+
+        Args:
+            settings_cls (type[BaseSettings]): The settings class being built.
+            init_settings (PydanticBaseSettingsSource): Settings from init kwargs.
+            env_settings (PydanticBaseSettingsSource): Settings from environment variables.
+            dotenv_settings (PydanticBaseSettingsSource): Settings from the `.env` file.
+            file_secret_settings (PydanticBaseSettingsSource): Settings from secret files.
+
+        Returns:
+            tuple[PydanticBaseSettingsSource, ...]: The ordered settings sources.
         """
         for source in (env_settings, dotenv_settings):
             if isinstance(source, EnvSettingsSource):
@@ -84,6 +109,12 @@ class BaseEnv(BaseSettings):
         Empty strings from the CLI-generated ``.env`` represent optional settings. Drop the key
         instead of mapping it to ``None``: this holds for every field shape and keeps ``''`` from
         passing an ``is not None`` readiness check.
+
+        Args:
+            values (Any): The raw input values before validation.
+
+        Returns:
+            Any: The values with blank string entries removed.
         """
         if not isinstance(values, dict):
             return values

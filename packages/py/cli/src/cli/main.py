@@ -26,16 +26,21 @@ app = typer.Typer(
 
 @app.callback()
 def _configure() -> None:
-    # Runs before every command (Click skips it for `--help`), so each command inherits one logging
-    # setup instead of repeating it.
+    """Configure logging once before every command runs.
+
+    Runs before every command (Click skips it for `--help`), so each command inherits one logging
+    setup instead of repeating it.
+    """
     configure_logging(
         log_level=logging_env.log_level, log_format=logging_env.log_format
     )
 
 
 def _mount_commands() -> None:
-    # Mount every command module present in the generated application. Discovery keeps the shared
-    # entry point independent of the selected composition.
+    """Mount every command module present in the generated application.
+
+    Discovery keeps the shared entry point independent of the selected composition.
+    """
     for info in pkgutil.iter_modules(_commands.__path__):
         module = importlib.import_module(f"{_commands.__name__}.{info.name}")
         app.add_typer(module.app)

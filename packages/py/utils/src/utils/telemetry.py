@@ -42,6 +42,15 @@ def configure_telemetry(
 
     Answers ``False`` rather than raising when there is no API key: a deployment without one
     is un-instrumented, not broken, and every emitter below is inert in that state.
+
+    Args:
+        endpoint (str): The OTLP ingestion endpoint URL.
+        api_key (str | None): The bearer token, or None to leave telemetry inert.
+        service_name (str): The service name shown in telemetry.
+        export_timeout_seconds (float): The export timeout in seconds (default: 5.0).
+
+    Returns:
+        bool: True when telemetry is live, False when no API key is configured.
     """
     global _provider
     if _provider is not None:
@@ -75,6 +84,13 @@ def _span_context(trace_id: str | None, span_id: str | None) -> Context | None:
     """The evaluated span, as a context the log record can be attached to.
 
     Both ids or neither: a trace id without a span id addresses nothing.
+
+    Args:
+        trace_id (str | None): The hex trace id, or None.
+        span_id (str | None): The hex span id, or None.
+
+    Returns:
+        Context | None: The span context, or None when either id is missing.
     """
     if trace_id is None or span_id is None:
         return None
@@ -103,6 +119,14 @@ def record_evaluation_result(
     Safe to call unconfigured: the OTel API returns a no-op logger until a provider is
     installed. A caller can emit unconditionally instead of branching on whether this
     deployment exports.
+
+    Args:
+        name (str): The evaluation name.
+        score_value (float): The numeric score.
+        score_label (str): The human-readable score label.
+        attributes (Mapping[str, str] | None): Additional attributes to attach.
+        trace_id (str | None): The hex trace id to attach the record to.
+        span_id (str | None): The hex span id to attach the record to.
     """
     get_logger(_INSTRUMENTATION_SCOPE).emit(
         event_name=EVALUATION_EVENT_NAME,

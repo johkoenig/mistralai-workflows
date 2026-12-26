@@ -56,6 +56,14 @@ _FAILURES = (OSError, ValueError, KeyError, TypeError)
 
 
 def _env(name: str) -> str | None:
+    """Read a stripped environment variable, treating blank as unset.
+
+    Args:
+        name (str): The environment variable name.
+
+    Returns:
+        str | None: The stripped value, or None when unset or blank.
+    """
     value = os.environ.get(name, "").strip()
     return value or None
 
@@ -68,6 +76,12 @@ class _Workspace:
     """The secrets of the workspace an API key belongs to: every name, and the values read so far."""
 
     def __init__(self, api_url: str, api_key: str) -> None:
+        """Initialize the workspace cache.
+
+        Args:
+            api_url (str): The Mistral API base URL.
+            api_key (str): The API key used to authenticate requests.
+        """
         self._api_url = api_url
         self._api_key = api_key
         self._names: frozenset[str] | None = None
@@ -77,12 +91,22 @@ class _Workspace:
         self._failed_at: float | None = None
 
     def _paused(self) -> bool:
+        """Whether the process is in the post-failure pause window.
+
+        Returns:
+            bool: True when a recent failure suppresses new requests.
+        """
         return (
             self._failed_at is not None
             and time.monotonic() - self._failed_at < _RETRY_AFTER_SECONDS
         )
 
     def _known_names(self) -> frozenset[str]:
+        """The lowercased names of every secret the workspace holds.
+
+        Returns:
+            frozenset[str]: The secret names, or an empty set when listing failed.
+        """
         if self._names is None and not self._paused():
             try:
                 self._names = self._list_names()
@@ -97,6 +121,15 @@ class _Workspace:
         return self._names or frozenset()
 
     def _get(self, path: str, query: Mapping[str, str] | None = None) -> Any:
+        """Perform one authenticated GET against the Mistral API.
+
+        Args:
+            path (str): The API path (for example ``/v1/users/me``).
+            query (Mapping[str, str] | None): Optional query parameters.
+
+        Returns:
+            Any: The parsed JSON response body.
+        """
         url = f"{self._api_url}{path}" + (
             f"?{urlencode(query, safe=':,')}" if query else ""
         )
@@ -111,6 +144,11 @@ class _Workspace:
             return json.load(response)
 
     def _list_names(self) -> frozenset[str]:
+        """List every secret name in the workspace, following pagination.
+
+        Returns:
+            frozenset[str]: The lowercased secret names.
+        """
         workspace_id = self._get("/v1/users/me")["workspace"]["id"]
         names: set[str] = set()
         query = {"limit": "100"}
@@ -124,7 +162,14 @@ class _Workspace:
             query = {"limit": "100", "cursor": page["next_cursor"]}
 
     def read(self, names: Iterable[str]) -> dict[str, str]:
-        """The value of each of ``names`` that the workspace holds, keyed as given."""
+        """The value of each of ``names`` that the workspace holds, keyed as given.
+
+        Args:
+            names (Iterable[str]): The secret names to read.
+
+        Returns:
+            dict[str, str]: Mapping of each requested name to its value, for those found.
+        """
         names = list(names)
         unread = sorted(
             {name.lower() for name in names}
@@ -149,6 +194,18 @@ class _Workspace:
         }
 
     def _read_values(self, batch: Sequence[str]) -> dict[str, str]:
+        """Read the values of one batch of secret names.
+
+        Args:
+            batch (Sequence[str]): The lowercased secret names to read.
+
+        Returns:
+            dict[str, str]: Mapping of lowercased secret name to value.
+
+        Raises:
+            WorkspaceSecretsForbiddenError: When the API key may list but not read secrets.
+            HTTPError: When the API returns an unexpected error status.
+        """
         refs = ",".join(_REFERENCE_PREFIX + name for name in batch)
         try:
             secrets = self._get("/v1/secrets/values", {"names": refs})
@@ -196,6 +253,16 @@ def _field_env_names(
     ``validate_by_name`` (or ``populate_by_name``) is on, ``validate_by_alias=False`` ignores the
     aliases, only the first segment of an ``AliasPath`` names a variable, and ``env_prefix`` applies
     to the field name or the aliases as ``env_prefix_target`` says.
+
+    Args:
+        field_name (str): The field's name in the settings class.
+        field (FieldInfo): The Pydantic field info.
+        config (Mapping[str, Any]): The settings class config.
+        env_prefix (str): The configured environment variable prefix.
+        prefix_target (str): Where the prefix applies ("variable", "alias", or "all").
+
+    Returns:
+        dict[str, str]: Mapping of field key to environment variable name.
     """
     by_alias = config.get("validate_by_alias") is not False
     alias = field.validation_alias if by_alias else None
@@ -220,6 +287,15 @@ def _field_env_names(
 
 @cache
 def _workspace(api_url: str, api_key: str) -> _Workspace:
+    """Return the cached workspace for one API URL and key pair.
+
+    Args:
+        api_url (str): The Mistral API base URL.
+        api_key (str): The API key.
+
+    Returns:
+        _Workspace: The cached workspace instance.
+    """
     return _Workspace(api_url, api_key)
 
 
@@ -233,9 +309,19 @@ class MistralSecretsSettingsSource(EnvSettingsSource):
     """
 
     def _load_env_vars(self) -> Mapping[str, str | None]:
+        """Return an empty mapping; secrets are loaded lazily in ``__call__``.
+
+        Returns:
+            Mapping[str, str | None]: Always empty.
+        """
         return {}
 
     def __call__(self) -> dict[str, Any]:
+        """Resolve the workspace secrets for marked fields the higher sources left unset.
+
+        Returns:
+            dict[str, Any]: The settings values read from workspace secrets.
+        """
         api_key = _env("MISTRAL_API_KEY")
         enabled = (_env("MISTRAL_SECRETS_ENABLED") or "").lower() in {
             "1",
