@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -17,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 SCRIPT = REPO_ROOT / ".github/scripts/check_repo_contract.py"
 
 
-def _load_script(name, path):
+def _load_script(name: str, path: Path) -> Any:
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load {path}")
@@ -27,15 +28,17 @@ def _load_script(name, path):
 
 
 @pytest.fixture
-def contract():
+def contract() -> Any:
     return _load_script("check_repo_contract", SCRIPT)
 
 
-def test_current_repository_satisfies_contract(contract):
+def test_current_repository_satisfies_contract(contract: Any) -> None:
     assert contract.contract_errors(REPO_ROOT) == []
 
 
-def test_empty_root_reports_missing_files_templates_and_layout(contract, tmp_path):
+def test_empty_root_reports_missing_files_templates_and_layout(
+    contract: Any, tmp_path: Path
+) -> None:
     errors = contract.contract_errors(tmp_path)
     assert "missing required file: LICENSE" in errors
     assert "missing required file: README.md" in errors
@@ -46,7 +49,9 @@ def test_empty_root_reports_missing_files_templates_and_layout(contract, tmp_pat
     assert "missing src layout: apps/worker/src/worker" in errors
 
 
-def test_package_directories_without_markers_are_reported(contract, tmp_path):
+def test_package_directories_without_markers_are_reported(
+    contract: Any, tmp_path: Path
+) -> None:
     for project, package in contract.PYTHON_PACKAGES:
         (tmp_path / project / "src" / package).mkdir(parents=True)
     errors = contract.contract_errors(tmp_path)
@@ -54,7 +59,7 @@ def test_package_directories_without_markers_are_reported(contract, tmp_path):
     assert "missing py.typed marker: packages/py/cli/src/cli/py.typed" in errors
 
 
-def test_codeowners_needs_an_ownership_rule(contract, tmp_path):
+def test_codeowners_needs_an_ownership_rule(contract: Any, tmp_path: Path) -> None:
     codeowners = tmp_path / ".github/CODEOWNERS"
     codeowners.parent.mkdir(parents=True)
     codeowners.write_text("# no ownership rules yet\n", encoding="utf-8")
@@ -62,7 +67,7 @@ def test_codeowners_needs_an_ownership_rule(contract, tmp_path):
     assert "CODEOWNERS has no ownership rules: .github/CODEOWNERS" in errors
 
 
-def test_eg_includes_repo_contract_as_its_own_gate_job():
+def test_eg_includes_repo_contract_as_its_own_gate_job() -> None:
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
     assert '  repo-contract:\n    name: "COD-11:' in workflow
     assert "python3 .github/scripts/check_repo_contract.py" in workflow
@@ -70,7 +75,7 @@ def test_eg_includes_repo_contract_as_its_own_gate_job():
     assert "quality_report" not in workflow
 
 
-def test_pr_template_contains_future_review_gates():
+def test_pr_template_contains_future_review_gates() -> None:
     template = (REPO_ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(
         encoding="utf-8"
     )
@@ -80,14 +85,14 @@ def test_pr_template_contains_future_review_gates():
     assert "durable preventive artifact" in template
 
 
-def test_agents_contains_review_conventions_and_authorship_rule():
+def test_agents_contains_review_conventions_and_authorship_rule() -> None:
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "**AI-generated code comments**" in agents
     assert "**Final revision review:**" in agents
     assert "human developer as Author" in agents
 
 
-def test_architecture_decisions_live_in_docs_adr_as_madr_files():
+def test_architecture_decisions_live_in_docs_adr_as_madr_files() -> None:
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     architecture = (REPO_ROOT / "ARCHITECTURE.md").read_text(encoding="utf-8")
     german = (REPO_ROOT / "ARCHITECTURE.de.md").read_text(encoding="utf-8")
@@ -114,12 +119,12 @@ def test_architecture_decisions_live_in_docs_adr_as_madr_files():
         )
 
 
-def test_markdownlint_config_requires_sequential_ordered_lists():
+def test_markdownlint_config_requires_sequential_ordered_lists() -> None:
     config = (REPO_ROOT / ".markdownlint.yaml").read_text(encoding="utf-8")
     assert re.search(r"MD029:\s*\n\s*style: ordered", config)
 
 
-def test_issue_templates_carry_frontmatter_with_name_labels_and_type():
+def test_issue_templates_carry_frontmatter_with_name_labels_and_type() -> None:
     templates = sorted((REPO_ROOT / ".github/ISSUE_TEMPLATE").glob("*.md"))
     assert templates, "no issue templates found"
     for template in templates:
@@ -134,7 +139,7 @@ def test_issue_templates_carry_frontmatter_with_name_labels_and_type():
         )
 
 
-def _assert_aggregate_covers_every_job(workflow_name, aggregate_id):
+def _assert_aggregate_covers_every_job(workflow_name: str, aggregate_id: str) -> None:
     workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
         encoding="utf-8"
     )
@@ -155,11 +160,11 @@ def _assert_aggregate_covers_every_job(workflow_name, aggregate_id):
     assert needed == job_ids - {aggregate_id}
 
 
-def test_ci_has_single_aggregate_gate_covering_every_job():
+def test_ci_has_single_aggregate_gate_covering_every_job() -> None:
     _assert_aggregate_covers_every_job("ci.yml", "ci-gate")
 
 
-def test_eg_pipeline_jobs_carry_rule_id_labels():
+def test_eg_pipeline_jobs_carry_rule_id_labels() -> None:
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
     jobs_section = workflow.split("\njobs:\n", 1)[1]
     names = [
@@ -172,7 +177,7 @@ def test_eg_pipeline_jobs_carry_rule_id_labels():
         assert re.match(r"^([A-Z]{3}-\d{2}|ADR-\d{4}):", name), name
 
 
-def test_ci_exception_steps_carry_rule_id_labels():
+def test_ci_exception_steps_carry_rule_id_labels() -> None:
     workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert workflow.count("(COD-51 gate)") == 4
     assert workflow.count("(SEC-20 gate)") == 2
@@ -180,7 +185,7 @@ def test_ci_exception_steps_carry_rule_id_labels():
     assert workflow.count("(COD-21 gate)") == 1
 
 
-def test_workflow_files_parse_as_yaml():
+def test_workflow_files_parse_as_yaml() -> None:
     yaml = pytest.importorskip("yaml")
     for name in ("ci.yml", "eg.yml"):
         workflow = (REPO_ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
@@ -188,7 +193,7 @@ def test_workflow_files_parse_as_yaml():
         assert isinstance(data, dict) and isinstance(data.get("jobs"), dict), name
 
 
-def test_eg_job_names_with_rule_ids_are_yaml_quoted():
+def test_eg_job_names_with_rule_ids_are_yaml_quoted() -> None:
     # Regression guard (issue #276 hotfix): a rule-ID label contains ": ",
     # which breaks YAML plain scalars — job names carrying one must be quoted.
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
@@ -204,11 +209,11 @@ def test_eg_job_names_with_rule_ids_are_yaml_quoted():
         )
 
 
-def test_eg_has_single_aggregate_gate_covering_every_job():
+def test_eg_has_single_aggregate_gate_covering_every_job() -> None:
     _assert_aggregate_covers_every_job("eg.yml", "eg")
 
 
-def test_ble001_enforced_repo_wide_with_documented_exceptions():
+def test_ble001_enforced_repo_wide_with_documented_exceptions() -> None:
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     global_ignore = re.search(r"^ignore = \[(.*)\]$", pyproject, re.MULTILINE)
     assert global_ignore is not None, "global ruff ignore list missing"
@@ -234,7 +239,7 @@ def test_ble001_enforced_repo_wide_with_documented_exceptions():
     )
 
 
-def test_cod31_productive_check_passes_with_documented_allowlist():
+def test_cod31_productive_check_passes_with_documented_allowlist() -> None:
     script = REPO_ROOT / ".github/scripts/check_return_types_productive.py"
     result = subprocess.run(
         [sys.executable, str(script)],

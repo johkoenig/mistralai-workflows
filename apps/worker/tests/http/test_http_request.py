@@ -6,13 +6,16 @@
 import base64
 import hashlib
 import os
+from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
+from temporalio.testing import WorkflowEnvironment
 from worker.workflows.http import http_request
 from worker.workflows.http.http_request import (
     HttpRequestInput,
@@ -31,7 +34,7 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-def dns_stub(monkeypatch):
+def dns_stub(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stubs DNS resolution to one public address, so the egress guard runs
     hermetically (no request or lookup leaves the test process)."""
     monkeypatch.setattr(
@@ -40,7 +43,7 @@ def dns_stub(monkeypatch):
 
 
 @pytest.fixture
-def http_files_profile(monkeypatch):
+def http_files_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     """One complete dummy auth profile in env vars (values never appear in errors)."""
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
@@ -48,7 +51,7 @@ def http_files_profile(monkeypatch):
     monkeypatch.setenv("HTTP__FILES__ALLOWED_HOSTS", "files.example.org")
 
 
-def test_validate_url():
+def test_validate_url() -> None:
     assert validate_url("https://example.org/page") is None
     assert validate_url("http://example.org") is None
     assert validate_url("ftp://example.org/x") is not None
@@ -56,7 +59,7 @@ def test_validate_url():
     assert validate_url("https://") is not None
 
 
-def test_safe_url_strips_query_and_fragment():
+def test_safe_url_strips_query_and_fragment() -> None:
     from worker.workflows.http.http_request import _safe_url
 
     assert (
@@ -66,7 +69,7 @@ def test_safe_url_strips_query_and_fragment():
     assert _safe_url("https://example.org") == "https://example.org"
 
 
-def test_safe_url_strips_userinfo():
+def test_safe_url_strips_userinfo() -> None:
     from worker.workflows.http.http_request import _safe_url
 
     assert (
@@ -83,22 +86,22 @@ def test_safe_url_strips_userinfo():
     )
 
 
-def test_validate_url_rejects_userinfo():
+def test_validate_url_rejects_userinfo() -> None:
     error = validate_url("https://dummy-user:dummy-pass@example.org/x")
     assert error is not None
     assert "dummy-pass" not in error
     assert "dummy-user" not in error
 
 
-def test_validate_url_error_never_contains_query_string():
+def test_validate_url_error_never_contains_query_string() -> None:
     error = validate_url("ftp://example.org/x?sig=dummy-secret")
     assert error is not None
     assert "dummy-secret" not in error
 
 
 async def test_request_core_error_and_result_never_contain_query_string(
-    dns_stub, monkeypatch, caplog
-):
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/x":
             return _response(404, str(request.url), b"not found")
@@ -144,7 +147,7 @@ async def test_request_core_error_and_result_never_contain_query_string(
         assert "dummy-secret" not in record.getMessage()
 
 
-def test_validate_url_rejects_non_public_ip_literals():
+def test_validate_url_rejects_non_public_ip_literals() -> None:
     for url in (
         "http://127.0.0.1/",
         "http://10.0.0.5/x",
@@ -157,7 +160,7 @@ def test_validate_url_rejects_non_public_ip_literals():
     assert validate_url("http://93.184.216.34/") is None
 
 
-async def test_ensure_public_target():
+async def test_ensure_public_target() -> None:
     public = lambda host, port: ["93.184.216.34"]
     private = lambda host, port: ["10.0.0.9"]
     await ensure_public_target("https://ok.example.org/", resolver=public)
@@ -170,7 +173,7 @@ async def test_ensure_public_target():
         await ensure_public_target("ftp://example.org/", resolver=public)
 
 
-async def test_ensure_public_target_allowlist(monkeypatch):
+async def test_ensure_public_target_allowlist(monkeypatch: pytest.MonkeyPatch) -> None:
     public = lambda host, port: ["93.184.216.34"]
     monkeypatch.setattr(
         http_request, "HTTP_REQUEST_ALLOWED_HOSTS", frozenset({"allowed.example.org"})
@@ -181,7 +184,9 @@ async def test_ensure_public_target_allowlist(monkeypatch):
     assert "HTTP_REQUEST_ALLOWED_HOSTS" in str(excinfo.value)
 
 
-async def test_request_core_redirect_to_internal_target_blocked(dns_stub, monkeypatch):
+async def test_request_core_redirect_to_internal_target_blocked(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/redir":
             return _response(
@@ -210,7 +215,9 @@ async def test_request_core_redirect_to_internal_target_blocked(dns_stub, monkey
     assert all("169.254.169.254" not in str(request.url) for request in seen)
 
 
-async def test_request_core_redirect_followed_within_public(dns_stub, monkeypatch):
+async def test_request_core_redirect_followed_within_public(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/a":
             return _response(302, str(request.url), headers={"location": "/b"})
@@ -225,8 +232,8 @@ async def test_request_core_redirect_followed_within_public(dns_stub, monkeypatc
 
 
 async def test_request_core_same_origin_redirect_keeps_credentials(
-    dns_stub, monkeypatch
-):
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/a":
             return _response(
@@ -257,8 +264,8 @@ async def test_request_core_same_origin_redirect_keeps_credentials(
 
 
 async def test_request_core_cross_origin_redirect_strips_credentials(
-    dns_stub, monkeypatch
-):
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "unmatched.example.org":
             return _response(
@@ -290,7 +297,9 @@ async def test_request_core_cross_origin_redirect_strips_credentials(
     assert "Authorization" not in seen[1].headers
 
 
-async def test_request_core_redirect_bound_enforced(dns_stub, monkeypatch):
+async def test_request_core_redirect_bound_enforced(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(302, str(request.url), headers={"location": "/loop"})
 
@@ -312,7 +321,7 @@ async def test_request_core_redirect_bound_enforced(dns_stub, monkeypatch):
     assert "max_redirects=0" in str(excinfo.value)
 
 
-def test_check_method():
+def test_check_method() -> None:
     assert check_method("get") == ("GET", None)
     assert check_method("POST") == ("POST", None)
     method, error = check_method("TRACE")
@@ -320,7 +329,7 @@ def test_check_method():
     assert error and "TRACE" in error
 
 
-def test_clamp_limits():
+def test_clamp_limits() -> None:
     assert clamp_limits(60, 100, 1000, 5) == (60, 100, 1000, 5)
     assert clamp_limits(0, 0, 0, -1) == (1, 1, 1, 0)
     timeout, request_size, size, redirects = clamp_limits(
@@ -335,7 +344,7 @@ def test_clamp_limits():
     assert redirects == http_request.HTTP_MAX_REDIRECTS_CAP
 
 
-def test_resolve_request_body(monkeypatch):
+def test_resolve_request_body(monkeypatch: pytest.MonkeyPatch) -> None:
     from worker.workflows.http.http_request import resolve_request_body
 
     assert resolve_request_body("", "") == (None, None)
@@ -350,14 +359,14 @@ def test_resolve_request_body(monkeypatch):
     body, error = resolve_request_body("", "not!valid!base64!")
     assert body is None and error and "not valid base64" in error
     # the decoded-size cap is enforced on the encoded length, before decoding
-    calls = []
+    calls: list[tuple[Any, ...]] = []
     real_b64decode = base64.b64decode
 
-    def counting_decode(*args, **kwargs):
+    def counting_decode(*args: Any, **kwargs: Any) -> bytes:
         calls.append(args)
         return real_b64decode(*args, **kwargs)
 
-    monkeypatch.setattr(http_request.base64, "b64decode", counting_decode)
+    monkeypatch.setattr(base64, "b64decode", counting_decode)
     body, error = resolve_request_body("", base64.b64encode(b"eight-bytes").decode(), 4)
     assert body is None and error and "max_request_bytes=4" in error
     assert calls == []  # rejected without decoding
@@ -370,14 +379,14 @@ def test_resolve_request_body(monkeypatch):
     assert body is None and error and "max_request_bytes=4" in error
 
 
-def test_build_request_headers_default_identity():
+def test_build_request_headers_default_identity() -> None:
     headers = build_request_headers({}, "")
     assert headers["Accept"] == http_request.DEFAULT_ACCEPT
     assert headers["Accept-Language"] == http_request.DEFAULT_ACCEPT_LANGUAGE
     assert "User-Agent" not in headers
 
 
-def test_build_request_headers_explicit_identity():
+def test_build_request_headers_explicit_identity() -> None:
     headers = build_request_headers({"X-Token": "abc"}, "my-client/1.0")
     assert headers["User-Agent"] == "my-client/1.0"
     assert headers["X-Token"] == "abc"
@@ -386,7 +395,7 @@ def test_build_request_headers_explicit_identity():
     )
 
 
-def test_resolve_profile_valid(monkeypatch):
+def test_resolve_profile_valid(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
@@ -397,7 +406,7 @@ def test_resolve_profile_valid(monkeypatch):
     assert profile.allowed_origins == frozenset({("https", "files.example.org", 443)})
 
 
-def test_resolve_profile_with_explicit_origin(monkeypatch):
+def test_resolve_profile_with_explicit_origin(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
@@ -414,14 +423,14 @@ def test_resolve_profile_with_explicit_origin(monkeypatch):
         assert "no credentials sent" in str(excinfo.value)
 
 
-def test_resolve_profile_unknown():
+def test_resolve_profile_unknown() -> None:
     with pytest.raises(http_request.RequestError) as excinfo:
         resolve_profile("nope", "https://files.example.org/")
     assert "unknown auth profile" in str(excinfo.value)
     assert "nope" in str(excinfo.value)
 
 
-def test_resolve_profile_disabled_at_call_time(monkeypatch):
+def test_resolve_profile_disabled_at_call_time(monkeypatch: pytest.MonkeyPatch) -> None:
     # PASSWORD missing -> disabled at startup, refused at call time with the reason
     monkeypatch.setenv("HTTP__BROKEN__SCHEME", "basic")
     monkeypatch.setenv("HTTP__BROKEN__USERNAME", "dummy-user")
@@ -433,7 +442,9 @@ def test_resolve_profile_disabled_at_call_time(monkeypatch):
     assert "dummy-user" not in message
 
 
-def test_resolve_profile_origin_mismatch_fails_closed(monkeypatch):
+def test_resolve_profile_origin_mismatch_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user-a")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass-a")
@@ -453,7 +464,7 @@ def test_resolve_profile_origin_mismatch_fails_closed(monkeypatch):
         assert "dummy-user-a" not in message
 
 
-def test_encode_body():
+def test_encode_body() -> None:
     assert encode_body("<html>ä</html>".encode()) == {
         "body": "<html>ä</html>",
         "body_encoding": "utf-8",
@@ -473,7 +484,10 @@ def _response(
     )
 
 
-def _mock_transport(monkeypatch, handler) -> list[httpx.Request]:
+def _mock_transport(
+    monkeypatch: pytest.MonkeyPatch,
+    handler: Callable[[httpx.Request], httpx.Response],
+) -> list[httpx.Request]:
     """Routes every httpx.AsyncClient through a MockTransport; returns seen requests."""
     seen: list[httpx.Request] = []
 
@@ -492,8 +506,8 @@ def _mock_transport(monkeypatch, handler) -> list[httpx.Request]:
 
 
 async def test_request_core_basic_auth_with_profile(
-    http_files_profile, dns_stub, monkeypatch
-):
+    http_files_profile: None, dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(
             200, str(request.url), b"<html>ok</html>", {"content-type": "text/html"}
@@ -521,7 +535,9 @@ async def test_request_core_basic_auth_with_profile(
     assert decoded == "dummy-user-a:dummy-pass-a"
 
 
-async def test_request_core_anonymous_when_profile_empty(dns_stub, monkeypatch):
+async def test_request_core_anonymous_when_profile_empty(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # regression: empty profile = anonymous request, unchanged behavior
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(200, str(request.url), b"ok")
@@ -553,8 +569,11 @@ async def test_request_core_anonymous_when_profile_empty(dns_stub, monkeypatch):
     ],
 )
 async def test_request_core_profile_on_foreign_origin_sends_nothing(
-    url, http_files_profile, dns_stub, monkeypatch
-):
+    url: str,
+    http_files_profile: None,
+    dns_stub: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request may leave the process")
 
@@ -580,8 +599,11 @@ async def test_request_core_profile_on_foreign_origin_sends_nothing(
 
 
 async def test_request_core_credentials_never_in_logs_or_results(
-    http_files_profile, dns_stub, monkeypatch, caplog
-):
+    http_files_profile: None,
+    dns_stub: None,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     # audit-style: Authorization header and credentials appear nowhere in logs/results
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(200, str(request.url), b"secret-page")
@@ -618,8 +640,11 @@ async def test_request_core_credentials_never_in_logs_or_results(
     ],
 )
 async def test_request_core_cross_origin_redirect_drops_basic_auth(
-    location, http_files_profile, dns_stub, monkeypatch
-):
+    location: str,
+    http_files_profile: None,
+    dns_stub: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/doc":
             return _response(
@@ -650,8 +675,8 @@ async def test_request_core_cross_origin_redirect_drops_basic_auth(
 
 
 async def test_request_core_disabled_profile_refused_before_any_request(
-    dns_stub, monkeypatch
-):
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("HTTP__BROKEN__SCHEME", "basic")
     monkeypatch.setenv("HTTP__BROKEN__USERNAME", "dummy-user")
     monkeypatch.setenv("HTTP__BROKEN__ALLOWED_HOSTS", "files.example.org")
@@ -680,7 +705,9 @@ async def test_request_core_disabled_profile_refused_before_any_request(
     assert seen == []
 
 
-async def test_request_core_unknown_profile(dns_stub, monkeypatch):
+async def test_request_core_unknown_profile(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request may leave the process")
 
@@ -703,7 +730,9 @@ async def test_request_core_unknown_profile(dns_stub, monkeypatch):
     assert seen == []
 
 
-async def test_request_core_http_error_status(dns_stub, monkeypatch):
+async def test_request_core_http_error_status(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(404, str(request.url), b"not found")
 
@@ -725,7 +754,7 @@ async def test_request_core_http_error_status(dns_stub, monkeypatch):
     assert "HTTP 404" in str(excinfo.value)
 
 
-async def test_request_core_size_cap(dns_stub, monkeypatch):
+async def test_request_core_size_cap(dns_stub: None, monkeypatch: pytest.MonkeyPatch) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(200, str(request.url), b"x" * 2048)
 
@@ -747,7 +776,9 @@ async def test_request_core_size_cap(dns_stub, monkeypatch):
     assert "max_response_bytes=1024" in str(excinfo.value)
 
 
-async def test_request_core_binary_body_put_is_byte_identical(dns_stub, monkeypatch):
+async def test_request_core_binary_body_put_is_byte_identical(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     payload = os.urandom(1024 * 1024)  # 1 MiB random binary (dummy data)
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -775,7 +806,9 @@ async def test_request_core_binary_body_put_is_byte_identical(dns_stub, monkeypa
     assert seen[0].content == payload
 
 
-async def test_request_core_rejects_bad_body_before_any_request(dns_stub, monkeypatch):
+async def test_request_core_rejects_bad_body_before_any_request(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request may leave the process")
 
@@ -828,7 +861,9 @@ async def test_request_core_rejects_bad_body_before_any_request(dns_stub, monkey
     assert seen == []
 
 
-async def test_workflow_body_and_body_base64_together_rejected(temporal_env, tmp_path):
+async def test_workflow_body_and_body_base64_together_rejected(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     result = await _run(
         temporal_env,
         HttpRequestInput(
@@ -848,8 +883,8 @@ async def test_workflow_body_and_body_base64_together_rejected(temporal_env, tmp
 
 
 async def test_workflow_invalid_base64_rejected_before_any_request(
-    temporal_env, tmp_path
-):
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     result = await _run(
         temporal_env,
         HttpRequestInput(url="https://example.org/x", body_base64="not!valid!base64!"),
@@ -864,7 +899,9 @@ async def test_workflow_invalid_base64_rejected_before_any_request(
     )
 
 
-async def test_workflow_request_body_over_cap_rejected(temporal_env, tmp_path):
+async def test_workflow_request_body_over_cap_rejected(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     result = await _run(
         temporal_env,
         HttpRequestInput(
@@ -884,8 +921,8 @@ async def test_workflow_request_body_over_cap_rejected(temporal_env, tmp_path):
 
 
 async def test_workflow_binary_body_crosses_activity_boundary_json_safe(
-    temporal_env, tmp_path
-):
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     # Regression test: raw bytes are not JSON-serializable across the activity
     # boundary (PydanticSerializationError on non-UTF-8 payloads), so the workflow
     # must pass the body as strings; the activity decodes them inside.
@@ -939,7 +976,7 @@ async def test_workflow_binary_body_crosses_activity_boundary_json_safe(
     )
 
 
-async def test_request_inline_activity(dns_stub, monkeypatch):
+async def test_request_inline_activity(dns_stub: None, monkeypatch: pytest.MonkeyPatch) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return _response(
             200,
@@ -958,7 +995,9 @@ async def test_request_inline_activity(dns_stub, monkeypatch):
     assert result["size"] == len("<html>full page</html>")
 
 
-async def test_request_inline_activity_too_large(dns_stub, monkeypatch):
+async def test_request_inline_activity_too_large(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(http_request, "HTTP_MAX_INLINE_BYTES", 4)
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -982,12 +1021,12 @@ async def test_request_inline_activity_too_large(dns_stub, monkeypatch):
     assert "output_path" in str(excinfo.value)
 
 
-def _write_call(record_path, line):
+def _write_call(record_path: Path, line: str) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(line + "\n")
 
 
-def _make_fakes(record_path):
+def _make_fakes(record_path: Path) -> list[Any]:
     @workflows.activity(name="http-request-inline")
     async def fake_inline(
         url: str,
@@ -1048,7 +1087,12 @@ def _make_fakes(record_path):
     return [fake_inline, fake_to_file]
 
 
-async def _run(temporal_env, wf_input, record_path, run_id):
+async def _run(
+    temporal_env: WorkflowEnvironment,
+    wf_input: HttpRequestInput,
+    record_path: Path,
+    run_id: str,
+) -> Any:
     fakes = _make_fakes(record_path)
     async with create_test_worker(
         temporal_env, [HttpRequestWorkflow], activities=fakes
@@ -1063,7 +1107,9 @@ async def _run(temporal_env, wf_input, record_path, run_id):
         return raw["result"] if isinstance(raw, dict) and "result" in raw else raw
 
 
-async def test_workflow_inline_dispatch(temporal_env, tmp_path):
+async def test_workflow_inline_dispatch(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     record = tmp_path / "calls.txt"
     result = await _run(
         temporal_env,
@@ -1076,7 +1122,9 @@ async def test_workflow_inline_dispatch(temporal_env, tmp_path):
     assert record.read_text().strip() == "inline GET https://example.org/page profile="
 
 
-async def test_workflow_file_mode_dispatch(temporal_env, tmp_path):
+async def test_workflow_file_mode_dispatch(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     record = tmp_path / "calls.txt"
     result = await _run(
         temporal_env,
@@ -1092,7 +1140,9 @@ async def test_workflow_file_mode_dispatch(temporal_env, tmp_path):
     )
 
 
-async def test_workflow_dry_run_never_writes_to_output_path(temporal_env, tmp_path):
+async def test_workflow_dry_run_never_writes_to_output_path(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     # apply_changes=false: the request runs, but nothing is written to
     # output_path - plan/report only (action "planned", applied false)
     record = tmp_path / "calls.txt"
@@ -1113,7 +1163,9 @@ async def test_workflow_dry_run_never_writes_to_output_path(temporal_env, tmp_pa
     assert result["actions"][0]["output"] == "/D/file.bin"
 
 
-async def test_workflow_dry_run_inline_is_planned(temporal_env, tmp_path):
+async def test_workflow_dry_run_inline_is_planned(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     record = tmp_path / "calls.txt"
     result = await _run(
         temporal_env,
@@ -1126,7 +1178,9 @@ async def test_workflow_dry_run_inline_is_planned(temporal_env, tmp_path):
     assert result["actions"][0]["body"] == "abc"
 
 
-async def test_workflow_invalid_url(temporal_env, tmp_path):
+async def test_workflow_invalid_url(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     result = await _run(
         temporal_env,
         HttpRequestInput(url="ftp://example.org/x"),
@@ -1137,7 +1191,9 @@ async def test_workflow_invalid_url(temporal_env, tmp_path):
     assert "http or https" in result["error"]
 
 
-async def test_workflow_invalid_method(temporal_env, tmp_path):
+async def test_workflow_invalid_method(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     result = await _run(
         temporal_env,
         HttpRequestInput(url="https://example.org/", method="TRACE"),
@@ -1148,7 +1204,9 @@ async def test_workflow_invalid_method(temporal_env, tmp_path):
     assert "unsupported method" in result["error"]
 
 
-async def test_workflow_unknown_connector(temporal_env, tmp_path):
+async def test_workflow_unknown_connector(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     result = await _run(
         temporal_env,
         HttpRequestInput(
@@ -1162,8 +1220,8 @@ async def test_workflow_unknown_connector(temporal_env, tmp_path):
 
 
 async def test_workflow_activity_failure_becomes_error(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: WorkflowEnvironment, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     @workflows.activity(name="http-request-inline")
     async def failing(
         url: str,
@@ -1199,7 +1257,7 @@ async def test_workflow_activity_failure_becomes_error(
     assert "dummy" not in result["error"]
 
 
-def test_workflow_registered_name():
+def test_workflow_registered_name() -> None:
     definition = workflows.get_workflow_definition(HttpRequestWorkflow)
     assert definition.name == "http-request"
 
@@ -1210,7 +1268,9 @@ WEBDAV_MULTISTATUS = (
 )
 
 
-async def test_request_core_propfind_returns_raw_207_multistatus(dns_stub, monkeypatch):
+async def test_request_core_propfind_returns_raw_207_multistatus(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # 207 Multi-Status XML is passed through raw, never parsed into a listing
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.method == "PROPFIND"
@@ -1240,7 +1300,9 @@ async def test_request_core_propfind_returns_raw_207_multistatus(dns_stub, monke
     assert result["body_bytes"] == WEBDAV_MULTISTATUS
 
 
-async def test_request_core_all_webdav_methods_dispatched(dns_stub, monkeypatch):
+async def test_request_core_all_webdav_methods_dispatched(
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     seen: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -1273,8 +1335,8 @@ async def test_request_core_all_webdav_methods_dispatched(dns_stub, monkeypatch)
 
 
 async def test_request_core_webdav_headers_pass_through_unchanged(
-    dns_stub, monkeypatch
-):
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.method == "COPY"
         assert request.headers.get("Depth") == "infinity"
@@ -1307,8 +1369,8 @@ async def test_request_core_webdav_headers_pass_through_unchanged(
 
 
 async def test_request_core_copy_move_validate_destination_egress(
-    dns_stub, monkeypatch
-):
+    dns_stub: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request may leave the process")
 
@@ -1369,7 +1431,7 @@ async def test_request_core_copy_move_validate_destination_egress(
     assert seen == []
 
 
-def test_check_method_lists_webdav_methods_in_rejection():
+def test_check_method_lists_webdav_methods_in_rejection() -> None:
     method, error = check_method("TRACE")
     assert method == "TRACE"
     assert error is not None
@@ -1379,7 +1441,9 @@ def test_check_method_lists_webdav_methods_in_rejection():
         assert check_method(webdav.lower()) == (webdav, None)
 
 
-async def test_pinned_backend_connects_to_validated_public_ip(monkeypatch):
+async def test_pinned_backend_connects_to_validated_public_ip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """connect_tcp resolves once and connects to the validated public address (#203)."""
     from httpcore._backends.anyio import AnyIOBackend
 
@@ -1389,18 +1453,25 @@ async def test_pinned_backend_connects_to_validated_public_ip(monkeypatch):
     captured: dict[str, Any] = {}
 
     async def fake_connect(
-        self, host, port, timeout=None, local_address=None, socket_options=None
-    ):
+        self: Any,
+        host: str,
+        port: int,
+        timeout: Any = None,
+        local_address: Any = None,
+        socket_options: Any = None,
+    ) -> Any:
         captured["host"] = host
         return "stream"
 
     monkeypatch.setattr(AnyIOBackend, "connect_tcp", fake_connect)
-    backend = http_request._public_ip_network_backend()
+    backend: Any = http_request._public_ip_network_backend()
     assert await backend.connect_tcp("rebind.example", 443) == "stream"
     assert captured["host"] == "93.184.216.34"
 
 
-async def test_pinned_backend_rejects_private_dns_answer(monkeypatch):
+async def test_pinned_backend_rejects_private_dns_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A rebinding answer with any non-public address blocks the connection (#203)."""
     import httpcore
     from httpcore._backends.anyio import AnyIOBackend
@@ -1412,20 +1483,25 @@ async def test_pinned_backend_rejects_private_dns_answer(monkeypatch):
     )
 
     async def fake_connect(
-        self, host, port, timeout=None, local_address=None, socket_options=None
-    ):
+        self: Any,
+        host: str,
+        port: int,
+        timeout: Any = None,
+        local_address: Any = None,
+        socket_options: Any = None,
+    ) -> Any:
         raise AssertionError("must not connect to a non-public answer")
 
     monkeypatch.setattr(AnyIOBackend, "connect_tcp", fake_connect)
-    backend = http_request._public_ip_network_backend()
+    backend: Any = http_request._public_ip_network_backend()
     with pytest.raises(httpcore.ConnectError, match="non-public"):
         await backend.connect_tcp("rebind.example", 443)
 
 
-async def test_pinned_backend_rejects_non_public_ip_literal():
+async def test_pinned_backend_rejects_non_public_ip_literal() -> None:
     """Non-public IP literals are refused before any connection attempt (#203)."""
     import httpcore
 
-    backend = http_request._public_ip_network_backend()
+    backend: Any = http_request._public_ip_network_backend()
     with pytest.raises(httpcore.ConnectError, match="not a public"):
         await backend.connect_tcp("169.254.169.254", 443)

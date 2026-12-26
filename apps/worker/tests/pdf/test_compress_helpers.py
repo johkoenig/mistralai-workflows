@@ -6,6 +6,8 @@
 import asyncio
 import pathlib
 import shutil
+from pathlib import Path
+from typing import Any
 
 import pytest
 from worker.workflows.util.compress import (
@@ -25,7 +27,7 @@ HAS_GS = shutil.which("gs") is not None
 needs_gs = pytest.mark.skipif(not HAS_GS, reason="ghostscript not installed locally")
 
 
-def _make_pdf(path, pages: int = 1) -> None:
+def _make_pdf(path: Path, pages: int = 1) -> None:
     from pypdf import PdfWriter
 
     writer = PdfWriter()
@@ -35,7 +37,7 @@ def _make_pdf(path, pages: int = 1) -> None:
         writer.write(handle)
 
 
-def test_every_profile_enforces_the_300dpi_floor():
+def test_every_profile_enforces_the_300dpi_floor() -> None:
     # hard floor: no profile may downsample below MIN_DPI_FLOOR
     assert MIN_DPI_FLOOR == 300
     for profile in COMPRESS_PROFILES:
@@ -50,7 +52,7 @@ def test_every_profile_enforces_the_300dpi_floor():
         assert "-dPDFA=" not in " ".join(cmd)
 
 
-def test_profiles_differ_above_the_floor():
+def test_profiles_differ_above_the_floor() -> None:
     archive = build_gs_command("archive", "in.pdf", "out.pdf")
     web = build_gs_command("web", "in.pdf", "out.pdf")
     assert archive != web
@@ -60,7 +62,7 @@ def test_profiles_differ_above_the_floor():
     assert "-sColorConversionStrategy=RGB" in web
 
 
-def test_pdfa_is_a_separate_flag_not_a_profile():
+def test_pdfa_is_a_separate_flag_not_a_profile() -> None:
     cmd = build_gs_command("archive", "in.pdf", "out.pdf", pdfa=True)
     assert "-dPDFA=3" in cmd
     assert "-dPDFACompatibilityPolicy=1" in cmd
@@ -68,12 +70,12 @@ def test_pdfa_is_a_separate_flag_not_a_profile():
     assert "-sColorConversionStrategy=RGB" in cmd
 
 
-def test_unknown_profile_raises():
+def test_unknown_profile_raises() -> None:
     with pytest.raises(KeyError):
         build_gs_command("nope", "in.pdf", "out.pdf")
 
 
-def test_should_replace_threshold():
+def test_should_replace_threshold() -> None:
     assert should_replace(1000, 700, 0.2) is True
     assert should_replace(1000, 800, 0.2) is True  # exactly 20% smaller
     assert should_replace(1000, 900, 0.2) is False
@@ -81,9 +83,9 @@ def test_should_replace_threshold():
     assert should_replace(0, 10, 0.2) is True
 
 
-def test_vision_flag_roundtrip(tmp_path):
+def test_vision_flag_roundtrip(tmp_path: Path) -> None:
     src = tmp_path / "src.pdf"
-    _make_pdf(str(src), 2)
+    _make_pdf(src, 2)
     assert read_vision_flag(str(src)) is None
     flag = {"model": "mistral-small-latest", "confidence": 0.9}
     out = tmp_path / "out.pdf"
@@ -91,11 +93,11 @@ def test_vision_flag_roundtrip(tmp_path):
     assert read_vision_flag(str(out)) == flag
 
 
-def test_reapply_vision_flag_only_when_present(tmp_path):
+def test_reapply_vision_flag_only_when_present(tmp_path: Path) -> None:
     src = tmp_path / "src.pdf"
-    _make_pdf(str(src))
+    _make_pdf(src)
     compressed = tmp_path / "compressed.pdf"
-    _make_pdf(str(compressed))
+    _make_pdf(compressed)
     out = tmp_path / "out.pdf"
     # no flag in source -> nothing re-applied, no output file
     assert reapply_vision_flag(str(src), str(compressed), str(out)) is False
@@ -107,7 +109,7 @@ def test_reapply_vision_flag_only_when_present(tmp_path):
     assert read_vision_flag(str(out)) == {"model": "m", "confidence": 0.7}
 
 
-def _make_text_pdf(path) -> None:
+def _make_text_pdf(path: Path) -> None:
     """One page with a real text layer (base-14 Helvetica + Tj)."""
     from pikepdf import Dictionary, Name, Pdf
 
@@ -123,7 +125,7 @@ def _make_text_pdf(path) -> None:
     pdf.save(path)
 
 
-def _make_image_pdf(path, img_px: int, page_pt: float = 288.0) -> None:
+def _make_image_pdf(path: Path, img_px: int, page_pt: float = 288.0) -> None:
     """One page (page_pt x page_pt points = 4x4 inch) with a square RGB image."""
     import zlib
 
@@ -147,20 +149,22 @@ def _make_image_pdf(path, img_px: int, page_pt: float = 288.0) -> None:
     pdf.save(path)
 
 
-def _first_image_px(pdf_path) -> int:
+def _first_image_px(pdf_path: Path) -> int:
     from pypdf import PdfReader
 
     reader = PdfReader(str(pdf_path))
-    return reader.pages[0].images[0].image.width
+    img = reader.pages[0].images[0].image
+    assert img is not None
+    return img.width
 
 
-def _has_text_objects(pdf_path) -> bool:
+def _has_text_objects(pdf_path: Path) -> bool:
     """Structural text-layer check: a font resource plus Tj/TJ operators."""
     import pikepdf
 
     with pikepdf.open(pdf_path) as pdf:
         page = pdf.pages[0]
-        resources = page.get("/Resources", {})
+        resources: Any = page.get("/Resources", {})
         if "/Font" not in resources:
             return False
         contents = page.Contents.read_bytes()
@@ -168,7 +172,7 @@ def _has_text_objects(pdf_path) -> bool:
 
 
 @needs_gs
-def test_gs_keeps_text_layer_and_vision_flag(tmp_path):
+def test_gs_keeps_text_layer_and_vision_flag(tmp_path: Path) -> None:
     # text layer + /VisionOcrPass flag must survive compression
     import asyncio
 
@@ -195,7 +199,7 @@ def test_gs_keeps_text_layer_and_vision_flag(tmp_path):
 
 
 @needs_gs
-def test_gs_never_downsamples_below_300dpi(tmp_path):
+def test_gs_never_downsamples_below_300dpi(tmp_path: Path) -> None:
     # 2400 px on a 4 inch page = 600 dpi source; after compression the image
     # must still be >= 300 dpi (>= 1200 px on 4 inches)
     import asyncio
@@ -222,7 +226,7 @@ def test_gs_never_downsamples_below_300dpi(tmp_path):
 
 
 @needs_gs
-def test_failed_gs_run_leaves_original_untouched(tmp_path):
+def test_failed_gs_run_leaves_original_untouched(tmp_path: Path) -> None:
     # a gs failure (here: the output path is not writable, with pdfa=true to
     # exercise that branch too) must produce no output file and leave the
     # original byte-identical - the caller only replaces the file after a
@@ -279,13 +283,19 @@ class _FakeProc:
 class TestRunGsWithFakedProcess:
     """run_gs subprocess handling without a real ghostscript binary."""
 
-    def _install(self, monkeypatch, proc=None, exc=None, write_output: bool = False):
+    def _install(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        proc: _FakeProc | None = None,
+        exc: Exception | None = None,
+        write_output: bool = False,
+    ) -> None:
         from worker.workflows.util import compress
 
         monkeypatch.setattr(compress, "activity_heartbeat", lambda payload: None)
         monkeypatch.setattr(compress, "HEARTBEAT_INTERVAL_S", 0.01)
 
-        async def fake_exec(*cmd, **kwargs):
+        async def fake_exec(*cmd: str, **kwargs: Any) -> _FakeProc | None:
             if exc is not None:
                 raise exc
             if write_output:
@@ -294,7 +304,7 @@ class TestRunGsWithFakedProcess:
 
         monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
 
-    def test_success(self, monkeypatch, tmp_path):
+    def test_success(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         from worker.workflows.util.compress import run_gs
 
         out = tmp_path / "out.pdf"
@@ -302,7 +312,7 @@ class TestRunGsWithFakedProcess:
         run = asyncio.run(run_gs(["gs", "-o", str(out)], str(out)))
         assert run == {"ok": True, "error": None}
 
-    def test_nonzero_exit_reports_output(self, monkeypatch, tmp_path):
+    def test_nonzero_exit_reports_output(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         from worker.workflows.util.compress import run_gs
 
         out = tmp_path / "out.pdf"
@@ -313,7 +323,7 @@ class TestRunGsWithFakedProcess:
         assert run["ok"] is False
         assert "gs broke" in run["error"]
 
-    def test_missing_binary(self, monkeypatch, tmp_path):
+    def test_missing_binary(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         from worker.workflows.util.compress import run_gs
 
         self._install(monkeypatch, exc=FileNotFoundError())
@@ -321,7 +331,7 @@ class TestRunGsWithFakedProcess:
         assert run["ok"] is False
         assert "not installed" in run["error"]
 
-    def test_timeout_kills_process(self, monkeypatch, tmp_path):
+    def test_timeout_kills_process(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         from worker.workflows.util.compress import run_gs
 
         proc = _FakeProc(0, hang=True)
@@ -332,7 +342,7 @@ class TestRunGsWithFakedProcess:
         assert proc.killed is True
 
 
-def test_pdfa_never_disables_gs_safer():
+def test_pdfa_never_disables_gs_safer() -> None:
     # security (#86): the gs sandbox must stay on for the untrusted input file;
     # -dNOSAFER would re-enable PostScript %pipe% and unrestricted file access
     for pdfa in (False, True):
@@ -345,7 +355,7 @@ def test_pdfa_never_disables_gs_safer():
     assert all("ICCProfiles" in flag for flag in permits)
 
 
-def test_looks_like_pdf(tmp_path):
+def test_looks_like_pdf(tmp_path: Path) -> None:
     # gs sniffs content by magic, not extension: a PostScript file named *.pdf
     # must be rejected before it reaches the interpreter
     pdf = tmp_path / "scan.pdf"

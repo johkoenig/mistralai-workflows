@@ -6,6 +6,9 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 import pytest
 from worker.entrypoints import dev
@@ -13,10 +16,12 @@ from worker.entrypoints import dev
 pytestmark = pytest.mark.unit
 
 
-def test_main_chdirs_to_repo_root_and_exits_with_serve_code(monkeypatch):
-    calls: dict = {}
+def test_main_chdirs_to_repo_root_and_exits_with_serve_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: dict[str, Any] = {}
 
-    def fake_serve(cmd, watch):
+    def fake_serve(cmd: Sequence[str], watch: Sequence[str | Path]) -> int:
         calls["cmd"] = cmd
         calls["watch"] = watch
         return 7

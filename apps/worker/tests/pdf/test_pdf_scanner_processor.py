@@ -18,6 +18,7 @@ import json
 import re
 import shutil
 import uuid
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ import pydantic
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
+from temporalio.testing import WorkflowEnvironment
 from worker.workflows.pdf import pdf_scanner_processor
 from worker.workflows.pdf.pdf_scanner_processor import (
     PdfScannerProcessorInput,
@@ -213,10 +215,10 @@ class TestScanHelpers:
             ("2026-11-09 Rechnung.pdf", None),
         ],
     )
-    def test_scan_order(self, name, expected):
+    def test_scan_order(self, name: str, expected: int | None) -> None:
         assert pdf_ops.scan_order(name) == expected
 
-    def test_merged_scan_name_uses_larger_scan_number(self):
+    def test_merged_scan_name_uses_larger_scan_number(self) -> None:
         assert pdf_ops.merged_scan_name([-1, 7]) == "Scan_merged_0007.pdf"
         assert pdf_ops.merged_scan_name([3, 4]) == "Scan_merged_0004.pdf"
         # merged intermediates are not picked up as scans on later runs
@@ -224,7 +226,7 @@ class TestScanHelpers:
 
 
 class TestDetectFrontBack:
-    def test_consecutive_candidates_pair_despite_different_content(self):
+    def test_consecutive_candidates_pair_despite_different_content(self) -> None:
         # Name/content-independent: the back page of a letter can look totally
         # different (only remaining text + signature) - the LLM check decides.
         files = [
@@ -248,21 +250,21 @@ class TestDetectFrontBack:
         assert pairs[0][0]["name"] == "Scan0000.pdf"
         assert pairs[0][1]["name"] == "Scan0001.pdf"
 
-    def test_different_page_count_not_paired(self):
+    def test_different_page_count_not_paired(self) -> None:
         files = [
             _file("Scan0000.pdf", 0, size=1000, page_count=1, text="aaa bbb ccc"),
             _file("Scan0001.pdf", 1, size=1000, page_count=2, text="aaa bbb ccc"),
         ]
         assert pdf_ops.detect_front_back(files) == []
 
-    def test_size_out_of_range_not_paired(self):
+    def test_size_out_of_range_not_paired(self) -> None:
         files = [
             _file("Scan0000.pdf", 0, size=100, page_count=2, text="gleicher Inhalt"),
             _file("Scan0001.pdf", 1, size=10000, page_count=2, text="gleicher Inhalt"),
         ]
         assert pdf_ops.detect_front_back(files) == []
 
-    def test_missing_text_layer_not_paired(self):
+    def test_missing_text_layer_not_paired(self) -> None:
         files = [
             _file(
                 "Scan0000.pdf", 0, size=1000, page_count=2, text="aaa", has_text=False
@@ -271,7 +273,7 @@ class TestDetectFrontBack:
         ]
         assert pdf_ops.detect_front_back(files) == []
 
-    def test_third_file_not_consumed_by_earlier_pair(self):
+    def test_third_file_not_consumed_by_earlier_pair(self) -> None:
         files = [
             _file(
                 "Scan0000.pdf", 0, size=1000, page_count=1, text="gemeinsamer Briefkopf"
@@ -286,7 +288,7 @@ class TestDetectFrontBack:
         assert pairs[0][1]["name"] == "Scan0001.pdf"
 
 
-def _write_calls(record_path: str, entry: dict) -> None:
+def _write_calls(record_path: str, entry: dict[str, Any]) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
@@ -298,7 +300,7 @@ def _make_fakes(
     front_back: dict[str, Any],
     file_targets: dict[str, dict[str, Any]] | None = None,
     folders: tuple[str, ...] = ("SCANNER_INBOX",),
-) -> list:
+) -> list[Callable[..., Any]]:
     file_targets = file_targets or {}
 
     @workflows.activity(name="list-scan-files")
@@ -430,21 +432,21 @@ def _make_fakes(
 
 
 async def _run_processor(
-    temporal_env,
-    tmp_path,
-    scans,
-    naming_by_marker,
-    front_back,
-    apply_changes=True,
-    file_targets=None,
-    folders=("SCANNER_INBOX",),
-    **input_kwargs,
-):
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+    scans: list[dict[str, Any]],
+    naming_by_marker: dict[str, dict[str, Any]],
+    front_back: dict[str, Any],
+    apply_changes: bool = True,
+    file_targets: dict[str, dict[str, Any]] | None = None,
+    folders: tuple[str, ...] = ("SCANNER_INBOX",),
+    **input_kwargs: Any,
+) -> tuple[Any, list[dict[str, Any]]]:
     record_path = str(tmp_path / "calls.jsonl")
     fakes = _make_fakes(
         record_path, scans, naming_by_marker, front_back, file_targets, folders
     )
-    input_kwargs.setdefault("target_path", "SCANNER_INBOX")
+    target_path = input_kwargs.pop("target_path", "SCANNER_INBOX")
     input_kwargs.setdefault("apply_changes", apply_changes)
     input_kwargs.setdefault("keep_original", True)
     async with create_test_worker(
@@ -461,7 +463,7 @@ async def _run_processor(
     ):
         raw = await temporal_env.client.execute_workflow(
             PdfScannerProcessorWorkflow.run,
-            PdfScannerProcessorInput(**input_kwargs),
+            PdfScannerProcessorInput(target_path=target_path, **input_kwargs),
             id=f"test-processor-{uuid.uuid4().hex[:8]}",
             task_queue="test-task-queue",
             execution_timeout=timedelta(seconds=120),
@@ -508,7 +510,7 @@ FRONT_BACK_NO = {
 }
 
 
-async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
+async def test_pair_merged_then_split_before_naming(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     scans = [
         _file("Scan.pdf", -1, size=1000, page_count=2, text=PAIR_FRONT),
         _file("Scan0007.pdf", 7, size=1100, page_count=2, text=PAIR_BACK),
@@ -568,14 +570,15 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
         "SCANNER_INBOX/Scan0009_01-01.pdf": "SCANNER_INBOX/Scan0009_processed.pdf",
         "SCANNER_INBOX/Scan0009_02-02.pdf": "SCANNER_INBOX/Scan0009_processed_2.pdf",
     }
-    name_actions = {
-        tuple(
-            a.get("from")
-            if isinstance(a.get("from"), list)
-            else [a.get("path") or a.get("from")]
-        ): a["action"]
-        for a in by_step["name"]
-    }
+    name_actions: dict[tuple[Any, ...], Any] = {}
+    for a in by_step["name"]:
+        from_field = a.get("from")
+        keys = (
+            tuple(from_field)
+            if isinstance(from_field, list)
+            else (a.get("path") or a.get("from"),)
+        )
+        name_actions[keys] = a["action"]
     assert name_actions == {
         ("SCANNER_INBOX/Scan_merged_0007.pdf",): "renamed",
         (
@@ -587,7 +590,7 @@ async def test_pair_merged_then_split_before_naming(temporal_env, tmp_path):
     assert not [c for c in calls if c["activity"] == "rules"]
 
 
-async def test_default_keep_original_false_parks_no_backup(temporal_env, tmp_path):
+async def test_default_keep_original_false_parks_no_backup(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     # #222: the orchestrator backs up raw scans only on the explicit opt-in
     scans = [_file("Scan0005.pdf", 5, size=900, page_count=1, text=SINGLE)]
     result, calls = await _run_processor(
@@ -604,7 +607,7 @@ async def test_default_keep_original_false_parks_no_backup(temporal_env, tmp_pat
     assert _by_step(result)["name"][0]["action"] == "renamed"
 
 
-async def test_dry_run_writes_nothing(temporal_env, tmp_path):
+async def test_dry_run_writes_nothing(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     scans = [
         _file("Scan0001.pdf", 1, size=1000, page_count=2, text=PAIR_FRONT),
         _file("Scan0002.pdf", 2, size=1100, page_count=2, text=PAIR_BACK),
@@ -628,7 +631,7 @@ async def test_dry_run_writes_nothing(temporal_env, tmp_path):
     assert all("result" not in s for s in by_step["split"])
 
 
-async def test_llm_rejects_pair_then_both_named_as_singles(temporal_env, tmp_path):
+async def test_llm_rejects_pair_then_both_named_as_singles(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     scans = [
         _file("Scan0001.pdf", 1, size=1000, page_count=2, text=PAIR_FRONT),
         _file("Scan0002.pdf", 2, size=1100, page_count=2, text=PAIR_BACK),
@@ -646,7 +649,7 @@ async def test_llm_rejects_pair_then_both_named_as_singles(temporal_env, tmp_pat
     }
 
 
-async def test_naming_is_deterministic_processed_suffix(temporal_env, tmp_path):
+async def test_naming_is_deterministic_processed_suffix(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     # no LLM naming anymore: whatever the text looks like, the file keeps its
     # original name and only gets the "_processed" suffix (issue #88)
     scans = [_file("Scan0005.pdf", 5, size=900, page_count=1, text=SINGLE)]
@@ -672,7 +675,7 @@ async def test_naming_is_deterministic_processed_suffix(temporal_env, tmp_path):
     assert by_step["split"][0]["target"] == "SCANNER_INBOX/Scan0005.pdf"
 
 
-async def test_merge_front_back_disabled_skips_detection(temporal_env, tmp_path):
+async def test_merge_front_back_disabled_skips_detection(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     scans = [
         _file("Scan0001.pdf", 1, size=1000, page_count=2, text=PAIR_FRONT),
         _file("Scan0002.pdf", 2, size=1100, page_count=2, text=PAIR_BACK),
@@ -692,7 +695,7 @@ async def test_merge_front_back_disabled_skips_detection(temporal_env, tmp_path)
     assert len(by_step["name"]) == 2
 
 
-async def test_missing_target_returns_error(temporal_env, tmp_path):
+async def test_missing_target_returns_error(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     result, _ = await _run_processor(
         temporal_env, tmp_path, [], {}, FRONT_BACK_NO, target_path=""
     )
@@ -700,25 +703,29 @@ async def test_missing_target_returns_error(temporal_env, tmp_path):
     assert result["actions"] == []
 
 
-def test_target_path_is_a_required_start_input():
+def test_target_path_is_a_required_start_input() -> None:
+    # AI: Mistral Vibe
+    # intentionally empty kwargs: the constructor must reject the missing
+    # required target_path with a ValidationError
+    kwargs: dict[str, Any] = {}
     with pytest.raises(pydantic.ValidationError):
-        PdfScannerProcessorInput()
+        PdfScannerProcessorInput(**kwargs)
 
 
-async def test_unknown_connector_returns_error(temporal_env, tmp_path):
+async def test_unknown_connector_returns_error(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     result, _ = await _run_processor(
         temporal_env, tmp_path, [], {}, FRONT_BACK_NO, connector="bogus"
     )
     assert "unknown connector" in result["error"]
 
 
-async def test_no_scans_reports_note(temporal_env, tmp_path):
+async def test_no_scans_reports_note(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     result, _ = await _run_processor(temporal_env, tmp_path, [], {}, FRONT_BACK_NO)
     assert result["note"] == "no processable scan targets found"
     assert result["actions"] == []
 
 
-def test_all_eight_workflows_are_discovered():
+def test_all_eight_workflows_are_discovered() -> None:
     classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = {workflows.get_workflow_definition(c).name for c in classes}
     assert names == {
@@ -734,7 +741,7 @@ def test_all_eight_workflows_are_discovered():
     }
 
 
-def test_step_registry_points_at_the_step_workflows():
+def test_step_registry_points_at_the_step_workflows() -> None:
     assert pdf_scanner_processor.STEPS["ocr"].__name__ == "PdfOcrWorkflow"
     assert pdf_scanner_processor.STEPS["merge"].__name__ == "PdfDuplexMergeWorkflow"
     assert pdf_scanner_processor.STEPS["split"].__name__ == "PdfSplitWorkflow"
@@ -754,8 +761,9 @@ def test_step_registry_points_at_the_step_workflows():
 
 
 async def test_orchestrator_passes_ocr_languages_but_never_naming_rules(
-    temporal_env, tmp_path
-):
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+) -> None:
     # ocr_languages reaches the pdf-ocr child; naming rules are NOT passed or
     # loaded anywhere anymore (issue #88 - folder AGENTS.md must never reach a prompt)
     scans = [_file("Scan0001.pdf", 1, size=1000, page_count=2, text=SPLITTABLE)]
@@ -773,7 +781,7 @@ async def test_orchestrator_passes_ocr_languages_but_never_naming_rules(
     assert not [c for c in calls if c["activity"] == "name-document"]
 
 
-async def test_low_confidence_scan_is_routed_through_vision(temporal_env, tmp_path):
+async def test_low_confidence_scan_is_routed_through_vision(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     # G: a scan flagged low_confidence by the OCR quality heuristic goes through
     # the pdf-vision child (step 2.5); naming afterwards is deterministic and
     # does not depend on the (vision) text at all.
@@ -800,7 +808,7 @@ async def test_low_confidence_scan_is_routed_through_vision(temporal_env, tmp_pa
     assert not [c for c in calls if c["activity"] == "name-document"]
 
 
-async def test_vision_fallback_disabled_skips_step(temporal_env, tmp_path):
+async def test_vision_fallback_disabled_skips_step(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     scans = [
         _file(
             "Scan0001.pdf", 1, size=1000, page_count=1, text=SINGLE, low_confidence=True
@@ -816,8 +824,9 @@ async def test_vision_fallback_disabled_skips_step(temporal_env, tmp_path):
 
 
 async def test_orchestrator_passes_keep_original_false_to_all_children(
-    temporal_env, tmp_path
-):
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+) -> None:
     # Backup strategy (#60): the orchestrator itself parks the raw scans under
     # .originals/pdf-scanner-processor/ (step 1), so every child call carries
     # keep_original=false explicitly - no child backs up again.
@@ -845,7 +854,7 @@ async def test_orchestrator_passes_keep_original_false_to_all_children(
     assert split_child["result"]["actions"][0]["keep_original"] is False
 
 
-def test_orchestrator_child_inputs_pass_keep_original_explicitly():
+def test_orchestrator_child_inputs_pass_keep_original_explicitly() -> None:
     # Source-level guard: no child call may rely on the step defaults - each
     # PdfOcrInput/PdfDuplexMergeInput/PdfSplitInput construction in the
     # orchestrator passes keep_original= explicitly.
@@ -871,7 +880,7 @@ def test_orchestrator_child_inputs_pass_keep_original_explicitly():
             assert "keep_original=" in call, f"{ctor} without explicit keep_original"
 
 
-async def test_compress_step_runs_after_ocr_before_vision(temporal_env, tmp_path):
+async def test_compress_step_runs_after_ocr_before_vision(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     # #59: step 2.5 compresses the folder right after OCR (step 2) and before
     # the vision fallback (step 2.6), with keep_original=false passed
     # explicitly; compress=false skips the step entirely.
@@ -933,13 +942,13 @@ def _file_target(path: str) -> dict[str, Any]:
 
 
 class TestSingleTarget:
-    def test_target_path_is_one_file_or_folder_not_a_list(self):
+    def test_target_path_is_one_file_or_folder_not_a_list(self) -> None:
         # #223: no "|"-separated multi-file list anymore; a pipe is now just a
         # (non-existent) path character and fails as a clean target error
         assert "target_path" in PdfScannerProcessorInput.model_fields
 
 
-async def test_single_file_target_full_pipeline(temporal_env, tmp_path):
+async def test_single_file_target_full_pipeline(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     scans = [_scan_file("DOCS/brief.pdf", 0, size=900, page_count=1, text=SINGLE)]
     targets = {"DOCS/brief.pdf": _file_target("DOCS/brief.pdf")}
     result, calls = await _run_processor(
@@ -970,7 +979,7 @@ async def test_single_file_target_full_pipeline(temporal_env, tmp_path):
     assert renames == {"DOCS/brief.pdf": "DOCS/brief_processed.pdf"}
 
 
-async def test_dry_run_plans_file_target_without_writing(temporal_env, tmp_path):
+async def test_dry_run_plans_file_target_without_writing(temporal_env: WorkflowEnvironment, tmp_path: Path) -> None:
     scans = [_scan_file("DOCS/brief.pdf", 0, size=900, page_count=1, text=SINGLE)]
     targets = {"DOCS/brief.pdf": _file_target("DOCS/brief.pdf")}
     result, calls = await _run_processor(
@@ -991,7 +1000,9 @@ async def test_dry_run_plans_file_target_without_writing(temporal_env, tmp_path)
     assert name_actions[0]["to"] == "DOCS/brief_processed.pdf"
 
 
-def test_analyze_confines_traversal_names_to_workdir(monkeypatch):
+def test_analyze_confines_traversal_names_to_workdir(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A connector-listed name with path segments must not escape the workdir (#236)."""
     from worker.workflows.util import ocr as ocr_util
 

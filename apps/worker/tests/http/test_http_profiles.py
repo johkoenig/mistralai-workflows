@@ -18,7 +18,7 @@ from worker.workflows.http.profiles import (
 pytestmark = pytest.mark.unit
 
 
-def _complete(**overrides):
+def _complete(**overrides: str) -> dict[str, str]:
     values = {
         "SCHEME": "basic",
         "USERNAME": "dummy-user",
@@ -29,7 +29,7 @@ def _complete(**overrides):
     return values
 
 
-def test_url_origin_normalizes_scheme_host_and_effective_port():
+def test_url_origin_normalizes_scheme_host_and_effective_port() -> None:
     assert url_origin("HTTPS://Files.Example.ORG/path") == (
         "https",
         "files.example.org",
@@ -47,7 +47,7 @@ def test_url_origin_normalizes_scheme_host_and_effective_port():
         url_origin("https://files.example.org:invalid")
 
 
-def test_parse_allowed_hosts_normalizes_and_validates():
+def test_parse_allowed_hosts_normalizes_and_validates() -> None:
     hosts = parse_allowed_hosts(" Files.Example.ORG ,portal.example.org, 10.0.0.8 ")
     assert hosts == frozenset({"files.example.org", "portal.example.org", "10.0.0.8"})
     with pytest.raises(HttpProfileError):
@@ -58,7 +58,7 @@ def test_parse_allowed_hosts_normalizes_and_validates():
         parse_allowed_hosts("evil..example.org")
 
 
-def test_parse_allowed_origins_normalizes_and_validates():
+def test_parse_allowed_origins_normalizes_and_validates() -> None:
     origins = parse_allowed_origins(
         " HTTPS://Files.Example.ORG ,http://portal.example.org:8080,https://secure.example.org:8443 "
     )
@@ -84,7 +84,7 @@ def test_parse_allowed_origins_normalizes_and_validates():
         assert "dummy-pass" not in str(excinfo.value)
 
 
-def test_build_profile_complete_with_legacy_hosts():
+def test_build_profile_complete_with_legacy_hosts() -> None:
     profile = build_profile("files", _complete())
     assert profile.name == "files"
     assert profile.scheme == "basic"
@@ -98,7 +98,7 @@ def test_build_profile_complete_with_legacy_hosts():
     )
 
 
-def test_build_profile_with_explicit_origins():
+def test_build_profile_with_explicit_origins() -> None:
     profile = build_profile(
         "files",
         _complete(
@@ -114,7 +114,7 @@ def test_build_profile_with_explicit_origins():
     )
 
 
-def test_build_profile_combines_explicit_origins_and_legacy_hosts():
+def test_build_profile_combines_explicit_origins_and_legacy_hosts() -> None:
     profile = build_profile(
         "files", _complete(ALLOWED_ORIGINS="http://files.example.org:8080")
     )
@@ -127,7 +127,7 @@ def test_build_profile_combines_explicit_origins_and_legacy_hosts():
     )
 
 
-def test_build_profile_missing_keys_fail_closed_without_values():
+def test_build_profile_missing_keys_fail_closed_without_values() -> None:
     for missing in ("SCHEME", "USERNAME", "PASSWORD", "ALLOWED_HOSTS"):
         values = _complete()
         values[missing] = "  "
@@ -138,7 +138,7 @@ def test_build_profile_missing_keys_fail_closed_without_values():
         assert "dummy-pass" not in message and "dummy-user" not in message
 
 
-def test_build_profile_requires_an_origin_key():
+def test_build_profile_requires_an_origin_key() -> None:
     with pytest.raises(HttpProfileError) as excinfo:
         build_profile("files", _complete(ALLOWED_HOSTS=""))
     message = str(excinfo.value)
@@ -147,14 +147,14 @@ def test_build_profile_requires_an_origin_key():
     assert "dummy-pass" not in message and "dummy-user" not in message
 
 
-def test_build_profile_rejects_unknown_scheme():
+def test_build_profile_rejects_unknown_scheme() -> None:
     with pytest.raises(HttpProfileError) as excinfo:
         build_profile("files", _complete(SCHEME="bearer"))
     assert "SCHEME" in str(excinfo.value)
     assert "dummy-pass" not in str(excinfo.value)
 
 
-def test_validate_http_profiles_disables_malformed_not_fatal():
+def test_validate_http_profiles_disables_malformed_not_fatal() -> None:
     valid, disabled = validate_http_profiles(
         {
             "files": _complete(),
@@ -167,7 +167,7 @@ def test_validate_http_profiles_disables_malformed_not_fatal():
     assert "dummy-pass" not in disabled["broken"]
 
 
-def test_load_http_profiles_from_environ(monkeypatch):
+def test_load_http_profiles_from_environ(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass")

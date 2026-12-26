@@ -17,7 +17,7 @@ import shutil
 import uuid
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 from mistralai import workflows
@@ -34,19 +34,19 @@ pytestmark = pytest.mark.integration
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def _write_calls(record_path: str, entry: dict) -> None:
+def _write_calls(record_path: str, entry: dict[str, Any]) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
 
-def _read_calls(record_path: str) -> list[dict]:
+def _read_calls(record_path: str) -> list[dict[str, Any]]:
     path = Path(record_path)
     if not path.exists():
         return []
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
-def _make_fakes(record_path: str) -> list:
+def _make_fakes(record_path: str) -> list[Any]:
     @workflows.activity(name="ocr-list-targets")
     async def fake_list(
         target_path: str, recursive: bool, connector: str = ""
@@ -148,7 +148,9 @@ def _make_fakes(record_path: str) -> list:
     return [fake_list, fake_load, fake_vision, fake_store]
 
 
-async def _run_vision(temporal_env, tmp_path, **input_kwargs):
+async def _run_vision(
+    temporal_env: Any, tmp_path: Path, **input_kwargs: Any
+) -> tuple[Any, list[dict[str, Any]]]:
     record_path = str(tmp_path / "calls.jsonl")
     fakes = _make_fakes(record_path)
     async with create_test_worker(temporal_env, [PdfVisionWorkflow], activities=fakes):
@@ -163,7 +165,7 @@ async def _run_vision(temporal_env, tmp_path, **input_kwargs):
     return result, _read_calls(record_path)
 
 
-async def test_vision_pass_runs_and_stores_markdown_sidecar(temporal_env, tmp_path):
+async def test_vision_pass_runs_and_stores_markdown_sidecar(temporal_env: Any, tmp_path: Path) -> None:
     result, calls = await _run_vision(temporal_env, tmp_path, apply_changes=True)
     assert result["applied"] is True
     action = result["actions"][0]
@@ -176,7 +178,7 @@ async def test_vision_pass_runs_and_stores_markdown_sidecar(temporal_env, tmp_pa
     assert calls[3]["apply_changes"] is True
 
 
-async def test_dry_run_plans_without_writes(temporal_env, tmp_path):
+async def test_dry_run_plans_without_writes(temporal_env: Any, tmp_path: Path) -> None:
     result, calls = await _run_vision(temporal_env, tmp_path, apply_changes=False)
     assert result["applied"] is False
     assert result["actions"][0]["action"] == "planned"
@@ -185,7 +187,7 @@ async def test_dry_run_plans_without_writes(temporal_env, tmp_path):
     assert calls[-1]["apply_changes"] is False
 
 
-async def test_page_range_is_passed_to_the_load_activity(temporal_env, tmp_path):
+async def test_page_range_is_passed_to_the_load_activity(temporal_env: Any, tmp_path: Path) -> None:
     result, calls = await _run_vision(temporal_env, tmp_path, start_page=2, end_page=3)
     load_call = next(c for c in calls if c["activity"] == "load")
     assert load_call["start_page"] == 2
@@ -196,7 +198,7 @@ async def test_page_range_is_passed_to_the_load_activity(temporal_env, tmp_path)
 class _LoadFakeIo:
     """Faked connector/HTTP for the real vision_load_file against a fixture."""
 
-    def __init__(self, monkeypatch, fixture: Path):
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, fixture: Path):
         async def fake_nc_call(nc: Any, tool: str, arguments: dict[str, Any]) -> Any:
             if tool == "files_checkout":
                 return {"download_url": "https://files.example.invalid/checkout"}
@@ -216,7 +218,7 @@ def _entry(name: str) -> dict[str, Any]:
     return {"name": name, "path": f"/D/{name}", "size": 1000}
 
 
-def test_load_reads_all_pages_of_a_text_layer_pdf(monkeypatch):
+def test_load_reads_all_pages_of_a_text_layer_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
     # lorem-ipsum-2pages.pdf carries a (usable) text layer on both pages: the
     # vision pass must still process every page (#218, no more skip logic)
     _LoadFakeIo(monkeypatch, FIXTURES / "lorem-ipsum-2pages.pdf")
@@ -229,7 +231,7 @@ def test_load_reads_all_pages_of_a_text_layer_pdf(monkeypatch):
     shutil.rmtree(loaded["workdir"], ignore_errors=True)
 
 
-def test_load_applies_the_inclusive_page_range(monkeypatch):
+def test_load_applies_the_inclusive_page_range(monkeypatch: pytest.MonkeyPatch) -> None:
     _LoadFakeIo(monkeypatch, FIXTURES / "lorem-ipsum-2pages.pdf")
     loaded = asyncio.run(vision_load_file(_entry("lorem-ipsum-2pages.pdf"), 2, 2))
     assert loaded["action"] == "vision_pass"
@@ -238,20 +240,20 @@ def test_load_applies_the_inclusive_page_range(monkeypatch):
     shutil.rmtree(loaded["workdir"], ignore_errors=True)
 
 
-def test_load_rejects_a_range_beyond_the_page_count(monkeypatch):
+def test_load_rejects_a_range_beyond_the_page_count(monkeypatch: pytest.MonkeyPatch) -> None:
     _LoadFakeIo(monkeypatch, FIXTURES / "lorem-ipsum-2pages.pdf")
     loaded = asyncio.run(vision_load_file(_entry("lorem-ipsum-2pages.pdf"), 1, 5))
     assert loaded["action"] == "error"
     assert "invalid page range" in loaded["error"]
 
 
-def test_workflow_is_discovered():
+def test_workflow_is_discovered() -> None:
     classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = {workflows.get_workflow_definition(c).name for c in classes}
     assert "pdf-vision" in names
 
 
-def test_all_workflows_run_on_behalf_of_the_triggering_user():
+def test_all_workflows_run_on_behalf_of_the_triggering_user() -> None:
     # on_behalf_of=True is what lets connector calls resolve the triggering
     # user's credentials (hardened deployment); without it the internal
     # connector_resolve activity gets 404 "Connector <name> not found".
@@ -261,11 +263,11 @@ def test_all_workflows_run_on_behalf_of_the_triggering_user():
         assert definition.on_behalf_of is True, definition.name
 
 
-def test_load_confines_traversal_names_to_workdir(monkeypatch):
+def test_load_confines_traversal_names_to_workdir(monkeypatch: pytest.MonkeyPatch) -> None:
     """A connector-listed name with path segments must not escape the workdir (#236)."""
     _LoadFakeIo(monkeypatch, FIXTURES / "lorem-ipsum-2pages.pdf")
     dests: list[str] = []
-    fake_get = pdf_vision.http_get
+    fake_get: Callable[[str, str], None] = getattr(pdf_vision, "http_get")
 
     def recording_get(url: str, dest: str) -> None:
         dests.append(dest)

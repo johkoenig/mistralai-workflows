@@ -6,6 +6,7 @@
 import pytest
 from env.email import (
     DEFAULT_MAX_MAILS_PER_HOUR,
+    EmailProfile,
     EmailProfileError,
     build_profile,
     parse_allowed_recipients,
@@ -22,13 +23,13 @@ from worker.workflows.util.profiles import (
 pytestmark = pytest.mark.unit
 
 
-def test_profile_env_name_roundtrip():
+def test_profile_env_name_roundtrip() -> None:
     var = profile_env_name("EMAIL", "STATUS", "SMTP_HOST")
     assert var == "EMAIL__STATUS__SMTP_HOST"
     assert split_profile_env_var(var) == ("EMAIL", "STATUS", "SMTP_HOST")
 
 
-def test_split_profile_env_var_multiword_name_and_key():
+def test_split_profile_env_var_multiword_name_and_key() -> None:
     assert split_profile_env_var("EMAIL__MY_MAIL__MAX_MAILS_PER_HOUR") == (
         "EMAIL",
         "MY_MAIL",
@@ -39,7 +40,7 @@ def test_split_profile_env_var_multiword_name_and_key():
     assert split_profile_env_var("PLAIN_VAR") is None
 
 
-def test_collect_profiles_filters_prefix_and_blanks():
+def test_collect_profiles_filters_prefix_and_blanks() -> None:
     environ = {
         "EMAIL__STATUS__SMTP_HOST": "smtp.example.com",
         "EMAIL__STATUS__SMTP_PORT": "587",
@@ -55,7 +56,7 @@ def test_collect_profiles_filters_prefix_and_blanks():
     }
 
 
-def test_parse_allowed_recipients_formats():
+def test_parse_allowed_recipients_formats() -> None:
     patterns = parse_allowed_recipients(
         "ops@example.com; @example.org, *@example.net\nBoss@Example.COM"
     )
@@ -67,13 +68,13 @@ def test_parse_allowed_recipients_formats():
     )
 
 
-def test_parse_allowed_recipients_malformed():
+def test_parse_allowed_recipients_malformed() -> None:
     for raw in ("", "   ", "not-an-address", "@", "*@", "a@b@c", "Name <a@b.com>"):
         with pytest.raises(EmailProfileError):
             parse_allowed_recipients(raw)
 
 
-def test_recipient_allowed_exact_and_domain():
+def test_recipient_allowed_exact_and_domain() -> None:
     allowed = parse_allowed_recipients("ops@example.com; @example.org")
     assert recipient_allowed(allowed, "ops@example.com")
     assert recipient_allowed(allowed, "OPS@EXAMPLE.COM")
@@ -100,7 +101,7 @@ FULL_PROFILE = {
 }
 
 
-def test_build_profile_full():
+def test_build_profile_full() -> None:
     profile = build_profile("status", FULL_PROFILE)
     assert profile.name == "status"
     assert profile.smtp_host == "smtp.example.com"
@@ -113,7 +114,7 @@ def test_build_profile_full():
     assert profile.allowed_recipients == ("ops@example.com", "@example.org")
 
 
-def test_build_profile_defaults():
+def test_build_profile_defaults() -> None:
     values = {
         key: value
         for key, value in FULL_PROFILE.items()
@@ -134,7 +135,7 @@ def test_build_profile_defaults():
     assert profile.max_mails_per_hour == DEFAULT_MAX_MAILS_PER_HOUR
 
 
-def test_build_profile_fail_closed():
+def test_build_profile_fail_closed() -> None:
     incomplete = {k: v for k, v in FULL_PROFILE.items() if k != "SMTP_PASSWORD"}
     with pytest.raises(EmailProfileError) as excinfo:
         build_profile("status", incomplete)
@@ -153,7 +154,7 @@ def test_build_profile_fail_closed():
         build_profile("status", {**FULL_PROFILE, "MAX_MAILS_PER_HOUR": "0"})
 
 
-def test_validate_email_profiles_disables_malformed_only():
+def test_validate_email_profiles_disables_malformed_only() -> None:
     valid, disabled = validate_email_profiles(
         {
             "GOOD": FULL_PROFILE,
@@ -165,12 +166,12 @@ def test_validate_email_profiles_disables_malformed_only():
     assert "missing" in disabled["BAD"]
 
 
-def _profile(**overrides):
+def _profile(**overrides: str) -> EmailProfile:
     values = {**FULL_PROFILE, **overrides}
     return build_profile("status", values)
 
 
-def test_prefixed_subject_and_message_building():
+def test_prefixed_subject_and_message_building() -> None:
     profile = _profile()
     message = smtp.build_mail_message(
         profile, ["ops@example.com", "anyone@example.org"], "Scan done", "12 files."
@@ -185,7 +186,7 @@ def test_prefixed_subject_and_message_building():
     assert message.get_content().strip() == "12 files."
 
 
-def test_message_without_optional_headers():
+def test_message_without_optional_headers() -> None:
     profile = _profile(FROM_NAME="", REPLY_TO="")
     message = smtp.build_mail_message(profile, ["ops@example.com"], "Hi", "body")
     assert message["From"] == "status@example.com"
@@ -193,7 +194,7 @@ def test_message_without_optional_headers():
     assert message["Subject"] == "[Status] Hi"
 
 
-def test_rate_limit_per_profile():
+def test_rate_limit_per_profile() -> None:
     smtp.reset_rate_limits()
     profile = _profile(MAX_MAILS_PER_HOUR="2")
     assert not smtp.rate_limit_exceeded(profile, now=1000.0)

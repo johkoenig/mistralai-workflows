@@ -14,21 +14,21 @@ pytestmark = pytest.mark.unit
 
 
 class TestResolvePageRange:
-    def test_defaults_cover_the_whole_document(self):
+    def test_defaults_cover_the_whole_document(self) -> None:
         pages, error = resolve_page_range(5, None, None)
         assert error is None
         assert pages == [1, 2, 3, 4, 5]
 
-    def test_inclusive_subrange(self):
+    def test_inclusive_subrange(self) -> None:
         pages, error = resolve_page_range(9, 2, 4)
         assert error is None
         assert pages == [2, 3, 4]
 
-    def test_open_ended_range(self):
+    def test_open_ended_range(self) -> None:
         assert resolve_page_range(3, 2, None) == ([2, 3], None)
         assert resolve_page_range(3, None, 2) == ([1, 2], None)
 
-    def test_single_page(self):
+    def test_single_page(self) -> None:
         assert resolve_page_range(3, 2, 2) == ([2], None)
 
     @pytest.mark.parametrize(
@@ -41,7 +41,7 @@ class TestResolvePageRange:
             (3, -1, None),
         ],
     )
-    def test_invalid_ranges_are_rejected(self, page_count, start, end):
+    def test_invalid_ranges_are_rejected(self, page_count: int, start: int | None, end: int | None) -> None:
         pages, error = resolve_page_range(page_count, start, end)
         assert pages == []
         assert error is not None
@@ -72,7 +72,7 @@ VISION = {
 
 
 class TestBuildVisionMarkdown:
-    def test_header_sections_and_elements(self):
+    def test_header_sections_and_elements(self) -> None:
         markdown = build_vision_markdown(
             "Scan0001.pdf",
             VISION,
@@ -91,7 +91,7 @@ class TestBuildVisionMarkdown:
         assert "## Detected elements" in markdown
         assert "**handwriting** (page 2, bottom left): bezahlt" in markdown
 
-    def test_page_sections_follow_the_processed_pages_only(self):
+    def test_page_sections_follow_the_processed_pages_only(self) -> None:
         vision = {**VISION, "pages": [2], "pages_text": {"2": "zwei"}}
         markdown = build_vision_markdown(
             "Scan0001.pdf", vision, page_range={"start": 2, "end": 2}
@@ -100,11 +100,11 @@ class TestBuildVisionMarkdown:
         assert "## Page 1" not in markdown
         assert "| Pages processed | 2-2 |" in markdown
 
-    def test_no_elements_section_lists_none(self):
+    def test_no_elements_section_lists_none(self) -> None:
         markdown = build_vision_markdown("a.pdf", {**VISION, "elements": []})
         assert "## Detected elements" in markdown
         assert "None detected." in markdown
 
-    def test_run_date_defaults_to_now(self):
+    def test_run_date_defaults_to_now(self) -> None:
         markdown = build_vision_markdown("a.pdf", VISION)
         assert "| Run date | 20" in markdown

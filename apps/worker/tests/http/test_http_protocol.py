@@ -7,6 +7,7 @@ import base64
 import os
 import subprocess
 import threading
+from collections.abc import Generator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
@@ -17,6 +18,8 @@ pytestmark = pytest.mark.protocol
 
 
 class _Handler(BaseHTTPRequestHandler):
+    server: "_ProtocolServer"
+
     def do_GET(self) -> None:
         self.server.requests.append((self.path, self.headers.get("Authorization")))
         port = self.server.server_address[1]
@@ -45,6 +48,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 class _ProtocolServer(ThreadingHTTPServer):
     daemon_threads = True
+    server_address: tuple[str, int]
 
     def __init__(self) -> None:
         self.requests: list[tuple[str, str | None]] = []
@@ -52,7 +56,9 @@ class _ProtocolServer(ThreadingHTTPServer):
 
 
 @pytest.fixture
-def protocol_server(monkeypatch):
+def protocol_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[_ProtocolServer, None, None]:
     server = _ProtocolServer()
     thread = threading.Thread(
         target=server.serve_forever,
@@ -73,7 +79,7 @@ def protocol_server(monkeypatch):
     assert not thread.is_alive()
 
 
-def _configure_profile(monkeypatch, origin: str) -> None:
+def _configure_profile(monkeypatch: pytest.MonkeyPatch, origin: str) -> None:
     monkeypatch.setenv("HTTP__FILES__SCHEME", "basic")
     monkeypatch.setenv("HTTP__FILES__USERNAME", "dummy-user")
     monkeypatch.setenv("HTTP__FILES__PASSWORD", "dummy-pass")
@@ -81,7 +87,7 @@ def _configure_profile(monkeypatch, origin: str) -> None:
     monkeypatch.delenv("HTTP__FILES__ALLOWED_HOSTS", raising=False)
 
 
-async def _request(url: str):
+async def _request(url: str) -> dict[str, object]:
     return await http_request._request_core(
         url,
         "GET",
@@ -103,8 +109,8 @@ def _basic_header() -> str:
 
 
 async def test_exact_origin_sends_basic_auth_over_real_http(
-    protocol_server, monkeypatch
-):
+    protocol_server: _ProtocolServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     port = protocol_server.server_address[1]
     _configure_profile(monkeypatch, f"http://127.0.0.1:{port}")
     result = await _request(f"http://127.0.0.1:{port}/ok")
@@ -115,8 +121,8 @@ async def test_exact_origin_sends_basic_auth_over_real_http(
 
 @pytest.mark.parametrize("mismatch", ["scheme", "host", "port"])
 async def test_origin_mismatch_fails_before_real_dispatch(
-    mismatch, protocol_server, monkeypatch
-):
+    mismatch: str, protocol_server: _ProtocolServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     port = protocol_server.server_address[1]
     allowed = {
         "scheme": f"https://127.0.0.1:{port}",
@@ -138,8 +144,11 @@ async def test_origin_mismatch_fails_before_real_dispatch(
     [("/redirect-same", True), ("/redirect-cross", False)],
 )
 async def test_redirect_auth_depends_on_real_origin(
-    path, second_auth_expected, protocol_server, monkeypatch
-):
+    path: str,
+    second_auth_expected: bool,
+    protocol_server: _ProtocolServer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     port = protocol_server.server_address[1]
     _configure_profile(monkeypatch, f"http://127.0.0.1:{port}")
     result = await _request(f"http://127.0.0.1:{port}{path}")
@@ -157,8 +166,8 @@ async def test_redirect_auth_depends_on_real_origin(
 
 
 async def test_real_server_error_is_rejected_without_leaks(
-    protocol_server, monkeypatch
-):
+    protocol_server: _ProtocolServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     port = protocol_server.server_address[1]
     _configure_profile(monkeypatch, f"http://127.0.0.1:{port}")
     with pytest.raises(http_request.RequestError) as excinfo:
@@ -171,12 +180,12 @@ async def test_real_server_error_is_rejected_without_leaks(
     assert protocol_server.requests == [("/error?sig=dummy-secret", _basic_header())]
 
 
-async def test_unpatched_loopback_guard_rejects_target():
+async def test_unpatched_loopback_guard_rejects_target() -> None:
     with pytest.raises(http_request.RequestError, match="not a public"):
         await http_request.ensure_public_target("http://127.0.0.1/")
 
 
-def test_checkout_matches_pinned_harness_revision():
+def test_checkout_matches_pinned_harness_revision() -> None:
     expected = os.environ.get("EXPECTED_REVISION")
     if expected is None:
         pytest.skip("EXPECTED_REVISION is supplied by the pinned protocol CI job")
