@@ -121,5 +121,5 @@ network service, you must make the corresponding source available to its users �
 ## 👩‍💻 For developers
 
 Contributing, local setup, tests and the CI gates are described in [CONTRIBUTING.md](CONTRIBUTING.md); the binding working rules for humans and AI agents are in
-[AGENTS.md](AGENTS.md). In short: `bash tools/uv.sh sync --all-packages --frozen`, then run the gates listed in AGENTS.md before pushing — CI runs exactly
-those.
+[AGENTS.md](AGENTS.md), and architecture decisions are recorded as ADRs in `docs/adr/`. In short: `bash tools/uv.sh sync --all-packages --frozen`, then run the
+gates listed in CONTRIBUTING.md before pushing — CI runs exactly those.

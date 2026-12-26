@@ -43,9 +43,12 @@ MD029:
 MD031: true
 # Blank lines around lists
 MD032: true
-# No inline HTML elements; SPDX and machine-readable HTML comments remain allowed
+# No inline HTML elements; SPDX and machine-readable HTML comments remain allowed.
+# Owner-review-flagged exception (2026-12-26, issue #276): `details`/`summary` are allowed so the PR
+# template can carry the EG template's collapsed agent-details block (EG-DOC-10 alignment); every
+# other element stays forbidden (negative control: .github/fixtures/inline-html.mdx uses <span>).
 MD033:
-  allowed_elements: []
+  allowed_elements: ["details", "summary"]
   table_allowed_elements: []
 # No bare URLs, use link syntax with descriptive text
 MD034: true

@@ -21,6 +21,12 @@ auf Tag oder PR.
 
 ### Changed
 
+- Architekturentscheidungen sind jetzt als MADR-ADRs in `docs/adr/` festgehalten (EG-DOC-40) statt im ARCHITECTURE.md-Abschnitt; die veralteten
+  EG-DOC-05-Verweise sind entfernt. ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
+- Die Contributor-Docs folgen der EG-DOC-20-Referenzkette (README.md, CONTRIBUTING.md, AGENTS.md, `docs/adr/`) ohne Inhaltsduplikation, das PR-Template
+  übernimmt die EG-Struktur mit `Refs` statt `Closes`, und die Delegation von Merge/Approve an KI-Agenten ist dokumentiert (Owner-Entscheidung 2026-12-26).
+  ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
+
 ### Deprecated
 
 ### Removed

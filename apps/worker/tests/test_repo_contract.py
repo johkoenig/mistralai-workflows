@@ -87,14 +87,31 @@ def test_agents_contains_review_conventions_and_authorship_rule():
     assert "human developer as Author" in agents
 
 
-def test_architecture_decision_log_is_authoritative_and_mirrored():
+def test_architecture_decisions_live_in_docs_adr_as_madr_files():
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     architecture = (REPO_ROOT / "ARCHITECTURE.md").read_text(encoding="utf-8")
     german = (REPO_ROOT / "ARCHITECTURE.de.md").read_text(encoding="utf-8")
-    assert "owner-approved project deviation from EG-DOC-05" in agents
+    assert "EG-DOC-05" not in agents, (
+        "stale EG-DOC-05 reference must be removed (EG-DOC-40)"
+    )
+    assert "docs/adr/" in agents
     assert "## Architecture decision records" in architecture
+    assert "docs/adr/" in architecture
     assert "## Architekturentscheidungen (ADRs)" in german
-    assert "separate ADR files under `docs/` are deliberately not used" not in agents
+    adr_dir = REPO_ROOT / "docs/adr"
+    adr_files = sorted(adr_dir.glob("*.md"))
+    assert adr_files, (
+        "docs/adr/ must carry MADR architecture decision records (EG-DOC-40)"
+    )
+    for adr in adr_files:
+        text = adr.read_text(encoding="utf-8")
+        assert "SPDX-License-Identifier" in text, f"{adr.name} needs an SPDX header"
+        assert re.search(r"^- Status:", text, re.MULTILINE), (
+            f"{adr.name} must follow the MADR template (Status line)"
+        )
+        assert re.search(r"^- Date:", text, re.MULTILINE), (
+            f"{adr.name} must follow the MADR template (Date line)"
+        )
 
 
 def test_markdownlint_config_requires_sequential_ordered_lists():

@@ -6,42 +6,44 @@
 
 ## Summary
 
-Closes #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request resolves, EG-DEV-30)
+Refs #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request tracks, EG-DEV-30; use `Refs`, never `Closes`, for tracking issues that must stay
+open)
 
 <!-- Write for human readers: state the problem this PR solves, what changed at a
      high level, and how to verify the change. A reviewer who has not read the
      diff yet must be able to tell all three from this section alone.
-     Only typo and link repairs may omit the issue reference; they state the reason
-     in the body (exemption per EG-DEV-30). -->
-
-## Acceptance criteria
-
-<!-- Copy or link the linked issue's acceptance criteria. Review implements these and nothing more or less. -->
+     Do NOT restate the diff file by file, paste raw tool output, or pad with
+     filler. Agent-only details (prompts, plans, tool logs) go into the
+     collapsed details block at the bottom. -->
 
 ## Verification evidence
 
-<!-- Verification evidence per EG-DEV-50 and the repository conventions;
-     the applied Engineering Guidelines version (v2.0.0) is pinned in .eg.yaml;
-     the adoption is tracked in the repository issue tracker. -->
-
 - Required CI run links (EG-DEV-50):
 - Checks not run or skipped, with reason:
-- Failure classification and comparable base-branch evidence, if applicable:
+- Failure classification, if applicable:
 
 ## AI disclosure
 
 - [ ] This PR contains AI-assisted changes
-- [ ] If yes: AI usage is declared here and commit trailers follow EG-DEV-40
+- [ ] If yes: AI usage is declared here and commit trailers follow EG-DEV-40 (Co-Authored-By plus one `AI: <model>` line)
 
 ## Checklist
 
-- [ ] Repository-wide pre-push gates ran with pinned tooling (EG-DEV-50)
-- [ ] Tests added or updated where applicable
-- [ ] Final diff reviewed after iterative fixes, including discarded or replaced approaches
-- [ ] Every confirmed review finding produced a durable preventive artifact
-- [ ] Markdown updated (English source, plus the `.de.md` mirror when user-facing)
-- [ ] CHANGELOG.md and CHANGELOG.de.md carry an entry for every content PR
-- [ ] No secrets, tokens, or personal data included
-- [ ] Diagnostics use structured field selection and synthetic data; no raw logs, request data, cookies, or unredacted stack traces (EG-SEC-11)
+- [ ] Tests added or updated where applicable (EG-COD-50)
+- [ ] Markdown and changelog updated where applicable (English source plus the `.de.md` mirror when user-facing; EG-COD-60, EG-DOC-41)
+- [ ] No secrets, tokens, or personal data included (EG-SEC-10, EG-SEC-11)
+- [ ] Diagnostics use structured field selection and synthetic data (EG-SEC-11)
 - [ ] Commit messages follow Conventional Commits with mandatory scope and EG-DEV-40 AI attribution
 - [ ] PR description is written for human readers: problem, high-level change, and verification are clear without reading the diff
+- [ ] Final diff reviewed after iterative fixes, including discarded or replaced approaches
+- [ ] Every confirmed review finding produced a durable preventive artifact
+
+______________________________________________________________________
+
+<details>
+<summary>Agent-only details (collapsed — optional)</summary>
+
+<!-- Prompts, plans, tool logs, and other agent-only information goes here.
+     Human reviewers can skip this section. -->
+
+</details>
