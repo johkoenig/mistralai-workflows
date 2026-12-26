@@ -99,11 +99,15 @@ import os
 import tempfile
 from collections.abc import Callable
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pydantic
 from mistralai import workflows
 from mistralai.workflows.plugins.mistralai.connectors import uses_connectors
+
+if TYPE_CHECKING:
+    import httpx
+    from httpcore import AsyncNetworkBackend, AsyncNetworkStream
 
 from worker.workflows.http.profiles import (
     HttpAuthProfile,
@@ -401,7 +405,7 @@ async def ensure_public_target(
                 )
 
 
-def _public_ip_network_backend() -> Any:
+def _public_ip_network_backend() -> AsyncNetworkBackend:
     """Builds the network backend that pins connections to validated public IPs (#203).
 
     ensure_public_target validates the DNS answers of a URL, but httpx resolves again
@@ -427,7 +431,7 @@ def _public_ip_network_backend() -> Any:
             timeout: float | None = None,
             local_address: str | None = None,
             socket_options: Any = None,
-        ) -> Any:
+        ) -> AsyncNetworkStream:
             """Resolves host once, rejects non-public answers, connects to a validated IP.
 
             Args:
@@ -475,7 +479,7 @@ def _public_ip_network_backend() -> Any:
     return _PublicIPNetworkBackend()
 
 
-def _pinned_transport() -> Any:
+def _pinned_transport() -> httpx.AsyncHTTPTransport:
     """Builds an httpx transport whose connection pool uses the pinning backend (#203).
 
     Returns:
@@ -1179,7 +1183,8 @@ class HttpRequestWorkflow:
                     input.apply_changes,
                 )
             )
-        except Exception as exc:
+        # EG-COD-40 trust boundary: opaque network/HTTP failure must not raise; error flows on as structured result (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             logger.info("request failed: %s", exc.__class__.__name__)
             message = str(exc) or exc.__class__.__name__
             cause = exc.__cause__

@@ -297,7 +297,8 @@ async def resize_file(
                 local,
                 detail={"phase": "download", "file": base_name},
             )
-        except Exception as exc:
+        # EG-COD-40 trust boundary: opaque connector/download failure must not raise; error flows on as structured result (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return report("error", error=f"source file not loadable: {exc}")
 
         out_path = os.path.join(workdir, "resized.pdf")
@@ -305,7 +306,8 @@ async def resize_file(
             page_details = await resize_pdf_bounded(
                 local, out_path, target_size, orientation, width_mm, height_mm, scale
             )
-        except Exception as exc:
+        # EG-COD-40 trust boundary: PDF helper raises no closed error set; activity must not raise (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return report("error", error=f"resizing failed: {exc}")
         pages = len(page_details)
 

@@ -7,6 +7,10 @@ anchors must match a heading in the target file (GitHub slug rules), and
 external links must be well-formed HTTPS or mailto URLs. External targets are
 not fetched live, which keeps the check deterministic and network-independent.
 
+Repo adaptation (flagged for owner review, issue #276): the vendored EG rule
+catalog under rules/ is excluded - its relative links resolve against the
+guideline repository, not the consuming repository (EG issue #165).
+
 Usage:
     python3 .github/workflows/tools/check_doc_links.py
 """
@@ -100,7 +104,7 @@ def main() -> int:
     Returns:
         int: 0 when all links are valid or no Markdown files exist, 1 on findings, 2 on git failure.
     """
-    result = subprocess.run(["git", "ls-files", "*.md"], capture_output=True, text=True, cwd=REPO_ROOT)
+    result = subprocess.run(["git", "ls-files", "*.md", ":(exclude)rules/**"], capture_output=True, text=True, cwd=REPO_ROOT)
     if result.returncode != 0:
         print(f"ERROR: git failed: {result.stderr.strip()}")
         return 2

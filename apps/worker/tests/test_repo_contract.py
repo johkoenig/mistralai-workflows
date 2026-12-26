@@ -5,6 +5,8 @@
 
 import importlib.util
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -189,11 +191,39 @@ def test_eg_has_single_aggregate_gate_covering_every_job():
     _assert_aggregate_covers_every_job("eg.yml", "eg")
 
 
-def test_ble001_is_scoped_to_the_workflows_package():
+def test_ble001_enforced_repo_wide_with_documented_exceptions():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     global_ignore = re.search(r"^ignore = \[(.*)\]$", pyproject, re.MULTILINE)
     assert global_ignore is not None, "global ruff ignore list missing"
     assert "BLE001" not in global_ignore.group(1), (
         "BLE001 must not be ignored globally (EG-COD-40 strict interpretation)"
     )
-    assert '"apps/worker/src/worker/workflows/**" = ["BLE001"]' in pyproject
+    extend_select = re.search(r"^extend-select = \[(.*)\]$", pyproject, re.MULTILINE)
+    assert extend_select is not None, "global ruff extend-select list missing"
+    for rule in ("BLE001", "S110", "S112"):
+        assert f'"{rule}"' in extend_select.group(1), (
+            f"{rule} must be selected repo-wide (EG-COD-40 strict interpretation)"
+        )
+    assert '"apps/worker/src/worker/workflows/**" = ["BLE001"]' not in pyproject, (
+        "the workflows-package BLE001 per-file-ignore must be removed (owner decision 2026-12-26)"
+    )
+    workflows_dir = REPO_ROOT / "apps/worker/src/worker/workflows"
+    noqa_count = sum(
+        path.read_text(encoding="utf-8").count("# noqa: BLE001")
+        for path in workflows_dir.rglob("*.py")
+    )
+    assert noqa_count == 19, (
+        f"expected exactly 19 documented BLE001 trust-boundary exceptions, found {noqa_count}"
+    )
+
+
+def test_cod31_productive_check_passes_with_documented_allowlist():
+    script = REPO_ROOT / ".github/scripts/check_return_types_productive.py"
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

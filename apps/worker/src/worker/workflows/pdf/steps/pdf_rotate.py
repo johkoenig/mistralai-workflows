@@ -199,13 +199,15 @@ async def rotate_file(
                 local,
                 detail={"phase": "download", "file": base_name},
             )
-        except Exception as exc:
+        # EG-COD-40 trust boundary: opaque connector/download failure must not raise; error flows on as structured result (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return report("error", error=f"source file not loadable: {exc}")
 
         out_path = os.path.join(workdir, "rotated.pdf")
         try:
             page_details = await rotate_pdf_bounded(local, out_path, pages, rotation)
-        except Exception as exc:
+        # EG-COD-40 trust boundary: PDF helper raises no closed error set; activity must not raise (issues #276, #299)
+        except Exception as exc:  # noqa: BLE001
             return report("error", error=f"rotation failed: {exc}")
         page_count = len(page_details)
 

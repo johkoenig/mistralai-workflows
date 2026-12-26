@@ -928,7 +928,8 @@ async def ensure_folder(nc: ConnectorClient, path: str) -> None:
         await nc_call(
             nc, "files_mkdir", {"path": path, "confirm": True, "confirm_shared": True}
         )
-    except Exception as exc:
+    # EG-COD-40 trust boundary: best-effort helper by design; mkdir errors are debug-logged and ignored (issues #276, #299)
+    except Exception as exc:  # noqa: BLE001
         logger.debug("files_mkdir %s skipped (probably exists): %s", path, exc)
 
 
@@ -944,7 +945,8 @@ async def list_names(nc: ConnectorClient, folder: str) -> set[str]:
     """
     try:
         listing = await nc_call(nc, "files_list", {"path": folder})
-    except Exception:
+    # EG-COD-40 trust boundary: best-effort helper by design; listing errors yield an empty set (issues #276, #299)
+    except Exception:  # noqa: BLE001
         return set()
     return {
         cast("str", entry.get("name"))

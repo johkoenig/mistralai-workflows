@@ -191,28 +191,26 @@ def classify(
     warns: list[str] = []
     for advisory in advisories:
         ids = [advisory["id"], *advisory["aliases"]]
-        entry = next(
-            (
-                known_keys.get((advisory["package"].lower(), advisory_id.upper()))
-                for advisory_id in ids
-                if (advisory["package"].lower(), advisory_id.upper()) in known_keys
-            ),
-            None,
-        )
+        known_entry: dict[str, Any] | None = None
+        for advisory_id in ids:
+            key = (advisory["package"].lower(), advisory_id.upper())
+            if key in known_keys:
+                known_entry = known_keys[key]
+                break
         label = f"{advisory['id']} ({advisory['package']} {advisory['version']})"
         if advisory["fix_versions"]:
             fails.append(
                 f"FAIL {label}: fix available {advisory['fix_versions']}"
                 + (
                     ""
-                    if entry is None
-                    else f" (listed as known-unfixed #{entry['issue']}, list entry is stale)"
+                    if known_entry is None
+                    else f" (listed as known-unfixed #{known_entry['issue']}, list entry is stale)"
                 )
             )
-        elif entry is not None:
+        elif known_entry is not None:
             warns.append(
                 f"WARN {label}: no fix available, listed as known-unfixed "
-                f"(issue #{entry['issue']}, review_by {entry['review_by']})"
+                f"(issue #{known_entry['issue']}, review_by {known_entry['review_by']})"
             )
         else:
             fails.append(

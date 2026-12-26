@@ -198,7 +198,8 @@ async def merge_pdf_info(
                 )
                 _pages, page_count = await extract_texts_bounded(local)
                 entry["pages"] = page_count
-            except Exception as exc:
+            # EG-COD-40 trust boundary: per-input isolation; one opaque failure must not abort the remaining inputs (issues #276, #299)
+            except Exception as exc:  # noqa: BLE001
                 entry["error"] = str(exc) or exc.__class__.__name__
             inputs.append(entry)
         return {"inputs": inputs}
@@ -225,7 +226,8 @@ async def check_folder(folder: str, connector: str = "") -> dict[str, Any]:
     nc = file_client(connector)
     try:
         listing = await nc_call(nc, "files_list", {"path": folder})
-    except Exception as exc:
+    # EG-COD-40 trust boundary: opaque connector failure; folder check returns exists=false with error (issues #276, #299)
+    except Exception as exc:  # noqa: BLE001
         return {
             "exists": False,
             "names": [],

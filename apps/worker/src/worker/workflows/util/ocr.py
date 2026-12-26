@@ -190,12 +190,12 @@ def build_ocr_command(
     return command
 
 
-async def run_with_heartbeat(
-    blocking: Callable[..., Any],
+async def run_with_heartbeat[T](
+    blocking: Callable[..., T],
     *args: Any,
     detail: dict[str, Any] | None = None,
     **kwargs: Any,
-) -> Any:
+) -> T:
     """Runs a blocking call in a thread while heartbeating.
 
     If the worker process dies in between, the heartbeat stops and Temporal

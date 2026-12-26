@@ -25,7 +25,7 @@ import subprocess
 import sys
 
 
-def run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+def run(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     """Run a command, streaming output; return the completed process."""
     result = subprocess.run(list(args), capture_output=False, text=True, check=False)
     if check and result.returncode != 0:
@@ -33,7 +33,7 @@ def run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     return result
 
 
-def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     """Run git with the RELEASE_TOKEN auth header; return the completed process."""
     token = os.environ.get("RELEASE_TOKEN", "")
     if not token:

@@ -72,14 +72,16 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
   naming the responsibility, behavior details below if needed; never a rephrased signature. The only German files are the `*.de.md` documentation mirrors; LLM
   prompts instruct the model to name and answer in the document's language.
 
-- Ruff runs with its default rule set. Exemptions are config, not code: the central `tool.ruff` section of the root `pyproject.toml` documents every exemption
-  with its reason. Per-line `noqa` in code is out of style for the same reason as `# type: ignore`.
+- Ruff runs with its default rule set plus the documented `extend-select`. Exemptions are config, not code: the central `tool.ruff` section of the root
+  `pyproject.toml` documents every exemption with its reason. Per-line `noqa` in code is out of style for the same reason as `# type: ignore` — with one
+  owner-approved exception (2026-12-26, EG-COD-40): documented trust-boundary exception catches carry a per-line `# noqa: BLE001` with a one-line reason on the
+  preceding line, the pattern EG's own `check_exception_handling.py` prescribes.
 
 - `B008` (call in argument default) is exempt repo-wide: the workflows SDK injects tool clients through `Depends(...)` defaults, the established FastAPI idiom.
 
-- `BLE001` (blind exception catch) is enforced everywhere except the workflows package (`apps/worker/src/worker/workflows/**`, per-file-ignore in
-  `pyproject.toml`), where activities must not raise: opaque SDK failures flow on as structured error results. A broad catch still binds and logs or reports the
-  exception; `S110` stays active everywhere, so nothing is swallowed silently (EG-COD-40 strict interpretation, issue #276).
+- `BLE001` (blind exception catch) plus `S110`/`S112` are enforced repo-wide via `extend-select` (EG-COD-40 strict interpretation, issues #276/#299). Workflow
+  activities must not raise: opaque SDK/connector failures flow on as structured error results; each of the 19 documented trust-boundary catches carries a
+  per-line `# noqa: BLE001` with a one-line justification. A broad catch still binds and logs or reports the exception, so nothing is swallowed silently.
 
 - The Mistral capability scaffold under `.agents` is vendored from the template of the pinned npm package `@mistralai-capabilities/backend-workflows`
   (`template/.agents/skills/capability-workflows` inside the package; version pinned in `package.json`/`bun.lock`) and excluded from repo linting. The whole
@@ -87,6 +89,10 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
   capability package re-syncs the entire skill in the same PR:
   `cp -r node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/. .agents/skills/capability-workflows/`. The
   skill's SDK floor note ("v3.17.1 and higher") covers our `mistralai-workflows >=4.0.0` pin; the v3-only API names were migrated in #77.
+
+- The Engineering Guidelines rule catalog is vendored byte-identically under `rules/` (from the tag matching `guidelines_version` in `.eg.yaml`, original MIT
+  headers kept) so that `check_eg_config.py` can validate deviation rule IDs (EG issue #165). Like `.agents/`, it is third-party content and excluded from the
+  repo's markdown gates.
 
 ## Testing rules
 
