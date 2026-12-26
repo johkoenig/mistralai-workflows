@@ -7,10 +7,14 @@ from env._base import BaseEnv
 
 
 class Env(BaseEnv):
-    """The Mistral API key and the optional REST API base URL."""
+    """The Mistral API key and the optional REST API base URL.
+
+    Attributes:
+        mistral_api_key (str | None): The Mistral API key, or None when unset.
+        mistral_base_url (str | None): Optional Mistral REST API base URL; None uses the SDK default.
+    """
 
     mistral_api_key: str | None = None
-    # Optional Mistral REST API base URL. None uses the SDK default.
     mistral_base_url: str | None = None
 
 

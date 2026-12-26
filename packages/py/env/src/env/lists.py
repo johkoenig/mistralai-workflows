@@ -20,10 +20,10 @@ def parse_env_list(raw: str) -> tuple[str, ...]:
     """Parses a list-shaped environment variable value into its entries.
 
     Args:
-        raw: The raw environment variable value.
+        raw (str): The raw environment variable value.
 
     Returns:
-        The stripped, non-empty entries in the given order.
+        tuple[str, ...]: The stripped, non-empty entries in the given order.
     """
     return tuple(
         entry

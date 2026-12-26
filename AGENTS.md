@@ -121,7 +121,10 @@ every future PR, not just the current one.
 - **`WORKFLOWS.md` works with structured representations**: headings, tables, lists — and Mermaid diagrams where a flow helps (e.g. the orchestrator pipeline).
   Not every step needs its own diagram, but processes should be visualized at least once, not only described as full text.
 - **Docstrings document parameters.** Function and class docstrings describe not only what the function does but also its parameters and returns (Google
-  convention, `Args:`/`Returns:`), as far as that aids readability.
+  convention, `Args:`/`Returns:`), as far as that aids readability. Args, Returns, Raises, and class Attributes carry type hints consistent with the code
+  annotations (owner decision 2026-12-26, issue #301). Private functions and class fields carry documentation blocks too; the repo-own COD-60 gate
+  (`.github/scripts/check_docstrings_productive.py`) enforces presence and completeness over `packages/py/cli/src`, `packages/py/env/src`, and
+  `packages/py/utils/src`.
 - **AI-generated code comments** name the engine or LLM on the comment line, for example `# AI: <model>` in Python or `// AI: <model>` in TypeScript. This
   applies to new comments only; existing comments are not rewritten.
 - **Magic numbers carry a one-line explanation.** Every module-level constant (thresholds, limits, sizes, timeouts) gets a short comment saying what it is and

@@ -57,19 +57,19 @@ class EmailProfile:
     """One fully validated mail profile; all steering values are server-side.
 
     Attributes:
-        name: Profile name (from ``EMAIL__<name>__...``).
-        smtp_host: SMTP server host.
-        smtp_port: SMTP server port.
-        smtp_username: Mailbox username.
-        smtp_password: Mailbox password (workspace secret; never logged).
-        smtp_security: ``starttls`` (default) or ``ssl``; plaintext is refused.
-        from_address: Fixed envelope/header sender (must match the mailbox).
-        from_name: Display name of the sender.
-        reply_to: Optional server-side reply-to address (empty = none).
-        subject_prefix: Prefix wrapped in ``[...]`` by the code (default: profile name).
-        allowed_recipients: Normalized allowlist patterns (exact addresses and
+        name (str): Profile name (from ``EMAIL__<name>__...``).
+        smtp_host (str): SMTP server host.
+        smtp_port (int): SMTP server port.
+        smtp_username (str): Mailbox username.
+        smtp_password (str): Mailbox password (workspace secret; never logged).
+        smtp_security (str): ``starttls`` (default) or ``ssl``; plaintext is refused.
+        from_address (str): Fixed envelope/header sender (must match the mailbox).
+        from_name (str): Display name of the sender.
+        reply_to (str): Optional server-side reply-to address (empty = none).
+        subject_prefix (str): Prefix wrapped in ``[...]`` by the code (default: profile name).
+        allowed_recipients (tuple[str, ...]): Normalized allowlist patterns (exact addresses and
             ``@domain`` patterns), lowercased.
-        max_mails_per_hour: Server-side per-profile hourly cap.
+        max_mails_per_hour (int): Server-side per-profile hourly cap.
     """
 
     name: str
@@ -96,10 +96,10 @@ def parse_allowed_recipients(raw: str) -> tuple[str, ...]:
     part at that domain.
 
     Args:
-        raw: The raw ``EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`` value.
+        raw (str): The raw ``EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`` value.
 
     Returns:
-        The normalized, lowercased patterns (exact addresses and ``@domain``).
+        tuple[str, ...]: The normalized, lowercased patterns (exact addresses and ``@domain``).
 
     Raises:
         EmailProfileError: When any entry is malformed.
@@ -131,11 +131,11 @@ def recipient_allowed(allowed: tuple[str, ...], address: str) -> bool:
     """Whether one recipient address matches the profile's allowed recipients.
 
     Args:
-        allowed: Normalized patterns from :func:`parse_allowed_recipients`.
-        address: The recipient address to check (display names tolerated via parseaddr).
+        allowed (tuple[str, ...]): Normalized patterns from :func:`parse_allowed_recipients`.
+        address (str): The recipient address to check (display names tolerated via parseaddr).
 
     Returns:
-        True when the address is an exact match or falls under a domain pattern.
+        bool: True when the address is an exact match or falls under a domain pattern.
     """
     addr = parseaddr(address)[1].strip().lower()
     if not addr:
@@ -153,10 +153,10 @@ def _valid_address(value: str) -> bool:
     """Whether a value is exactly one bare email address.
 
     Args:
-        value: The raw value to check.
+        value (str): The raw value to check.
 
     Returns:
-        True when parseaddr yields the value itself as the address.
+        bool: True when parseaddr yields the value itself as the address.
     """
     return bool(_EXACT_ADDRESS.match(value)) and parseaddr(value)[1] == value
 
@@ -165,11 +165,11 @@ def build_profile(name: str, values: Mapping[str, str]) -> EmailProfile:
     """Validates one collected profile into an :class:`EmailProfile` (fail-closed).
 
     Args:
-        name: Profile name.
-        values: The profile's ``<KEY> -> value`` mapping (env values, never logged).
+        name (str): Profile name.
+        values (Mapping[str, str]): The profile's ``<KEY> -> value`` mapping (env values, never logged).
 
     Returns:
-        The validated profile.
+        EmailProfile: The validated profile.
 
     Raises:
         EmailProfileError: When a required key is missing/blank or a value is
@@ -237,11 +237,12 @@ def validate_email_profiles(
     """Validates every collected profile; malformed ones are disabled, not fatal.
 
     Args:
-        collected: Profile name -> {key: value}, as from
+        collected (Mapping[str, Mapping[str, str]]): Profile name -> {key: value}, as from
             ``worker.workflows.util.profiles.collect_profiles``.
 
     Returns:
-        Tuple (valid profiles by name, disabled profiles with their reason).
+        tuple[dict[str, EmailProfile], dict[str, str]]: Tuple (valid profiles by name, disabled
+            profiles with their reason).
     """
     valid: dict[str, EmailProfile] = {}
     disabled: dict[str, str] = {}

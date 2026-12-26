@@ -10,7 +10,12 @@ import structlog
 
 
 def configure_logging(*, log_level: str = "INFO", log_format: str = "console") -> None:
-    """Configure stdlib logging and structlog once for the whole process."""
+    """Configure stdlib logging and structlog once for the whole process.
+
+    Args:
+        log_level (str): The minimum log level (default: "INFO").
+        log_format (str): The output format, "json" or "console" (default: "console").
+    """
     shared_processors: list[structlog.types.Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.processors.TimeStamper(fmt="iso"),

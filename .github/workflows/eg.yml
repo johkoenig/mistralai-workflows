@@ -532,6 +532,11 @@ jobs:
       - name: Code documentation over pipeline tools (COD-60)
         run: bash tools/uv.sh run --no-project --with ruff==0.17.8 --with pydoclint==0.12.0 python .github/workflows/tools/check_docstrings.py
 
+      - name: Code documentation over first-party packages (COD-60, repo scope)
+        # Repo-own extension (issue #301): AST presence check for private constructs and class
+        # fields, plus pydoclint completeness with type hints, over the three scoped source trees.
+        run: bash tools/uv.sh run --no-project --with ruff==0.17.8 --with pydoclint==0.12.0 python .github/scripts/check_docstrings_productive.py packages/py/cli/src packages/py/env/src packages/py/utils/src
+
   # Adopted EG script (1:1). Toolchain pin follows the EG catalog.
   exception-handling:
     name: "COD-40: exceptions are never swallowed"

@@ -15,7 +15,11 @@ from env._base import BaseEnv
 
 
 class Env(BaseEnv):
-    """The Apps gateway URL the platform injects at runtime, when one is in front."""
+    """The Apps gateway URL the platform injects at runtime, when one is in front.
+
+    Attributes:
+        apps_proxy_url (str | None): The Apps gateway URL, or None when no gateway is in front.
+    """
 
     apps_proxy_url: str | None = Field(
         default=None,

@@ -33,7 +33,12 @@ class MistralNotConfiguredError(RuntimeError):
 
 
 class CallerCredentials(NamedTuple):
-    """Where to reach the Mistral API as the caller being served, and the token to do it with."""
+    """Where to reach the Mistral API as the caller being served, and the token to do it with.
+
+    Attributes:
+        server_url (str): The Mistral API base URL for the caller.
+        token (str): The bearer token authenticating as the caller.
+    """
 
     server_url: str
     token: str
@@ -48,13 +53,20 @@ def install_caller_credentials(provider: CallerCredentialProvider | None) -> Non
     """Make ``provider`` the source of the credential that work on a caller's behalf spends.
 
     A host able to act for callers installs one during application setup. ``None`` removes it.
+
+    Args:
+        provider (CallerCredentialProvider | None): The credential provider, or None to remove it.
     """
     global _provider
     _provider = provider
 
 
 def caller_credentials_installed() -> bool:
-    """Whether anything can supply a caller credential, without asking it for one."""
+    """Whether anything can supply a caller credential, without asking it for one.
+
+    Returns:
+        bool: True when a caller credential provider is installed.
+    """
     return _provider is not None
 
 
@@ -63,19 +75,44 @@ def caller_credentials() -> CallerCredentials | None:
 
     A provider raises rather than returning None when it is installed but cannot act for this
     particular call, such as a request that arrived without the credential it needs.
+
+    Returns:
+        CallerCredentials | None: The caller's credentials, or None when no provider is installed.
     """
     return None if _provider is None else _provider()
 
 
 def _sa_token_path() -> str | None:
+    """The path of the service-account token file, when the platform mounts one.
+
+    Returns:
+        str | None: The token file path, or None when unset.
+    """
     # Only the platform sets this, on a deployed worker. It stays out of `env` so the CLI never asks
     # the developer for a value.
     return os.environ.get("MISTRAL_SA_TOKEN_PATH") or None
 
 
 def _token_file(path: str) -> Callable[[], str]:
+    """Build a callable that reads the token file on every call.
+
+    Args:
+        path (str): The token file path.
+
+    Returns:
+        Callable[[], str]: A zero-argument callable returning the current token.
+    """
+
     # Read on every request: the platform rotates the token file under a running worker.
     def read() -> str:
+        """Read the current token from the file.
+
+        Returns:
+            str: The stripped token value.
+
+        Raises:
+            MistralNotConfiguredError: When the file cannot be read.
+        """
         try:
             return Path(path).read_text(encoding="utf-8").strip()
         except OSError as error:
@@ -87,6 +124,11 @@ def _token_file(path: str) -> Callable[[], str]:
 
 
 def _app_credential() -> str | Callable[[], str] | None:
+    """Decide what the app spends as itself: the worker's token file, then the key.
+
+    Returns:
+        str | Callable[[], str] | None: The API key, a token-file reader, or None when unconfigured.
+    """
     # The one place that decides what the app spends as itself: the worker's token file, which the
     # platform mounts where it reserves MISTRAL_API_KEY, then the key.
     token_path = _sa_token_path()
@@ -99,6 +141,14 @@ _NO_APP_CREDENTIAL = "Neither MISTRAL_API_KEY nor MISTRAL_SA_TOKEN_PATH is confi
 
 
 def _caller_token() -> str:
+    """The token of the caller being served.
+
+    Returns:
+        str: The caller's bearer token.
+
+    Raises:
+        MistralNotConfiguredError: When no caller credential provider is installed.
+    """
     credentials = caller_credentials()
     if credentials is None:
         raise MistralNotConfiguredError(
@@ -112,6 +162,9 @@ def mistral_credential_configured() -> bool:
 
     Gate optional work on this rather than on the key: a deployed worker has the token file only,
     because the platform reserves ``MISTRAL_API_KEY`` there.
+
+    Returns:
+        bool: True when the app can authenticate its own calls.
     """
     return _app_credential() is not None
 
@@ -120,8 +173,13 @@ def mistral_app_token() -> str:
     """The app's own bearer token as of now, for a client that takes a plain string, not the SDK.
 
     The token file is read on each call, so build such a client per use: one kept past a rotation
-    goes on spending the old token. Raises :class:`MistralNotConfiguredError` when there is none, or
-    when the token file cannot be read.
+    goes on spending the old token.
+
+    Returns:
+        str: The current bearer token.
+
+    Raises:
+        MistralNotConfiguredError: When no credential is configured, or the token file cannot be read.
     """
     credential = _app_credential()
     if credential is None:
@@ -133,6 +191,9 @@ def mistral_api_url() -> str:
     """The Mistral API root the app calls as itself: ``MISTRAL_BASE_URL``, or the public API.
 
     For requests the SDK client does not cover (raw HTTP, other Mistral SDKs). Never ends in ``/``.
+
+    Returns:
+        str: The API base URL without a trailing slash.
     """
     return (env.mistral_base_url or _PUBLIC_API).rstrip("/")
 
@@ -142,7 +203,16 @@ def _new_client(
     server_url: str | None,
     retry_config: OptionalNullable[RetryConfig] = UNSET,
 ) -> Mistral:
-    # The one construction of the SDK client, so every client the app builds is built the same way.
+    """Construct one SDK client; every client the app builds goes through here.
+
+    Args:
+        api_key (str | Callable[[], str]): The bearer token or a per-request token callable.
+        server_url (str | None): The API base URL, or None for the SDK default.
+        retry_config (OptionalNullable[RetryConfig]): The retry configuration.
+
+    Returns:
+        Mistral: The constructed SDK client.
+    """
     return Mistral(api_key=api_key, server_url=server_url, retry_config=retry_config)
 
 
@@ -159,6 +229,13 @@ def mistral_client(
     the first call with a 401. The empty string is deliberate; ``None`` would make the SDK's telemetry
     hook raise on that call instead, and the SDK would fall back to reading ``MISTRAL_API_KEY`` itself.
     A token file that is set but cannot be read raises :class:`MistralNotConfiguredError` on each call.
+
+    Args:
+        server_url (str | None): Override the API base URL; None uses ``MISTRAL_BASE_URL``.
+        retry_config (OptionalNullable[RetryConfig]): The retry configuration.
+
+    Returns:
+        Mistral: The SDK client acting as the app.
     """
     return _new_client(
         _app_credential() or "",
@@ -169,6 +246,14 @@ def mistral_client(
 
 @lru_cache(maxsize=1)
 def _caller_client(server_url: str) -> Mistral:
+    """Build the cached client that acts for callers.
+
+    Args:
+        server_url (str): The caller's API base URL.
+
+    Returns:
+        Mistral: The cached SDK client.
+    """
     # One client serves every caller: the api_key callable runs per request, so each call
     # authenticates with the credential belonging to the request in flight.
     return _new_client(_caller_token, server_url)
@@ -179,6 +264,12 @@ def caller_mistral_client() -> Mistral:
 
     Use while handling caller-scoped work. Where no caller credential is installed, this returns the
     client acting as the app itself (see :func:`mistral_client`).
+
+    Returns:
+        Mistral: The SDK client for the current caller.
+
+    Raises:
+        MistralNotConfiguredError: When no caller credential and no app credential are configured.
     """
     credentials = caller_credentials()
     if credentials is None:

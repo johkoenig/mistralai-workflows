@@ -7,7 +7,11 @@ from env._base import BaseEnv
 
 
 class Env(BaseEnv):
-    """The application's identity name."""
+    """The application's identity name.
+
+    Attributes:
+        app_name (str): The application's identity name.
+    """
 
     app_name: str = "github__johkoenig__mistralai-workflows"
 
