@@ -60,10 +60,10 @@ def last_bump_sha(repo_dir: str) -> str | None:
     release; everything after it is new, unreleased work.
 
     Args:
-        repo_dir: Path to the repository working tree (the `git -C` target).
+        repo_dir (str): Path to the repository working tree (the `git -C` target).
 
     Returns:
-        The commit sha, or None when no bump commit exists yet (before the first
+        str | None: The commit sha, or None when no bump commit exists yet (before the first
         v2 release).
     """
     bump = subprocess.run(
@@ -94,10 +94,10 @@ def latest_release_tag(tags: list[str]) -> str:
     rewritten or deleted (see RELEASE.md), so the highest one is the last release.
 
     Args:
-        tags: All tag names of the repository.
+        tags (list[str]): All tag names of the repository.
 
     Returns:
-        The highest tag matching `v<major>.<minor>.<patch>`, or "" when none exists.
+        str: The highest tag matching `v<major>.<minor>.<patch>`, or "" when none exists.
     """
     valid = [t for t in tags if is_valid_tag(t)]
     if not valid:
@@ -114,10 +114,10 @@ def commits_since_last_bump(repo_dir: str) -> int:
     no bump commit exists yet (before the first v2 release), all commits count.
 
     Args:
-        repo_dir: Path to the repository working tree (the `git -C` target).
+        repo_dir (str): Path to the repository working tree (the `git -C` target).
 
     Returns:
-        Number of commits in `<last bump>..HEAD` (all of HEAD when no bump exists).
+        int: Number of commits in `<last bump>..HEAD` (all of HEAD when no bump exists).
 
     Raises:
         RuntimeError: When the underlying git call fails.
@@ -145,10 +145,10 @@ def dev_base_from_pyprojects(repo_dir: str) -> str:
     moved the dev version past the never-released number.
 
     Args:
-        repo_dir: Path to the repository working tree.
+        repo_dir (str): Path to the repository working tree.
 
     Returns:
-        The dev base version "X.Y.Z" (without the .devN suffix).
+        str: The dev base version "X.Y.Z" (without the .devN suffix).
 
     Raises:
         ValueError: When the files disagree or none carries a dev version.
@@ -174,10 +174,10 @@ def version_key(version: str) -> tuple[int, int, int]:
     """Sorts/compares plain "X.Y.Z" versions numerically.
 
     Args:
-        version: Version string "X.Y.Z".
+        version (str): Version string "X.Y.Z".
 
     Returns:
-        The (major, minor, patch) tuple.
+        tuple[int, int, int]: The (major, minor, patch) tuple.
 
     Raises:
         ValueError: On a malformed version.
@@ -195,11 +195,11 @@ def parse_next_version_from_dev(dev_base: str, bump: str) -> str:
     0.6.1): patch releases exactly that number, minor/major go up from it.
 
     Args:
-        dev_base: Dev base version "X.Y.Z" (pyproject version without .devN).
-        bump: One of patch/minor/major.
+        dev_base (str): Dev base version "X.Y.Z" (pyproject version without .devN).
+        bump (str): One of patch/minor/major.
 
     Returns:
-        The next release version string.
+        str: The next release version string.
 
     Raises:
         ValueError: On a malformed dev base or unknown bump.
@@ -218,11 +218,11 @@ def parse_next_version(current: str, bump: str) -> str:
     """Computes the next version from the current one and the bump type.
 
     Args:
-        current: Current version string "X.Y.Z".
-        bump: One of patch/minor/major.
+        current (str): Current version string "X.Y.Z".
+        bump (str): One of patch/minor/major.
 
     Returns:
-        The next version string.
+        str: The next version string.
 
     Raises:
         ValueError: On a malformed current version or unknown bump.
@@ -244,11 +244,11 @@ def detect_bump_from_titles(titles: list[str], bump: str) -> str:
     """Maps merged PR titles to a bump type; an explicit bump wins.
 
     Args:
-        titles: Merged PR titles since the last tag.
-        bump: Requested bump ("auto" or explicit patch/minor/major).
+        titles (list[str]): Merged PR titles since the last tag.
+        bump (str): Requested bump ("auto" or explicit patch/minor/major).
 
     Returns:
-        The effective bump: "major" when any title contains "breaking",
+        str: The effective bump: "major" when any title contains "breaking",
         "minor" when any title is a feat title with or without a scope
         ("feat: ..." / "feat(scope): ...", and no explicit bump), otherwise
         "patch".
@@ -266,11 +266,11 @@ def gh_json(repo: str, *args: str) -> Any:
     """Runs `gh api`/`gh ... --json` and returns the parsed JSON.
 
     Args:
-        repo: Repository in owner/name form.
-        args: Arguments after the gh subcommand, e.g. ("pr", "list", "--json", ...).
+        repo (str): Repository in owner/name form.
+        *args (str): Arguments after the gh subcommand, e.g. ("pr", "list", "--json", ...).
 
     Returns:
-        The parsed JSON output.
+        Any: The parsed JSON output.
 
     Raises:
         RuntimeError: When gh exits non-zero.
@@ -301,11 +301,11 @@ def main_ci_conclusion(repo: str, max_wait_s: int = 600) -> str:
     bounded by max_wait_s.
 
     Args:
-        repo: Repository in owner/name form.
-        max_wait_s: Maximum seconds to wait for a running main CI (0 = no wait).
+        repo (str): Repository in owner/name form.
+        max_wait_s (int): Maximum seconds to wait for a running main CI (0 = no wait).
 
     Returns:
-        The conclusion ("success", "failure", ...), the status on timeout
+        str: The conclusion ("success", "failure", ...), the status on timeout
         (e.g. "in_progress"), or "none" when no run exists yet.
     """
     deadline = time.monotonic() + max_wait_s
@@ -338,10 +338,10 @@ def open_release_pr(repo: str) -> int | None:
     """Returns the number of an open PR labeled `release`, if any (idempotency).
 
     Args:
-        repo: Repository in owner/name form.
+        repo (str): Repository in owner/name form.
 
     Returns:
-        The PR number, or None when no open release PR exists.
+        int | None: The PR number, or None when no open release PR exists.
     """
     prs = gh_json(
         repo,
@@ -361,11 +361,11 @@ def tag_exists(version: str, tags: list[str]) -> bool:
     """Checks whether the tag `v<version>` already exists (pure check).
 
     Args:
-        version: Version without the leading v, e.g. "0.5.1".
-        tags: Existing tag names.
+        version (str): Version without the leading v, e.g. "0.5.1".
+        tags (list[str]): Existing tag names.
 
     Returns:
-        True when `v<version>` is in tags.
+        bool: True when `v<version>` is in tags.
     """
     return f"v{version}" in tags
 
@@ -374,10 +374,10 @@ def is_valid_tag(tag: str) -> bool:
     """Checks the repo's tag shape `vX.Y.Z` (pure check).
 
     Args:
-        tag: Tag name to validate.
+        tag (str): Tag name to validate.
 
     Returns:
-        True when the tag matches `v<major>.<minor>.<patch>`.
+        bool: True when the tag matches `v<major>.<minor>.<patch>`.
     """
     return bool(_TAG_RE.match(tag))
 
@@ -394,16 +394,16 @@ def run_guards(
     """Runs all preflight guards and returns the verdict as a JSON-able dict.
 
     Args:
-        repo: Repository in owner/name form (used for the open-release-PR check).
-        repo_dir: Path to the repository working tree (commits-since-last-bump check).
-        force: Unused since the v2 flow dropped the cadence guard; kept for CLI compat.
-        version: Computed next version (without v).
-        tags: Existing tag names.
-        ci_conclusion: Conclusion of the latest ci.yml run on main.
-        release_token_present: Whether the RELEASE_TOKEN secret is set.
+        repo (str): Repository in owner/name form (used for the open-release-PR check).
+        repo_dir (str): Path to the repository working tree (commits-since-last-bump check).
+        force (bool): Unused since the v2 flow dropped the cadence guard; kept for CLI compat.
+        version (str): Computed next version (without v).
+        tags (list[str]): Existing tag names.
+        ci_conclusion (str): Conclusion of the latest ci.yml run on main.
+        release_token_present (bool): Whether the RELEASE_TOKEN secret is set.
 
     Returns:
-        Dict with "ok", per-check results, "open_release_pr" and "reasons".
+        dict[str, Any]: Dict with "ok", per-check results, "open_release_pr" and "reasons".
     """
     checks: dict[str, Any] = {
         "commits_since_last_bump": commits_since_last_bump(repo_dir) > 0,

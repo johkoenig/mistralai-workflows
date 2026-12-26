@@ -133,18 +133,18 @@ class OdfConvertInput(pydantic.BaseModel):
     """Common start input of the odf-*-to-pdf workflows.
 
     Attributes:
-        target_path: Single ODF file or a folder to convert.
-        recursive: Also process subfolders (folder mode).
-        apply_changes: False = dry run (report as planned, write nothing).
-        connector: File connector name (empty = default).
-        substitute_missing_fonts: Caller-ordered font substitution map
+        target_path (str): Single ODF file or a folder to convert.
+        recursive (bool): Also process subfolders (folder mode).
+        apply_changes (bool): False = dry run (report as planned, write nothing).
+        connector (str): File connector name (empty = default).
+        substitute_missing_fonts (dict[str, str]): Caller-ordered font substitution map
             (requested font -> replacement font); strictly validated and applied
             to a working copy only when fonts are missing (#197).
-        replace_missing_glyphs: Caller-ordered glyph substitution map
+        replace_missing_glyphs (dict[str, str]): Caller-ordered glyph substitution map
             (character or U+XXXX codepoint -> replacement character or
             codepoint); strictly validated and applied to a working copy only
             when characters lack a glyph in their effective font (#214).
-        expected_pages: Optional page-count assertion (#215): a single positive
+        expected_pages (int | dict[str, int] | None): Optional page-count assertion (#215): a single positive
             integer (applied to the target file, or to every file in folder
             mode) or a map of file basename -> positive integer (folder mode).
             On a mismatch the file fails closed with error_kind
@@ -170,10 +170,10 @@ class OdfConvertInput(pydantic.BaseModel):
         would otherwise coerce to int) are rejected instead of silently accepted.
 
         Args:
-            value: The raw input value.
+            value (int | dict[str, int] | None): The raw input value.
 
         Returns:
-            The value unchanged when valid.
+            int | dict[str, int] | None: The value unchanged when valid.
 
         Raises:
             ValueError: On a bool, a non-positive integer, a non-integer value,
@@ -194,12 +194,12 @@ def split_entries(
     contents are never reprocessed, even with recursive=true.
 
     Args:
-        folder: The folder the listing belongs to (paths are built from it).
-        entries: Raw files_list entries.
-        predicate: Name check selecting the ODF variant (e.g. is_odf_text_name).
+        folder (str): The folder the listing belongs to (paths are built from it).
+        entries (list[Any]): Raw files_list entries.
+        predicate (Callable[[str], bool]): Name check selecting the ODF variant (e.g. is_odf_text_name).
 
     Returns:
-        Tuple (files, subfolders): files are dicts with name, path, size;
+        tuple[list[dict[str, Any]], list[str]]: files are dicts with name, path, size;
         subfolders are folder paths.
     """
     files: list[dict[str, Any]] = []
@@ -236,13 +236,13 @@ async def list_targets(
     """Lists a single ODF file or a folder (contents) as conversion targets.
 
     Args:
-        target_path: File or folder path in Nextcloud.
-        recursive: Also descend into subfolders (folder mode).
-        connector: File connector name (empty = default).
-        format: ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
+        target_path (str): File or folder path in Nextcloud.
+        recursive (bool): Also descend into subfolders (folder mode).
+        connector (str): File connector name (empty = default).
+        format (str): ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
 
     Returns:
-        Dict with kind ("file" | "folder"), files (target dicts with name,
+        dict[str, Any]: Dict with kind ("file" | "folder"), files (target dicts with name,
         path, size), total (all found ODF files) and truncated (True when
         more than MAX_FILES_PER_RUN were found; only the first
         MAX_FILES_PER_RUN are returned).
@@ -292,10 +292,10 @@ def expected_pages_problem(value: Any) -> str | None:
     strings to positive ints (no bools, no numeric strings).
 
     Args:
-        value: The raw expected_pages value to check.
+        value (Any): The raw expected_pages value to check.
 
     Returns:
-        None when the value is well-formed, otherwise a message describing the
+        str | None: None when the value is well-formed, otherwise a message describing the
         first problem found.
     """
     if value is None:
@@ -325,11 +325,11 @@ def resolve_expected_pages(
     that file.
 
     Args:
-        expected_pages: The expected_pages input (None, positive int, or map).
-        name: Basename of the file being converted.
+        expected_pages (int | dict[str, int] | None): The expected_pages input (None, positive int, or map).
+        name (str): Basename of the file being converted.
 
     Returns:
-        Tuple (expected, error): expected is the asserted page count or None
+        tuple[int | None, str | None]: expected is the asserted page count or None
         when the file has no assertion; error is a message when the input is
         malformed (never happens after OdfConvertInput validation, kept as a
         fail-closed guard).
@@ -368,18 +368,18 @@ async def convert_file_inner(
     `error_kind` `page_count_mismatch` and no PDF is uploaded.
 
     Args:
-        entry: File dict with name and path (as built by list_targets).
-        apply_changes: False = dry run.
-        nc: ConnectorClient of the file connector.
-        substitute_missing_fonts: Caller-ordered substitution map (requested ->
+        entry (dict[str, Any]): File dict with name and path (as built by list_targets).
+        apply_changes (bool): False = dry run.
+        nc (Any): ConnectorClient of the file connector.
+        substitute_missing_fonts (dict[str, str] | None): Caller-ordered substitution map (requested ->
             replacement); empty = fail on missing fonts instead of substituting.
-        replace_missing_glyphs: Caller-ordered glyph substitution map (character
+        replace_missing_glyphs (dict[str, str] | None): Caller-ordered glyph substitution map (character
             or codepoint -> replacement); empty = fail on missing glyphs.
-        expected_pages: Optional page-count assertion (positive int, or basename ->
+        expected_pages (int | dict[str, int] | None): Optional page-count assertion (positive int, or basename ->
             int map); a mismatch fails the file closed (#215).
 
     Returns:
-        The per-file report dict with path, to, size and action
+        dict[str, Any]: The per-file report dict with path, to, size and action
         (converted | planned | error). Successful runs carry substitutions
         ([{requested, replacement}], empty when nothing was substituted),
         glyph_substitutions (empty when nothing was replaced) and pages (the
@@ -547,15 +547,15 @@ async def convert_file(
     Log wrapper around convert_file_inner.
 
     Args:
-        entry: File dict with name and path (as built by list_targets).
-        apply_changes: False = dry run.
-        connector: File connector name (empty = default).
-        substitute_missing_fonts: Caller-ordered font substitution map (#197).
-        replace_missing_glyphs: Caller-ordered glyph substitution map (#214).
-        expected_pages: Optional page-count assertion (#215).
+        entry (dict[str, Any]): File dict with name and path (as built by list_targets).
+        apply_changes (bool): False = dry run.
+        connector (str): File connector name (empty = default).
+        substitute_missing_fonts (dict[str, str] | None): Caller-ordered font substitution map (#197).
+        replace_missing_glyphs (dict[str, str] | None): Caller-ordered glyph substitution map (#214).
+        expected_pages (int | dict[str, int] | None): Optional page-count assertion (#215).
 
     Returns:
-        The per-file report dict (see convert_file_inner).
+        dict[str, Any]: The per-file report dict (see convert_file_inner).
     """
     nc = file_client(connector)
     logger.info("converting %s (apply=%s)", entry["path"], apply_changes)
@@ -592,19 +592,19 @@ async def run_conversion(
     bounded parallelism.
 
     Args:
-        target_path: File or folder path in Nextcloud.
-        recursive: Also process subfolders (folder mode).
-        apply_changes: False = dry run.
-        connector: File connector name (empty = default).
-        format: ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
-        substitute_missing_fonts: Caller-ordered font substitution map (#197).
-        replace_missing_glyphs: Caller-ordered glyph substitution map (#214).
-        expected_pages: Optional page-count assertion, positive int or
+        target_path (str): File or folder path in Nextcloud.
+        recursive (bool): Also process subfolders (folder mode).
+        apply_changes (bool): False = dry run.
+        connector (str): File connector name (empty = default).
+        format (str): ODF variant key of ODF_FORMATS (text | spreadsheet | presentation).
+        substitute_missing_fonts (dict[str, str] | None): Caller-ordered font substitution map (#197).
+        replace_missing_glyphs (dict[str, str] | None): Caller-ordered glyph substitution map (#214).
+        expected_pages (int | dict[str, int] | None): Optional page-count assertion, positive int or
             basename -> int map (#215); map keys must be basenames of the
             targets of this run.
 
     Returns:
-        The run report dict: target, kind (file | folder | error), applied,
+        dict[str, Any]: The run report dict: target, kind (file | folder | error), applied,
         actions (per-file reports), errors (the per-file deviations, empty when
         every file converted faithfully, #216) and an optional note (e.g.
         truncation at MAX_FILES_PER_RUN).
@@ -660,6 +660,14 @@ async def run_conversion(
     semaphore = asyncio.Semaphore(MAX_CONCURRENT_CONVERT)
 
     async def handle(file: dict[str, Any]) -> dict[str, Any]:
+        """Convert one file entry under the concurrency limit.
+
+        Args:
+            file (dict[str, Any]): The file entry to convert.
+
+        Returns:
+            dict[str, Any]: The per-file conversion result.
+        """
         async with semaphore:
             try:
                 return await convert_file(

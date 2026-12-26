@@ -20,6 +20,16 @@ RENDERERS: Mapping[str, Any] = {}
 
 
 def _tighten_separator(text: str, node: Any, context: Any) -> str:
+    """Remove padding spaces from the table separator row.
+
+    Args:
+        text (str): The rendered markdown text.
+        node (Any): The markdown-it node (unused).
+        context (Any): The markdown-it rendering context (unused).
+
+    Returns:
+        str: The text with the separator row tightened.
+    """
     lines = text.split("\n")
     if len(lines) >= 2 and _DELIMITER_LINE.match(lines[1]):
         lines[1] = lines[1].replace(" ", "")
@@ -27,7 +37,11 @@ def _tighten_separator(text: str, node: Any, context: Any) -> str:
 
 
 def update_mdit(mdit: Any) -> None:
-    """No parser changes; the tables plugin (mdformat-gfm) provides the table token."""
+    """No parser changes; the tables plugin (mdformat-gfm) provides the table token.
+
+    Args:
+        mdit (Any): The mdformat parser instance (unused).
+    """
 
 
 POSTPROCESSORS: Mapping[str, Any] = {"table": _tighten_separator}

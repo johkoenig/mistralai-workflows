@@ -30,12 +30,30 @@ CLAUSE_RE = re.compile(r"(>=|<=|==|!=|>|<)\s*(\d+(?:\.\d+)*)")
 
 
 def parse_version(text: str) -> tuple[int, ...]:
-    """'3.14' -> (3, 14); trailing zeros kept for tuple comparison."""
+    """'3.14' -> (3, 14); trailing zeros kept for tuple comparison.
+
+    Args:
+        text (str): Version string like "3.14".
+
+    Returns:
+        tuple[int, ...]: The version as a tuple of integers.
+    """
     return tuple(int(part) for part in text.strip().split("."))
 
 
 def satisfies(version: tuple[int, ...], specifier: str) -> bool:
-    """Evaluate a simple requires-python specifier ('>=3.12,<3.15') against a version."""
+    """Evaluate a simple requires-python specifier ('>=3.12,<3.15') against a version.
+
+    Args:
+        version (tuple[int, ...]): The version to check.
+        specifier (str): The requires-python specifier, e.g. ">=3.12,<3.15".
+
+    Returns:
+        bool: True when the version satisfies the specifier.
+
+    Raises:
+        ValueError: When a specifier clause is unsupported.
+    """
     padded = version + (0,) * (3 - len(version))
     for clause in specifier.split(","):
         match = CLAUSE_RE.fullmatch(clause.strip())
@@ -57,13 +75,21 @@ def satisfies(version: tuple[int, ...], specifier: str) -> bool:
 
 
 def docker_python_bases() -> list[tuple[int, int]]:
-    """All (major, minor) of `FROM python:X.Y...` stages in the worker Dockerfile."""
+    """All (major, minor) of `FROM python:X.Y...` stages in the worker Dockerfile.
+
+    Returns:
+        list[tuple[int, int]]: The (major, minor) Python versions of all base images.
+    """
     text = DOCKERFILE.read_text(encoding="utf-8")
     return [(int(major), int(minor)) for major, minor in FROM_PYTHON_RE.findall(text)]
 
 
 def main() -> int:
-    """Check Dockerfile base, .python-version and requires-python for consistency."""
+    """Check Dockerfile base, .python-version and requires-python for consistency.
+
+    Returns:
+        int: Exit code 0 or 1.
+    """
     requires_python = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"][
         "requires-python"
     ]

@@ -91,46 +91,42 @@ class PdfOcrInput(pydantic.BaseModel):
     """Start input of the pdf-ocr workflow.
 
     Attributes:
-        target_path: Single PDF or folder to process.
-        recursive: Also process subfolders (folder mode).
-        force: Re-OCR even when a text layer is already present.
-        keep_original: Opt-in backup (default false): true moves the original to
-            .originals/pdf-ocr/<name> before replacement; false replaces in
-            place (Nextcloud versioning keeps the pre-OCR state). Resume of
+        target_path (str): Single PDF or folder to process.
+        recursive (bool): Also process subfolders (folder mode).
+        force (bool): Re-OCR even when a text layer is already present.
+        keep_original (bool): Opt-in backup (default false): with true the
+            original is moved to <folder>/.originals/pdf-ocr/<name> before
+            replacement; with false the OCR result replaces the file in place
+            (Nextcloud file versioning keeps the pre-OCR state). Resume of
             interrupted runs applies only with true.
-        apply_changes: False = dry run (report as planned, write nothing).
-        languages: Tesseract language codes (default deu+eng).
-        connector: File connector name (empty = default).
-        with_pages_text: When true, every result action also carries has_text, a
-            text snippet and pages_text (per page, capped at MAX_PAGES_TEXT) so
-            pipeline callers need no second download.
+        apply_changes (bool): False = dry run (report as planned, write
+            nothing).
+        languages (str): Tesseract language codes (default deu+eng).
+        connector (str): File connector name (empty = default).
+        with_pages_text (bool): When true, every result action also carries
+            has_text, a text snippet and pages_text (per page, capped) so
+            pipeline callers (pdf-scanner-processor) need no second download.
+            Off by default to keep folder-run results small.
     """
 
     target_path: str
     recursive: bool = False
     force: bool = False
     keep_original: bool = False
-    """Opt-in backup (default false): with true the original is moved to
-    <folder>/.originals/pdf-ocr/<name> before replacement; with false the OCR
-    result replaces the file in place (Nextcloud file versioning keeps the
-    pre-OCR state). Resume of interrupted runs applies only with true."""
     apply_changes: bool = True
     languages: str = OCR_LANGUAGES
     connector: str = ""
     with_pages_text: bool = False
-    """When true, every result action also carries has_text, a text snippet and
-    pages_text (per page, capped) so pipeline callers (pdf-scanner-processor)
-    need no second download. Off by default to keep folder-run results small."""
 
 
 def is_pdf_name(name: str) -> bool:
     """Checks whether a name ends in .pdf.
 
     Args:
-        name: File name to check.
+        name (str): File name to check.
 
     Returns:
-        True when the name ends in .pdf (case insensitive).
+        bool: True when the name ends in .pdf (case insensitive).
     """
     return name.lower().endswith(".pdf")
 
@@ -145,12 +141,13 @@ def split_entries(
     passed explicitly as target_path is still processed.
 
     Args:
-        folder: The folder the listing belongs to (paths are built from it).
-        entries: Raw files_list entries.
+        folder (str): The folder the listing belongs to (paths are built from
+            it).
+        entries (list[Any]): Raw files_list entries.
 
     Returns:
-        Tuple (files, subfolders): files are dicts with name, path, size;
-        subfolders are folder paths.
+        tuple[list[dict[str, Any]], list[str]]: Tuple (files, subfolders):
+        files are dicts with name, path, size; subfolders are folder paths.
     """
     files: list[dict[str, Any]] = []
     subfolders: list[str] = []
@@ -185,15 +182,15 @@ async def list_targets(
     """Lists a single file (extension .pdf) or a folder (contents) as targets.
 
     Args:
-        target_path: File or folder path in Nextcloud.
-        recursive: Also descend into subfolders (folder mode).
-        connector: File connector name (empty = default).
+        target_path (str): File or folder path in Nextcloud.
+        recursive (bool): Also descend into subfolders (folder mode).
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with kind ("file" | "folder"), files (target dicts with name,
-        path, size), total (all found PDFs) and truncated (True when more than
-        MAX_FILES_PER_RUN were found; only the first MAX_FILES_PER_RUN are
-        returned).
+        dict[str, Any]: Dict with kind ("file" | "folder"), files (target
+        dicts with name, path, size), total (all found PDFs) and truncated
+        (True when more than MAX_FILES_PER_RUN were found; only the first
+        MAX_FILES_PER_RUN are returned).
     """
     nc = file_client(connector)
     if is_pdf_name(target_path):
@@ -234,13 +231,14 @@ def _text_metadata(info: dict[str, Any], with_pages_text: bool) -> dict[str, Any
     """Builds the has_text + text snippet fields for a result action.
 
     Args:
-        info: read_text_info result (pages, page_count, has_text).
-        with_pages_text: Also include pages_text (per page, capped at
+        info (dict[str, Any]): read_text_info result (pages, page_count,
+            has_text).
+        with_pages_text (bool): Also include pages_text (per page, capped at
             SPLIT_TEXT_PER_PAGE, at most MAX_PAGES_TEXT pages).
 
     Returns:
-        Dict with has_text and text (capped at TEXT_SNIPPET_CHARS), plus
-        pages_text when with_pages_text is true.
+        dict[str, Any]: Dict with has_text and text (capped at
+        TEXT_SNIPPET_CHARS), plus pages_text when with_pages_text is true.
     """
     meta: dict[str, Any] = {
         "has_text": info["has_text"],
@@ -265,19 +263,20 @@ async def _process_file_inner(
     """Loads a PDF, checks the text layer, OCRs it and writes it back.
 
     Args:
-        entry: File dict with name and path (as built by list_targets).
-        force: Re-OCR even with an existing text layer.
-        keep_original: Move the original to .originals/pdf-ocr/ before the
-            replacement (enables resume of interrupted runs).
-        apply_changes: False = dry run (action "planned").
-        languages: Tesseract language codes.
-        nc: ConnectorClient of the file connector.
-        with_pages_text: Include per-page text snippets in the report.
+        entry (dict[str, Any]): File dict with name and path (as built by
+            list_targets).
+        force (bool): Re-OCR even with an existing text layer.
+        keep_original (bool): Move the original to .originals/pdf-ocr/ before
+            the replacement (enables resume of interrupted runs).
+        apply_changes (bool): False = dry run (action "planned").
+        languages (str): Tesseract language codes.
+        nc (ConnectorClient): ConnectorClient of the file connector.
+        with_pages_text (bool): Include per-page text snippets in the report.
 
     Returns:
-        The per-file report dict with path, pages, has_text, text and action
-        (replaced | planned | skipped | error; "skipped" = text layer present
-        and not force).
+        dict[str, Any]: The per-file report dict with path, pages, has_text,
+        text and action (replaced | planned | skipped | error; "skipped" =
+        text layer present and not force).
     """
     workdir = tempfile.mkdtemp(prefix="pdfocr-")
     try:
@@ -407,16 +406,17 @@ async def process_file(
     Log wrapper around _process_file_inner.
 
     Args:
-        entry: File dict with name and path (as built by list_targets).
-        force: Re-OCR even with an existing text layer.
-        keep_original: Archive the original under .originals/pdf-ocr/.
-        apply_changes: False = dry run.
-        languages: Tesseract language codes.
-        connector: File connector name (empty = default).
-        with_pages_text: Include per-page text snippets in the report.
+        entry (dict[str, Any]): File dict with name and path (as built by
+            list_targets).
+        force (bool): Re-OCR even with an existing text layer.
+        keep_original (bool): Archive the original under .originals/pdf-ocr/.
+        apply_changes (bool): False = dry run.
+        languages (str): Tesseract language codes.
+        connector (str): File connector name (empty = default).
+        with_pages_text (bool): Include per-page text snippets in the report.
 
     Returns:
-        The per-file report dict (see _process_file_inner).
+        dict[str, Any]: The per-file report dict (see _process_file_inner).
     """
     nc = file_client(connector)
     logger.info(
@@ -463,12 +463,14 @@ class PdfOcrWorkflow:
         can route it through the vision fallback.
 
         Args:
-            input: The start input (target, switches, languages, connector).
+            input (PdfOcrInput): The start input (target, switches, languages,
+                connector).
 
         Returns:
-            The run report dict: target, kind (file | folder | error), applied,
-            actions (per-file reports, including ocr_quality where assessed) and an
-            optional note (e.g. truncation at MAX_FILES_PER_RUN).
+            dict[str, Any]: The run report dict: target, kind (file | folder |
+            error), applied, actions (per-file reports, including ocr_quality
+            where assessed) and an optional note (e.g. truncation at
+            MAX_FILES_PER_RUN).
         """
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
@@ -503,6 +505,14 @@ class PdfOcrWorkflow:
         semaphore = asyncio.Semaphore(MAX_CONCURRENT_OCR)
 
         async def handle(file: dict[str, Any]) -> dict[str, Any]:
+            """OCR one file entry under the concurrency limit.
+
+            Args:
+                file (dict[str, Any]): The file entry to process.
+
+            Returns:
+                dict[str, Any]: The per-file OCR result.
+            """
             async with semaphore:
                 try:
                     report = await process_file(

@@ -72,18 +72,18 @@ class PdfRotateInput(pydantic.BaseModel):
     """Start input of the pdf-rotate workflow; the fields are explained in the module docstring.
 
     Attributes:
-        target_path: The PDF to rotate (must end in .pdf).
-        pages: 1-based page numbers to rotate; empty (default) = all pages.
-            Out-of-range page numbers are a hard error.
-        rotation: One of -90, 90, 180, 270 (default 90); -90 is the alias for
-            270 (rotate left). Any other value is rejected by the schema.
-        keep_original: Opt-in backup (default false): false replaces in place
-            (Nextcloud file versioning keeps the pre-rotation state); true
-            parks the original under .originals/pdf-rotate/<name> before
+        target_path (str): The PDF to rotate (must end in .pdf).
+        pages (list[int]): 1-based page numbers to rotate; empty (default) =
+            all pages. Out-of-range page numbers are a hard error.
+        rotation (int): One of -90, 90, 180, 270 (default 90); -90 is the alias
+            for 270 (rotate left). Any other value is rejected by the schema.
+        keep_original (bool): Opt-in backup (default false): false replaces in
+            place (Nextcloud file versioning keeps the pre-rotation state);
+            true parks the original under .originals/pdf-rotate/<name> before
             replacing.
-        apply_changes: False = dry run (action "planned" with the per-page
-            preview, nothing written).
-        connector: File connector name (empty = default).
+        apply_changes (bool): False = dry run (action "planned" with the
+            per-page preview, nothing written).
+        connector (str): File connector name (empty = default).
     """
 
     target_path: str
@@ -117,6 +117,17 @@ class PdfRotateInput(pydantic.BaseModel):
     @pydantic.field_validator("rotation")
     @classmethod
     def _validate_rotation(cls, value: int) -> int:
+        """Validate the rotation field value.
+
+        Args:
+            value (int): The submitted value.
+
+        Returns:
+            int: The validated value.
+
+        Raises:
+            ValueError: When the value is not one of the allowed rotations.
+        """
         if value not in ROTATION_VALUES:
             raise ValueError(
                 f"rotation must be one of {', '.join(str(v) for v in ROTATION_VALUES)}; "
@@ -142,21 +153,21 @@ async def rotate_file(
     """Rotates the selected pages of the PDF and writes it back (or plans).
 
     Args:
-        target_path: PDF path in Nextcloud.
-        pages: 1-based page numbers to rotate; empty = all pages.
-        rotation: One of ROTATION_VALUES (-90, 90, 180, 270).
-        apply_changes: False = dry run (action "planned" with the per-page
-            preview, nothing written).
-        keep_original: Park the original under .originals/pdf-rotate/ before
-            replacing; with false (default) replace in place.
-        connector: File connector name (empty = default).
+        target_path (str): PDF path in Nextcloud.
+        pages (list[int]): 1-based page numbers to rotate; empty = all pages.
+        rotation (int): One of ROTATION_VALUES (-90, 90, 180, 270).
+        apply_changes (bool): False = dry run (action "planned" with the
+            per-page preview, nothing written).
+        keep_original (bool): Park the original under .originals/pdf-rotate/
+            before replacing; with false (default) replace in place.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        The uniform run report: target, kind "file", applied, actions (exactly
-        one entry with path, action (rotated | planned | error), pages (the
-        selected list or "all"), rotation, per-page page_details with
-        rotate_before / rotate_after and original (backup path when
-        keep_original)).
+        dict[str, Any]: The uniform run report: target, kind "file", applied,
+        actions (exactly one entry with path, action (rotated | planned |
+        error), pages (the selected list or "all"), rotation, per-page
+        page_details with rotate_before / rotate_after and original (backup
+        path when keep_original)).
     """
     nc = file_client(connector)
     base_name = os.path.basename(target_path)
@@ -164,6 +175,15 @@ async def rotate_file(
     pages_label: list[int] | str = pages if pages else "all"
 
     def report(action: str, **extra: Any) -> dict[str, Any]:
+        """Build the report entry for one rotate action.
+
+        Args:
+            action (str): The action name.
+            **extra (Any): Additional report fields.
+
+        Returns:
+            dict[str, Any]: The report entry.
+        """
         entry: dict[str, Any] = {
             "path": target_path,
             "action": action,
@@ -309,15 +329,24 @@ class PdfRotateWorkflow:
         """Validates the target and connector, then rotates the file.
 
         Args:
-            input: The start input (target, pages/rotation, switches, connector).
+            input (PdfRotateInput): The start input (target, pages/rotation,
+                switches, connector).
 
         Returns:
-            The uniform run report dict (same shape as the rotate_file
-            report); action "error" carries a credential-free message when the
-            run aborts early.
+            dict[str, Any]: The uniform run report dict (same shape as the
+            rotate_file report); action "error" carries a credential-free
+            message when the run aborts early.
         """
 
         def _abort(error: str) -> dict[str, Any]:
+            """Build the abort result for a failed rotation.
+
+            Args:
+                error (str): The error message.
+
+            Returns:
+                dict[str, Any]: The abort result entry.
+            """
             return {
                 "target": input.target_path,
                 "kind": "file",

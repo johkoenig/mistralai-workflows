@@ -33,7 +33,12 @@ logger = structlog.get_logger("workflows")
 
 
 async def main() -> None:
-    """Serve every discovered workflow until SIGTERM/SIGINT cancels the task."""
+    """Serve every discovered workflow until SIGTERM/SIGINT cancels the task.
+
+    Raises:
+        asyncio.CancelledError: Re-raised when the worker task is cancelled without
+            a stop signal having been recorded (e.g. a second SIGINT).
+    """
     configure_logging(log_level=env.log_level, log_format=env.log_format)
     workflow_classes = workflows.discover_all_workflows_in_package("worker.workflows")
     # Fail-closed registration of email-smtp-send: the step is served only when at
@@ -75,6 +80,11 @@ async def main() -> None:
     stopped_by: signal.Signals | None = None
 
     def _stop(stop_signal: signal.Signals) -> None:
+        """Cancel the worker task on the first stop signal.
+
+        Args:
+            stop_signal (signal.Signals): The received stop signal.
+        """
         nonlocal stopped_by
         if stopped_by is not None:
             return

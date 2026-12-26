@@ -47,7 +47,7 @@ def _file_connectors_nextcloud_mcp() -> list[str]:
     (MCP for Cloud >= 1.0.0 provides all seven tools).
 
     Returns:
-        The deduplicated connector names (list-separated env var: comma,
+        list[str]: The deduplicated connector names (list-separated env var: comma,
         semicolon or whitespace); empty when the variable is unset or empty -
         then no file connector is mounted and every file workflow fails
         deterministically at its first file operation.
@@ -72,12 +72,12 @@ def file_client(connector: str = "") -> ConnectorClient:
     """ConnectorClient for the selected file connector.
 
     Args:
-        connector: Name of the connector; must be one of FILE_CONNECTORS_NEXTCLOUD_MCP
+        connector (str): Name of the connector; must be one of FILE_CONNECTORS_NEXTCLOUD_MCP
             (the slots declared via @uses_connectors). Empty string selects the
             default connector (DEFAULT_FILE_CONNECTOR).
 
     Returns:
-        The ConnectorClient for that connector.
+        ConnectorClient: The ConnectorClient for that connector.
 
     Raises:
         ValueError: When the name is not a configured connector; the message
@@ -175,10 +175,10 @@ def sanitize_title(title: str) -> str:
     NAME_MAX_CHARS characters.
 
     Args:
-        title: Raw title from the LLM or an existing file name.
+        title (str): Raw title from the LLM or an existing file name.
 
     Returns:
-        The sanitized stem; "Document" when nothing usable remains.
+        str: The sanitized stem; "Document" when nothing usable remains.
     """
     title = re.sub(r"\.pdf$", "", title.strip(), flags=re.IGNORECASE)
     for umlaut, replacement in UMLAUT_MAP.items():
@@ -197,11 +197,11 @@ def unique_filename(base: str, taken: set[str]) -> str:
     """Finds a free file name by adding counter suffixes.
 
     Args:
-        base: Desired file name including extension.
-        taken: Names already present in the target folder.
+        base (str): Desired file name including extension.
+        taken (set[str]): Names already present in the target folder.
 
     Returns:
-        base when free, otherwise "<stem>_2.<ext>", "<stem>_3.<ext>", ...
+        str: base when free, otherwise "<stem>_2.<ext>", "<stem>_3.<ext>", ...
     """
     if base not in taken:
         return base
@@ -216,10 +216,10 @@ def interleave_order(page_count: int) -> list[tuple[str, int]]:
     """Page interleave order for a duplex merge.
 
     Args:
-        page_count: Number of pages per side (front and back are equal).
+        page_count (int): Number of pages per side (front and back are equal).
 
     Returns:
-        List of ("front" | "back", 0-based page index): front page i is always
+        list[tuple[str, int]]: List of ("front" | "back", 0-based page index): front page i is always
         followed by back page page_count-1-i, because the back stack was
         scanned in reverse order.
     """
@@ -241,10 +241,10 @@ def processed_name(stem: str) -> str:
     """Final name of an orchestrator-processed file.
 
     Args:
-        stem: Stem of the original file name.
+        stem (str): Stem of the original file name.
 
     Returns:
-        "<stem>_processed.pdf".
+        str: "<stem>_processed.pdf".
     """
     return f"{stem}{PROCESSED_SUFFIX}.pdf"
 
@@ -253,10 +253,10 @@ def merged_processed_name(stem: str) -> str:
     """Final name of a merged front/back pair after orchestrator processing.
 
     Args:
-        stem: Stem of the original (front) file name.
+        stem (str): Stem of the original (front) file name.
 
     Returns:
-        "<stem>_merged_processed.pdf".
+        str: "<stem>_merged_processed.pdf".
     """
     return f"{stem}{MERGED_SUFFIX}{PROCESSED_SUFFIX}.pdf"
 
@@ -265,14 +265,14 @@ def pages_part_name(stem: str, start: int, end: int, page_count: int) -> str:
     """Deterministic split-part name from the page range (hyphen keeps the range readable).
 
     Args:
-        stem: Stem of the original file name.
-        start: First page of the part (1-based).
-        end: Last page of the part (1-based, inclusive).
-        page_count: Total page count of the source PDF; the page numbers are
+        stem (str): Stem of the original file name.
+        start (int): First page of the part (1-based).
+        end (int): Last page of the part (1-based, inclusive).
+        page_count (int): Total page count of the source PDF; the page numbers are
             zero-padded to at least 2 digits, to 3 digits for >= 100 pages.
 
     Returns:
-        "<stem>_01-05.pdf" with zero-padded page numbers.
+        str: "<stem>_01-05.pdf" with zero-padded page numbers.
     """
     width = max(2, len(str(page_count)))
     return f"{stem}_{start:0{width}d}-{end:0{width}d}.pdf"
@@ -282,10 +282,10 @@ def scan_order(name: str) -> int | None:
     """Extracts the scan number from a scanner file name.
 
     Args:
-        name: File name, e.g. "Scan.pdf" or "Scan0042.pdf".
+        name (str): File name, e.g. "Scan.pdf" or "Scan0042.pdf".
 
     Returns:
-        The scan number (Scan.pdf counts as the first, -1); None when the name
+        int | None: The scan number (Scan.pdf counts as the first, -1); None when the name
         does not match SCAN_NAME_RE.
     """
     match = SCAN_NAME_RE.match(name)
@@ -303,10 +303,10 @@ def merged_scan_name(orders: list[int]) -> str:
     SCAN_NAME_RE, so merged files are not picked up as new scans on later runs.
 
     Args:
-        orders: Scan numbers (scan_order values) of the pair.
+        orders (list[int]): Scan numbers (scan_order values) of the pair.
 
     Returns:
-        The intermediate merged file name.
+        str: The intermediate merged file name.
     """
     return f"Scan_merged_{max(orders):04d}.pdf"
 
@@ -324,11 +324,11 @@ def detect_front_back(
     activity on these candidates.
 
     Args:
-        files: Scan dicts with the keys order, path, page_count, size, has_text
+        files (list[dict[str, Any]]): Scan dicts with the keys order, path, page_count, size, has_text
             (as built by list_scan_files / analyze_scan_file).
 
     Returns:
-        List of (front, back) dict pairs; each scan appears in at most one pair.
+        list[tuple[dict[str, Any], dict[str, Any]]]: List of (front, back) dict pairs; each scan appears in at most one pair.
     """
     ordered = sorted(files, key=lambda f: f["order"])
     pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
@@ -360,11 +360,11 @@ def merge_texts(front_text: str, back_text: str) -> str:
     vision fallback) - never for naming.
 
     Args:
-        front_text: Combined text of the front pages (in scan order).
-        back_text: Combined text of the back pages (in reverse order).
+        front_text (str): Combined text of the front pages (in scan order).
+        back_text (str): Combined text of the back pages (in reverse order).
 
     Returns:
-        The combined text (front block, then reversed back block).
+        str: The combined text (front block, then reversed back block).
     """
     back_lines = back_text.strip().splitlines()[::-1]
     parts = [front_text.strip(), "\n".join(back_lines)]
@@ -377,10 +377,10 @@ def unwrap_tool_result(result: Any) -> Any:
     Handles JSON strings, structuredContent and text content blocks.
 
     Args:
-        result: Raw tool result of any type.
+        result (Any): Raw tool result of any type.
 
     Returns:
-        The parsed Python object; the input itself when nothing matches.
+        Any: The parsed Python object; the input itself when nothing matches.
     """
     if isinstance(result, str):
         try:
@@ -411,12 +411,12 @@ async def nc_call(nc: ConnectorClient, tool: str, arguments: dict[str, Any]) -> 
     """Runs a Nextcloud tool call and unwraps its response.
 
     Args:
-        nc: ConnectorClient of the file connector.
-        tool: Tool name, e.g. "files_list".
-        arguments: Tool arguments dict.
+        nc (ConnectorClient): ConnectorClient of the file connector.
+        tool (str): Tool name, e.g. "files_list".
+        arguments (dict[str, Any]): Tool arguments dict.
 
     Returns:
-        The unwrapped tool result (see unwrap_tool_result).
+        Any: The unwrapped tool result (see unwrap_tool_result).
     """
     return unwrap_tool_result(await nc.call_tool(tool_name=tool, arguments=arguments))
 
@@ -425,12 +425,12 @@ def pick_url(payload: dict[str, Any], *keys: str) -> str:
     """Returns the first non-empty URL field of a payload.
 
     Args:
-        payload: Tool result dict that holds a URL under one of the keys.
-        *keys: Candidate field names, tried in order; original and lowercased
+        payload (dict[str, Any]): Tool result dict that holds a URL under one of the keys.
+        *keys (str): Candidate field names, tried in order; original and lowercased
             key spellings are both checked (case-insensitive).
 
     Returns:
-        The first non-empty URL value.
+        str: The first non-empty URL value.
 
     Raises:
         ValueError: When none of the keys holds a value.
@@ -451,7 +451,7 @@ def _allowed_url_hosts() -> frozenset[str]:
     The variable accepts list separators: comma, semicolon or whitespace.
 
     Returns:
-        The allowed URL hosts; empty frozenset when the variable is unset (https-only mode).
+        frozenset[str]: The allowed URL hosts; empty frozenset when the variable is unset (https-only mode).
     """
     raw = os.environ.get("FILE_CONNECTOR_URL_HOSTS", "")
     return frozenset(host.lower() for host in parse_env_list(raw))
@@ -461,11 +461,11 @@ def _resolve_host(host: str, port: int) -> list[str]:
     """Resolves a host name to its IP addresses (blocking; called in worker threads only).
 
     Args:
-        host: The DNS name to resolve.
-        port: The port (part of the getaddrinfo service argument).
+        host (str): The DNS name to resolve.
+        port (int): The port (part of the getaddrinfo service argument).
 
     Returns:
-        The sorted, deduplicated list of resolved IP address strings.
+        list[str]: The sorted, deduplicated list of resolved IP address strings.
     """
     import socket
 
@@ -485,9 +485,9 @@ def _check_public_host(host: str, port: int, resolver: Any = None) -> None:
     incl. cloud metadata 169.254.0.0/16, multicast, reserved, unspecified).
 
     Args:
-        host: The lowercase URL hostname.
-        port: The effective port of the URL.
-        resolver: Host -> addresses function (injectable for tests); defaults to DNS
+        host (str): The lowercase URL hostname.
+        port (int): The effective port of the URL.
+        resolver (Any): Host -> addresses function (injectable for tests); defaults to DNS
             via :func:`_resolve_host`.
 
     Raises:
@@ -528,8 +528,8 @@ def check_connector_url(url: str, resolver: Any = None) -> None:
     metadata stay unreachable (#202).
 
     Args:
-        url: URL from a files_checkout / files_upload result (see pick_url).
-        resolver: Host -> addresses function for the public-host check (injectable
+        url (str): URL from a files_checkout / files_upload result (see pick_url).
+        resolver (Any): Host -> addresses function for the public-host check (injectable
             for tests); defaults to DNS via :func:`_resolve_host`.
 
     Raises:
@@ -565,7 +565,7 @@ def _connector_opener() -> urllib.request.OpenerDirector:
     restricts subclassing urllib handler classes during module import.
 
     Returns:
-        An OpenerDirector with the re-validating redirect handler and HTTPSHandler.
+        urllib.request.OpenerDirector: An OpenerDirector with the re-validating redirect handler and HTTPSHandler.
     """
     import urllib.request
 
@@ -583,9 +583,20 @@ def _connector_opener() -> urllib.request.OpenerDirector:
         ) -> urllib.request.Request | None:
             """Re-validates the redirect target, then delegates to the stdlib handler.
 
-            Raises:
-                ValueError: When the redirect target fails check_connector_url; the
-                    fetch aborts instead of following the hop.
+            Raises ValueError when the redirect target fails check_connector_url; the
+            fetch aborts instead of following the hop.
+
+            Args:
+                req (urllib.request.Request): The original request.
+                fp (Any): The file-like object, passed through to the stdlib handler.
+                code (int): The HTTP status code of the redirect.
+                msg (str): The HTTP status message of the redirect.
+                headers (Any): The response headers of the redirect.
+                newurl (str): The redirect target URL.
+
+            Returns:
+                urllib.request.Request | None: The redirect request from the stdlib
+                    handler, or None when it decides not to redirect.
             """
             check_connector_url(newurl)
             return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -599,16 +610,18 @@ def http_get(url: str, dest: str) -> None:
     """Streams a URL to a local file, capped at MAX_DOWNLOAD_BYTES.
 
     Args:
-        url: Download URL (from a files_checkout result; see pick_url).
-        dest: Local destination path.
+        url (str): Download URL (from a files_checkout result; see pick_url).
+        dest (str): Local destination path.
 
     Returns:
-        None; the file is written to dest (open timeout: 300 s). Redirects are
+        None: The file is written to dest (open timeout: 300 s). Redirects are
         followed only to re-validated https targets (see _ConnectorRedirectHandler).
 
     Raises:
-        ValueError: When the download exceeds MAX_DOWNLOAD_BYTES; dest is removed again.
-        ValueError: When check_connector_url rejects the URL or a redirect target.
+        Exception: When the download or a redirect target fails; the partial dest
+            file is removed again.
+        ValueError: When the download exceeds MAX_DOWNLOAD_BYTES; dest is removed
+            again.
     """
     check_connector_url(url)
     try:
@@ -636,15 +649,14 @@ def http_get(url: str, dest: str) -> None:
 def http_put(url: str, src: str) -> None:
     """Uploads a local file via HTTP PUT (octet stream).
 
+    Raises ValueError when check_connector_url rejects the URL.
+
     Args:
-        url: Upload URL (from a files_upload / files_checkout result).
-        src: Local file to upload.
+        url (str): Upload URL (from a files_upload / files_checkout result).
+        src (str): Local file to upload.
 
     Returns:
-        None; urlopen timeout: 600 s.
-
-    Raises:
-        ValueError: When check_connector_url rejects the URL.
+        None: Urlopen timeout: 600 s.
     """
     import urllib.request
 
@@ -665,10 +677,10 @@ def extract_texts(pdf_path: str) -> tuple[list[str], int]:
     """Reads page texts and page count of a local PDF, capped at MAX_PAGES / MAX_TOTAL_TEXT_CHARS.
 
     Args:
-        pdf_path: Local path of the PDF.
+        pdf_path (str): Local path of the PDF.
 
     Returns:
-        Tuple (page_texts, page_count); individual page texts may be empty.
+        tuple[list[str], int]: Tuple (page_texts, page_count); individual page texts may be empty.
 
     Raises:
         ValueError: When the PDF is encrypted, has more than MAX_PAGES pages, or
@@ -701,17 +713,14 @@ async def extract_texts_bounded(pdf_path: str) -> tuple[list[str], int]:
     """extract_texts in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
 
     Keeps the event loop (and the activity heartbeats) responsive while an
-    untrusted PDF is parsed.
+    untrusted PDF is parsed. Raises TimeoutError when the parse exceeds the
+    deadline and ValueError from extract_texts (encrypted or over the caps).
 
     Args:
-        pdf_path: Local path of the PDF.
+        pdf_path (str): Local path of the PDF.
 
     Returns:
-        The extract_texts result.
-
-    Raises:
-        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
-        ValueError: From extract_texts (encrypted or over the caps).
+        tuple[list[str], int]: The extract_texts result.
     """
     return await asyncio.wait_for(
         asyncio.to_thread(extract_texts, pdf_path), timeout=PDF_PARSE_TIMEOUT_S
@@ -725,10 +734,10 @@ def pdf_page_count(pdf_path: str) -> int:
     extraction - used where only the count matters (e.g. merge pair checks).
 
     Args:
-        pdf_path: Local path of the PDF.
+        pdf_path (str): Local path of the PDF.
 
     Returns:
-        The page count.
+        int: The page count.
 
     Raises:
         ValueError: When the PDF is encrypted or has more than MAX_PAGES pages.
@@ -750,17 +759,14 @@ async def pdf_page_count_bounded(pdf_path: str) -> int:
     """pdf_page_count in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
 
     Keeps the event loop (and the activity heartbeats) responsive while an
-    untrusted PDF is parsed.
+    untrusted PDF is parsed. Raises TimeoutError when the parse exceeds the
+    deadline and ValueError from pdf_page_count (encrypted or over the cap).
 
     Args:
-        pdf_path: Local path of the PDF.
+        pdf_path (str): Local path of the PDF.
 
     Returns:
-        The pdf_page_count result.
-
-    Raises:
-        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
-        ValueError: From pdf_page_count (encrypted or over the cap).
+        int: The pdf_page_count result.
     """
     return await asyncio.wait_for(
         asyncio.to_thread(pdf_page_count, pdf_path), timeout=PDF_PARSE_TIMEOUT_S
@@ -770,16 +776,15 @@ async def pdf_page_count_bounded(pdf_path: str) -> int:
 def merge_pdf_files(front_path: str, back_path: str, out_path: str) -> int:
     """Interleaves front and back pages into one PDF.
 
+    Raises ValueError when an input is encrypted or unreadable (pypdf).
+
     Args:
-        front_path: Local front PDF (pages in scan order).
-        back_path: Local back PDF (pages in reverse scan order).
-        out_path: Local output path to write.
+        front_path (str): Local front PDF (pages in scan order).
+        back_path (str): Local back PDF (pages in reverse scan order).
+        out_path (str): Local output path to write.
 
     Returns:
-        The total page count of the merged PDF (2x the front page count).
-
-    Raises:
-        ValueError: When an input is encrypted or unreadable (pypdf).
+        int: The total page count of the merged PDF (2x the front page count).
     """
     from pypdf import PdfReader, PdfWriter
 
@@ -801,11 +806,11 @@ def concat_pdf_files(
     """Concatenates PDFs in the given order (no interleaving).
 
     Args:
-        paths: Local input PDFs; the list order is the page order of the result.
-        out_path: Local output path to write.
+        paths (list[str]): Local input PDFs; the list order is the page order of the result.
+        out_path (str): Local output path to write.
 
     Returns:
-        Tuple (total page count, per-input 1-based page ranges of the result),
+        tuple[int, list[tuple[int, int]]]: Tuple (total page count, per-input 1-based page ranges of the result),
         e.g. [(1, 3), (4, 7)] for two inputs with 3 and 4 pages.
 
     Raises:
@@ -839,11 +844,11 @@ def originals_dir(folder: str, workflow: str) -> str:
     file directly), so repeated runs never overwrite anything.
 
     Args:
-        folder: Nextcloud folder of the source file.
-        workflow: Workflow name; used as the subfolder under .originals.
+        folder (str): Nextcloud folder of the source file.
+        workflow (str): Workflow name; used as the subfolder under .originals.
 
     Returns:
-        The .originals path for this workflow.
+        str: The .originals path for this workflow.
     """
     return f"{folder.rstrip('/')}/{ORIGINALS_DIR_NAME}/{workflow}"
 
@@ -852,10 +857,10 @@ def is_hidden_dir(name: str) -> bool:
     """Whether a folder name is a dot-directory (skipped by all folder listings).
 
     Args:
-        name: Folder name (not path).
+        name (str): Folder name (not path).
 
     Returns:
-        True when the name starts with "." (.originals, .trashbin, ...).
+        bool: True when the name starts with "." (.originals, .trashbin, ...).
     """
     return name.startswith(".")
 
@@ -864,10 +869,10 @@ def trashbin_dir(folder: str) -> str:
     """Trashbin folder of a working folder (flat disposal layout).
 
     Args:
-        folder: Nextcloud working folder.
+        folder (str): Nextcloud working folder.
 
     Returns:
-        <folder>/.trashbin.
+        str: <folder>/.trashbin.
     """
     return f"{folder.rstrip('/')}/{TRASHBIN_DIR_NAME}"
 
@@ -878,12 +883,12 @@ async def move_to_trashbin(nc: ConnectorClient, from_path: str, folder: str) -> 
     Flat layout with collision suffix _2, _3, ...; never overwrites.
 
     Args:
-        nc: ConnectorClient of the file connector.
-        from_path: Source path in Nextcloud.
-        folder: Working folder whose trashbin receives the file.
+        nc (ConnectorClient): ConnectorClient of the file connector.
+        from_path (str): Source path in Nextcloud.
+        folder (str): Working folder whose trashbin receives the file.
 
     Returns:
-        The trashbin path the file was moved to.
+        str: The trashbin path the file was moved to.
     """
     dest_root = trashbin_dir(folder)
     await ensure_folder(nc, dest_root)
@@ -902,10 +907,10 @@ def listing_entries(result: Any) -> list[Any]:
     """Extracts the file list (first level) from a files_list result.
 
     Args:
-        result: Raw files_list result (a list, or a dict containing a list).
+        result (Any): Raw files_list result (a list, or a dict containing a list).
 
     Returns:
-        The list of entries; empty list when none is found.
+        list[Any]: The list of entries; empty list when none is found.
     """
     return (
         result
@@ -918,11 +923,11 @@ async def ensure_folder(nc: ConnectorClient, path: str) -> None:
     """Creates a folder including intermediate folders.
 
     Args:
-        nc: ConnectorClient of the file connector.
-        path: Folder path to create; an existing folder is fine.
+        nc (ConnectorClient): ConnectorClient of the file connector.
+        path (str): Folder path to create; an existing folder is fine.
 
     Returns:
-        None; mkdir errors are logged at debug level and ignored.
+        None: Mkdir errors are logged at debug level and ignored.
     """
     try:
         await nc_call(
@@ -937,11 +942,11 @@ async def list_names(nc: ConnectorClient, folder: str) -> set[str]:
     """Lists the first-level names of a folder.
 
     Args:
-        nc: ConnectorClient of the file connector.
-        folder: Folder path.
+        nc (ConnectorClient): ConnectorClient of the file connector.
+        folder (str): Folder path.
 
     Returns:
-        Set of entry names; empty set when the folder does not exist (yet).
+        set[str]: Set of entry names; empty set when the folder does not exist (yet).
     """
     try:
         listing = await nc_call(nc, "files_list", {"path": folder})
@@ -965,12 +970,12 @@ async def park_original(
     the original is copied, not moved.
 
     Args:
-        nc: ConnectorClient of the file connector.
-        from_path: Source path in Nextcloud.
-        originals_root: Backup folder (see originals_dir).
+        nc (ConnectorClient): ConnectorClient of the file connector.
+        from_path (str): Source path in Nextcloud.
+        originals_root (str): Backup folder (see originals_dir).
 
     Returns:
-        The path of the created backup copy.
+        str: The path of the created backup copy.
     """
     await ensure_folder(nc, originals_root)
     name = os.path.basename(from_path)
@@ -988,12 +993,12 @@ def part_ranges(page_count: int, split_at: list[int]) -> list[tuple[int, int]]:
     """Computes 1-based inclusive page ranges per part from split points.
 
     Args:
-        page_count: Total page count of the PDF.
-        split_at: Page numbers AFTER which to split; [2, 4] on 8 pages yields
+        page_count (int): Total page count of the PDF.
+        split_at (list[int]): Page numbers AFTER which to split; [2, 4] on 8 pages yields
             parts 1-2, 3-4, 5-8.
 
     Returns:
-        List of (start, end) tuples, 1-based and inclusive.
+        list[tuple[int, int]]: List of (start, end) tuples, 1-based and inclusive.
 
     Raises:
         ValueError: On empty input, non-ascending or duplicate values, or split
@@ -1025,12 +1030,12 @@ def split_pdf_into_ranges(
     """Writes one PDF per page range.
 
     Args:
-        pdf_path: Local source PDF.
-        ranges: (start, end) tuples, 1-based inclusive (see part_ranges).
-        out_paths: Output path per range; must match ranges in length.
+        pdf_path (str): Local source PDF.
+        ranges (list[tuple[int, int]]): (start, end) tuples, 1-based inclusive (see part_ranges).
+        out_paths (list[str]): Output path per range; must match ranges in length.
 
     Returns:
-        None; the part PDFs are written to out_paths.
+        None: The part PDFs are written to out_paths.
 
     Raises:
         ValueError: When the lengths differ or the source is encrypted.
@@ -1076,18 +1081,18 @@ def resolve_target_frame_mm(
     """Visible target frame (W, H) in mm of one page for pdf-resize.
 
     Args:
-        target_size: One of RESIZE_TARGET_SIZES; "custom" uses width_mm/height_mm.
-        orientation: "auto" applies the named size in the orientation of the page
+        target_size (str): One of RESIZE_TARGET_SIZES; "custom" uses width_mm/height_mm.
+        orientation (str): "auto" applies the named size in the orientation of the page
             (visible_w_mm/visible_h_mm decide portrait vs landscape), "portrait" and
             "landscape" force the frame orientation. Ignored for "custom".
-        width_mm: Custom frame width in mm (only for target_size "custom").
-        height_mm: Custom frame height in mm (only for target_size "custom").
-        visible_w_mm: Effective visible width of the page in mm (MediaBox under
+        width_mm (float): Custom frame width in mm (only for target_size "custom").
+        height_mm (float): Custom frame height in mm (only for target_size "custom").
+        visible_w_mm (float): Effective visible width of the page in mm (MediaBox under
             consideration of /Rotate).
-        visible_h_mm: Effective visible height of the page in mm.
+        visible_h_mm (float): Effective visible height of the page in mm.
 
     Returns:
-        Tuple (target_w_mm, target_h_mm) of the visible frame.
+        tuple[float, float]: Tuple (target_w_mm, target_h_mm) of the visible frame.
     """
     if target_size == "custom":
         return (float(width_mm), float(height_mm))
@@ -1110,16 +1115,16 @@ def resize_scale_factor(
     """Uniform per-page scale factor of one pdf-resize scale mode.
 
     Args:
-        mode: One of RESIZE_SCALE_MODES: "none" never scales, "shrink" shrinks
+        mode (str): One of RESIZE_SCALE_MODES: "none" never scales, "shrink" shrinks
             just enough to fit (factor <= 1, only on overflow), "fit" scales until
             the content fills the frame in one dimension (factor may be > 1).
-        visible_w_pt: Effective visible width of the page in pt.
-        visible_h_pt: Effective visible height of the page in pt.
-        target_w_pt: Target frame width in pt (visible).
-        target_h_pt: Target frame height in pt (visible).
+        visible_w_pt (float): Effective visible width of the page in pt.
+        visible_h_pt (float): Effective visible height of the page in pt.
+        target_w_pt (float): Target frame width in pt (visible).
+        target_h_pt (float): Target frame height in pt (visible).
 
     Returns:
-        The uniform scale factor (never distorts: one factor per page).
+        float: The uniform scale factor (never distorts: one factor per page).
     """
     if mode == "none":
         return 1.0
@@ -1148,16 +1153,16 @@ def resize_pdf(
     so the visible (post-rotation) frame matches the target.
 
     Args:
-        pdf_path: Local source PDF.
-        out_path: Local output path to write.
-        target_size: One of RESIZE_TARGET_SIZES; "custom" uses width_mm/height_mm.
-        orientation: One of RESIZE_ORIENTATIONS (ignored for "custom").
-        width_mm: Custom frame width in mm (only for target_size "custom").
-        height_mm: Custom frame height in mm (only for target_size "custom").
-        scale: One of RESIZE_SCALE_MODES.
+        pdf_path (str): Local source PDF.
+        out_path (str): Local output path to write.
+        target_size (str): One of RESIZE_TARGET_SIZES; "custom" uses width_mm/height_mm.
+        orientation (str): One of RESIZE_ORIENTATIONS (ignored for "custom").
+        width_mm (float): Custom frame width in mm (only for target_size "custom").
+        height_mm (float): Custom frame height in mm (only for target_size "custom").
+        scale (str): One of RESIZE_SCALE_MODES.
 
     Returns:
-        Per-page details (1-based "page", visible "size_before"/"size_after" in mm
+        list[dict[str, Any]]: Per-page details (1-based "page", visible "size_before"/"size_after" in mm
         as [w, h], applied "offset" in mm as [tx, ty] in the unrotated page
         coordinate system, and "scale_factor" for the shrink/fit modes).
 
@@ -1237,23 +1242,21 @@ async def resize_pdf_bounded(
     """resize_pdf in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
 
     Keeps the event loop (and the activity heartbeats) responsive while an
-    untrusted PDF is parsed and rewritten.
+    untrusted PDF is parsed and rewritten. Raises TimeoutError when the parse
+    exceeds the deadline and ValueError from resize_pdf (encrypted or over the
+    cap).
 
     Args:
-        pdf_path: Local source PDF.
-        out_path: Local output path to write.
-        target_size: One of RESIZE_TARGET_SIZES.
-        orientation: One of RESIZE_ORIENTATIONS.
-        width_mm: Custom frame width in mm (only for target_size "custom").
-        height_mm: Custom frame height in mm (only for target_size "custom").
-        scale: One of RESIZE_SCALE_MODES.
+        pdf_path (str): Local source PDF.
+        out_path (str): Local output path to write.
+        target_size (str): One of RESIZE_TARGET_SIZES.
+        orientation (str): One of RESIZE_ORIENTATIONS.
+        width_mm (float): Custom frame width in mm (only for target_size "custom").
+        height_mm (float): Custom frame height in mm (only for target_size "custom").
+        scale (str): One of RESIZE_SCALE_MODES.
 
     Returns:
-        The resize_pdf result (per-page details).
-
-    Raises:
-        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
-        ValueError: From resize_pdf (encrypted or over the cap).
+        list[dict[str, Any]]: The resize_pdf result (per-page details).
     """
     return await asyncio.wait_for(
         asyncio.to_thread(
@@ -1290,17 +1293,18 @@ def rotate_pdf(
     by applying the inverse rotation (90 <-> 270, 180 <-> 180).
 
     Args:
-        pdf_path: Local source PDF.
-        out_path: Local output path to write.
-        pages: 1-based page numbers to rotate; empty means all pages.
-        rotation: One of ROTATION_VALUES (-90, 90, 180, 270).
+        pdf_path (str): Local source PDF.
+        out_path (str): Local output path to write.
+        pages (list[int]): 1-based page numbers to rotate; empty means all pages.
+        rotation (int): One of ROTATION_VALUES (-90, 90, 180, 270).
 
     Returns:
-        Per-page details (1-based "page", "rotate_before" and "rotate_after"
+        list[dict[str, Any]]: Per-page details (1-based "page", "rotate_before" and "rotate_after"
         in degrees, both in the canonical range 0..270) for every page of the
         document, selected or not.
 
     Raises:
+        TypeError: When a selected page number is not an integer.
         ValueError: When the PDF is encrypted, has more than MAX_PAGES pages,
             or a selected page number lies outside 1..page_count (hard error,
             never a silent no-op).
@@ -1349,20 +1353,18 @@ async def rotate_pdf_bounded(
     """rotate_pdf in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
 
     Keeps the event loop (and the activity heartbeats) responsive while an
-    untrusted PDF is parsed and rewritten.
+    untrusted PDF is parsed and rewritten. Raises TimeoutError when the parse
+    exceeds the deadline and ValueError from rotate_pdf (encrypted, over the
+    cap, page out of range).
 
     Args:
-        pdf_path: Local source PDF.
-        out_path: Local output path to write.
-        pages: 1-based page numbers to rotate; empty means all pages.
-        rotation: One of ROTATION_VALUES.
+        pdf_path (str): Local source PDF.
+        out_path (str): Local output path to write.
+        pages (list[int]): 1-based page numbers to rotate; empty means all pages.
+        rotation (int): One of ROTATION_VALUES.
 
     Returns:
-        The rotate_pdf result (per-page details).
-
-    Raises:
-        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
-        ValueError: From rotate_pdf (encrypted, over the cap, page out of range).
+        list[dict[str, Any]]: The rotate_pdf result (per-page details).
     """
     return await asyncio.wait_for(
         asyncio.to_thread(rotate_pdf, pdf_path, out_path, pages, rotation),
@@ -1398,12 +1400,12 @@ async def front_back_check(
     Activity front-back-check; judges by content continuity, not wording.
 
     Args:
-        front_text: OCR text of the front scan (A).
-        back_text: OCR text of the back scan (B).
-        model: Mistral chat model.
+        front_text (str): OCR text of the front scan (A).
+        back_text (str): OCR text of the back scan (B).
+        model (str): Mistral chat model.
 
     Returns:
-        Dict with is_front_back (bool), confidence (0.0-1.0, clamped) and
+        dict[str, Any]: Dict with is_front_back (bool), confidence (0.0-1.0, clamped) and
         reason (short justification); an unparseable answer yields
         is_front_back=False and confidence 0.0.
     """
@@ -1499,17 +1501,25 @@ def parse_split_plan(
     being passed on unchecked.
 
     Args:
-        content: Raw model answer (JSON string or already parsed dict).
-        page_count: Total page count of the PDF.
-        fixed_split_at: Explicitly given split points, or None for full AI
+        content (Any): Raw model answer (JSON string or already parsed dict).
+        page_count (int): Total page count of the PDF.
+        fixed_split_at (list[int] | None): Explicitly given split points, or None for full AI
             planning.
 
     Returns:
-        Dict with split_at (list of int), titles (list of str), confidence
+        dict[str, Any]: Dict with split_at (list of int), titles (list of str), confidence
         (0.0-1.0), needs_input (bool) and question (str).
     """
 
     def question(message: str) -> dict[str, Any]:
+        """Build the needs-input question result.
+
+        Args:
+            message (str): The question to present.
+
+        Returns:
+            dict[str, Any]: The question result entry.
+        """
         return {
             "split_at": [],
             "titles": [],
@@ -1584,14 +1594,14 @@ async def plan_split(
     by the callers - part names are deterministic.
 
     Args:
-        page_texts: Per-page OCR texts; the list order is the 1-based page order.
-        page_count: Total page count of the PDF.
-        fixed_split_at: Explicitly given split points; with None, split points
+        page_texts (list[str]): Per-page OCR texts; the list order is the 1-based page order.
+        page_count (int): Total page count of the PDF.
+        fixed_split_at (list[int] | None): Explicitly given split points; with None, split points
             are planned by the model.
-        model: Mistral chat model.
+        model (str): Mistral chat model.
 
     Returns:
-        The evaluated plan (see parse_split_plan).
+        dict[str, Any]: The evaluated plan (see parse_split_plan).
     """
     if TYPE_CHECKING:
         # Types only; the vendored semgrep import rules exempt function bodies.
@@ -1633,10 +1643,10 @@ def _page_confidence(text: str) -> float:
     """Confidence of a single page text, same weights as ocr_quality_metrics.
 
     Args:
-        text: The text of one page.
+        text (str): The text of one page.
 
     Returns:
-        Confidence in [0, 1] for this page alone (rounded to 3 decimals).
+        float: Confidence in [0, 1] for this page alone (rounded to 3 decimals).
     """
     stripped = (text or "").strip()
     empty_score = 0.0 if len(stripped) < OCR_EMPTY_PAGE_CHARS else 1.0
@@ -1678,10 +1688,10 @@ def ocr_quality_metrics(pages: list[str]) -> dict[str, Any]:
     per-page confidences (page_confidences) drive the selective vision pass.
 
     Args:
-        pages: Per-page texts of the PDF.
+        pages (list[str]): Per-page texts of the PDF.
 
     Returns:
-        Dict with confidence (0.0-1.0), low_confidence (confidence below
+        dict[str, Any]: Dict with confidence (0.0-1.0), low_confidence (confidence below
         OCR_QUALITY_MIN_CONFIDENCE), page_confidences (per-page confidence,
         list aligned with pages) and metrics (pages, empty_pages,
         alnum_ratio, mean_word_length, reasonable_word_ratio).
@@ -1741,10 +1751,10 @@ async def assess_ocr_quality(pages: list[str]) -> dict[str, Any]:
     """Activity wrapper around the pure ocr_quality_metrics heuristic.
 
     Args:
-        pages: Per-page texts of the PDF (or a single combined text).
+        pages (list[str]): Per-page texts of the PDF (or a single combined text).
 
     Returns:
-        The ocr_quality_metrics result: confidence, low_confidence, metrics.
+        dict[str, Any]: The ocr_quality_metrics result: confidence, low_confidence, metrics.
     """
     return ocr_quality_metrics(pages)
 
@@ -1779,11 +1789,11 @@ def parse_vision_pages(data: Any) -> dict[str, dict[str, Any]]:
     degrade to empty text instead of raising.
 
     Args:
-        data: The decoded "pages" value of the vision response
+        data (Any): The decoded "pages" value of the vision response
             (dict mapping page number string to str | dict), or anything else.
 
     Returns:
-        Dict mapping page number (str) to {"text": str, "document_type": str,
+        dict[str, dict[str, Any]]: Dict mapping page number (str) to {"text": str, "document_type": str,
         "elements": list of {"kind": str, "position": str, "content": str}}.
     """
     pages: dict[str, dict[str, Any]] = {}
@@ -1829,12 +1839,12 @@ async def vision_ocr_pass(
     the caller stores the result (Markdown sidecar next to the PDF).
 
     Args:
-        pdf_path: Local path of the PDF.
-        pages: 1-based page numbers to read; capped at MAX_VISION_PAGES.
-        model: Vision model; empty selects the PDF_VISION_MODEL env knob.
+        pdf_path (str): Local path of the PDF.
+        pages (list[int]): 1-based page numbers to read; capped at MAX_VISION_PAGES.
+        model (str): Vision model; empty selects the PDF_VISION_MODEL env knob.
 
     Returns:
-        Dict with pages_text (per-page transcription only), text (combined),
+        dict[str, Any]: Dict with pages_text (per-page transcription only), text (combined),
         model, confidence and low_confidence (quality of the vision text,
         threshold PDF_VISION_THRESHOLD), pages, plus document_type and elements
         (non-printed content such as handwriting/stamps with position, for the

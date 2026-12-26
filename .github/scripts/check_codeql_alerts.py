@@ -28,7 +28,15 @@ BLOCKING_SCORE = 9.0  # CVSS >= 9.0 counts as critical even if severity is lower
 
 
 def api_get(url: str, token: str) -> dict[str, Any] | list[Any]:
-    """One authenticated GET against the GitHub API."""
+    """One authenticated GET against the GitHub API.
+
+    Args:
+        url (str): The GitHub API URL.
+        token (str): The authentication token.
+
+    Returns:
+        dict[str, Any] | list[Any]: The parsed JSON response.
+    """
     request = urllib.request.Request(
         url,
         headers={
@@ -41,7 +49,11 @@ def api_get(url: str, token: str) -> dict[str, Any] | list[Any]:
 
 
 def main() -> int:
-    """Exit 1 when the newest analysis of the head SHA has blocking open alerts."""
+    """Exit 1 when the newest analysis of the head SHA has blocking open alerts.
+
+    Returns:
+        int: Exit code 0 or 1.
+    """
     sha = sys.argv[1] if len(sys.argv) > 1 else ""
     repository = os.environ.get("REPOSITORY", "")
     token = os.environ.get("GITHUB_TOKEN", "")

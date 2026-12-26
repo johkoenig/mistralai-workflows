@@ -96,17 +96,21 @@ class PdfSplitInput(pydantic.BaseModel):
     """Start input of the pdf-split workflow; the fields are explained in the module docstring.
 
     Attributes:
-        target_path: The PDF to split (must end in .pdf).
-        split_at: Page numbers (1-based) AFTER which the PDF is cut; an explicit
-            split_at always wins over AI planning. None = plan via LLM.
-        plan_splits: Allow AI planning when split_at is None (default true).
-        titles: Explicit part titles; must match the number of parts.
-        model: Mistral chat model for planning.
-        apply_changes: False = dry run (report the page range of every part).
-        keep_original: Opt-in backup (default false): false moves the original
-            to the folder's .trashbin after the split; true moves it to
-            .originals/pdf-split/<name>.
-        connector: File connector name (empty = default).
+        target_path (str): The PDF to split (must end in .pdf).
+        split_at (list[int] | None): Page numbers (1-based) AFTER which the
+            PDF is cut; an explicit split_at always wins over AI planning.
+            None = plan via LLM.
+        plan_splits (bool): Allow AI planning when split_at is None (default
+            true).
+        titles (list[str] | None): Explicit part titles; must match the number
+            of parts.
+        model (str): Mistral chat model for planning.
+        apply_changes (bool): False = dry run (report the page range of every
+            part).
+        keep_original (bool): Opt-in backup (default false): with false the
+            original moves to the folder's .trashbin after the split (never
+            deleted); with true it is moved to .originals/pdf-split/<name>.
+        connector (str): File connector name (empty = default).
     """
 
     target_path: str
@@ -125,9 +129,6 @@ class PdfSplitInput(pydantic.BaseModel):
     model: str = "mistral-small-latest"
     apply_changes: bool = True
     keep_original: bool = False
-    """Opt-in backup (default false): with false the original moves to the
-    folder's .trashbin after the split (never deleted); with true it is moved
-    to .originals/pdf-split/<name>."""
     connector: str = ""
 
 
@@ -135,12 +136,13 @@ def resolve_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """Evaluates an LLM plan proposal.
 
     Args:
-        plan: The plan dict from plan_split / parse_split_plan.
+        plan (dict[str, Any]): The plan dict from plan_split / parse_split_plan.
 
     Returns:
-        Tuple (decision, details): "split" with {"split_at", "titles"} when the
-        plan should be applied, "clarification" with the question and proposal
-        when input is needed, or "no_split" when the document is coherent.
+        tuple[str, dict[str, Any]]: Tuple (decision, details): "split" with
+        {"split_at", "titles"} when the plan should be applied, "clarification"
+        with the question and proposal when input is needed, or "no_split"
+        when the document is coherent.
     """
     if plan.get("needs_input") or plan.get("confidence", 0.0) < MIN_NAMING_CONFIDENCE:
         details = {
@@ -170,14 +172,15 @@ def part_filename(
     """Builds the file name of a part.
 
     Args:
-        stem: Stem of the original file name.
-        start: First page of the part (1-based).
-        end: Last page of the part (1-based, inclusive).
-        page_count: Total page count of the source PDF (padding width).
-        title: Optional explicit part title; whitespace-only counts as missing.
+        stem (str): Stem of the original file name.
+        start (int): First page of the part (1-based).
+        end (int): Last page of the part (1-based, inclusive).
+        page_count (int): Total page count of the source PDF (padding width).
+        title (str | None): Optional explicit part title; whitespace-only
+            counts as missing.
 
     Returns:
-        "<title>.pdf" (sanitized) when a title is given, otherwise the
+        str: "<title>.pdf" (sanitized) when a title is given, otherwise the
         deterministic pages-based name from pages_part_name.
     """
     if title is not None and title.strip():
@@ -196,12 +199,12 @@ async def load_pages(target_path: str, connector: str = "") -> dict[str, Any]:
     """Loads the PDF and returns its texts and page count; writes nothing.
 
     Args:
-        target_path: PDF path in Nextcloud.
-        connector: File connector name (empty = default).
+        target_path (str): PDF path in Nextcloud.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with action ("loaded" | "error"), base_name, stem, parent, pages
-        and page_count; on error additionally error.
+        dict[str, Any]: Dict with action ("loaded" | "error"), base_name, stem,
+        parent, pages and page_count; on error additionally error.
     """
     nc = file_client(connector)
     base_name = os.path.basename(target_path)
@@ -263,20 +266,22 @@ async def split_file(
     """Splits the PDF at the given split points (activity split-file).
 
     Args:
-        target_path: PDF path in Nextcloud.
-        split_at: Page numbers AFTER which to cut (validated via part_ranges).
-        titles: One title per part, or None (parts get the deterministic
-            "<stem>_<start>-<end>.pdf" name).
-        apply_changes: False = dry run (action "planned" with the part list).
-        keep_original: Move the original to .originals/pdf-split/ after the
-            split; with false (default) it moves to the folder's .trashbin.
-        connector: File connector name (empty = default).
+        target_path (str): PDF path in Nextcloud.
+        split_at (list[int]): Page numbers AFTER which to cut (validated via
+            part_ranges).
+        titles (list[str] | None): One title per part, or None (parts get the
+            deterministic "<stem>_<start>-<end>.pdf" name).
+        apply_changes (bool): False = dry run (action "planned" with the part
+            list).
+        keep_original (bool): Move the original to .originals/pdf-split/ after
+            the split; with false (default) it moves to the folder's .trashbin.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        The uniform run report: target, kind "file", applied, actions (exactly
-        one entry with path, action (split | planned | error), pages, parts
-        (per part: pages range, count, output) and original (backup path when
-        keep_original)).
+        dict[str, Any]: The uniform run report: target, kind "file", applied,
+        actions (exactly one entry with path, action (split | planned | error),
+        pages, parts (per part: pages range, count, output) and original
+        (backup path when keep_original)).
     """
     nc = file_client(connector)
     base_name = os.path.basename(target_path)
@@ -286,6 +291,15 @@ async def split_file(
     parent = os.path.dirname(target_path)
 
     def report(action: str, **extra: Any) -> dict[str, Any]:
+        """Build the report entry for one split action.
+
+        Args:
+            action (str): The action name.
+            **extra (Any): Additional report fields.
+
+        Returns:
+            dict[str, Any]: The report entry.
+        """
         entry: dict[str, Any] = {
             "path": target_path,
             "action": action,
@@ -459,16 +473,24 @@ class PdfSplitWorkflow:
         """Loads the PDF, clarifies split points and titles, then splits.
 
         Args:
-            input: The start input (target, split_at/titles or AI planning,
-                switches, connector).
+            input (PdfSplitInput): The start input (target, split_at/titles or
+                AI planning, switches, connector).
 
         Returns:
-            The run report dict (same shape as the split_file report); action
-            "clarification" carries the question back to the caller when the LLM is
-            unsure, and nothing is written then.
+            dict[str, Any]: The run report dict (same shape as the split_file
+            report); action "clarification" carries the question back to the
+            caller when the LLM is unsure, and nothing is written then.
         """
 
         def _abort(error: str) -> dict[str, Any]:
+            """Build the abort result for a failed split.
+
+            Args:
+                error (str): The error message.
+
+            Returns:
+                dict[str, Any]: The abort result entry.
+            """
             return {
                 "target": input.target_path,
                 "kind": "file",

@@ -38,10 +38,11 @@ def load_known_advisories(path: Path) -> list[dict[str, Any]]:
     """Loads and validates the known-unfixed list; a missing file counts as empty.
 
     Args:
-        path: Path of the YAML list file.
+        path (Path): Path of the YAML list file.
 
     Returns:
-        The list of entry dicts (each with id, package, issue, ...).
+        list[dict[str, Any]]: The list of entry dicts (each with id, package, issue,
+        ...).
 
     Raises:
         SystemExit: When the file exists but is malformed.
@@ -72,10 +73,10 @@ def _fix_versions(advisory: dict[str, Any]) -> list[str]:
     """Extracts the fix versions of one advisory from whatever fix field it carries.
 
     Args:
-        advisory: One normalized advisory dict.
+        advisory (dict[str, Any]): One normalized advisory dict.
 
     Returns:
-        The list of fix versions (empty when no fix is available).
+        list[str]: The list of fix versions (empty when no fix is available).
     """
     for field in _FIX_FIELDS:
         value = advisory.get(field)
@@ -92,7 +93,8 @@ def run_uv_audit() -> list[dict[str, Any]]:
     """Runs the Python lock audit and normalizes the result to advisory dicts.
 
     Returns:
-        List of dicts with keys id, aliases, package, version, fix_versions.
+        list[dict[str, Any]]: List of dicts with keys id, aliases, package, version,
+        fix_versions.
 
     Raises:
         SystemExit: When the audit command itself fails.
@@ -131,7 +133,8 @@ def run_bun_audit() -> list[dict[str, Any]]:
     """Runs the JS/TS lock audit and normalizes the result to advisory dicts.
 
     Returns:
-        List of dicts with keys id, aliases, package, version, fix_versions.
+        list[dict[str, Any]]: List of dicts with keys id, aliases, package, version,
+        fix_versions.
 
     Raises:
         SystemExit: When the audit command itself fails.
@@ -174,11 +177,12 @@ def classify(
     """Classifies advisories into FAIL and WARN verdict lines.
 
     Args:
-        advisories: Normalized advisory dicts from the audit runs.
-        known: Entries of the known-unfixed list.
+        advisories (list[dict[str, Any]]): Normalized advisory dicts from the audit
+            runs.
+        known (list[dict[str, Any]]): Entries of the known-unfixed list.
 
     Returns:
-        Tuple (fail_lines, warn_lines).
+        tuple[list[str], list[str]]: Tuple (fail_lines, warn_lines).
     """
     known_keys = {
         (str(entry["package"]).lower(), str(entry["id"]).upper()): entry
@@ -223,7 +227,7 @@ def main() -> int:
     """Runs both audits, applies the known-unfixed list and prints the verdict.
 
     Returns:
-        Exit code: 1 when any advisory FAILs, 0 otherwise (warnings allowed).
+        int: Exit code: 1 when any advisory FAILs, 0 otherwise (warnings allowed).
     """
     known = load_known_advisories(KNOWN_FILE)
     advisories = run_uv_audit() + run_bun_audit()

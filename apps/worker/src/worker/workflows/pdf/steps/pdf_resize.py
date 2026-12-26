@@ -87,12 +87,12 @@ def _one_of(value: str, allowed: tuple[str, ...], field: str) -> str:
     """Normalizes a case-insensitive enum input to its canonical spelling.
 
     Args:
-        value: Raw input value.
-        allowed: The canonical allowed values.
-        field: Field name for the error message.
+        value (str): Raw input value.
+        allowed (tuple[str, ...]): The canonical allowed values.
+        field (str): Field name for the error message.
 
     Returns:
-        The canonical spelling of the value.
+        str: The canonical spelling of the value.
 
     Raises:
         ValueError: When the value matches none of the allowed values; the
@@ -108,25 +108,26 @@ class PdfResizeInput(pydantic.BaseModel):
     """Start input of the pdf-resize workflow; the fields are explained in the module docstring.
 
     Attributes:
-        target_path: The PDF to resize (must end in .pdf).
-        target_size: Target page size: A3, A4, A5, Letter or custom (case
+        target_path (str): The PDF to resize (must end in .pdf).
+        target_size (str): Target page size: A3, A4, A5, Letter or custom (case
             insensitive); any other value is rejected by the schema. With
             custom, width_mm/height_mm define the frame.
-        orientation: auto (default; target size in the page's own orientation),
-            portrait or landscape (forced frame orientation in view coordinates).
-            Ignored for target_size custom.
-        width_mm: Custom frame width in mm (required, positive, one decimal max
-            when target_size is custom; ignored otherwise).
-        height_mm: Custom frame height in mm (same rules as width_mm).
-        scale: none (default; content untouched, centered), shrink (shrink just
-            enough to fit, factor <= 1) or fit (fill the frame in one dimension,
-            factor may be > 1).
-        keep_original: Opt-in backup (default false): false replaces in place
-            (Nextcloud file versioning keeps the pre-resize state); true parks
-            the original under .originals/pdf-resize/<name> before replacing.
-        apply_changes: False = dry run (action "planned" with the per-page
-            preview, nothing written).
-        connector: File connector name (empty = default).
+        orientation (str): auto (default; target size in the page's own
+            orientation), portrait or landscape (forced frame orientation in
+            view coordinates). Ignored for target_size custom.
+        width_mm (float): Custom frame width in mm (required, positive, one
+            decimal max when target_size is custom; ignored otherwise).
+        height_mm (float): Custom frame height in mm (same rules as width_mm).
+        scale (str): none (default; content untouched, centered), shrink
+            (shrink just enough to fit, factor <= 1) or fit (fill the frame in
+            one dimension, factor may be > 1).
+        keep_original (bool): Opt-in backup (default false): false replaces in
+            place (Nextcloud file versioning keeps the pre-resize state); true
+            parks the original under .originals/pdf-resize/<name> before
+            replacing.
+        apply_changes (bool): False = dry run (action "planned" with the
+            per-page preview, nothing written).
+        connector (str): File connector name (empty = default).
     """
 
     target_path: str
@@ -184,20 +185,52 @@ class PdfResizeInput(pydantic.BaseModel):
     @pydantic.field_validator("target_size")
     @classmethod
     def _validate_target_size(cls, value: str) -> str:
+        """Validate the target_size field value.
+
+        Args:
+            value (str): The submitted value.
+
+        Returns:
+            str: The validated value.
+        """
         return _one_of(value, RESIZE_TARGET_SIZES, "target_size")
 
     @pydantic.field_validator("orientation")
     @classmethod
     def _validate_orientation(cls, value: str) -> str:
+        """Validate the orientation field value.
+
+        Args:
+            value (str): The submitted value.
+
+        Returns:
+            str: The validated value.
+        """
         return _one_of(value, RESIZE_ORIENTATIONS, "orientation")
 
     @pydantic.field_validator("scale")
     @classmethod
     def _validate_scale(cls, value: str) -> str:
+        """Validate the scale field value.
+
+        Args:
+            value (str): The submitted value.
+
+        Returns:
+            str: The validated value.
+        """
         return _one_of(value, RESIZE_SCALE_MODES, "scale")
 
     @pydantic.model_validator(mode="after")
     def _validate_custom_size(self) -> PdfResizeInput:
+        """Validate custom dimensions when target_size is custom.
+
+        Returns:
+            PdfResizeInput: The validated input instance.
+
+        Raises:
+            ValueError: When a custom dimension is not positive.
+        """
         if self.target_size == "custom":
             for field, value in (
                 ("width_mm", self.width_mm),
@@ -236,30 +269,42 @@ async def resize_file(
     """Resizes the PDF to the target frame and writes it back (or plans).
 
     Args:
-        target_path: PDF path in Nextcloud.
-        target_size: One of RESIZE_TARGET_SIZES; "custom" uses width_mm/height_mm.
-        orientation: One of RESIZE_ORIENTATIONS.
-        width_mm: Custom frame width in mm (only for target_size "custom").
-        height_mm: Custom frame height in mm (only for target_size "custom").
-        scale: One of RESIZE_SCALE_MODES.
-        apply_changes: False = dry run (action "planned" with the per-page
-            preview, nothing written).
-        keep_original: Park the original under .originals/pdf-resize/ before
-            replacing; with false (default) replace in place.
-        connector: File connector name (empty = default).
+        target_path (str): PDF path in Nextcloud.
+        target_size (str): One of RESIZE_TARGET_SIZES; "custom" uses
+            width_mm/height_mm.
+        orientation (str): One of RESIZE_ORIENTATIONS.
+        width_mm (float): Custom frame width in mm (only for target_size
+            "custom").
+        height_mm (float): Custom frame height in mm (only for target_size
+            "custom").
+        scale (str): One of RESIZE_SCALE_MODES.
+        apply_changes (bool): False = dry run (action "planned" with the
+            per-page preview, nothing written).
+        keep_original (bool): Park the original under .originals/pdf-resize/
+            before replacing; with false (default) replace in place.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        The uniform run report: target, kind "file", applied, actions (exactly
-        one entry with path, action (resized | planned | error), target_size,
-        orientation, scale, pages, page_details (per page size_before /
-        size_after / offset in mm and scale_factor for shrink/fit) and
-        original (backup path when keep_original)).
+        dict[str, Any]: The uniform run report: target, kind "file", applied,
+        actions (exactly one entry with path, action (resized | planned |
+        error), target_size, orientation, scale, pages, page_details (per page
+        size_before / size_after / offset in mm and scale_factor for
+        shrink/fit) and original (backup path when keep_original)).
     """
     nc = file_client(connector)
     base_name = os.path.basename(target_path)
     parent = os.path.dirname(target_path)
 
     def report(action: str, **extra: Any) -> dict[str, Any]:
+        """Build the report entry for one resize action.
+
+        Args:
+            action (str): The action name.
+            **extra (Any): Additional report fields.
+
+        Returns:
+            dict[str, Any]: The report entry.
+        """
         entry: dict[str, Any] = {
             "path": target_path,
             "action": action,
@@ -407,16 +452,24 @@ class PdfResizeWorkflow:
         """Validates the target and connector, then resizes the file.
 
         Args:
-            input: The start input (target, target size/orientation/scale,
-                switches, connector).
+            input (PdfResizeInput): The start input (target, target
+                size/orientation/scale, switches, connector).
 
         Returns:
-            The uniform run report dict (same shape as the resize_file
-            report); action "error" carries a credential-free message when the
-            run aborts early.
+            dict[str, Any]: The uniform run report dict (same shape as the
+            resize_file report); action "error" carries a credential-free
+            message when the run aborts early.
         """
 
         def _abort(error: str) -> dict[str, Any]:
+            """Build the abort result for a failed resize.
+
+            Args:
+                error (str): The error message.
+
+            Returns:
+                dict[str, Any]: The abort result entry.
+            """
             return {
                 "target": input.target_path,
                 "kind": "file",

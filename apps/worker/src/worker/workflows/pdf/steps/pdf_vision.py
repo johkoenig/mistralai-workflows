@@ -76,13 +76,17 @@ class PdfVisionInput(pydantic.BaseModel):
     """Start input of the pdf-vision workflow.
 
     Attributes:
-        target_path: Single PDF or folder to process.
-        recursive: Also process subfolders (folder mode).
-        start_page: First page to read (1-based, inclusive); None = 1.
-        end_page: Last page to read (1-based, inclusive); None = last page.
-        apply_changes: False = dry run (report as planned, write nothing).
-        model: Vision model override (empty = PDF_VISION_MODEL env knob).
-        connector: File connector name (empty = default).
+        target_path (str): Single PDF or folder to process.
+        recursive (bool): Also process subfolders (folder mode).
+        start_page (int | None): First page to read (1-based, inclusive); None
+            = 1.
+        end_page (int | None): Last page to read (1-based, inclusive); None =
+            last page.
+        apply_changes (bool): False = dry run (report as planned, write
+            nothing).
+        model (str): Vision model override (empty = PDF_VISION_MODEL env
+            knob).
+        connector (str): File connector name (empty = default).
     """
 
     target_path: str
@@ -100,13 +104,15 @@ def resolve_page_range(
     """Resolves the inclusive 1-based page range to vision-read.
 
     Args:
-        page_count: Total page count of the PDF.
-        start_page: First page to read (1-based); None means 1.
-        end_page: Last page to read (inclusive); None means page_count.
+        page_count (int): Total page count of the PDF.
+        start_page (int | None): First page to read (1-based); None means 1.
+        end_page (int | None): Last page to read (inclusive); None means
+            page_count.
 
     Returns:
-        Tuple (pages, error): pages is the list of 1-based page numbers to
-        read; error is a message when the range is invalid (pages then empty).
+        tuple[list[int], str | None]: Tuple (pages, error): pages is the list
+        of 1-based page numbers to read; error is a message when the range is
+        invalid (pages then empty).
     """
     start = start_page if start_page is not None else 1
     end = end_page if end_page is not None else page_count
@@ -134,14 +140,15 @@ def build_vision_markdown(
     verbatim content.
 
     Args:
-        source_name: File name of the source PDF.
-        vision: The vision_ocr_pass result (pages, pages_text, model,
-            confidence, elements, ...).
-        page_range: Optional {"start", "end"} of the processed 1-based range.
-        run_date: ISO timestamp; defaults to now.
+        source_name (str): File name of the source PDF.
+        vision (dict[str, Any]): The vision_ocr_pass result (pages,
+            pages_text, model, confidence, elements, ...).
+        page_range (dict[str, int] | None): Optional {"start", "end"} of the
+            processed 1-based range.
+        run_date (str | None): ISO timestamp; defaults to now.
 
     Returns:
-        The sidecar document as a Markdown string.
+        str: The sidecar document as a Markdown string.
     """
     pages: list[int] = list(vision.get("pages") or [])
     pages_text: dict[str, str] = vision.get("pages_text") or {}
@@ -199,15 +206,22 @@ async def vision_load_file(
     real page count; an invalid range is a per-file error.
 
     Args:
-        entry: File dict with name and path (as built by list_targets).
-        start_page: First page to read (1-based, inclusive); None = 1.
-        end_page: Last page to read (inclusive); None = last page.
-        connector: File connector name (empty = default).
+        entry (dict[str, Any]): File dict with name and path (as built by
+            list_targets).
+        start_page (int | None): First page to read (1-based, inclusive); None
+            = 1.
+        end_page (int | None): Last page to read (inclusive); None = last
+            page.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with action ("vision_pass" | "error"), path, name, local_path,
-        workdir, page_count, has_text, render_pages, page_range and
-        ocr_quality; "error" carries only path, action, error and ocr_quality.
+        dict[str, Any]: Dict with action ("vision_pass" | "error"), path, name,
+        local_path, workdir, page_count, has_text, render_pages, page_range
+        and ocr_quality; "error" carries only path, action, error and
+        ocr_quality.
+
+    Raises:
+        Exception: When the download or the PDF inspection fails.
     """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="pdfvision-")
@@ -277,17 +291,17 @@ async def vision_store_result(
     run) only the plan is reported. Cleans up the workdir.
 
     Args:
-        entry: The loaded file dict (from vision_load_file).
-        workdir: Temp dir of the loaded file (removed afterwards).
-        local_path: Local path of the downloaded PDF.
-        vision: The vision_ocr_pass result.
-        apply_changes: False = dry run.
-        connector: File connector name (empty = default).
+        entry (dict[str, Any]): The loaded file dict (from vision_load_file).
+        workdir (str): Temp dir of the loaded file (removed afterwards).
+        local_path (str): Local path of the downloaded PDF.
+        vision (dict[str, Any]): The vision_ocr_pass result.
+        apply_changes (bool): False = dry run.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        The report dict with path, action (vision_pass | planned), pages,
-        page_range, model, confidence, low_confidence, text, sidecar,
-        document_type and elements.
+        dict[str, Any]: The report dict with path, action (vision_pass |
+        planned), pages, page_range, model, confidence, low_confidence, text,
+        sidecar, document_type and elements.
     """
     nc = file_client(connector)
     try:
@@ -349,13 +363,13 @@ class PdfVisionWorkflow:
         """Runs the vision pass over the target file/folder.
 
         Args:
-            input: The start input (target, page range, dry run, model,
-                connector).
+            input (PdfVisionInput): The start input (target, page range, dry
+                run, model, connector).
 
         Returns:
-            The run report dict: target, kind (file | folder), applied, actions
-            (per-file reports from vision_load_file / vision_store_result) and an
-            optional note (e.g. truncation).
+            dict[str, Any]: The run report dict: target, kind (file | folder),
+            applied, actions (per-file reports from vision_load_file /
+            vision_store_result) and an optional note (e.g. truncation).
         """
         connector = input.connector
         listing = await list_targets(input.target_path, input.recursive, connector)
@@ -375,6 +389,14 @@ class PdfVisionWorkflow:
         semaphore = asyncio.Semaphore(MAX_CONCURRENT_OCR)
 
         async def handle(file: dict[str, Any]) -> dict[str, Any]:
+            """Process one file entry under the concurrency limit.
+
+            Args:
+                file (dict[str, Any]): The file entry to process.
+
+            Returns:
+                dict[str, Any]: The per-file vision result.
+            """
             async with semaphore:
                 loaded = await vision_load_file(
                     file, input.start_page, input.end_page, connector
