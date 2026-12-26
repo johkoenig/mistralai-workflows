@@ -47,6 +47,68 @@ class CompactTests(unittest.TestCase):
                 self.assertEqual(line, compact_tables.compact(line))
 
 
+class FenceLiteralTests(unittest.TestCase):
+    """Tables inside fenced code blocks are literal examples and stay unchanged."""
+
+    def test_table_inside_backtick_fence_stays_literal(self) -> None:
+        """An aligned bad-table example inside a fence is not compacted."""
+        lines = [
+            "```markdown\n",
+            "| Name        | Value             |\n",
+            "|-------------|-------------------|\n",
+            "| foo         | bar               |\n",
+            "```\n",
+        ]
+        self.assertEqual(lines, compact_tables.compact_lines(lines))
+
+    def test_table_outside_fence_is_compacted(self) -> None:
+        """The positive control: the same rows outside a fence are compacted."""
+        lines = [
+            "| Name        | Value             |\n",
+            "|-------------|-------------------|\n",
+            "| foo         | bar               |\n",
+        ]
+        self.assertEqual(
+            ["| Name | Value |\n", "|---|---|\n", "| foo | bar |\n"],
+            compact_tables.compact_lines(lines),
+        )
+
+    def test_table_after_closing_fence_is_compacted(self) -> None:
+        """Compaction resumes with the first table row after the closing fence."""
+        lines = [
+            "```text\n",
+            "| a    | b |\n",
+            "```\n",
+            "| c    | d |\n",
+        ]
+        self.assertEqual(
+            ["```text\n", "| a    | b |\n", "```\n", "| c | d |\n"],
+            compact_tables.compact_lines(lines),
+        )
+
+    def test_table_inside_tilde_fence_stays_literal(self) -> None:
+        """Tilde fences are literal too, even though the fence style forbids them."""
+        lines = [
+            "~~~markdown\n",
+            "| a    | b |\n",
+            "~~~\n",
+        ]
+        self.assertEqual(lines, compact_tables.compact_lines(lines))
+
+    def test_longer_closing_fence_closes_the_block(self) -> None:
+        """A closing fence at least as long as the opening fence ends the literal block."""
+        lines = [
+            "```markdown\n",
+            "| a    | b |\n",
+            "````\n",
+            "| c    | d |\n",
+        ]
+        self.assertEqual(
+            ["```markdown\n", "| a    | b |\n", "````\n", "| c | d |\n"],
+            compact_tables.compact_lines(lines),
+        )
+
+
 class MainTests(unittest.TestCase):
     """main() compacts the given files in place."""
 
