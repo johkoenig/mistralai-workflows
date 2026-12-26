@@ -174,8 +174,8 @@ skipped).
   - [ ] **Require status checks to pass before merging** — ON:
     - [ ] **Require branches to be up to date before merging** — ON (open decision on `main`, tracked in issue #276)
     - [ ] required checks: exactly three — `ci-gate` (ci.yml, productive pipeline), `eg` (eg.yml, Engineering Guidelines pipeline), and
-      `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml), each the aggregate job that fails when any other job in its workflow is not
-      green; all other jobs are informational
+      `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml), each the aggregate job that fails when any other job in its workflow is not green;
+      all other jobs are informational
   - [ ] **Block force pushes** — ON
 - [ ] **Release tags**:
   - [ ] bypass list: **Repository admin**, "Always allow" (so `RELEASE_TOKEN` can create tags, `GITHUB_TOKEN` cannot)
@@ -194,8 +194,8 @@ skipped).
     - [ ] **Require review from Code Owners** — ON
     - [ ] **Allowed merge methods**: only **Allow merge commits** (the autocomplete workflow merges with `--merge`)
   - [ ] **Require status checks to pass before merging** — ON, exactly three checks:
-    - [ ] `ci-gate` (ci.yml), `eg` (eg.yml), and `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) — the aggregate jobs that fail
-      when any other job in their workflow is not green; all other jobs are informational
+    - [ ] `ci-gate` (ci.yml), `eg` (eg.yml), and `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) — the aggregate jobs that fail when any
+      other job in their workflow is not green; all other jobs are informational
   - [ ] **Block force pushes** — ON
 - [ ] **Maint branches**:
   - [ ] bypass list: **Repository admin**, "Always allow" (the pipeline pushes/force-pushes these)
@@ -210,8 +210,8 @@ skipped).
   `eg-pr-metadata.yml` triggers on pull-request metadata events, and `eg-issue-metadata.yaml` assists issue triage on `issues` events
 - [ ] `codeql.yml` triggers on `pull_request` for bases `main` and `release/*` and on pushes to `main`
 - [ ] the required status checks named in the rule sets above exist as check names:
-  - [ ] `ci-gate` (ci.yml), `eg` (eg.yml), and `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) — each aggregate job needs every
-    other job in its workflow and fails when any is not green
+  - [ ] `ci-gate` (ci.yml), `eg` (eg.yml), and `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) — each aggregate job needs every other job
+    in its workflow and fails when any is not green
 - [ ] `codeql.yml` still runs the CodeQL analysis on every pull request; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
   `static-security` (eg.yml), so the `Analyze (python)` check itself is informational
 
