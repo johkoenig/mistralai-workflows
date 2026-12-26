@@ -12,11 +12,10 @@ WORKFLOWS.md, Deployment-Betrieb in OPERATIONS.md. Hier sind Konventionen und Ar
 
 ## Architekturentscheidungen (ADRs)
 
-Dieser Abschnitt ist das autoritative ADR-Log des Repositories. Die owner-genehmigte Projektabweichung von EG-DOC-05 fuehrt ADRs hier statt in einzelnen Dateien
-unter `docs/`; es wird kein paralleler ADR-Baum angelegt.
-
-Jede neue Entscheidung erhaelt eine fortlaufende ADR-Nummer und ein Datum und haelt Kontext, Entscheidung, Auswirkungen, Status sowie das zugehoerige Issue oder
-den Pull Request fest. Die folgenden Abschnitte enthalten die aktuellen Architekturkonventionen und ihre Entscheidungsgruende.
+Architekturentscheidungen sind als ADRs in `docs/adr/` nach dem MADR-Template-Standard festgehalten (EG-DOC-40), z. B.
+[0001-areas-orchestrator-step-model.md](docs/adr/0001-areas-orchestrator-step-model.md). Jede ADR hat eine fortlaufende Nummer, ein Datum und hält Kontext,
+Entscheidung, Auswirkungen, Status sowie das zugehörige Issue oder den Pull Request fest. Die folgenden Abschnitte enthalten die normativen
+Architekturkonventionen und ihre Entscheidungsgründe.
 
 ## Arbeitsteilung
 

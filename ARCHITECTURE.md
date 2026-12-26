@@ -13,11 +13,9 @@ of work.
 
 ## Architecture decision records
 
-This section is the authoritative ADR log for the repository. The owner-approved project deviation from EG-DOC-05 keeps ADRs here instead of in separate files
-under `docs/`; no parallel ADR tree is created.
-
-Each new decision receives a sequential ADR number and a date, and records its context, decision, consequences, status, and governing issue or pull request. The
-following sections contain the current architecture conventions and their decision rationale.
+Architecture decisions are recorded as ADRs in `docs/adr/` following the MADR template standard (EG-DOC-40), e.g.
+[0001-areas-orchestrator-step-model.md](docs/adr/0001-areas-orchestrator-step-model.md). Each ADR has a sequential number, a date, and records context,
+decision, consequences, status, and the governing issue or pull request. The sections below hold the normative architecture conventions and their rationale.
 
 ## Division of work
 
