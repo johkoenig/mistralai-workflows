@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+name: EG PR Metadata
+
+# Pull request metadata gates (EG-DEV-30, EG-DEV-31) in a dedicated workflow,
+# separate from the full EG pipeline in eg.yml.
+# - A separate workflow is required because GitHub evaluates only the latest
+#   check suite per workflow when satisfying required checks; a metadata-only
+#   run inside eg.yml would not preserve the previous full EG result. See
+#   https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
+# - Event matrix: `opened` and `unlabeled` settle for 30 seconds and re-fetch
+#   the current pull request through the API (item_event.py), so metadata set
+#   right after the event wins over the event snapshot. `labeled`,
+#   `synchronize`, and `reopened` validate the event snapshot without
+#   sleeping. `edited` does not trigger this workflow; later body edits
+#   require `synchronize` or a manual rerun.
+# - `labeled` and `unlabeled` occur only in this workflow, never in eg.yml:
+#   label events must not start the full EG pipeline or any full quality job.
+# - One concurrency group per pull request with cancel-in-progress: false, so
+#   a burst of label changes finishes without canceling a settled run.
+# - Exactly one aggregate job named `DEV-50: metadata checks are green before
+#   merge` is pinned as the required check in the branch protection ruleset;
+#   the ruleset context is the job name without the workflow prefix (the
+#   checks UI shows the workflow name as a display prefix only).
+#   It runs on every event (if: always(), so it also evaluates failed needs)
+#   and fails when any metadata job in this file is not green. Do not rename
+#   it without updating the ruleset in the same change. Evaluation is
+#   event-aware via tools/check_aggregate_gate.py: this workflow has no push
+#   trigger and no pull-request-only jobs, so only "success" passes and any
+#   "skipped" needed job fails the gate.
+# - Both metadata jobs keep least-privilege permissions (contents: read,
+#   pull-requests: read); the re-fetch on settled events needs the token.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: eg-metadata-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Single pinned gate (EG-DEV-50): the ruleset requires exactly this check
+  # context on pull requests. Inner job renames only touch the needs: list
+  # below. tools/check_aggregate_gate.py evaluates the needs context
+  # event-aware; with no push trigger and no pull-request-only jobs the
+  # allowlist stays empty, so only "success" passes.
+  metadata:
+    name: "DEV-50: metadata checks are green before merge"
+    if: always()
+    needs: [pr-metadata, pr-issue-ref]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify all metadata gates green
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_ONLY_JOB_IDS: ""
+        run: python3 .github/workflows/tools/check_aggregate_gate.py
+
+  pr-metadata:
+    name: "DEV-31: PR labels are set"
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: PR metadata check (DEV-31)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ITEM_SETTLE_DELAY_SECONDS: "30"
+        run: python3 .github/workflows/tools/check_item_metadata.py
+
+  pr-issue-ref:
+    name: "DEV-30: pull requests reference issues"
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: PR issue reference check (DEV-30)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ITEM_SETTLE_DELAY_SECONDS: "30"
+        run: python3 .github/workflows/tools/check_pr_issue_ref.py

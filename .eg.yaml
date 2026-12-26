@@ -9,11 +9,4 @@
 guidelines_version: 2.0.0
 guidelines_repository: https://github.com/johkoenig/engineering-guidelines
 schema_version: 1
-deviations:
-  - rule: EG-DEV-30
-    status: standing
-    reason: "Owner decision 2026-12-26: no mandatory issue reference; a missing issue reference is a soft fail (continue-on-error on the pr-body step) instead of a blocking gate. EG-internal template/script inconsistency tracked in engineering-guidelines#163."
-    owner: "repository owner (identified in AUTHORS.md)"
-    approved_at: "2026-12-26"
-    review_by: "2027-03-31"
-    issue: "https://github.com/johkoenig/engineering-guidelines/issues/163"
+deviations: []

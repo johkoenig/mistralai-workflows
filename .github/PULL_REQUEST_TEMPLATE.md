@@ -9,6 +9,10 @@
 Refs #ISSUE_NUMBER (replace ISSUE_NUMBER with the issue this pull request tracks, EG-DEV-30; use `Refs`, never `Closes`, for tracking issues that must stay
 open)
 
+<!-- EG-DEV-30: without an issue reference, only dependabot[bot] or the labels
+     `small-fix`, `release`, or `documentation` (case-insensitive) are exempt.
+     Body keywords and the `trivial`/`docs` labels never exempt. -->
+
 <!-- Write for readers: state the problem this PR solves, what changed at a
      high level, and how to verify the change. A reviewer who has not read the
      diff yet must be able to tell all three from this section alone.
