@@ -398,8 +398,11 @@ jobs:
   # license; toolchain pins follow the EG catalog requirements-ci.txt). Scripts with open
   # findings are NOT wired yet — PR-C backlog in issue #276: check_doc_links (9 anchor
   # findings), check_authors (name variant), check_secrets (vendored .agents hit),
-  # check_action_pins (sub-path action regex). compact_tables is not adopted (conflicts
-  # with the repo's mdformat table style; DOC-31 stays enforced via the mdformat plugin).
+  # check_action_pins (sub-path action regex). compact_tables is not wired (conflicts
+  # with the repo's mdformat table style; DOC-31 stays enforced via the mdformat
+  # plugin). Since EG 2.1.0 (#173) it keeps tables inside fenced code blocks literal;
+  # that behavior and the EG-DOC-30/31 fence style are contract-tested in
+  # tests/test_compact_tables.py and tests/test_markdown_fence_style.py (issue #309).
   # check_dependency_audit/check_third_party_licenses skip cleanly (no requirements*.txt
   # in the uv/bun ecosystem) and are not wired.
 
@@ -515,7 +518,9 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Tool contract tests (DEV-50)
-        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 python -m unittest discover -s tests -p 'test_*.py'
+        # markdown-it-py (EG catalog pin) backs the CommonMark fence contract test
+        # tests/test_markdown_fence_style.py (EG-DOC-30/31, issue #309).
+        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 python -m unittest discover -s tests -p 'test_*.py'
 
   # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt).
   docstrings:
@@ -610,7 +615,8 @@ jobs:
         # with a documented dynamic-boundary allowlist (issue #300).
         run: bash tools/uv.sh run --no-project python .github/scripts/check_return_types_productive.py
 
-  # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt), incl. type stubs for the yaml/jsonschema imports.
+  # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt), incl. type stubs for the yaml/jsonschema imports
+  # and markdown-it-py (PEP 561) for the fence contract test tests/test_markdown_fence_style.py (issue #309).
   strict-typing:
     name: "COD-20: strict typing is enforced"
     runs-on: ubuntu-latest
@@ -623,7 +629,7 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Strict typing over pipeline tools (COD-20)
-        run: bash tools/uv.sh run --no-project --with mypy==2.5.0 --with types-PyYAML==6.0.12.20261223 --with types-jsonschema==4.26.0.20261224 --with pyyaml==6.0.5 --with jsonschema==4.26.0 python .github/workflows/tools/check_strict_typing.py
+        run: bash tools/uv.sh run --no-project --with mypy==2.5.0 --with types-PyYAML==6.0.12.20261223 --with types-jsonschema==4.26.0.20261224 --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with markdown-it-py==4.3.0 python .github/workflows/tools/check_strict_typing.py
 
   # Adopted EG script (1:1).
   workflow-hygiene:

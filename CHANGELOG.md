@@ -39,6 +39,8 @@ bottom.
   as a DOC-32 gate ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
 - The PR template adopts the Engineering Guidelines structure (verification evidence, AI disclosure, review-finding artifact) and AGENTS.md documents the
   AI-assisted commit authorship convention again. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
+- `compact_tables.py` keeps tables inside fenced code blocks literal, a CommonMark contract test guards the EG-DOC-30/31 fence style, and the PR template uses
+  role-neutral reviewer wording (EG 2.1.0 alignment). ([#309](https://github.com/johkoenig/mistralai-workflows/issues/309))
 
 ### Security
 
