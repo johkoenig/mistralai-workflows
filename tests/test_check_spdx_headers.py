@@ -3,6 +3,7 @@
 """Tests for .github/workflows/tools/check_spdx_headers.py (EG-LAW-11 format matrix)."""
 
 import io
+import subprocess
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -80,7 +81,7 @@ class CommentableFilesTests(unittest.TestCase):
             list[str]: The paths commentable_files returns.
         """
         completed = mock.Mock(returncode=0, stdout=ls_files_output, stderr="")
-        with mock.patch.object(spdx.subprocess, "run", return_value=completed):
+        with mock.patch.object(subprocess, "run", return_value=completed):
             return spdx.commentable_files(Path("."))
 
     def test_agents_tree_is_excluded(self) -> None:
