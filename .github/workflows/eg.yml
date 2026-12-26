@@ -236,14 +236,14 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: mypy strict (gate)
-        # Scope extended to the first-party scripts (.github/scripts, tools) on
-        # 2026-12-26 (issue #276). apps/worker/tests stays excluded until the
-        # 831 strict errors there are remediated (issue #298); the exclusion is
-        # recorded as a temporary EG-COD-20 deviation in .eg.yaml.
+        # Scope covers all first-party Python code including apps/worker/tests
+        # since 2026-12-26 (issue #298): the strict errors in the tests were
+        # remediated and the temporary EG-COD-20 deviation was removed from
+        # .eg.yaml in the same change.
         run: >
           bash tools/uv.sh run --all-packages --frozen --with 'mypy==2.4.1' mypy
-          apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src
-          .github/scripts tools
+          apps/worker/src apps/worker/tests packages/py/cli/src packages/py/env/src
+          packages/py/utils/src .github/scripts tools
           --strict --namespace-packages --show-error-codes
 
   workflow-lints:
@@ -534,8 +534,10 @@ jobs:
 
       - name: Code documentation over first-party packages (COD-60, repo scope)
         # Repo-own extension (issue #301): AST presence check for private constructs and class
-        # fields, plus pydoclint completeness with type hints, over the three scoped source trees.
-        run: bash tools/uv.sh run --no-project --with ruff==0.17.8 --with pydoclint==0.12.0 python .github/scripts/check_docstrings_productive.py packages/py/cli/src packages/py/env/src packages/py/utils/src
+        # fields, plus pydoclint completeness with type hints. Scope extended on 2026-12-26
+        # (issue #298) to all first-party productive trees: apps/worker/src, the three
+        # packages/py trees, .github/scripts, and tools.
+        run: bash tools/uv.sh run --no-project --with ruff==0.17.8 --with pydoclint==0.12.0 python .github/scripts/check_docstrings_productive.py apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src .github/scripts tools
 
   # Adopted EG script (1:1). Toolchain pin follows the EG catalog.
   exception-handling:
