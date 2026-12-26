@@ -187,7 +187,7 @@ def test_ci_exception_steps_carry_rule_id_labels() -> None:
 
 def test_workflow_files_parse_as_yaml() -> None:
     yaml = pytest.importorskip("yaml")
-    for name in ("ci.yml", "eg.yml"):
+    for name in ("ci.yml", "eg.yml", "eg-pr-metadata.yml", "eg-issue-metadata.yaml"):
         workflow = (REPO_ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
         data = yaml.safe_load(workflow)
         assert isinstance(data, dict) and isinstance(data.get("jobs"), dict), name
@@ -211,6 +211,47 @@ def test_eg_job_names_with_rule_ids_are_yaml_quoted() -> None:
 
 def test_eg_has_single_aggregate_gate_covering_every_job() -> None:
     _assert_aggregate_covers_every_job("eg.yml", "eg")
+
+
+def test_metadata_has_single_aggregate_gate_covering_every_job() -> None:
+    _assert_aggregate_covers_every_job("eg-pr-metadata.yml", "metadata")
+
+
+def test_metadata_workflows_are_isolated_from_full_eg_events() -> None:
+    eg_workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    metadata_workflow = (REPO_ROOT / ".github/workflows/eg-pr-metadata.yml").read_text(
+        encoding="utf-8"
+    )
+    issue_workflow = (REPO_ROOT / ".github/workflows/eg-issue-metadata.yaml").read_text(
+        encoding="utf-8"
+    )
+    eg_events = eg_workflow.split("on:", 1)[1].split("concurrency:", 1)[0]
+    assert "types: [opened, synchronize, reopened]" in eg_events
+    assert "labeled" not in eg_events and "unlabeled" not in eg_events
+    assert "types: [opened, synchronize, reopened, labeled, unlabeled]" in metadata_workflow
+    assert "group: eg-metadata-${{ github.event.pull_request.number }}" in metadata_workflow
+    assert "cancel-in-progress: false" in metadata_workflow
+    assert "types: [opened, edited, labeled, unlabeled, typed, untyped]" in issue_workflow
+
+
+def test_eg_aggregate_uses_event_aware_gate_and_legacy_metadata_jobs() -> None:
+    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    assert "EVENT_NAME: ${{ github.event_name }}" in workflow
+    assert "PR_ONLY_JOB_IDS: pr-body,issue-metadata" in workflow
+    assert "run: python3 .github/workflows/tools/check_aggregate_gate.py" in workflow
+    assert "check_issue_metadata.py" not in workflow
+    assert "continue-on-error: true" not in workflow
+    assert "if: github.event_name == 'pull_request'" in workflow
+
+
+def test_metadata_gate_has_exact_required_check_name() -> None:
+    workflow = (REPO_ROOT / ".github/workflows/eg-pr-metadata.yml").read_text(
+        encoding="utf-8"
+    )
+    assert 'name: "DEV-50: metadata checks are green before merge"' in workflow
+    assert "needs: [pr-metadata, pr-issue-ref]" in workflow
+    assert "run: python3 .github/workflows/tools/check_item_metadata.py" in workflow
+    assert "run: python3 .github/workflows/tools/check_pr_issue_ref.py" in workflow
 
 
 def test_ble001_enforced_repo_wide_with_documented_exceptions() -> None:

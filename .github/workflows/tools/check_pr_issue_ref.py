@@ -5,22 +5,35 @@
 
 Reads the GitHub event payload and requires an issue reference (for example
 `Closes #42`) in the pull request body. A pull request may reference several
-issues. Pull requests opened by dependabot are exempt: their bodies link
-dependencies, not issues. Few other exceptions exist (for example typo
-fixes); they state the reason in the body and reference the tracking issue,
-or carry a `trivial` label.
+issues. Issue traceability is the default; exemptions come only from explicit
+metadata, never from body keywords:
+
+- Pull requests opened by dependabot are exempt: their bodies link
+  dependencies, not issues.
+- Pull requests carrying one of the exempt labels `small-fix`, `release`, or
+  `documentation` (case-insensitive) are exempt. The labels are declarations
+  for the gate; the reviewer checks that `small-fix` and `release` are
+  used within their documented scope (EG-DEV-30) and corrects misuse by adding
+  an issue reference or removing the label.
+
+`opened` and `unlabeled` events are settled for ITEM_SETTLE_DELAY_SECONDS and
+re-fetched through the GitHub API before validation (see item_event.py), so
+metadata added right after the event wins over the event snapshot. All other
+actions validate the event snapshot without sleeping. API and configuration
+failures fail closed.
 
 Usage: run in CI on pull_request events (GITHUB_EVENT_PATH is set).
 """
 
-import json
 import os
 import re
 import sys
 
+import item_event
+
 ISSUE_REF = re.compile(r"#\d+|/issues/\d+")
 EXEMPT_ACTORS = frozenset({"dependabot[bot]"})
-TRIVIAL_LABELS = frozenset({"trivial", "documentation", "docs"})
+EXEMPT_LABELS = frozenset({"small-fix", "release", "documentation"})
 
 
 def validate_pull_request(pull_request: dict[str, object]) -> list[str]:
@@ -30,29 +43,25 @@ def validate_pull_request(pull_request: dict[str, object]) -> list[str]:
         pull_request (dict[str, object]): The `pull_request` object of the GitHub event payload.
 
     Returns:
-        list[str]: One error when the body lacks an issue reference and the actor is not exempt, else empty.
+        list[str]: One error when the body lacks an issue reference and neither the actor nor a label exempts, else empty.
     """
     actor = pull_request.get("user")
     login = actor.get("login") if isinstance(actor, dict) else None
     if login in EXEMPT_ACTORS:
         return []
-    # Exempt if carrying a trivial/docs label
     labels = pull_request.get("labels", [])
     if isinstance(labels, list):
         for label in labels:
             if isinstance(label, dict):
                 name = label.get("name", "").lower()
-                if name in TRIVIAL_LABELS:
+                if name in EXEMPT_LABELS:
                     return []
     body = pull_request.get("body")
     text = body if isinstance(body, str) else ""
-    # Also exempt if body mentions "trivial" or "documentation"
-    if re.search(r"\btrivial\b|\bdocumentation\b|\bdocs?\b", text, re.IGNORECASE):
-        return []
     if not ISSUE_REF.search(text):
         return [
             "pull request body must reference an issue (for example 'Closes #42'); "
-            "pull requests opened by dependabot or marked as trivial/docs are exempt (EG-DEV-30)"
+            "pull requests opened by dependabot or carrying the label small-fix, release, or documentation are exempt (EG-DEV-30)"
         ]
     return []
 
@@ -61,25 +70,27 @@ def main() -> int:
     """Validate the pull request contained in the event payload.
 
     Returns:
-        int: 0 when the pull request references an issue, 1 on validation errors, 2 when the event cannot be read.
+        int: 0 when the pull request references an issue, 1 on validation errors,
+            2 when the event cannot be read or settled (fail closed).
     """
-    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    event_path = os.environ.get("GITHUB_EVENT_PATH", "")
     if not event_path:
         print("GITHUB_EVENT_PATH is required")
         return 2
     try:
-        with open(event_path, encoding="utf-8") as event_file:
-            event = json.load(event_file)
-    except (OSError, json.JSONDecodeError) as event_error:
-        print(f"Unable to read metadata event: {type(event_error).__name__}")
-        return 2
-    pull_request = event.get("pull_request") if isinstance(event, dict) else None
-    if not isinstance(pull_request, dict):
-        print("Event payload contains no pull request")
+        event = item_event.load_event(event_path)
+        pull_request = item_event.current_pull_request(
+            event,
+            os.environ.get("GITHUB_TOKEN", ""),
+            os.environ.get("GITHUB_REPOSITORY", ""),
+            os.environ.get("ITEM_SETTLE_DELAY_SECONDS"),
+        )
+    except RuntimeError as error:
+        print(f"Unable to read or settle pull request event: {error}")
         return 2
     errors = validate_pull_request(pull_request)
-    for error in errors:
-        print(f"Pull request metadata error: {error}")
+    for message in errors:
+        print(f"Pull request metadata error: {message}")
     if errors:
         return 1
     print("Pull request references an issue (EG-DEV-30).")

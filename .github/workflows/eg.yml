@@ -4,17 +4,19 @@
 name: EG
 
 # The Engineering Guidelines pipeline (owner decision 2026-12-25, issue #276): every check
-# whose existence traces back to a rule of the Engineering Guidelines v2.0.0 catalog runs
+# whose existence traces back to a rule of the Engineering Guidelines catalog runs
 # here as a sub-job, with exactly one aggregate check on top (`eg`, first job below).
 # Checks that arose from productive coding (product image build, functional test suites,
 # HTTP protocol tests, vendored-skill drift) live in ci.yml instead. Job `name:` fields
 # are stable: the rulesets on `main` and `release/*` pin the `eg` context in addition to
 # `ci-gate` (see RELEASE.md); do not rename a job without updating the rulesets in the
-# same change. CodeQL runs as a separate workflow (codeql.yml); the blocking alert gate
-# is the `CodeQL alerts on the PR head` step inside `static-security`.
+# same change. During the EG 2.1.0 two-phase migration, PR metadata is also gated by
+# eg-pr-metadata.yml; label events trigger only that dedicated workflow. CodeQL runs as
+# a separate workflow (codeql.yml); the blocking alert gate is the `CodeQL alerts on the
+# PR head` step inside `static-security`.
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize, edited, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
 
@@ -30,8 +32,11 @@ jobs:
   # Single aggregate check on top of this pipeline (owner decision 2026-12-25, issue #276):
   # the rulesets on `main` and `release/*` pin this check context in addition to `ci-gate`.
   # Do not rename the job without updating the rulesets in the same change. The gate runs
-  # on every event (`if: always()`, so it also evaluates failed needs) and fails when any
-  # job in this file is not green; `skipped` results are tolerated and listed.
+  # on every event (`if: always()`, so it also evaluates failed needs). Evaluation is
+  # event-aware via tools/check_aggregate_gate.py: pull-request events require every
+  # needed job to succeed; push events allow `skipped` only for the explicitly
+  # allowlisted pull-request-only jobs below. The checkout is required because this
+  # aggregate executes a repository tool.
   eg:
     name: eg
     if: always()
@@ -40,26 +45,20 @@ jobs:
       docstrings, exception-handling, layer-structure, pinned-installs, return-types, strict-typing,
       workflow-hygiene, eg-config, secrets-scan, authors, doc-links, tool-tests]
     runs-on: ubuntu-latest
-    # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
+    # 2 minutes: the gate only reads the needs results and the aggregate helper.
     timeout-minutes: 2
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Verify all gates green
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-        run: |
-          python3 -c '
-          import json, os, sys
-          needs = json.loads(os.environ["NEEDS_JSON"])
-          failed = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
-          skipped = sorted(k for k, v in needs.items() if v["result"] == "skipped")
-          if skipped:
-              print("Skipped jobs (tolerated): " + ", ".join(skipped))
-          if failed:
-              print("Not all checks green before merge: " + ", ".join(f"{k}={v}" for k, v in failed.items()))
-              sys.exit(1)
-          print("All checks green before merge")
-          '
+          EVENT_NAME: ${{ github.event_name }}
+          PR_ONLY_JOB_IDS: pr-body,issue-metadata
+        run: python3 .github/workflows/tools/check_aggregate_gate.py
 
   dependencies:
     name: "COD-21: deterministic builds, lock sync and dependency audits (SEC-32)"
@@ -108,22 +107,23 @@ jobs:
 
   pr-body:
     name: "DEV-30: every pull request references an issue"
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Validate the pull request body (soft fail)
-        # The EG script exits 2 on event payloads without a pull request
-        # (push events), so the step runs on pull_request events only.
-        # Owner-approved EG-DEV-30 deviation (2026-12-26, .eg.yaml, EG issue #163):
-        # a missing issue reference is a soft fail (warning) instead of a blocking
-        # gate; the script itself stays byte-identical to the catalog.
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
+      - name: Validate the pull request body (gate)
+        # Retained for the two-phase migration; eg-pr-metadata.yml is the
+        # dedicated EG 2.1.0 gate. Settling matches the metadata workflow.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ITEM_SETTLE_DELAY_SECONDS: "30"
         run: python3 .github/workflows/tools/check_pr_issue_ref.py
 
   branch-name:
@@ -393,9 +393,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}"
 
-  # Adopted EG catalog scripts (PR-B1, issue #276): 1:1 from the Engineering Guidelines
-  # v2.0.0 catalog into .github/workflows/tools/ (SPDX headers adapted to this repo's
-  # license; toolchain pins follow the EG catalog requirements-ci.txt). Scripts with open
+  # Adopted EG catalog scripts (PR-B1, issue #276) live in .github/workflows/tools/
+  # (SPDX headers adapted to this repo's license; toolchain pins follow the EG catalog
+  # requirements-ci.txt). EG 2.1.0 metadata tools are adopted selectively in issue #307;
+  # the full catalog synchronization remains a separate work package. Scripts with open
   # findings are NOT wired yet — PR-C backlog in issue #276: check_doc_links (9 anchor
   # findings), check_authors (name variant), check_secrets (vendored .agents hit),
   # check_action_pins (sub-path action regex). compact_tables is not wired (conflicts
@@ -406,11 +407,16 @@ jobs:
   # check_dependency_audit/check_third_party_licenses skip cleanly (no requirements*.txt
   # in the uv/bun ecosystem) and are not wired.
 
-  # Adopted EG script (1:1). Validates the type label of the pull request in the event payload; push events skip (no PR subject). PRs need one of: bug, enhancement, documentation, question, dependencies.
+  # Legacy phase-1 job: EG 2.1.0 item metadata accepts every label except
+  # `needs-triage`; the dedicated workflow is the authoritative metadata gate.
   issue-metadata:
-    name: "DEV-31: issues and pull requests carry type metadata"
+    name: "DEV-31: pull request labels are set"
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -419,8 +425,10 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: PR metadata check (DEV-31)
-        if: github.event_name == 'pull_request'
-        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_issue_metadata.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ITEM_SETTLE_DELAY_SECONDS: "30"
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_item_metadata.py
 
   # Adopted EG script (1:1).
   changelog:

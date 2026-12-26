@@ -56,12 +56,15 @@ protokolliert.
 ## Qualitaets-Gates (CI)
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (Produktiv-Pipeline) und [`.github/workflows/eg.yml`](.github/workflows/eg.yml)
-(Engineering-Guidelines-Pipeline) sind die zwei Gates. Beide laufen auf jeden Pull-Request und jeden Push auf `main`, und jede Prüfung ist **blockierend**:
-`uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (Fähigkeits-Regeln für Workflows), striktes mypy, die Test-Suiten worker/cli/utils sowie eine
-Coverage-Untergrenze von **80 %** für den Worker (einzige Quelle: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`; nur bewusst weiter schrauben). Tool-Versionen
-sind im Workflow gepinnt (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0), damit Läufe reproduzierbar sind. Die Aggregate-Jobs `ci-gate` (ci.yml) und `eg` (eg.yml)
-sind die erforderlichen Status-Checks auf `main` und `release/*` (siehe [RELEASE.md](RELEASE.md)); jeder schlägt fehl, wenn irgendein anderer Job seines
-Workflows nicht grün ist, sodass ein rotes oder fehlendes Gate den Merge von allein blockiert, und das Ergebnis je Job ist in den Actions-Check-Runs sichtbar.
+(Engineering-Guidelines-Pipeline) sind die zwei vollständigen Pipelines. [`.github/workflows/eg-pr-metadata.yml`](.github/workflows/eg-pr-metadata.yml) ist das
+dedizierte PR-Metadaten-Gate, und [`.github/workflows/eg-issue-metadata.yaml`](.github/workflows/eg-issue-metadata.yaml) unterstützt die Issue-Triage ohne
+Fehler. Die vollständigen Pipelines laufen auf jeden Pull-Request und jeden Push auf `main`; der Metadaten-Workflow läuft auf Pull-Request-Metadaten-Events, und
+jede required Prüfung ist **blockierend**: `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (Fähigkeits-Regeln für Workflows), striktes mypy,
+die Test-Suiten worker/cli/utils sowie eine Coverage-Untergrenze von **80 %** für den Worker (einzige Quelle: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`;
+nur bewusst weiter schrauben). Tool-Versionen sind im Workflow gepinnt (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0), damit Läufe reproduzierbar sind. Die
+Aggregate-Jobs `ci-gate` (ci.yml), `eg` (eg.yml) und `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) sind die erforderlichen Status-Checks
+auf `main` und `release/*` (siehe [RELEASE.md](RELEASE.md)); jeder schlägt fehl, wenn irgendein anderer Job seines Workflows nicht grün ist, sodass ein rotes
+oder fehlendes Gate den Merge von allein blockiert, und das Ergebnis je Job ist in den Actions-Check-Runs sichtbar.
 
 ## Update-Prozess
 
@@ -95,12 +98,12 @@ sha256-verifiziertes syft) in **demselben** Release-Create-Aufruf - immutable Re
 Die Repo-Einstellung „Allow GitHub Actions to create and approve pull requests“ bleibt **aus** (Least Privilege): PRs und Tag werden mit `RELEASE_TOKEN`
 erstellt/gepusht.
 
-Rulesets (Owner, einmalig): `release/*` wie main (keine direkten Pushes, PR + Genehmigung + Code-Owner-Review + die required Checks `ci-gate` und `eg`;
-Admin-Bypass für das Token; dauerhaft gelockt) und `maint/*` (technisch, keine menschlichen Pushes). Repo-Setting „Automatically delete head branches“ an, damit
-`maint/*` nach den PR-Merges gelöscht wird. Release-Branches bleiben für immer bestehen und sind die einzigen Branches mit finaler Version; main trägt immer nur
-`.dev0`. RC-Fixes: PR gegen `release/vX.Y.Z` - die Rebase-Kette in `release-finalize` trägt sie automatisch in beide Flow-PRs (kein Cherry-pick nötig, solange
-PR #B offen ist). Rollback ist immer ein neues Patch-Release; Tags werden nie umgeschrieben (Tag-Ruleset). Das Worker-Image wird in der CI gescannt
-(Trivy-Gate); ein Image-SBOM an Releases ist ein möglicher Folgepunkt; SBOM-Signierung ist vorerst außer Scope.
+Rulesets (Owner, einmalig): `release/*` wie main (keine direkten Pushes, PR + Genehmigung + Code-Owner-Review + die required Checks `ci-gate`, `eg` und
+Metadaten-Aggregate; Admin-Bypass für das Token; dauerhaft gelockt) und `maint/*` (technisch, keine menschlichen Pushes). Repo-Setting „Automatically delete
+head branches“ an, damit `maint/*` nach den PR-Merges gelöscht wird. Release-Branches bleiben für immer bestehen und sind die einzigen Branches mit finaler
+Version; main trägt immer nur `.dev0`. RC-Fixes: PR gegen `release/vX.Y.Z` - die Rebase-Kette in `release-finalize` trägt sie automatisch in beide Flow-PRs
+(kein Cherry-pick nötig, solange PR #B offen ist). Rollback ist immer ein neues Patch-Release; Tags werden nie umgeschrieben (Tag-Ruleset). Das Worker-Image
+wird in der CI gescannt (Trivy-Gate); ein Image-SBOM an Releases ist ein möglicher Folgepunkt; SBOM-Signierung ist vorerst außer Scope.
 
 ## Logs
 

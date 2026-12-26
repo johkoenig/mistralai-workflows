@@ -50,8 +50,9 @@ development environment, run `pre-commit install` to activate the repository's S
 
 ## Quality gates (run before pushing)
 
-Two pipelines are the gate and run on every PR and every push to `main`: `.github/workflows/ci.yml` (productive checks) and `.github/workflows/eg.yml`
-(Engineering Guidelines checks). Replicate them locally via `bash tools/uv.sh ...`:
+The full `.github/workflows/ci.yml` (productive checks) and `.github/workflows/eg.yml` (Engineering Guidelines checks) pipelines run on every PR and every push
+to `main`. `.github/workflows/eg-pr-metadata.yml` adds the dedicated PR metadata gate on pull-request metadata events, and
+`.github/workflows/eg-issue-metadata.yaml` assists issue triage without failing. Replicate the full pipelines locally via `bash tools/uv.sh ...`:
 
 | Gate                      | Command (run via `bash tools/uv.sh ...`)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 |-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -89,11 +90,10 @@ and AI-assisted commit authorship follow [AGENTS.md](AGENTS.md#branching-and-prs
 Every issue defines observable acceptance criteria. The bug and feature templates provide the section; task issues add it explicitly. Every pull request body
 references its governing issue (for example `Refs #42` or `Closes #42`, EG-DEV-30). Review implements those acceptance criteria and nothing more or less.
 
-Few exceptions exist for trivial fixes that cannot reasonably be discussed first (for example typos): they are marked as trivial in the pull request (label or
-note in the body) and state the reason; pull requests opened by dependabot are exempt (EG-DEV-30). CI validates the reference with the adopted EG
-`check_pr_issue_ref.py` on pull-request events; per the owner-approved EG-DEV-30 deviation (2026-12-26, `.eg.yaml`) a missing reference is a soft fail (warning)
-instead of a blocking gate. Use `Refs #NN`, never `Closes #NN`, for tracking issues that must stay open. Merging and approving may be delegated by the
-repository owner to an AI agent (owner decision 2026-12-26, EG issue #164); the system-side approval remains with the owner.
+Without an issue reference, only pull requests opened by `dependabot[bot]` or carrying one of the labels `small-fix`, `release`, or `documentation`
+(case-insensitive) are exempt (EG-DEV-30). Body keywords and the `trivial`/`docs` labels do not exempt. CI validates the reference with `check_pr_issue_ref.py`
+in the dedicated `EG PR Metadata` workflow as a blocking gate. Use `Refs #NN`, never `Closes #NN`, for tracking issues that must stay open. Merging and
+approving may be delegated by the repository owner to an AI agent (owner decision 2026-12-26, EG issue #164); the system-side approval remains with the owner.
 
 ## Update process (deployment)
 

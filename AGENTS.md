@@ -166,9 +166,13 @@ every future PR, not just the current one.
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
 
-- The aggregate jobs `ci-gate` (ci.yml, productive pipeline) and `eg` (eg.yml, Engineering Guidelines pipeline) are the required status checks on `main` and
-  `release/*` (see [RELEASE.md](RELEASE.md)); each needs every other job of its workflow and fails when any gate is red, so a PR is never merged while any gate
-  is red or missing. There are no report-only steps: every CI step is a gate whose outcome is visible in the Actions check runs.
+- The aggregate jobs `ci-gate` (ci.yml, productive pipeline) and `eg` (eg.yml, Engineering Guidelines pipeline) are required status checks on `main` and
+  `release/*` (see [RELEASE.md](RELEASE.md)).
+
+- The metadata aggregate `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) is also required on those branches. Each aggregate needs every
+  other job of its workflow and fails when any gate is red, so a PR is never merged while any gate is red or missing. PR metadata label events trigger only the
+  dedicated metadata workflow; the issue triage assistant never fails and is not a merge gate. There are no report-only steps: every CI step is a gate whose
+  outcome is visible in the Actions check runs.
 
 - Every sub-job in `eg.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
   `ci.yml` exceptions (coverage gate COD-51 in the test jobs, docker scans SEC-20/SEC-32 in the docker job) carry the ID in their step names. Contract tests
