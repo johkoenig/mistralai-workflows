@@ -130,10 +130,11 @@ every future PR, not just the current one.
 - **Magic numbers carry a one-line explanation.** Every module-level constant (thresholds, limits, sizes, timeouts) gets a short comment saying what it is and
   why the value.
 - **SPDX headers are generic.** Every first-party comment-capable file carries `SPDX-License-Identifier: AGPL-3.0-only` and
-  `SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors`; human contributors are listed in [AUTHORS.md](AUTHORS.md). Scripts adopted from
-  engineering-guidelines keep their original SPDX headers (third-party content), like the vendored `.agents/` tree; generated lockfiles, JSON manifests, binary
-  fixtures, `py.typed` markers, `.python-version`, and `LICENSE` are exempt. Enforcement runs the adopted EG `check_spdx_headers.py` (generic header presence
-  per EG-LAW-11; the vendored `.agents/` tree is excluded as third-party content) in CI and through `.pre-commit-config.yaml`.
+  `SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors`; every human contributor is named in [AUTHORS.md](AUTHORS.md) (EG-LAW-20, fail-closed
+  identity resolution). Scripts adopted from engineering-guidelines keep their original SPDX headers (third-party content), like the vendored `.agents/` tree;
+  generated lockfiles, JSON manifests, binary fixtures, `py.typed` markers, `.python-version`, and `LICENSE` are exempt. Enforcement runs the adopted EG
+  `check_spdx_headers.py` (EG-LAW-11 format matrix: comment syntax, metadata, position, order, and spacing; the vendored `.agents/` tree is excluded as
+  documented third-party content, owner decision 2026-12-25, issues #276/#308) in CI and through `.pre-commit-config.yaml`.
 
 ## Branching and PRs
 
@@ -142,11 +143,11 @@ every future PR, not just the current one.
 - **Final revision review:** after iterative fixes, the reviewer inspects the final diff again, including discarded or replaced approaches. Evidence from an
   earlier revision does not verify the final head SHA.
 
-- **AI-assisted commits:** AI involvement is disclosed per EG-DEV-40 — the attribution format is flexible: a known AI tool as `Co-Authored-By` is sufficient
-  attribution (an `AI: <model>` model line is optional but recommended); when the AI tool is the git author, a human co-author must be present. Our practice
-  remains: human developer as Author, AI tool as `Co-Authored-By`, exact model on its own `AI: <model>` line. This applies to new commits only; existing history
-  is not rewritten. CI checks attribution consistency per commit range with the adopted EG `check_ai_attribution.py`
-  (`.github/workflows/tools/check_ai_attribution.py`, EG-DEV-40).
+- **AI-assisted commits:** EG-DEV-40 is commit-only: commits disclose the responsible operator. The attribution format is flexible — a known AI tool as
+  `Co-Authored-By` is sufficient attribution (an `AI: <model>` model line is optional but recommended); when the AI tool is the git author, a human co-author
+  must be present, and that co-author is the operator (a `Co-Authored-By` trailer naming them is the operator proof). Our practice remains: human developer as
+  Author, AI tool as `Co-Authored-By`, exact model on its own `AI: <model>` line. This applies to new commits only; existing history is not rewritten. CI checks
+  attribution consistency per commit range with the adopted EG `check_ai_attribution.py` (`.github/workflows/tools/check_ai_attribution.py`, EG-DEV-40).
 
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. Any
   lowercase prefix is allowed except the forbidden `feat` (use `feature`) and `bugfix` (use `fix`) (EG-DEV-21); the author's initials are the human convention.

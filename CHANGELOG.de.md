@@ -26,6 +26,10 @@ auf Tag oder PR.
 - Die Contributor-Docs folgen der EG-DOC-20-Referenzkette (README.md, CONTRIBUTING.md, AGENTS.md, `docs/adr/`) ohne Inhaltsduplikation, das PR-Template
   übernimmt die EG-Struktur mit `Refs` statt `Closes`, und die Delegation von Merge/Approve an KI-Agenten ist dokumentiert (Owner-Entscheidung 2026-12-26).
   ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
+- Die Attribution- und SPDX-Gates übernehmen Engineering Guidelines 2.1.0: `check_authors.py` löst Git-Identitäten fail-closed über die Hierarchie auf (Handle,
+  exakt, case-insensitive, umlaut-normalisierter Name), `check_spdx_headers.py` erzwingt die EG-LAW-11-Formatmatrix mit dokumentierter `.agents/`-Exclusion,
+  `AUTHORS.md` ist konsolidiert und die Doku beschreibt commit-only EG-DEV-40-Operator-Attribution.
+  ([#308](https://github.com/johkoenig/mistralai-workflows/issues/308))
 
 ### Deprecated
 

@@ -25,7 +25,8 @@ open)
 ## AI disclosure
 
 - [ ] This PR contains AI-assisted changes
-- [ ] If yes: AI usage is declared here and commit trailers follow EG-DEV-40 (Co-Authored-By plus one `AI: <model>` line)
+- [ ] If yes: AI usage is declared here and commit trailers follow EG-DEV-40 (commit-only operator attribution: `Co-Authored-By` naming the human operator plus
+  one `AI: <model>` line)
 
 ## Checklist
 

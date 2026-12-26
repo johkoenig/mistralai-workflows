@@ -26,6 +26,10 @@ bottom.
 - The contributor docs follow the EG-DOC-20 reference chain (README.md, CONTRIBUTING.md, AGENTS.md, `docs/adr/`) without replicating content, the PR template
   adopts the EG structure with `Refs` instead of `Closes`, and AI-agent merge/approve delegation is recorded (owner decision 2026-12-26).
   ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
+- The attribution and SPDX gates adopt Engineering Guidelines 2.1.0: `check_authors.py` resolves git identities through the fail-closed hierarchy (handle,
+  exact, case-insensitive, umlaut-normalized name), `check_spdx_headers.py` enforces the EG-LAW-11 format matrix with the documented `.agents/` exclusion,
+  `AUTHORS.md` entries are consolidated, and the docs describe commit-only EG-DEV-40 operator attribution.
+  ([#308](https://github.com/johkoenig/mistralai-workflows/issues/308))
 
 ### Deprecated
 
