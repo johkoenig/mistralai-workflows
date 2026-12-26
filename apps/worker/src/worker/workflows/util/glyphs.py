@@ -65,10 +65,10 @@ def is_trivial_character(char: str) -> bool:
     """Checks whether a character is excluded from the glyph coverage check.
 
     Args:
-        char: Single character.
+        char (str): Single character.
 
     Returns:
-        True for whitespace, control (Cc) and format (Cf) characters.
+        bool: True for whitespace, control (Cc) and format (Cf) characters.
     """
     return char.isspace() or unicodedata.category(char) in TRIVIAL_CATEGORIES
 
@@ -80,10 +80,10 @@ def families_covering_codepoint(codepoint: int) -> frozenset[str]:
     the result for the lifetime of the process.
 
     Args:
-        codepoint: Unicode codepoint, e.g. 0x1F784.
+        codepoint (int): Unicode codepoint, e.g. 0x1F784.
 
     Returns:
-        Frozenset of installed family names covering the codepoint (empty when
+        frozenset[str]: Frozenset of installed family names covering the codepoint (empty when
         no installed font has a glyph for it).
 
     Raises:
@@ -117,11 +117,11 @@ def normalize_glyph_token(token: object) -> tuple[str, int] | None:
     """Normalizes a replace_missing_glyphs key or value to (character, codepoint).
 
     Args:
-        token: The raw map key or value: a single character or a codepoint
+        token (object): The raw map key or value: a single character or a codepoint
             string like "U+1F784" (4-6 hex digits, case insensitive).
 
     Returns:
-        Tuple (character, codepoint), or None when the token is malformed.
+        tuple[str, int] | None: Tuple (character, codepoint), or None when the token is malformed.
     """
     if not isinstance(token, str):
         return None
@@ -143,10 +143,10 @@ def _build_style_index(
     """Builds the style table and the default paragraph font from the ODF XML parts.
 
     Args:
-        parts: Mapping of ODF XML part name (content.xml/styles.xml) to payload.
+        parts (dict[str, bytes]): Mapping of ODF XML part name (content.xml/styles.xml) to payload.
 
     Returns:
-        Tuple (styles, default_font): styles maps a style name to its parent,
+        tuple[dict[str, dict[str, str | None]], str | None]: Tuple (styles, default_font): styles maps a style name to its parent,
         family and requested font (style:font-name of its text-properties);
         default_font is the font of the paragraph default style, if any.
     """
@@ -190,12 +190,12 @@ def _resolve_font(
     """Resolves the effective font of a style through its parent chain.
 
     Args:
-        style_name: The style to resolve (None = no style).
-        styles: Style table from _build_style_index.
-        default_font: Font of the paragraph default style.
+        style_name (str | None): The style to resolve (None = no style).
+        styles (dict[str, dict[str, str | None]]): Style table from _build_style_index.
+        default_font (str | None): Font of the paragraph default style.
 
     Returns:
-        The first style:font-name found on the chain, else default_font.
+        str | None: The first style:font-name found on the chain, else default_font.
     """
     seen: set[str] = set()
     current = style_name
@@ -220,11 +220,11 @@ def _collect_runs(
     """Collects (text, font) runs below an element, tracking text:span styles.
 
     Args:
-        element: Current XML element.
-        inherited_font: Font resolved for the parent context.
-        styles: Style table from _build_style_index.
-        default_font: Font of the paragraph default style.
-        runs: Output list of (text, effective font) tuples, in document order.
+        element (etree._Element): Current XML element.
+        inherited_font (str | None): Font resolved for the parent context.
+        styles (dict[str, dict[str, str | None]]): Style table from _build_style_index.
+        default_font (str | None): Font of the paragraph default style.
+        runs (list[tuple[str, str | None]]): Output list of (text, effective font) tuples, in document order.
     """
     font = inherited_font
     style_name = element.get(f"{{{TEXT_NS}}}style-name")
@@ -248,10 +248,10 @@ def extract_text_runs_from_odf(path: str) -> list[tuple[str, str | None]]:
     list bullet characters (text:bullet-char, attributed to the default font).
 
     Args:
-        path: Local path of the ODF file (a zip package).
+        path (str): Local path of the ODF file (a zip package).
 
     Returns:
-        List of (text, effective font) tuples in document order; the font is
+        list[tuple[str, str | None]]: List of (text, effective font) tuples in document order; the font is
         None when no style chain of the run requests a font.
     """
     with zipfile.ZipFile(path) as archive:
@@ -284,12 +284,12 @@ def find_missing_glyphs(
     """Finds every non-trivial character without a glyph in its effective font.
 
     Args:
-        path: Local path of the ODF file (a zip package, already font-substituted).
-        coverage: Codepoint -> installed families providing a glyph
+        path (str): Local path of the ODF file (a zip package, already font-substituted).
+        coverage (Callable[[int], Iterable[str]]): Codepoint -> installed families providing a glyph
             (families_covering_codepoint by default).
 
     Returns:
-        List of {"character", "codepoint", "font"} dicts, one per distinct
+        list[dict[str, str]]: List of {"character", "codepoint", "font"} dicts, one per distinct
         (character, effective font) pair, sorted by codepoint then font.
     """
     runs = extract_text_runs_from_odf(path)
@@ -331,12 +331,12 @@ def validate_glyph_substitution_map(
     be covered by the map.
 
     Args:
-        mapping: The caller-provided replace_missing_glyphs map.
-        missing_glyphs: The missing glyphs of the document (find_missing_glyphs).
-        coverage: Codepoint -> installed families providing a glyph.
+        mapping (dict[str, str]): The caller-provided replace_missing_glyphs map.
+        missing_glyphs (list[dict[str, str]]): The missing glyphs of the document (find_missing_glyphs).
+        coverage (Callable[[int], Iterable[str]]): Codepoint -> installed families providing a glyph.
 
     Returns:
-        The list of error messages; empty means the map is valid.
+        list[str]: The list of error messages; empty means the map is valid.
     """
     errors: list[str] = []
     if not isinstance(mapping, dict):
@@ -385,12 +385,12 @@ def _replace_chars(
     """Replaces mapped characters in a text, recording what was applied.
 
     Args:
-        text: The text (node text, tail or attribute value) to rewrite.
-        normalized: Character -> replacement character map.
-        applied: Output dict character -> replacement, filled for applied chars.
+        text (str): The text (node text, tail or attribute value) to rewrite.
+        normalized (dict[str, str]): Character -> replacement character map.
+        applied (dict[str, str]): Output dict character -> replacement, filled for applied chars.
 
     Returns:
-        The rewritten text (unchanged when no mapped character occurs).
+        str: The rewritten text (unchanged when no mapped character occurs).
     """
     if not any(char in normalized for char in text):
         return text
@@ -415,12 +415,12 @@ def apply_glyph_substitutions(
     dir, never the uploaded original.
 
     Args:
-        path: Local path of the ODF working copy to rewrite in place.
-        mapping: The validated replace_missing_glyphs map (character or
+        path (str): Local path of the ODF working copy to rewrite in place.
+        mapping (dict[str, str]): The validated replace_missing_glyphs map (character or
             codepoint -> replacement character or codepoint).
 
     Returns:
-        The applied substitutions as [{"character", "codepoint", "replacement",
+        list[dict[str, str]]: The applied substitutions as [{"character", "codepoint", "replacement",
         "replacement_codepoint"}], one entry per applied character, sorted by
         codepoint.
     """

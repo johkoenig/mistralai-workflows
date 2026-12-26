@@ -93,7 +93,7 @@ async def test_front_back_check_rejects_unparseable_response(
     assert result["reason"] == ""
 
 
-def test_split_prompt_contains_document_boundary_heuristics():
+def test_split_prompt_contains_document_boundary_heuristics() -> None:
     prompt = pdf_ops.SPLIT_SYSTEM_PROMPT
     # date change, running page numbers, company letterhead, third-party
     # exception, and self-verification of planned boundaries
@@ -104,7 +104,7 @@ def test_split_prompt_contains_document_boundary_heuristics():
     assert "Verify every planned boundary" in prompt
 
 
-def test_max_concurrent_ocr_env_override():
+def test_max_concurrent_ocr_env_override() -> None:
     import os
     import subprocess
     import sys
@@ -135,7 +135,7 @@ def test_max_concurrent_ocr_env_override():
     assert out.stdout.strip() == "2"
 
 
-def test_ocr_quality_metrics_real_text_is_confident():
+def test_ocr_quality_metrics_real_text_is_confident() -> None:
     pages = [
         "Rechnung Nr. 4711 vom 18.11.2026 an Beispielpraxis GmbH, Musterweg 12, 88048 Friedrichshafen",
         "Vielen Dank fuer Ihren Auftrag. Wir berechnen 24,93 EUR brutto inkl. 19 Prozent Mehrwertsteuer.",
@@ -146,7 +146,7 @@ def test_ocr_quality_metrics_real_text_is_confident():
     assert result["metrics"]["empty_pages"] == 0
 
 
-def test_ocr_quality_metrics_garbage_is_low_confidence():
+def test_ocr_quality_metrics_garbage_is_low_confidence() -> None:
     garbage = ["x x x x x % & / ( ) = ?", "", "  ", "wwwwwwwwwwwwwwwwwwwwwwwwwwww"]
     result = pdf_ops.ocr_quality_metrics(garbage)
     assert result["low_confidence"] is True
@@ -154,7 +154,7 @@ def test_ocr_quality_metrics_garbage_is_low_confidence():
     assert result["metrics"]["empty_pages"] == 2
 
 
-def test_ocr_quality_metrics_empty_document():
+def test_ocr_quality_metrics_empty_document() -> None:
     result = pdf_ops.ocr_quality_metrics(["", ""])
     assert result["low_confidence"] is True
     assert result["metrics"]["empty_pages"] == 2

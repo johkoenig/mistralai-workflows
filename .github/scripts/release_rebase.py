@@ -26,7 +26,18 @@ import sys
 
 
 def run(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    """Run a command, streaming output; return the completed process."""
+    """Run a command, streaming output; return the completed process.
+
+    Args:
+        *args (str): Command and arguments to run.
+        check (bool): Whether to raise RuntimeError on non-zero exit code.
+
+    Returns:
+        subprocess.CompletedProcess[str]: The completed process.
+
+    Raises:
+        RuntimeError: When check is True and the command fails.
+    """
     result = subprocess.run(list(args), capture_output=False, text=True, check=False)
     if check and result.returncode != 0:
         raise RuntimeError(f"command failed ({result.returncode}): {' '.join(args)}")
@@ -34,7 +45,18 @@ def run(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    """Run git with the RELEASE_TOKEN auth header; return the completed process."""
+    """Run git with the RELEASE_TOKEN auth header; return the completed process.
+
+    Args:
+        *args (str): Git arguments to run.
+        check (bool): Whether to raise RuntimeError on non-zero exit code.
+
+    Returns:
+        subprocess.CompletedProcess[str]: The completed process.
+
+    Raises:
+        RuntimeError: When RELEASE_TOKEN is not set or the command fails.
+    """
     token = os.environ.get("RELEASE_TOKEN", "")
     if not token:
         raise RuntimeError("RELEASE_TOKEN is not set")
@@ -46,7 +68,14 @@ def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 
 def branch_exists(name: str) -> bool:
-    """Whether the branch exists on origin."""
+    """Whether the branch exists on origin.
+
+    Args:
+        name (str): Branch name to check.
+
+    Returns:
+        bool: True when the branch exists on origin.
+    """
     result = subprocess.run(
         ["git", "ls-remote", "--heads", "origin", f"refs/heads/{name}"],
         capture_output=True,
@@ -57,7 +86,14 @@ def branch_exists(name: str) -> bool:
 
 
 def open_pr_number(head: str) -> str:
-    """Number of the open PR with the given head branch, empty when none is open."""
+    """Number of the open PR with the given head branch, empty when none is open.
+
+    Args:
+        head (str): The head branch name.
+
+    Returns:
+        str: The PR number as a string, or empty when no PR is open.
+    """
     result = subprocess.run(
         [
             "gh",
@@ -82,7 +118,15 @@ def open_pr_number(head: str) -> str:
 
 
 def rebase_onto(branch: str, onto: str) -> None:
-    """Rebase `branch` onto `onto` and force-push with lease; aborts cleanly on conflict."""
+    """Rebase `branch` onto `onto` and force-push with lease; aborts cleanly on conflict.
+
+    Args:
+        branch (str): The branch to rebase.
+        onto (str): The branch to rebase onto.
+
+    Raises:
+        RuntimeError: When the rebase fails (conflict or environment issue).
+    """
     git("checkout", "-B", branch, f"origin/{branch}")
     result = run("git", "rebase", f"origin/{onto}", check=False)
     if result.returncode != 0:
@@ -97,7 +141,11 @@ def rebase_onto(branch: str, onto: str) -> None:
 
 
 def main() -> int:
-    """Rebase finalize (and bump while its PR is open) onto the release branch tip."""
+    """Rebase finalize (and bump while its PR is open) onto the release branch tip.
+
+    Returns:
+        int: Exit code 0.
+    """
     release = os.environ["RELEASE_BRANCH"]
     finalize = os.environ["FINALIZE_BRANCH"]
     bump = os.environ["BUMP_BRANCH"]

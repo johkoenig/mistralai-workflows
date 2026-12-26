@@ -21,7 +21,7 @@ from worker.workflows.pdf.steps.pdf_duplex_merge import (
 pytestmark = pytest.mark.integration
 
 
-def test_entry_error_validates_paths():
+def test_entry_error_validates_paths() -> None:
     assert entry_error({"front": "/x/a.pdf", "back": "/x/b.pdf"}) is None
     assert entry_error({"front": "/x/a.pdf"}) is not None
     assert entry_error({"back": "/x/b.pdf"}) is not None
@@ -30,12 +30,16 @@ def test_entry_error_validates_paths():
     assert entry_error({}) is not None
 
 
-def _write_calls(record_path, entry):
+def _write_calls(record_path: str, entry: dict[str, Any]) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
 
-def _make_fakes(record_path, folder_names, pair_error: str | None = None):
+def _make_fakes(
+    record_path: str,
+    folder_names: list[str],
+    pair_error: str | None = None,
+) -> list[Any]:
     @workflows.activity(name="duplex-list-folder-names")
     async def fake_list(folder_path: str, connector: str = "") -> list[str]:
         return list(folder_names)
@@ -107,14 +111,14 @@ def _make_fakes(record_path, folder_names, pair_error: str | None = None):
     ]
 
 
-def _read_calls(record_path):
+def _read_calls(record_path: str) -> list[dict[str, Any]]:
     return [
         json.loads(line)
         for line in Path(record_path).read_text(encoding="utf-8").splitlines()
     ]
 
 
-async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypatch):
+async def test_pairs_default_creates_no_backup(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Backup strategy (#60): default run replaces in place, no .originals entry.
     # Naming is deterministic (#100): no title -> "<front stem>_merged.pdf".
     record_path = str(tmp_path / "calls.jsonl")
@@ -161,9 +165,7 @@ async def test_pairs_default_creates_no_backup(temporal_env, tmp_path, monkeypat
     assert not [c for c in calls if c["activity"] in ("name-document", "rules")]
 
 
-async def test_pairs_keep_original_archives_sources(
-    temporal_env, tmp_path, monkeypatch
-):
+async def test_pairs_keep_original_archives_sources(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Opt-in backup: keep_original=true archives the sources under .originals.
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
@@ -205,9 +207,7 @@ async def test_pairs_keep_original_archives_sources(
     )
 
 
-async def test_invalid_entry_reports_error_without_writing(
-    temporal_env, tmp_path, monkeypatch
-):
+async def test_invalid_entry_reports_error_without_writing(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # A pair with a missing back path is reported as error per entry; nothing
     # is uploaded and no file is written back.
     record_path = str(tmp_path / "calls.jsonl")
@@ -236,14 +236,14 @@ async def test_invalid_entry_reports_error_without_writing(
 
 
 async def _run_merge(
-    temporal_env,
-    tmp_path,
-    monkeypatch,
-    pairs,
-    folder_names,
-    apply_changes=True,
+    temporal_env: Any,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    pairs: list[dict[str, Any]],
+    folder_names: list[str],
+    apply_changes: bool = True,
     pair_error: str | None = None,
-):
+) -> tuple[Any, list[dict[str, Any]]]:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     fakes = _make_fakes(record_path, folder_names, pair_error)
@@ -262,7 +262,7 @@ async def _run_merge(
     return result, calls
 
 
-async def test_no_title_uses_front_stem_merged(temporal_env, tmp_path, monkeypatch):
+async def test_no_title_uses_front_stem_merged(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # deterministic naming without title (#100): <front stem>_merged.pdf
     result, calls = await _run_merge(
         temporal_env,
@@ -275,7 +275,7 @@ async def test_no_title_uses_front_stem_merged(temporal_env, tmp_path, monkeypat
     assert not [c for c in calls if c["activity"] in ("name-document", "rules")]
 
 
-async def test_name_collision_gets_counter_suffix(temporal_env, tmp_path, monkeypatch):
+async def test_name_collision_gets_counter_suffix(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # an existing <front stem>_merged.pdf is never overwritten: _2, _3, ...
     result, _ = await _run_merge(
         temporal_env,
@@ -287,9 +287,7 @@ async def test_name_collision_gets_counter_suffix(temporal_env, tmp_path, monkey
     assert result["actions"][0]["output"] == "/in/Scan_merged_3.pdf"
 
 
-async def test_explicit_title_wins_and_is_sanitized(
-    temporal_env, tmp_path, monkeypatch
-):
+async def test_explicit_title_wins_and_is_sanitized(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # explicit title -> <sanitize_title(title)>.pdf; path chars are stripped
     result, calls = await _run_merge(
         temporal_env,
@@ -308,7 +306,7 @@ async def test_explicit_title_wins_and_is_sanitized(
     assert not [c for c in calls if c["activity"] in ("name-document", "rules")]
 
 
-async def test_page_count_mismatch_is_error_entry(temporal_env, tmp_path, monkeypatch):
+async def test_page_count_mismatch_is_error_entry(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # front/back with different page counts: per-entry error, nothing uploaded
     result, calls = await _run_merge(
         temporal_env,
@@ -325,7 +323,7 @@ async def test_page_count_mismatch_is_error_entry(temporal_env, tmp_path, monkey
     assert not [c for c in calls if c["activity"] == "apply"]
 
 
-async def test_dry_run_plans_deterministic_name(temporal_env, tmp_path, monkeypatch):
+async def test_dry_run_plans_deterministic_name(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     result, calls = await _run_merge(
         temporal_env,
         tmp_path,
@@ -340,7 +338,7 @@ async def test_dry_run_plans_deterministic_name(temporal_env, tmp_path, monkeypa
     assert not [c for c in calls if c["activity"] == "apply"]
 
 
-def test_workflow_is_discovered():
+def test_workflow_is_discovered() -> None:
     classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-duplex-merge" in names

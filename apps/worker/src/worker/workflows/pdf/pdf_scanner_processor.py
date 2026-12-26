@@ -143,25 +143,32 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
     """Start input of the pdf-scanner-processor workflow.
 
     Attributes:
-        target_path: Folder or a single PDF file; required start input - there
-            is no default.
-        apply_changes: False = dry run (plan only, write nothing).
-        model: Mistral chat model for the LLM steps (front/back check, split planning, vision).
-        connector: File connector name (empty = default).
-        merge_front_back: Step switch for step 4 (pair merge).
-        split_parts: Step switch for step 5 (split planning).
-        vision_fallback: Step switch for step 2.6 (vision fallback).
-        vision_model: Vision model override (empty = PDF_VISION_MODEL env knob).
-        keep_original: Opt-in backup of the raw scans under
-            .originals/pdf-scanner-processor/ (default false: no backup; the
-            steps replace/merge in place and Nextcloud file versioning covers
-            intermediate states).
-        compress: Step switch for step 2.5 (default true in the scanner-inbox
-            flow; raw scans are the common case there).
-        quality: Compression quality passed to the pdf-compress child (empty =
-            child default "archive").
-        pdfa: PDF/A-3 switch passed to the pdf-compress child.
-        ocr_languages: Tesseract codes for the pdf-ocr child (default deu+eng).
+        target_path (str): Folder or a single PDF file; required start input -
+            there is no default.
+        apply_changes (bool): False = dry run (plan only, write nothing).
+        model (str): Mistral chat model for the LLM steps (front/back check,
+            split planning, vision).
+        connector (str): File connector name (empty = default).
+        merge_front_back (bool): Step switch for step 4 (pair merge).
+        split_parts (bool): Step switch for step 5 (split planning).
+        vision_fallback (bool): Step switch for step 2.6 (vision fallback).
+        vision_model (str): Vision model override (empty = PDF_VISION_MODEL
+            env knob).
+        keep_original (bool): Opt-in backup (default false): with true every
+            raw scan is parked under .originals/pdf-scanner-processor/ in
+            step 1; with false no backup is made. The steps replace/merge in
+            place and Nextcloud file versioning covers intermediate states.
+        compress (bool): Step switch for step 2.5 (default true in the
+            scanner-inbox flow; raw scans are the common case there). Scanner-
+            inbox flow compresses the scans right after OCR (step 2.5): raw
+            scans are the common case there, and the 300 dpi floor keeps every
+            file OCR/vision-capable.
+        quality (str): Compression quality passed to the pdf-compress child
+            (empty = child default "archive").
+        pdfa (bool): PDF/A-3 switch passed to the pdf-compress child.
+        ocr_languages (str): OCR languages for the pdf-ocr child (Tesseract
+            codes, default deu+eng; scanner-inbox runs can set deu to roughly
+            halve OCR time).
     """
 
     target_path: str
@@ -173,17 +180,10 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
     vision_fallback: bool = True
     vision_model: str = ""  # empty -> PDF_VISION_MODEL env knob in the pdf-vision step
     keep_original: bool = False
-    """Opt-in backup (default false): with true every raw scan is parked under
-    .originals/pdf-scanner-processor/ in step 1; with false no backup is made."""
     compress: bool = True
-    """Scanner-inbox flow compresses the scans right after OCR (step 2.5):
-    raw scans are the common case there, and the 300 dpi floor keeps every
-    file OCR/vision-capable."""
     quality: str = ""  # empty -> quality default of pdf-compress (archive)
     pdfa: bool = False
     ocr_languages: str = OCR_LANGUAGES
-    """OCR languages for the pdf-ocr child (Tesseract codes, default deu+eng;
-    scanner-inbox runs can set deu to roughly halve OCR time)."""
 
 
 # Step workflows of the pipeline, called as child workflows; tests substitute
@@ -196,10 +196,10 @@ def unwrap_child_result(raw: Any) -> Any:
     never see the wrapper.
 
     Args:
-        raw: The awaited handle result.
+        raw (Any): The awaited handle result.
 
     Returns:
-        The plain child result.
+        Any: The plain child result.
     """
     if isinstance(raw, dict) and set(raw) == {"result"}:
         return raw["result"]
@@ -220,13 +220,13 @@ async def list_scan_files(folder_path: str, connector: str = "") -> dict[str, An
     """Lists the inbox folder: found scans and all existing file names.
 
     Args:
-        folder_path: Inbox folder to list (first level only).
-        connector: File connector name (empty = default).
+        folder_path (str): Inbox folder to list (first level only).
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with folder, scans (dicts with name, path, size, etag, order -
-        sorted by scan number) and existing_names (all first-level file names,
-        used for collision checks).
+        dict[str, Any]: Dict with folder, scans (dicts with name, path, size,
+        etag, order - sorted by scan number) and existing_names (all
+        first-level file names, used for collision checks).
     """
     nc = file_client(connector)
     result = await nc_call(nc, "files_list", {"path": folder_path})
@@ -269,13 +269,14 @@ async def probe_target(target: str, connector: str = "") -> dict[str, Any]:
     (case-insensitive); the name filter is bypassed for them by design.
 
     Args:
-        target: One target_path segment (folder or file path).
-        connector: File connector name (empty = default).
+        target (str): One target_path segment (folder or file path).
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with target and kind "folder" (path, existing_names) or "file"
-        (path, name, size, etag, existing_names of the parent folder), or
-        kind "error" with a credential-free error message.
+        dict[str, Any]: Dict with target and kind "folder" (path,
+        existing_names) or "file" (path, name, size, etag, existing_names of
+        the parent folder), or kind "error" with a credential-free error
+        message.
     """
     nc = file_client(connector)
     name = target.rsplit("/", 1)[-1]
@@ -328,12 +329,14 @@ async def analyze_scan_file(
     """Downloads a scan and returns page count, text-layer info and a text snippet.
 
     Args:
-        entry: Scan dict as built by list_scan_files (needs path, name, order).
-        connector: File connector name (empty = default).
+        entry (dict[str, Any]): Scan dict as built by list_scan_files (needs
+            path, name, order).
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with name, path, size, etag, order, page_count, has_text and text
-        (combined page texts, capped at TEXT_SNIPPET_CHARS).
+        dict[str, Any]: Dict with name, path, size, etag, order, page_count,
+        has_text and text (combined page texts, capped at
+        TEXT_SNIPPET_CHARS).
     """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="scan-")
@@ -383,12 +386,12 @@ async def backup_scan_file(from_path: str, connector: str = "") -> dict[str, Any
     Runs before anything modifies the scan (pipeline step 1).
 
     Args:
-        from_path: Scan path in Nextcloud.
-        connector: File connector name (empty = default).
+        from_path (str): Scan path in Nextcloud.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with from and backup (the created backup path; never overwrites -
-        name collisions get a _2, _3, ... suffix).
+        dict[str, Any]: Dict with from and backup (the created backup path;
+        never overwrites - name collisions get a _2, _3, ... suffix).
     """
     nc = file_client(connector)
     backup = await park_original(
@@ -408,12 +411,12 @@ async def rename_scan_file(
     """Renames a file via files_move.
 
     Args:
-        from_path: Current path in Nextcloud.
-        to_path: New path in Nextcloud.
-        connector: File connector name (empty = default).
+        from_path (str): Current path in Nextcloud.
+        to_path (str): New path in Nextcloud.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with from and to.
+        dict[str, Any]: Dict with from and to.
     """
     nc = file_client(connector)
     await nc_call(
@@ -449,11 +452,13 @@ class PdfScannerProcessorWorkflow:
         replayed run reuses existing child executions instead of duplicating them.
 
         Args:
-            input: The start input (target_path, step switches, model, connector).
+            input (PdfScannerProcessorInput): The start input (target_path,
+                step switches, model, connector).
 
         Returns:
-            The uniform run report: target, kind (folder | file), applied,
-            actions (per target/file/step) and error when the run aborted early.
+            dict[str, Any]: The uniform run report: target, kind (folder |
+            file), applied, actions (per target/file/step) and error when the
+            run aborted early.
         """
         raw_target = input.target_path.strip().rstrip("/")
         if not raw_target:
@@ -538,6 +543,14 @@ class PdfScannerProcessorWorkflow:
         if input.apply_changes and input.keep_original:
 
             async def backup_bounded(scan: dict[str, Any]) -> dict[str, Any]:
+                """Back up one scan file under the concurrency limit.
+
+                Args:
+                    scan (dict[str, Any]): The scan entry to back up.
+
+                Returns:
+                    dict[str, Any]: The backup result.
+                """
                 async with semaphore:
                     return await backup_scan_file(scan["path"], connector)
 
@@ -618,6 +631,15 @@ class PdfScannerProcessorWorkflow:
             async def vision_bounded(
                 index: int, action: dict[str, Any]
             ) -> dict[str, Any]:
+                """Run the vision step for one scan under the concurrency limit.
+
+                Args:
+                    index (int): The scan index.
+                    action (dict[str, Any]): The prepared vision action.
+
+                Returns:
+                    dict[str, Any]: The vision step result.
+                """
                 async with semaphore:
                     handle = await workflows.workflow.execute_workflow(
                         STEPS["vision"],
@@ -664,6 +686,14 @@ class PdfScannerProcessorWorkflow:
         #    cover. Then detect front/back pairs (per adjacency group).
 
         async def metadata_bounded(scan: dict[str, Any]) -> dict[str, Any]:
+            """Enrich one scan with its OCR metadata under the concurrency limit.
+
+            Args:
+                scan (dict[str, Any]): The scan entry to enrich.
+
+            Returns:
+                dict[str, Any]: The enriched scan entry.
+            """
             action = ocr_meta.get(scan["path"])
             if action and action.get("has_text") is not None and "text" in action:
                 item = {
@@ -712,6 +742,16 @@ class PdfScannerProcessorWorkflow:
             async def check_bounded(
                 pair: tuple[dict[str, Any], dict[str, Any]],
             ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+                """Check one front/back pair under the concurrency limit.
+
+                Args:
+                    pair (tuple[dict[str, Any], dict[str, Any]]): The front and
+                        back scan entries.
+
+                Returns:
+                    tuple[dict[str, Any], dict[str, Any], dict[str, Any]]: The
+                        pair entries plus the check result.
+                """
                 first, second = pair
                 async with semaphore:
                     check = await front_back_check(
@@ -760,6 +800,16 @@ class PdfScannerProcessorWorkflow:
             async def merge_bounded(
                 index: int, first: dict[str, Any], second: dict[str, Any]
             ) -> dict[str, Any]:
+                """Merge one front/back pair under the concurrency limit.
+
+                Args:
+                    index (int): The pair index.
+                    first (dict[str, Any]): The front scan entry.
+                    second (dict[str, Any]): The back scan entry.
+
+                Returns:
+                    dict[str, Any]: The merge result.
+                """
                 front_name = str(first["name"])
                 front_stem = (
                     front_name[: -len(".pdf")]
@@ -854,6 +904,15 @@ class PdfScannerProcessorWorkflow:
         if input.split_parts:
 
             async def plan_bounded(index: int, unit: dict[str, Any]) -> dict[str, Any]:
+                """Plan the split for one unit under the concurrency limit.
+
+                Args:
+                    index (int): The unit index.
+                    unit (dict[str, Any]): The scan unit to plan.
+
+                Returns:
+                    dict[str, Any]: The split plan result.
+                """
                 pages_text = unit.get("pages_text") or [unit.get("text", "")]
                 async with semaphore:
                     plan = await plan_split(
@@ -933,12 +992,28 @@ class PdfScannerProcessorWorkflow:
                 )
 
         def stem_of(unit: dict[str, Any]) -> str:
-            """File stem (name without .pdf) of the unit's first source file."""
+            """File stem (name without .pdf) of the unit's first source file.
+
+            Args:
+                unit (dict[str, Any]): The unit dict with its source files.
+
+            Returns:
+                str: The stem of the first source file name.
+            """
             name = str(unit["files"][0]["name"])
             return name[: -len(".pdf")] if name.lower().endswith(".pdf") else name
 
         def unique_target(taken: set[str], current: str, base: str) -> str:
-            """unique_filename for `base`, ignoring the file's own current name (idempotent re-runs)."""
+            """unique_filename for `base`, ignoring the file's own current name (idempotent re-runs).
+
+            Args:
+                taken (set[str]): The taken file names of the folder.
+                current (str): The file's own current name (ignored).
+                base (str): The desired base name.
+
+            Returns:
+                str: The collision-free target file name.
+            """
             taken.discard(current)
             target = unique_filename(base, taken)
             taken.add(target)

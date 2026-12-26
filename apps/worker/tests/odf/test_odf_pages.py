@@ -7,6 +7,7 @@ and the structured errors list of the odf run report (#216)."""
 import asyncio
 import shutil
 import zipfile
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +59,7 @@ def _make_odf(path: Path, name: str = "doc.odt") -> Path:
     return target
 
 
-def _write_pdf(out_path, pages: int = 1) -> None:
+def _write_pdf(out_path: str, pages: int = 1) -> None:
     """Writes a real, pypdf-parseable PDF with the given number of blank pages."""
     from pypdf import PdfWriter
 
@@ -72,7 +73,9 @@ def _write_pdf(out_path, pages: int = 1) -> None:
 class _PagesFakeIo:
     """Faked connector/HTTP/soffice layer: conversion yields a real N-page PDF."""
 
-    def __init__(self, monkeypatch, odf_path, pages: int = 1):
+    def __init__(
+        self, monkeypatch: pytest.MonkeyPatch, odf_path: Path, pages: int = 1
+    ) -> None:
         self.uploads: dict[str, bytes] = {}
         self._pending_target = ""
         self.pages = pages
@@ -94,7 +97,9 @@ class _PagesFakeIo:
         async def fake_list_names(nc: Any, folder: str) -> set[str]:
             return set()
 
-        async def fake_run_soffice(command, out_path, base="", timeout_s=0):
+        async def fake_run_soffice(
+            command: list[str], out_path: str, base: str = "", timeout_s: int = 0
+        ) -> dict[str, Any]:
             _write_pdf(out_path, self.pages)
             return {"ok": True, "error": None}
 
@@ -118,7 +123,7 @@ def _entry(name: str = "doc.odt") -> dict[str, Any]:
     return {"name": name, "path": f"/Docs/{name}", "size": 1234}
 
 
-def test_resolve_expected_pages_semantics():
+def test_resolve_expected_pages_semantics() -> None:
     assert resolve_expected_pages(None, "doc.odt") == (None, None)
     assert resolve_expected_pages(1, "doc.odt") == (1, None)
     assert resolve_expected_pages({"doc.odt": 3}, "doc.odt") == (3, None)
@@ -130,7 +135,7 @@ def test_resolve_expected_pages_semantics():
     assert resolve_expected_pages(bad, "doc.odt")[1] is not None
 
 
-def test_input_validates_expected_pages():
+def test_input_validates_expected_pages() -> None:
     assert OdfConvertInput(target_path="/D").expected_pages is None
     assert OdfConvertInput(target_path="/D", expected_pages=2).expected_pages == 2
     assert OdfConvertInput(
@@ -151,7 +156,9 @@ def test_input_validates_expected_pages():
             OdfConvertInput(target_path="/D", expected_pages=bad)
 
 
-def test_converted_report_carries_pages(monkeypatch, tmp_path):
+def test_converted_report_carries_pages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     fake = _PagesFakeIo(monkeypatch, odf, pages=1)
     report = asyncio.run(convert_file_inner(_entry(), True, object()))
@@ -160,7 +167,9 @@ def test_converted_report_carries_pages(monkeypatch, tmp_path):
     assert "/Docs/doc.pdf" in fake.uploads
 
 
-def test_expected_pages_match_converts(monkeypatch, tmp_path):
+def test_expected_pages_match_converts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     fake = _PagesFakeIo(monkeypatch, odf, pages=2)
     report = asyncio.run(convert_file_inner(_entry(), True, object(), expected_pages=2))
@@ -169,7 +178,9 @@ def test_expected_pages_match_converts(monkeypatch, tmp_path):
     assert "/Docs/doc.pdf" in fake.uploads
 
 
-def test_expected_pages_mismatch_fails_closed_without_upload(monkeypatch, tmp_path):
+def test_expected_pages_mismatch_fails_closed_without_upload(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     fake = _PagesFakeIo(monkeypatch, odf, pages=2)
     report = asyncio.run(convert_file_inner(_entry(), True, object(), expected_pages=1))
@@ -182,7 +193,9 @@ def test_expected_pages_mismatch_fails_closed_without_upload(monkeypatch, tmp_pa
     assert fake.uploads == {}
 
 
-def test_expected_pages_map_lookup_by_basename(monkeypatch, tmp_path):
+def test_expected_pages_map_lookup_by_basename(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path, name="letter.odt")
     fake = _PagesFakeIo(monkeypatch, odf, pages=3)
     report = asyncio.run(
@@ -202,7 +215,9 @@ def test_expected_pages_map_lookup_by_basename(monkeypatch, tmp_path):
     assert list(fake.uploads) == ["/Docs/letter.pdf"]
 
 
-def test_dry_run_reports_pages_and_planned(monkeypatch, tmp_path):
+def test_dry_run_reports_pages_and_planned(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     fake = _PagesFakeIo(monkeypatch, odf, pages=4)
     report = asyncio.run(
@@ -213,7 +228,9 @@ def test_dry_run_reports_pages_and_planned(monkeypatch, tmp_path):
     assert fake.uploads == {}
 
 
-def test_dry_run_page_mismatch_also_fails_closed(monkeypatch, tmp_path):
+def test_dry_run_page_mismatch_also_fails_closed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     fake = _PagesFakeIo(monkeypatch, odf, pages=2)
     report = asyncio.run(
@@ -224,7 +241,9 @@ def test_dry_run_page_mismatch_also_fails_closed(monkeypatch, tmp_path):
     assert fake.uploads == {}
 
 
-def test_source_is_never_modified_on_page_mismatch(monkeypatch, tmp_path):
+def test_source_is_never_modified_on_page_mismatch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     before = odf.read_bytes()
     _PagesFakeIo(monkeypatch, odf, pages=2)
@@ -233,8 +252,15 @@ def test_source_is_never_modified_on_page_mismatch(monkeypatch, tmp_path):
     assert odf.read_bytes() == before
 
 
-async def _fake_run_conversion(monkeypatch, files, reports, expected_pages=None):
-    async def fake_list(target_path, recursive, connector="", format="text"):
+async def _fake_run_conversion(
+    monkeypatch: pytest.MonkeyPatch,
+    files: list[dict[str, Any]],
+    reports: dict[str, dict[str, Any]],
+    expected_pages: int | dict[str, int] | None = None,
+) -> dict[str, Any]:
+    async def fake_list(
+        target_path: str, recursive: bool, connector: str = "", format: str = "text"
+    ) -> dict[str, Any]:
         return {
             "kind": "folder",
             "files": files,
@@ -243,13 +269,13 @@ async def _fake_run_conversion(monkeypatch, files, reports, expected_pages=None)
         }
 
     async def fake_convert(
-        entry,
-        apply_changes,
-        connector="",
-        substitute_missing_fonts=None,
-        replace_missing_glyphs=None,
-        expected_pages=None,
-    ):
+        entry: dict[str, Any],
+        apply_changes: bool,
+        connector: str = "",
+        substitute_missing_fonts: dict[str, str] | None = None,
+        replace_missing_glyphs: dict[str, str] | None = None,
+        expected_pages: int | dict[str, int] | None = None,
+    ) -> dict[str, Any]:
         return reports[entry["path"]]
 
     monkeypatch.setattr(common, "list_targets", fake_list)
@@ -259,7 +285,7 @@ async def _fake_run_conversion(monkeypatch, files, reports, expected_pages=None)
     )
 
 
-def test_run_report_aggregates_errors_list(monkeypatch):
+def test_run_report_aggregates_errors_list(monkeypatch: pytest.MonkeyPatch) -> None:
     files = [
         {"name": "a.odt", "path": "/D/a.odt", "size": 1},
         {"name": "b.odt", "path": "/D/b.odt", "size": 1},
@@ -280,14 +306,18 @@ def test_run_report_aggregates_errors_list(monkeypatch):
     assert len(result["actions"]) == 2
 
 
-def test_run_report_errors_empty_when_all_faithful(monkeypatch):
+def test_run_report_errors_empty_when_all_faithful(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     files = [{"name": "a.odt", "path": "/D/a.odt", "size": 1}]
     reports = {"/D/a.odt": {"path": "/D/a.odt", "action": "converted", "pages": 1}}
     result = asyncio.run(_fake_run_conversion(monkeypatch, files, reports))
     assert result["errors"] == []
 
 
-def test_run_rejects_expected_pages_map_with_unknown_basenames(monkeypatch):
+def test_run_rejects_expected_pages_map_with_unknown_basenames(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     files = [{"name": "a.odt", "path": "/D/a.odt", "size": 1}]
     result = asyncio.run(
         _fake_run_conversion(monkeypatch, files, {}, expected_pages={"zzz.odt": 1})
@@ -299,20 +329,24 @@ def test_run_rejects_expected_pages_map_with_unknown_basenames(monkeypatch):
     assert "zzz.odt" in result["error"]
 
 
-def test_traversal_name_stays_confined_to_workdir(monkeypatch, tmp_path):
+def test_traversal_name_stays_confined_to_workdir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A connector-listed name with path segments must not escape the workdir (#236)."""
     odf = _make_odf(tmp_path)
     _PagesFakeIo(monkeypatch, odf, pages=1)
     dests: list[str] = []
     out_paths: list[str] = []
-    fake_get = common.http_get
-    fake_run = common.run_soffice
+    fake_get: Callable[[str, str], None] = getattr(common, "http_get")
+    fake_run: Callable[..., Awaitable[dict[str, Any]]] = getattr(common, "run_soffice")
 
     def recording_get(url: str, dest: str) -> None:
         dests.append(dest)
         fake_get(url, dest)
 
-    async def recording_run(command, out_path, base="", timeout_s=0):
+    async def recording_run(
+        command: list[str], out_path: str, base: str = "", timeout_s: int = 0
+    ) -> dict[str, Any]:
         out_paths.append(out_path)
         return await fake_run(command, out_path, base=base, timeout_s=timeout_s)
 

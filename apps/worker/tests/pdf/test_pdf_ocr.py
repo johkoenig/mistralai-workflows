@@ -4,6 +4,7 @@
 """Tests for the generic pdf-ocr workflow: target selection, backup handling, OCR command, and a full fake run."""
 
 import json
+from collections.abc import Callable, Coroutine
 from datetime import timedelta
 from pathlib import Path
 from shutil import copyfile
@@ -13,31 +14,35 @@ from unittest.mock import AsyncMock
 import pytest
 from fpdf import FPDF
 from mistralai import workflows
+from mistralai.workflows.plugins.mistralai.connectors import ConnectorClient
 from mistralai.workflows.testing import create_test_worker
+from temporalio.testing import WorkflowEnvironment
 from worker.workflows.pdf.steps import pdf_ocr
 from worker.workflows.pdf.steps.pdf_ocr import PdfOcrInput, PdfOcrWorkflow
 from worker.workflows.util import ocr, pdf_ops
 
 pytestmark = pytest.mark.integration
 
+_ActivityFunc = Callable[..., Coroutine[Any, Any, dict[str, Any]]]
 
-def _entry(name: str, size: int = 1000, is_dir: bool = False) -> dict:
+
+def _entry(name: str, size: int = 1000, is_dir: bool = False) -> dict[str, Any]:
     return {"name": name, "size": size, "isDir": is_dir}
 
 
 class TestPureHelpers:
-    def test_is_pdf_name_case_insensitive(self):
+    def test_is_pdf_name_case_insensitive(self) -> None:
         assert pdf_ocr.is_pdf_name("Rechnung.pdf")
         assert pdf_ocr.is_pdf_name("SCAN.PDF")
         assert not pdf_ocr.is_pdf_name("Brief.jpg")
         assert not pdf_ocr.is_pdf_name("Ordner")
 
-    def test_keep_original_defaults_to_false(self):
+    def test_keep_original_defaults_to_false(self) -> None:
         # Backup strategy (#60): steps back up only on explicit opt-in; the
         # orchestrator is the single automatic backup in the scanner-inbox flow.
         assert PdfOcrInput(target_path="/D/x.pdf").keep_original is False
 
-    def test_split_entries_filters_and_builds_paths(self):
+    def test_split_entries_filters_and_builds_paths(self) -> None:
         entries = [
             _entry("a.pdf"),
             _entry("b.PDF"),
@@ -53,16 +58,20 @@ class TestPureHelpers:
         assert subfolders == ["/X/Unterordner"]
 
 
-class _FakeNC:
+class _FakeNC(ConnectorClient):
     """Minimal ConnectorClient stand-in for the pdf_ops backup helpers."""
 
-    def __init__(self, listings: dict[str, list] | None = None):
-        self.calls: list[tuple[str, dict]] = []
+    def __init__(self, listings: dict[str, list[dict[str, Any]]] | None = None):
+        super().__init__("nextcloud")
+        self.calls: list[tuple[str, dict[str, Any] | None]] = []
         self.listings = listings or {}
 
-    async def call_tool(self, tool_name: str, arguments: dict) -> Any:
+    async def call_tool(
+        self, tool_name: str, arguments: dict[str, Any] | None = None
+    ) -> Any:
         self.calls.append((tool_name, arguments))
         if tool_name == "files_list":
+            assert arguments is not None
             if arguments["path"] in self.listings:
                 return self.listings[arguments["path"]]
             raise RuntimeError("folder not found")
@@ -70,7 +79,7 @@ class _FakeNC:
 
 
 class TestBackupHelpers:
-    async def test_park_original_copies_with_unique_name(self):
+    async def test_park_original_copies_with_unique_name(self) -> None:
         root = "/D/.originals/pdf-scanner-processor"
         nc = _FakeNC({root: [{"name": "Scan0000.pdf"}]})
         dest = await pdf_ops.park_original(nc, "/D/Scan0000.pdf", root)
@@ -89,21 +98,21 @@ class TestBackupHelpers:
             {"path": root, "confirm": True, "confirm_shared": True},
         ) in nc.calls
 
-    async def test_park_original_first_backup_keeps_name(self):
+    async def test_park_original_first_backup_keeps_name(self) -> None:
         root = "/D/.originals/pdf-ocr"
         nc = _FakeNC()
         dest = await pdf_ops.park_original(nc, "/D/Rechnung.pdf", root)
         assert dest == f"{root}/Rechnung.pdf"
 
-    async def test_list_names_empty_for_missing_folder(self):
+    async def test_list_names_empty_for_missing_folder(self) -> None:
         nc = _FakeNC()
         assert await pdf_ops.list_names(nc, "/D/.originals/pdf-ocr") == set()
 
-    def test_originals_dir_per_workflow(self):
+    def test_originals_dir_per_workflow(self) -> None:
         assert pdf_ops.originals_dir("/D", "pdf-ocr") == "/D/.originals/pdf-ocr"
         assert pdf_ops.originals_dir("/D/", "pdf-split") == "/D/.originals/pdf-split"
 
-    def test_build_ocr_command_flags(self):
+    def test_build_ocr_command_flags(self) -> None:
         cmd = ocr.build_ocr_command(
             "in.pdf", "out.pdf", languages="deu+eng", rotate=True, deskew=True, jobs="4"
         )
@@ -112,7 +121,7 @@ class TestBackupHelpers:
         assert "--deskew" in cmd and "--rotate-pages" in cmd
         assert cmd[-2:] == ["in.pdf", "out.pdf"]
 
-    def test_build_ocr_command_without_preprocessing(self):
+    def test_build_ocr_command_without_preprocessing(self) -> None:
         cmd = ocr.build_ocr_command(
             "in.pdf", "out.pdf", languages="de", rotate=False, deskew=False, jobs="2"
         )
@@ -121,7 +130,7 @@ class TestBackupHelpers:
         assert "--rotate-pages-threshold" not in cmd
 
 
-async def test_force_dry_run_reprocesses_an_existing_text_layer(tmp_path, monkeypatch):
+async def test_force_dry_run_reprocesses_an_existing_text_layer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     input_pdf = tmp_path / "text.pdf"
     pdf = FPDF()
     pdf.add_page()
@@ -133,12 +142,16 @@ async def test_force_dry_run_reprocesses_an_existing_text_layer(tmp_path, monkey
         return_value={"download_url": "https://example.invalid/text.pdf"}
     )
 
-    async def fake_download(_http_get, _url, local, **_kwargs):
+    async def fake_download(
+        _http_get: Callable[..., Any], _url: str, local: str, **_kwargs: Any
+    ) -> None:
         copyfile(input_pdf, local)
 
     commands = []
 
-    async def fake_ocr(input_path, output_path, **kwargs):
+    async def fake_ocr(
+        input_path: str, output_path: str, **kwargs: Any
+    ) -> dict[str, Any]:
         command = ocr.build_ocr_command(input_path, output_path, **kwargs)
         commands.append(command)
         if "--mode" not in command:
@@ -164,12 +177,14 @@ async def test_force_dry_run_reprocesses_an_existing_text_layer(tmp_path, monkey
     assert [call.args[1] for call in checkout.await_args_list] == ["files_checkout"]
 
 
-def _write_calls(record_path: str, entry: dict) -> None:
+def _write_calls(record_path: str, entry: dict[str, Any]) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
 
-def _make_fakes(record_path: str, listing: dict, processed: dict[str, dict]) -> list:
+def _make_fakes(
+    record_path: str, listing: dict[str, Any], processed: dict[str, Any]
+) -> list[Callable[..., Any]]:
     @workflows.activity(name="ocr-list-targets")
     async def fake_list(
         target_path: str, recursive: bool, connector: str = ""
@@ -220,8 +235,10 @@ def _make_fakes(record_path: str, listing: dict, processed: dict[str, dict]) -> 
 
 
 async def test_workflow_processes_folder_and_reports_originals_dir(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     listing = {
@@ -281,8 +298,10 @@ async def test_workflow_processes_folder_and_reports_originals_dir(
 
 
 async def test_workflow_keep_original_opt_in_is_forwarded(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     listing = {
@@ -316,7 +335,7 @@ async def test_workflow_keep_original_opt_in_is_forwarded(
     assert process_call["keep_original"] is True
 
 
-async def test_resume_interrupted_keep_original_run(tmp_path, monkeypatch):
+async def test_resume_interrupted_keep_original_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # keep_original=true, backup exists, target missing: an interrupted run is
     # resumed - the upload happens without a new files_move (backup strategy #60).
     input_pdf = tmp_path / "scan.pdf"
@@ -326,7 +345,9 @@ async def test_resume_interrupted_keep_original_run(tmp_path, monkeypatch):
     pdf.cell(text="Existing text layer")
     pdf.output(input_pdf)
 
-    async def fake_nc_call(_nc, tool, arguments):
+    async def fake_nc_call(
+        _nc: ConnectorClient, tool: str, arguments: dict[str, Any]
+    ) -> Any:
         if tool == "files_checkout":
             # checkout yields a download URL (initial load) and an upload URL
             # (replace-in-place of the target)
@@ -340,10 +361,14 @@ async def test_resume_interrupted_keep_original_run(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pdf_ocr, "nc_call", fake_nc_call)
 
-    async def fake_download(_http_get, _url, local, **_kwargs):
+    async def fake_download(
+        _http_get: Callable[..., Any], _url: str, local: str, **_kwargs: Any
+    ) -> None:
         copyfile(input_pdf, local)
 
-    async def fake_ocr(input_path, output_path, **_kwargs):
+    async def fake_ocr(
+        input_path: str, output_path: str, **_kwargs: Any
+    ) -> dict[str, Any]:
         copyfile(input_path, output_path)
         return {"ok": True}
 
@@ -371,7 +396,7 @@ async def test_resume_interrupted_keep_original_run(tmp_path, monkeypatch):
     )
 
 
-async def test_no_resume_check_without_keep_original(tmp_path, monkeypatch):
+async def test_no_resume_check_without_keep_original(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Default (keep_original=false): an existing stale backup is ignored, the
     # file is replaced in place and no .originals entry is created.
     input_pdf = tmp_path / "scan.pdf"
@@ -381,7 +406,9 @@ async def test_no_resume_check_without_keep_original(tmp_path, monkeypatch):
     pdf.cell(text="Existing text layer")
     pdf.output(input_pdf)
 
-    async def fake_nc_call(_nc, tool, arguments):
+    async def fake_nc_call(
+        _nc: ConnectorClient, tool: str, arguments: dict[str, Any]
+    ) -> Any:
         if tool == "files_checkout":
             # checkout yields a download URL (initial load) and an upload URL
             # (replace-in-place of the target)
@@ -395,10 +422,14 @@ async def test_no_resume_check_without_keep_original(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pdf_ocr, "nc_call", fake_nc_call)
 
-    async def fake_download(_http_get, _url, local, **_kwargs):
+    async def fake_download(
+        _http_get: Callable[..., Any], _url: str, local: str, **_kwargs: Any
+    ) -> None:
         copyfile(input_pdf, local)
 
-    async def fake_ocr(input_path, output_path, **_kwargs):
+    async def fake_ocr(
+        input_path: str, output_path: str, **_kwargs: Any
+    ) -> dict[str, Any]:
         copyfile(input_path, output_path)
         return {"ok": True}
 
@@ -421,7 +452,11 @@ async def test_no_resume_check_without_keep_original(tmp_path, monkeypatch):
     )
 
 
-async def test_workflow_single_file_mode(temporal_env, tmp_path, monkeypatch):
+async def test_workflow_single_file_mode(
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     listing = {
@@ -451,8 +486,10 @@ async def test_workflow_single_file_mode(temporal_env, tmp_path, monkeypatch):
 
 
 async def test_workflow_reports_truncation_and_empty(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     empty = {"kind": "folder", "files": [], "total": 0, "truncated": False}
@@ -490,7 +527,12 @@ async def test_workflow_reports_truncation_and_empty(
     assert len(result["actions"]) == 1
 
 
-async def _run_single(temporal_env, record_path, processed, **input_kwargs):
+async def _run_single(
+    temporal_env: WorkflowEnvironment,
+    record_path: str,
+    processed: dict[str, Any],
+    **input_kwargs: Any,
+) -> Any:
     listing = {
         "kind": "file",
         "files": [{"name": "X.pdf", "path": "/D/X.pdf", "size": 10}],
@@ -510,8 +552,10 @@ async def _run_single(temporal_env, record_path, processed, **input_kwargs):
 
 
 async def test_skipped_file_gets_ocr_quality_in_pipeline_mode(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # #44: a skipped file (existing text layer) is quality-assessed in pipeline
     # mode, so a garbage text layer is flagged low_confidence and the vision
     # fallback can handle the file.
@@ -537,8 +581,10 @@ async def test_skipped_file_gets_ocr_quality_in_pipeline_mode(
 
 
 async def test_skipped_file_without_pipeline_mode_gets_no_quality(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: WorkflowEnvironment,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Standalone runs (with_pages_text=false) keep folder results small: skipped
     # files are NOT quality-assessed, no ocr_quality key.
     record_path = str(tmp_path / "calls.jsonl")
@@ -559,7 +605,7 @@ async def test_skipped_file_without_pipeline_mode_gets_no_quality(
     assert "ocr_quality" not in action
 
 
-def test_workflow_is_discovered():
+def test_workflow_is_discovered() -> None:
     classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-ocr" in names

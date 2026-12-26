@@ -47,7 +47,9 @@ ALL_FIXTURES = [
 class _FakeIo:
     """Faked connector/HTTP layer: downloads serve the fixture, uploads are captured."""
 
-    def __init__(self, monkeypatch, existing_names: set[str] | None = None):
+    def __init__(
+        self, monkeypatch: pytest.MonkeyPatch, existing_names: set[str] | None = None
+    ) -> None:
         self.uploads: dict[str, bytes] = {}
         self._existing = existing_names or set()
         self._pending_target = ""
@@ -88,7 +90,9 @@ def _entry(name: str) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("fixture", ALL_FIXTURES)
-def test_fixture_converts_to_real_pdf(monkeypatch, fixture):
+def test_fixture_converts_to_real_pdf(
+    monkeypatch: pytest.MonkeyPatch, fixture: str
+) -> None:
     fake = _FakeIo(monkeypatch)
     report = asyncio.run(
         convert_file_inner(_entry(fixture), apply_changes=True, nc=object())
@@ -102,7 +106,9 @@ def test_fixture_converts_to_real_pdf(monkeypatch, fixture):
     assert report["size_after"] == len(payload)
 
 
-def test_dry_run_converts_but_uploads_nothing(monkeypatch):
+def test_dry_run_converts_but_uploads_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake = _FakeIo(monkeypatch)
     report = asyncio.run(
         convert_file_inner(_entry("spreadsheet.ods"), apply_changes=False, nc=object())
@@ -112,7 +118,9 @@ def test_dry_run_converts_but_uploads_nothing(monkeypatch):
     assert fake.uploads == {}
 
 
-def test_name_collision_gets_counter_suffix(monkeypatch):
+def test_name_collision_gets_counter_suffix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake = _FakeIo(monkeypatch, existing_names={"text-document.pdf"})
     report = asyncio.run(
         convert_file_inner(_entry("text-document.odt"), apply_changes=True, nc=object())
@@ -122,7 +130,9 @@ def test_name_collision_gets_counter_suffix(monkeypatch):
     assert "/Docs/text-document_2.pdf" in fake.uploads
 
 
-def test_source_fixture_is_never_modified(monkeypatch):
+def test_source_fixture_is_never_modified(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     before = {name: (FIXTURES / name).read_bytes() for name in ALL_FIXTURES}
     fake = _FakeIo(monkeypatch)
     for name in ALL_FIXTURES:
@@ -136,7 +146,9 @@ def test_source_fixture_is_never_modified(monkeypatch):
 
 
 @pytest.mark.parametrize("fixture", ALL_FIXTURES)
-def test_converted_report_carries_real_page_count(monkeypatch, fixture):
+def test_converted_report_carries_real_page_count(
+    monkeypatch: pytest.MonkeyPatch, fixture: str
+) -> None:
     fake = _FakeIo(monkeypatch)
     report = asyncio.run(
         convert_file_inner(_entry(fixture), apply_changes=True, nc=object())
@@ -148,7 +160,9 @@ def test_converted_report_carries_real_page_count(monkeypatch, fixture):
     assert actual >= 1
 
 
-def test_expected_pages_match_converts_and_mismatch_fails_closed(monkeypatch):
+def test_expected_pages_match_converts_and_mismatch_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake = _FakeIo(monkeypatch)
     entry = _entry("text-document.odt")
     baseline = asyncio.run(convert_file_inner(entry, apply_changes=True, nc=object()))
@@ -174,7 +188,9 @@ def test_expected_pages_match_converts_and_mismatch_fails_closed(monkeypatch):
     assert fake.uploads == uploads_before
 
 
-def test_expected_pages_map_by_basename(monkeypatch):
+def test_expected_pages_map_by_basename(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake = _FakeIo(monkeypatch)
     entry = _entry("text-document.odt")
     baseline = asyncio.run(convert_file_inner(entry, apply_changes=True, nc=object()))

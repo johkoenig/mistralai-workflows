@@ -59,12 +59,12 @@ class HttpAuthProfile:
     """One fully validated HTTP auth profile; credentials are server-side only.
 
     Attributes:
-        name: Profile name (from ``HTTP__<name>__...``).
-        scheme: Auth scheme (``basic`` in the first iteration).
-        username: Username (workspace secret; never logged).
-        password: Password (workspace secret; never logged).
-        allowed_origins: Normalized ``(scheme, host, effective port)`` tuples this
-            profile may be used with (mandatory, fail-closed).
+        name (str): Profile name (from ``HTTP__<name>__...``).
+        scheme (str): Auth scheme (``basic`` in the first iteration).
+        username (str): Username (workspace secret; never logged).
+        password (str): Password (workspace secret; never logged).
+        allowed_origins (frozenset[Origin]): Normalized ``(scheme, host, effective
+            port)`` tuples this profile may be used with (mandatory, fail-closed).
     """
 
     name: str
@@ -78,11 +78,11 @@ def url_origin(url: str) -> Origin:
     """Parse a URL into its scheme, lowercase host and effective port.
 
     Args:
-        url: The absolute URL to parse.
+        url (str): The absolute URL to parse.
 
     Returns:
-        The normalized ``(scheme, host, effective port)`` tuple. HTTP defaults to
-        port 80 and HTTPS to port 443; other schemes use port 0.
+        Origin: The normalized ``(scheme, host, effective port)`` tuple. HTTP
+        defaults to port 80 and HTTPS to port 443; other schemes use port 0.
 
     Raises:
         ValueError: When the URL contains an invalid port.
@@ -104,10 +104,10 @@ def format_origin(origin: Origin) -> str:
     """Format a normalized origin without path, query, fragment or userinfo.
 
     Args:
-        origin: The ``(scheme, host, effective port)`` tuple to format.
+        origin (Origin): The ``(scheme, host, effective port)`` tuple to format.
 
     Returns:
-        A credential-free ``scheme://host:port`` representation.
+        str: A credential-free ``scheme://host:port`` representation.
     """
     scheme, host, port = origin
     if ":" in host:
@@ -119,11 +119,11 @@ def parse_allowed_hosts(raw: str) -> frozenset[str]:
     """Parses the legacy ALLOWED_HOSTS allowlist into a normalized host set.
 
     Args:
-        raw: The raw ``HTTP__<PROFILE>__ALLOWED_HOSTS`` value (list-separated:
+        raw (str): The raw ``HTTP__<PROFILE>__ALLOWED_HOSTS`` value (list-separated:
             comma, semicolon or whitespace).
 
     Returns:
-        The lowercased, validated hostnames as a frozenset.
+        frozenset[str]: The lowercased, validated hostnames as a frozenset.
 
     Raises:
         HttpProfileError: When any entry is malformed or the list is empty.
@@ -143,12 +143,13 @@ def parse_allowed_origins(raw: str) -> frozenset[Origin]:
     """Parse absolute HTTP(S) origins into normalized origin tuples.
 
     Args:
-        raw: The raw ``HTTP__<PROFILE>__ALLOWED_ORIGINS`` value (list-separated:
+        raw (str): The raw ``HTTP__<PROFILE>__ALLOWED_ORIGINS`` value (list-separated:
             comma, semicolon or whitespace). Every entry needs a scheme and host;
             paths other than `/`, query strings, fragments and userinfo are rejected.
 
     Returns:
-        The normalized origins; an empty input returns an empty frozenset.
+        frozenset[Origin]: The normalized origins; an empty input returns an empty
+        frozenset.
 
     Raises:
         HttpProfileError: When an entry is malformed. Messages identify only the
@@ -186,11 +187,12 @@ def build_profile(name: str, values: Mapping[str, str]) -> HttpAuthProfile:
     """Validates one collected profile into an :class:`HttpAuthProfile` (fail-closed).
 
     Args:
-        name: Profile name.
-        values: The profile's ``<KEY> -> value`` mapping (env values, never logged).
+        name (str): Profile name.
+        values (Mapping[str, str]): The profile's ``<KEY> -> value`` mapping (env
+            values, never logged).
 
     Returns:
-        The validated profile.
+        HttpAuthProfile: The validated profile.
 
     Raises:
         HttpProfileError: When a required key is missing/blank or a value is
@@ -238,11 +240,12 @@ def validate_http_profiles(
     """Validates every collected profile; malformed ones are disabled, not fatal.
 
     Args:
-        collected: Profile name -> {key: value}, as from
-            ``worker.workflows.util.profiles.collect_profiles``.
+        collected (Mapping[str, Mapping[str, str]]): Profile name -> {key: value},
+            as from ``worker.workflows.util.profiles.collect_profiles``.
 
     Returns:
-        Tuple (valid profiles by name, disabled profiles with their reason).
+        tuple[dict[str, HttpAuthProfile], dict[str, str]]: Tuple (valid profiles by
+        name, disabled profiles with their reason).
     """
     valid: dict[str, HttpAuthProfile] = {}
     disabled: dict[str, str] = {}
@@ -260,10 +263,12 @@ def load_http_profiles(
     """Collects and validates all ``HTTP__<PROFILE>__*`` profiles (fail-closed).
 
     Args:
-        environ: The environment mapping to scan; defaults to ``os.environ``.
+        environ (Mapping[str, str] | None): The environment mapping to scan;
+            defaults to ``os.environ``.
 
     Returns:
-        Tuple (valid profiles by name, disabled profiles with their reason).
+        tuple[dict[str, HttpAuthProfile], dict[str, str]]: Tuple (valid profiles by
+        name, disabled profiles with their reason).
     """
     source = os.environ if environ is None else environ
     return validate_http_profiles(collect_profiles(HTTP_ENV_PREFIX, source))

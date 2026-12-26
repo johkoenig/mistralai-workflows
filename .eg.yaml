@@ -17,12 +17,3 @@ deviations:
     approved_at: "2026-12-26"
     review_by: "2027-03-31"
     issue: "https://github.com/johkoenig/engineering-guidelines/issues/163"
-  - rule: EG-COD-20
-    status: temporary
-    paths:
-      - "apps/worker/tests/**"
-    reason: "Owner decision 2026-12-26: mypy --strict over apps/worker/tests reports 831 errors in 33 files; the strict gate now covers the first-party scripts, tests stay excluded until remediation."
-    owner: "repository owner (identified in AUTHORS.md)"
-    approved_at: "2026-12-26"
-    review_by: "2027-03-31"
-    issue: "https://github.com/johkoenig/mistralai-workflows/issues/298"

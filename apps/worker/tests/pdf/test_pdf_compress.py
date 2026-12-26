@@ -19,12 +19,12 @@ from worker.workflows.pdf.steps.pdf_compress import (
 pytestmark = pytest.mark.integration
 
 
-def _write_calls(record_path, entry):
+def _write_calls(record_path: str, entry: dict[str, Any]) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
 
-def _read_calls(record_path):
+def _read_calls(record_path: str) -> list[dict[str, Any]]:
     record = Path(record_path)
     if not record.exists():
         return []
@@ -33,7 +33,11 @@ def _read_calls(record_path):
     ]
 
 
-def _make_fakes(record_path, listing, processed):
+def _make_fakes(
+    record_path: str,
+    listing: dict[str, Any],
+    processed: dict[str, dict[str, Any]],
+) -> list[Any]:
     @workflows.activity(name="ocr-list-targets")
     async def fake_list(
         target_path: str, recursive: bool, connector: str = ""
@@ -86,7 +90,7 @@ def _make_fakes(record_path, listing, processed):
     return [fake_list, fake_process]
 
 
-LISTING = {
+LISTING: dict[str, Any] = {
     "kind": "folder",
     "files": [
         {"name": "Scan.pdf", "path": "/D/Scan.pdf", "size": 1000},
@@ -97,7 +101,12 @@ LISTING = {
 }
 
 
-async def _run(temporal_env, record_path, wf_input, processed=None):
+async def _run(
+    temporal_env: Any,
+    record_path: str,
+    wf_input: PdfCompressInput,
+    processed: dict[str, dict[str, Any]] | None = None,
+) -> Any:
     fakes = _make_fakes(record_path, LISTING, processed or {})
     async with create_test_worker(
         temporal_env, [PdfCompressWorkflow], activities=fakes
@@ -113,8 +122,8 @@ async def _run(temporal_env, record_path, wf_input, processed=None):
 
 
 async def test_default_replaces_in_place_without_backup(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Backup strategy (#60): default run replaces in place, keep_original=false
     # is forwarded to the activity, no .originals entry in the result.
     record_path = str(tmp_path / "calls.jsonl")
@@ -140,7 +149,7 @@ async def test_default_replaces_in_place_without_backup(
     assert all(c["min_savings"] == 0.2 for c in process_calls)
 
 
-async def test_keep_original_opt_in_is_forwarded(temporal_env, tmp_path, monkeypatch):
+async def test_keep_original_opt_in_is_forwarded(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
     processed = {
@@ -171,7 +180,7 @@ async def test_keep_original_opt_in_is_forwarded(temporal_env, tmp_path, monkeyp
     assert call["quality"] == "web"
 
 
-async def test_dry_run_plans_with_sizes(temporal_env, tmp_path, monkeypatch):
+async def test_dry_run_plans_with_sizes(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
     processed = {
@@ -196,7 +205,7 @@ async def test_dry_run_plans_with_sizes(temporal_env, tmp_path, monkeypatch):
     assert action["size_after"] == 500
 
 
-async def test_savings_below_threshold_is_skipped(temporal_env, tmp_path, monkeypatch):
+async def test_savings_below_threshold_is_skipped(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
     processed = {
@@ -221,8 +230,8 @@ async def test_savings_below_threshold_is_skipped(temporal_env, tmp_path, monkey
 
 
 async def test_pdfa_failure_is_error_and_writes_nothing(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # a failed PDF/A conversion leaves the original untouched: action error,
     # no upload (the fake records only process calls; the real activity would
     # not upload on error - covered by test_compress.py with real gs)
@@ -250,8 +259,8 @@ async def test_pdfa_failure_is_error_and_writes_nothing(
 
 
 async def test_unknown_profile_is_an_error_without_activities(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("COMPRESS_TEST_CALLS", record_path)
     result = await _run(
@@ -264,13 +273,13 @@ async def test_unknown_profile_is_an_error_without_activities(
     assert _read_calls(record_path) == []
 
 
-def test_workflow_is_discovered():
+def test_workflow_is_discovered() -> None:
     classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-compress" in names
 
 
-def test_input_schema_documents_defaults():
+def test_input_schema_documents_defaults() -> None:
     schema = PdfCompressInput.model_json_schema()["properties"]
     assert schema["keep_original"]["default"] is False
     assert schema["pdfa"]["default"] is False

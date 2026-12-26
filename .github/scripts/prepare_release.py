@@ -36,7 +36,14 @@ VERSION_LINE_RE = re.compile(r'^version = ".*"$', re.MULTILINE)
 
 
 def bump_pyproject(version: str) -> None:
-    """Set `version = "X.Y.Z"` in every pyproject.toml (root + members), stripping any `.devN`."""
+    """Set `version = "X.Y.Z"` in every pyproject.toml (root + members), stripping any `.devN`.
+
+    Args:
+        version (str): Version to set.
+
+    Raises:
+        SystemExit: When a pyproject has no version line.
+    """
     for path in PYPROJECTS:
         text = path.read_text(encoding="utf-8")
         if not VERSION_LINE_RE.search(text):
@@ -48,7 +55,14 @@ def bump_pyproject(version: str) -> None:
 
 
 def strip_empty_categories(lines: list[str]) -> list[str]:
-    """Drop `###` category headers that have no entries, keeping one blank line around headings."""
+    """Drop `###` category headers that have no entries, keeping one blank line around headings.
+
+    Args:
+        lines (list[str]): The lines of the changelog section.
+
+    Returns:
+        list[str]: The lines with empty categories removed.
+    """
     out: list[str] = []
     i = 0
     while i < len(lines):
@@ -69,7 +83,16 @@ def strip_empty_categories(lines: list[str]) -> list[str]:
 
 
 def release_changelog(path: pathlib.Path, version: str, date: str) -> None:
-    """Rename `## Unreleased` to the released heading, strip empty categories, add the link def."""
+    """Rename `## Unreleased` to the released heading, strip empty categories, add the link def.
+
+    Args:
+        path (pathlib.Path): Changelog file to modify.
+        version (str): Released version "X.Y.Z".
+        date (str): Release date in ISO format "YYYY-MM-DD".
+
+    Raises:
+        SystemExit: When the changelog is in an unexpected state.
+    """
     text = path.read_text(encoding="utf-8")
     if not UNRELEASED_RE.search(text):
         raise SystemExit(f"{path}: no '## Unreleased' section found")
@@ -104,7 +127,11 @@ def release_changelog(path: pathlib.Path, version: str, date: str) -> None:
 
 
 def main() -> None:
-    """Entry point: parse `X.Y.Z [--rc N]`, bump pyprojects (rc or final) + roll the changelogs."""
+    """Entry point: parse `X.Y.Z [--rc N]`, bump pyprojects (rc or final) + roll the changelogs.
+
+    Raises:
+        SystemExit: On invalid usage.
+    """
     args = sys.argv[1:]
     rc = 0
     if "--rc" in args:

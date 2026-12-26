@@ -85,10 +85,10 @@ class OdfTextToPdfWorkflow:
         """Converts the ODF text targets of the input (shared runner in common.py).
 
         Args:
-            input: The start input (target, switches, connector).
+            input (OdfTextToPdfInput): The start input (target, switches, connector).
 
         Returns:
-            The run report dict: target, kind, applied, actions[] and an
+            dict[str, Any]: The run report dict: target, kind, applied, actions[] and an
             optional note (see run_conversion).
         """
         return await run_conversion(

@@ -22,12 +22,12 @@ from worker.workflows.util.pdf_ops import concat_pdf_files
 pytestmark = pytest.mark.integration
 
 
-def _write_calls(record_path, entry):
+def _write_calls(record_path: str, entry: dict[str, Any]) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
 
-def _read_calls(record_path):
+def _read_calls(record_path: str) -> list[dict[str, Any]]:
     record = Path(record_path)
     if not record.exists():
         return []
@@ -36,7 +36,7 @@ def _read_calls(record_path):
     ]
 
 
-def _make_pdf(path, pages: int) -> None:
+def _make_pdf(path: str, pages: int) -> None:
     from pypdf import PdfWriter
 
     writer = PdfWriter()
@@ -46,7 +46,7 @@ def _make_pdf(path, pages: int) -> None:
         writer.write(handle)
 
 
-def test_concat_pdf_files_order_and_ranges(tmp_path):
+def test_concat_pdf_files_order_and_ranges(tmp_path: Path) -> None:
     a = tmp_path / "a.pdf"
     b = tmp_path / "b.pdf"
     _make_pdf(str(a), 2)
@@ -61,7 +61,7 @@ def test_concat_pdf_files_order_and_ranges(tmp_path):
     assert len(PdfReader(str(out)).pages) == 5
 
 
-def test_validate_target_paths():
+def test_validate_target_paths() -> None:
     entries = validate_target_paths(["/D/a.pdf", "/D/b.txt", "", "/D/C.PDF"])
     assert entries[0]["error"] is None
     assert entries[1]["error"] == "not a PDF: /D/b.txt"
@@ -69,7 +69,7 @@ def test_validate_target_paths():
     assert entries[3]["error"] is None  # case-insensitive .pdf
 
 
-def test_default_output_path():
+def test_default_output_path() -> None:
     assert (
         default_output_path(["/D/2026 Doc Teil 1.pdf", "/D/x.pdf"])
         == "/D/2026 Doc Teil 1_merged.pdf"
@@ -78,12 +78,12 @@ def test_default_output_path():
 
 
 def _make_fakes(
-    record_path,
-    info_inputs=None,
-    folder_names=(),
-    folder_exists=True,
-    concat_result=None,
-):
+    record_path: str,
+    info_inputs: list[dict[str, Any]] | None = None,
+    folder_names: tuple[str, ...] = (),
+    folder_exists: bool = True,
+    concat_result: dict[str, Any] | None = None,
+) -> list[Any]:
     @workflows.activity(name="merge-pdf-info")
     async def fake_info(target_paths: list[str], connector: str = "") -> dict[str, Any]:
         _write_calls(record_path, {"activity": "info", "paths": list(target_paths)})
@@ -138,7 +138,12 @@ def _make_fakes(
 PAIRS = ["/D/Teil 1.pdf", "/D/Teil 2.pdf", "/D/Teil 3.pdf"]
 
 
-async def _run(temporal_env, record_path, wf_input, **fake_kwargs):
+async def _run(
+    temporal_env: Any,
+    record_path: str,
+    wf_input: PdfMergeInput,
+    **fake_kwargs: Any,
+) -> Any:
     fakes = _make_fakes(record_path, **fake_kwargs)
     async with create_test_worker(temporal_env, [PdfMergeWorkflow], activities=fakes):
         raw = await temporal_env.client.execute_workflow(
@@ -152,8 +157,8 @@ async def _run(temporal_env, record_path, wf_input, **fake_kwargs):
 
 
 async def test_merges_in_order_with_explicit_output(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     info_inputs = [
@@ -197,8 +202,8 @@ async def test_merges_in_order_with_explicit_output(
 
 
 async def test_default_output_name_and_collision_suffix(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     result = await _run(
@@ -211,7 +216,7 @@ async def test_default_output_name_and_collision_suffix(
     assert result["actions"][0]["output"] == "/D/Teil 1_merged_2.pdf"
 
 
-async def test_dry_run_plans_without_writing(temporal_env, tmp_path, monkeypatch):
+async def test_dry_run_plans_without_writing(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     result = await _run(
@@ -234,8 +239,8 @@ async def test_dry_run_plans_without_writing(temporal_env, tmp_path, monkeypatch
 
 
 async def test_single_input_is_an_error_and_writes_nothing(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     result = await _run(
@@ -249,8 +254,8 @@ async def test_single_input_is_an_error_and_writes_nothing(
 
 
 async def test_non_pdf_input_reports_per_input_error(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     result = await _run(
@@ -263,7 +268,7 @@ async def test_non_pdf_input_reports_per_input_error(
     assert _read_calls(record_path) == []
 
 
-async def test_unreadable_input_writes_nothing(temporal_env, tmp_path, monkeypatch):
+async def test_unreadable_input_writes_nothing(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     info_inputs = [
@@ -283,7 +288,7 @@ async def test_unreadable_input_writes_nothing(temporal_env, tmp_path, monkeypat
     assert not [c for c in _read_calls(record_path) if c["activity"] == "concat"]
 
 
-async def test_missing_parent_folder_is_an_error(temporal_env, tmp_path, monkeypatch):
+async def test_missing_parent_folder_is_an_error(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("MERGE_TEST_CALLS", record_path)
     result = await _run(
@@ -301,7 +306,7 @@ async def test_missing_parent_folder_is_an_error(temporal_env, tmp_path, monkeyp
     assert not [c for c in _read_calls(record_path) if c["activity"] == "concat"]
 
 
-def test_workflow_is_discovered():
+def test_workflow_is_discovered() -> None:
     classes = workflows.discover_all_workflows_in_package("worker.workflows.pdf")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "pdf-merge" in names

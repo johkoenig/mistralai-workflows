@@ -36,6 +36,15 @@ def gh(*args: str) -> str:
 
     The repo is passed via the GH_REPO env var, not the --repo flag: `gh api` does not
     know --repo and would fail with "unknown flag: --repo".
+
+    Args:
+        *args (str): Arguments to pass to the gh command.
+
+    Returns:
+        str: The stdout of the gh command.
+
+    Raises:
+        RuntimeError: When gh exits with a non-zero return code.
     """
     env = {**os.environ, "GH_REPO": os.environ["GITHUB_REPOSITORY"]}
     result = subprocess.run(
@@ -51,7 +60,14 @@ def gh(*args: str) -> str:
 
 
 def project_version() -> str:
-    """The `version` line of the root pyproject.toml."""
+    """The `version` line of the root pyproject.toml.
+
+    Returns:
+        str: The project version.
+
+    Raises:
+        SystemExit: When no version line is found in pyproject.toml.
+    """
     text = pathlib.Path("pyproject.toml").read_text(encoding="utf-8")
     match = VERSION_LINE_RE.search(text)
     if not match:
@@ -60,7 +76,11 @@ def project_version() -> str:
 
 
 def detect() -> int:
-    """Report the release phase of the checked-out commit (rc vs final)."""
+    """Report the release phase of the checked-out commit (rc vs final).
+
+    Returns:
+        int: 0 when the phase is "rc" or "final", 1 when "invalid".
+    """
     version = project_version()
     match = re.fullmatch(r"(\d+\.\d+\.\d+)(?:rc(\d+))?", version)
     if not match:
@@ -77,7 +97,18 @@ def detect() -> int:
 
 
 def notes(version: str, outfile: str) -> int:
-    """Extract the changelog section `## [X.Y.Z] - <date>` into outfile."""
+    """Extract the changelog section `## [X.Y.Z] - <date>` into outfile.
+
+    Args:
+        version (str): The released version "X.Y.Z".
+        outfile (str): Path to the output file.
+
+    Returns:
+        int: Exit code 0.
+
+    Raises:
+        SystemExit: When no released heading for the version is found.
+    """
     lines = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     start = next(
         (
@@ -102,7 +133,14 @@ def notes(version: str, outfile: str) -> int:
 
 
 def milestone(version: str) -> int:
-    """Close the milestone titled `X.Y.Z` (idempotent; missing milestone is a warning)."""
+    """Close the milestone titled `X.Y.Z` (idempotent; missing milestone is a warning).
+
+    Args:
+        version (str): The milestone title "X.Y.Z".
+
+    Returns:
+        int: Exit code 0.
+    """
     milestones = json.loads(
         gh("api", "repos/{owner}/{repo}/milestones?state=all&per_page=100")
     )
@@ -126,7 +164,14 @@ def milestone(version: str) -> int:
 
 
 def health(version: str) -> int:
-    """Verify tag, GitHub release with SBOM asset and closed milestone; fail loudly on gaps."""
+    """Verify tag, GitHub release with SBOM asset and closed milestone; fail loudly on gaps.
+
+    Args:
+        version (str): The released version "X.Y.Z".
+
+    Returns:
+        int: 0 when all checks pass, 1 on gaps.
+    """
     tag = f"v{version}"
     gaps: list[str] = []
     remote = subprocess.run(
@@ -161,7 +206,14 @@ def health(version: str) -> int:
 
 
 def main() -> int:
-    """CLI entry point dispatching on the subcommand."""
+    """CLI entry point dispatching on the subcommand.
+
+    Returns:
+        int: Exit code from the subcommand.
+
+    Raises:
+        SystemExit: On invalid usage.
+    """
     if len(sys.argv) < 2:
         raise SystemExit(
             f"usage: {sys.argv[0]} detect|notes X.Y.Z FILE|milestone X.Y.Z|health X.Y.Z"

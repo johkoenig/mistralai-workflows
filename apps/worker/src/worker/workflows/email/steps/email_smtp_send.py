@@ -88,27 +88,25 @@ class EmailSmtpSendInput(pydantic.BaseModel):
     """Start input of the email-smtp-send workflow; injected fields are rejected.
 
     Attributes:
-        profile: Single mail profile name (server-side configured).
-        to: One address or a list of addresses; every address must match the
-            profile's allowed recipients, otherwise the run fails before any SMTP I/O.
-        subject: Mapped to ``Subject: [{prefix}] {subject}`` (brackets added by code).
-        body: Plain text (no HTML, no attachments in v1).
-        apply_changes: False = dry run (validate and build, send nothing).
+        model_config: Pydantic config; extra (injected) fields are forbidden.
+        profile (str): Single mail profile name (server-side configured via
+            ``EMAIL__<PROFILE>__*``).
+        to (str | list[str]): One address or a list of addresses; every address must
+            match the profile's allowed recipients, otherwise the run fails before
+            any SMTP I/O.
+        subject (str): Mapped to ``Subject: [{prefix}] {subject}`` (brackets added by
+            code).
+        body (str): Plain text (no HTML, no attachments in v1).
+        apply_changes (bool): False = dry run (validate and build, send nothing).
     """
 
     model_config = pydantic.ConfigDict(extra="forbid")
 
     profile: str
-    """Single mail profile name (server-side configured via EMAIL__<PROFILE>__*)."""
     to: str | list[str]
-    """One address or a list of addresses; every address must be in the profile's
-    allowed recipients."""
     subject: str
-    """Subject line; the server-side prefix is wrapped in [...] by the code."""
     body: str
-    """Plain-text body."""
     apply_changes: bool = True
-    """False = dry run: validates and builds the mail, sends nothing."""
 
 
 def load_email_profiles(
@@ -117,10 +115,12 @@ def load_email_profiles(
     """Collects and validates all ``EMAIL__<PROFILE>__*`` profiles (fail-closed).
 
     Args:
-        environ: The environment mapping to scan; defaults to ``os.environ``.
+        environ (Mapping[str, str] | None): The environment mapping to scan; defaults
+            to ``os.environ``.
 
     Returns:
-        Tuple (valid profiles by name, disabled profiles with their reason).
+        tuple[dict[str, EmailProfile], dict[str, str]]: Tuple (valid profiles by
+        name, disabled profiles with their reason).
     """
     source = os.environ if environ is None else environ
     return validate_email_profiles(collect_profiles(EMAIL_ENV_PREFIX, source))
@@ -142,16 +142,16 @@ async def send_smtp_mail(
     """Validates, builds and sends one mail; all SMTP I/O lives in this activity.
 
     Args:
-        profile: The mail profile name from the start input.
-        recipients: The normalized recipient addresses.
-        subject: The subject from the start input (prefix added when building).
-        body: The plain-text body.
-        apply_changes: False = dry run (validate and build, send nothing).
-        run_ref: Run reference from the entrypoint, carried into the audit log.
+        profile (str): The mail profile name from the start input.
+        recipients (list[str]): The normalized recipient addresses.
+        subject (str): The subject from the start input (prefix added when building).
+        body (str): The plain-text body.
+        apply_changes (bool): False = dry run (validate and build, send nothing).
+        run_ref (str): Run reference from the entrypoint, carried into the audit log.
 
     Returns:
-        Dict with sent, profile, recipients, subject (with prefix), message_id on
-        success or error; never raises.
+        dict[str, Any]: Dict with sent, profile, recipients, subject (with prefix),
+        message_id on success or error; never raises.
     """
     profiles, disabled = load_email_profiles()
     base: dict[str, Any] = {"sent": False, "profile": profile, "recipients": recipients}
@@ -225,18 +225,27 @@ class EmailSmtpSendWorkflow:
         """Validates the input purely, then delegates all I/O to the activity.
 
         Args:
-            input: The start input (profile, to, subject, body, apply_changes).
+            input (EmailSmtpSendInput): The start input (profile, to, subject, body,
+                apply_changes).
 
         Returns:
-            The uniform run report: target (profile), kind "mail", applied and
-            actions (one entry with path, action (sent | planned | error), sent,
-            recipients, subject (with prefix), message_id?, error?).
+            dict[str, Any]: The uniform run report: target (profile), kind "mail",
+            applied and actions (one entry with path, action (sent | planned |
+            error), sent, recipients, subject (with prefix), message_id?, error?).
         """
         profile = input.profile.strip()
         recipients = [input.to] if isinstance(input.to, str) else list(input.to)
         recipients = [address.strip() for address in recipients]
 
         def _error(message: str) -> dict[str, Any]:
+            """Build the error result for a failed send.
+
+            Args:
+                message (str): The error message.
+
+            Returns:
+                dict[str, Any]: The error result entry.
+            """
             return {
                 "target": profile,
                 "kind": "mail",

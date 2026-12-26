@@ -36,10 +36,10 @@ def xml_localname(attribute: str) -> str:
     """Returns the local part of a tag or attribute name, namespace prefix stripped.
 
     Args:
-        attribute: Name in Clark notation ("{ns}name") or plain ("name").
+        attribute (str): Name in Clark notation ("{ns}name") or plain ("name").
 
     Returns:
-        The local name, e.g. "font-name" for "{...style...}font-name".
+        str: The local name, e.g. "font-name" for "{...style...}font-name".
     """
     return attribute.rsplit("}", 1)[-1]
 
@@ -48,11 +48,11 @@ def parse_fc_list_families(output: str) -> set[str]:
     r"""Parses fc-list family output into a set of font family names.
 
     Args:
-        output: Raw stdout of `fc-list --format=%{family}\n`; one font per line,
+        output (str): Raw stdout of `fc-list --format=%{family}\n`; one font per line,
             families of one font comma-separated, possibly quoted.
 
     Returns:
-        The set of family names, stripped and unquoted, without empty names.
+        set[str]: The set of family names, stripped and unquoted, without empty names.
     """
     families: set[str] = set()
     for line in output.splitlines():
@@ -67,7 +67,7 @@ def list_installed_fonts() -> set[str]:
     """Returns the installed font family names via fc-list.
 
     Returns:
-        Set of family names visible to fontconfig in this container.
+        set[str]: Set of family names visible to fontconfig in this container.
 
     Raises:
         RuntimeError: When fc-list is missing or fails (the image ships fontconfig).
@@ -93,10 +93,10 @@ def requested_fonts_from_odf(path: str) -> set[str]:
     including automatically maintained styles) and collects their values.
 
     Args:
-        path: Local path of the ODF file (a zip package).
+        path (str): Local path of the ODF file (a zip package).
 
     Returns:
-        The set of requested font names, stripped, without empty names.
+        set[str]: The set of requested font names, stripped, without empty names.
     """
     requested: set[str] = set()
     with zipfile.ZipFile(path) as archive:
@@ -127,12 +127,12 @@ def validate_substitution_map(
     document does not request, no malformed entry, no uncovered missing font.
 
     Args:
-        mapping: The caller-provided substitute_missing_fonts map.
-        requested: Font names requested by the document (requested_fonts_from_odf).
-        installed: Installed font family names (list_installed_fonts).
+        mapping (dict[str, str]): The caller-provided substitute_missing_fonts map.
+        requested (set[str]): Font names requested by the document (requested_fonts_from_odf).
+        installed (set[str]): Installed font family names (list_installed_fonts).
 
     Returns:
-        The list of error messages; empty means the map is valid.
+        list[str]: The list of error messages; empty means the map is valid.
     """
     errors: list[str] = []
     if not isinstance(mapping, dict):
@@ -181,11 +181,11 @@ def apply_font_substitutions(
     copy in a temp dir, never the uploaded original.
 
     Args:
-        path: Local path of the ODF working copy to rewrite in place.
-        mapping: The validated substitute_missing_fonts map (requested -> replacement).
+        path (str): Local path of the ODF working copy to rewrite in place.
+        mapping (dict[str, str]): The validated substitute_missing_fonts map (requested -> replacement).
 
     Returns:
-        The applied substitutions as [{"requested": ..., "replacement": ...}],
+        list[dict[str, str]]: The applied substitutions as [{"requested": ..., "replacement": ...}],
         one entry per applied rule, sorted by requested font name.
     """
     normalized = {key.strip(): value.strip() for key, value in mapping.items()}

@@ -52,7 +52,7 @@ def _pdf_with_text(path: str) -> None:
 
 
 class TestRotatePdf:
-    def test_all_pages_by_default(self, tmp_path):
+    def test_all_pages_by_default(self, tmp_path: Path) -> None:
         src = str(tmp_path / "doc.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, page_count=3)
@@ -63,7 +63,7 @@ class TestRotatePdf:
         assert [d["rotate_before"] for d in details] == [0, 0, 0]
         assert [d["page"] for d in details] == [1, 2, 3]
 
-    def test_selected_pages_only(self, tmp_path):
+    def test_selected_pages_only(self, tmp_path: Path) -> None:
         src = str(tmp_path / "doc.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, page_count=4)
@@ -71,7 +71,7 @@ class TestRotatePdf:
         assert [p.rotation for p in PdfReader(out).pages] == [0, 180, 0, 180]
         assert [d["rotate_after"] for d in details] == [0, 180, 0, 180]
 
-    def test_minus_90_is_alias_for_270(self, tmp_path):
+    def test_minus_90_is_alias_for_270(self, tmp_path: Path) -> None:
         src = str(tmp_path / "doc.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, page_count=1)
@@ -79,7 +79,7 @@ class TestRotatePdf:
         assert detail["rotate_after"] == 270
         assert PdfReader(out).pages[0].rotation == 270
 
-    def test_added_to_existing_rotation_modulo_360(self, tmp_path):
+    def test_added_to_existing_rotation_modulo_360(self, tmp_path: Path) -> None:
         src = str(tmp_path / "doc.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf(src, page_count=2, rotation=270)
@@ -89,22 +89,24 @@ class TestRotatePdf:
         assert [d["rotate_after"] for d in details] == [0, 0]
         assert [p.rotation for p in PdfReader(out).pages] == [0, 0]
 
-    def test_out_of_range_page_is_hard_error(self, tmp_path):
+    def test_out_of_range_page_is_hard_error(self, tmp_path: Path) -> None:
         src = str(tmp_path / "doc.pdf")
         _pdf(src, page_count=2)
         for bad in (0, 3, -1):
             with pytest.raises(ValueError, match="out of range"):
                 rotate_pdf(src, str(tmp_path / "out.pdf"), [bad], 90)
 
-    def test_content_stream_untouched(self, tmp_path):
+    def test_content_stream_untouched(self, tmp_path: Path) -> None:
         src = str(tmp_path / "text.pdf")
         out = str(tmp_path / "out.pdf")
         _pdf_with_text(src)
         rotate_pdf(src, out, [], 90)
-        data = PdfReader(out).pages[0].get_contents().get_data()
+        contents = PdfReader(out).pages[0].get_contents()
+        assert contents is not None
+        data = contents.get_data()
         assert b"(Hello) Tj" in data
 
-    def test_reversible_by_inverse_rotation(self, tmp_path):
+    def test_reversible_by_inverse_rotation(self, tmp_path: Path) -> None:
         src = str(tmp_path / "doc.pdf")
         mid = str(tmp_path / "mid.pdf")
         back = str(tmp_path / "back.pdf")
@@ -113,7 +115,7 @@ class TestRotatePdf:
         rotate_pdf(mid, back, [], 270)
         assert [p.rotation for p in PdfReader(back).pages] == [90, 90]
 
-    def test_page_cap_enforced(self, tmp_path, monkeypatch):
+    def test_page_cap_enforced(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(pdf_ops, "MAX_PAGES", 1)
         src = str(tmp_path / "two.pdf")
         _pdf(src, page_count=2)
@@ -122,13 +124,13 @@ class TestRotatePdf:
 
 
 class TestRotateInputSchema:
-    def test_defaults(self):
+    def test_defaults(self) -> None:
         model = PdfRotateInput(target_path="/D/doc.pdf")
         assert model.pages == []
         assert model.rotation == 90
         assert model.keep_original is False and model.apply_changes is True
 
-    def test_rotation_closed_set(self):
+    def test_rotation_closed_set(self) -> None:
         for value in ROTATION_VALUES:
             assert (
                 PdfRotateInput(target_path="/D/doc.pdf", rotation=value).rotation
@@ -138,13 +140,13 @@ class TestRotateInputSchema:
             with pytest.raises(pydantic.ValidationError, match="rotation"):
                 PdfRotateInput(target_path="/D/doc.pdf", rotation=bad)
 
-    def test_pages_list(self):
+    def test_pages_list(self) -> None:
         model = PdfRotateInput(target_path="/D/doc.pdf", pages=[1, 3])
         assert model.pages == [1, 3]
 
 
 class TestDiscovery:
-    def test_workflow_registered(self):
+    def test_workflow_registered(self) -> None:
         names = {
             workflows.get_workflow_definition(c).name
             for c in workflows.discover_all_workflows_in_package("worker.workflows")
@@ -153,7 +155,7 @@ class TestDiscovery:
         assert pdf_rotate.WORKFLOW_META["display_name"] == "PDF: Rotate"
 
 
-def _write_calls(record_path: str, entry: dict) -> None:
+def _write_calls(record_path: str, entry: dict[str, Any]) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
@@ -175,7 +177,7 @@ PAGE_DETAILS = [
 ]
 
 
-def _fake_rotate(record_path: str, result: dict[str, Any]):
+def _fake_rotate(record_path: str, result: dict[str, Any]) -> Any:
     @workflows.activity(name="rotate-file")
     async def fake_rotate(
         target_path: str,
@@ -216,7 +218,12 @@ def _fake_rotate(record_path: str, result: dict[str, Any]):
     return fake_rotate
 
 
-async def _run(temporal_env, record_path, wf_input, rotate_result):
+async def _run(
+    temporal_env: Any,
+    record_path: str,
+    wf_input: PdfRotateInput,
+    rotate_result: dict[str, Any],
+) -> Any:
     async with create_test_worker(
         temporal_env,
         [PdfRotateWorkflow],
@@ -232,7 +239,7 @@ async def _run(temporal_env, record_path, wf_input, rotate_result):
         return _unwrap_result(raw)
 
 
-async def test_apply_run_reports_rotated(temporal_env, tmp_path, monkeypatch):
+async def test_apply_run_reports_rotated(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     raw = await _run(
@@ -257,8 +264,8 @@ async def test_apply_run_reports_rotated(temporal_env, tmp_path, monkeypatch):
 
 
 async def test_dry_run_reports_planned_and_applies_nothing(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     raw = await _run(
@@ -283,7 +290,7 @@ async def test_dry_run_reports_planned_and_applies_nothing(
     assert calls[0]["rotation"] == 270
 
 
-async def test_activity_error_is_reported(temporal_env, tmp_path, monkeypatch):
+async def test_activity_error_is_reported(temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     raw = await _run(
@@ -299,8 +306,8 @@ async def test_activity_error_is_reported(temporal_env, tmp_path, monkeypatch):
 
 
 async def test_non_pdf_target_aborts_before_activity(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     raw = await _run(
@@ -317,8 +324,8 @@ async def test_non_pdf_target_aborts_before_activity(
 
 
 async def test_unknown_connector_aborts_before_activity(
-    temporal_env, tmp_path, monkeypatch
-):
+    temporal_env: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     monkeypatch.setenv("SCANNER_TEST_CALLS", record_path)
     raw = await _run(

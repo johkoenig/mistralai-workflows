@@ -25,12 +25,12 @@ def profile_env_name(prefix: str, profile: str, key: str) -> str:
     """Builds the env var name of one profile key.
 
     Args:
-        prefix: Area prefix (e.g. ``EMAIL``).
-        profile: Profile name (lowercase; uppercased into the variable name).
-        key: Setting key (e.g. ``SMTP_HOST``).
+        prefix (str): Area prefix (e.g. ``EMAIL``).
+        profile (str): Profile name (lowercase; uppercased into the variable name).
+        key (str): Setting key (e.g. ``SMTP_HOST``).
 
     Returns:
-        The env var name ``<PREFIX>__<PROFILE>__<KEY>``.
+        str: The env var name ``<PREFIX>__<PROFILE>__<KEY>``.
     """
     return f"{prefix}__{profile.upper()}__{key}"
 
@@ -39,10 +39,10 @@ def split_profile_env_var(var: str) -> tuple[str, str, str] | None:
     """Splits an env var name into (prefix, profile, key).
 
     Args:
-        var: The environment variable name.
+        var (str): The environment variable name.
 
     Returns:
-        Tuple (prefix, profile, key), or None when the name does not follow the
+        tuple[str, str, str] | None: Tuple (prefix, profile, key), or None when the name does not follow the
         ``<PREFIX>__<PROFILE>__<KEY>`` shape.
     """
     match = PROFILE_ENV_VAR.match(var)
@@ -57,11 +57,11 @@ def collect_profiles(
     """Collects every profile of one area prefix from an env mapping.
 
     Args:
-        prefix: Area prefix (e.g. ``EMAIL``); only ``<PREFIX>__...`` vars match.
-        environ: The environment mapping to scan (``os.environ`` on the host).
+        prefix (str): Area prefix (e.g. ``EMAIL``); only ``<PREFIX>__...`` vars match.
+        environ (Mapping[str, str]): The environment mapping to scan (``os.environ`` on the host).
 
     Returns:
-        Dict profile name (lowercased) -> {key: value}; blank values are skipped
+        dict[str, dict[str, str]]: Dict profile name (lowercased) -> {key: value}; blank values are skipped
         (treated as unset, same rule as the ``env`` package).
     """
     collected: dict[str, dict[str, str]] = {}

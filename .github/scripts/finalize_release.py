@@ -39,10 +39,13 @@ def finalize_pyprojects(version: str) -> list[str]:
     """Replace `X.Y.ZrcN` (or an already-final `X.Y.Z`) by `X.Y.Z` in every pyproject.
 
     Args:
-        version: Final version without rc suffix, e.g. "0.6.0".
+        version (str): Final version without rc suffix, e.g. "0.6.0".
 
     Returns:
-        The paths that were changed.
+        list[str]: The paths that were changed.
+
+    Raises:
+        SystemExit: When a pyproject has an unexpected version or no version line.
     """
     changed = []
     for path in PYPROJECTS:
@@ -70,7 +73,14 @@ def finalize_pyprojects(version: str) -> list[str]:
 
 
 def main() -> int:
-    """Entry point: validate the version, check the changelog heading, finalize the pyprojects."""
+    """Entry point: validate the version, check the changelog heading, finalize the pyprojects.
+
+    Returns:
+        int: Exit code 0.
+
+    Raises:
+        SystemExit: On invalid usage or missing changelog heading.
+    """
     if len(sys.argv) != 2 or not VERSION_RE.match(sys.argv[1]):
         raise SystemExit(f"usage: {sys.argv[0]} X.Y.Z")
     version = sys.argv[1]

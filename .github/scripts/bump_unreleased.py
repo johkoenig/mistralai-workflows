@@ -54,7 +54,14 @@ VERSION_HEADING_RE = re.compile(
 
 
 def release_version() -> str:
-    """The released version from RELEASE_VERSION, else the newest heading in CHANGELOG.md."""
+    """The released version from RELEASE_VERSION, else the newest heading in CHANGELOG.md.
+
+    Returns:
+        str: The released version.
+
+    Raises:
+        SystemExit: When no released version heading is found in CHANGELOG.md.
+    """
     env_version = os.environ.get("RELEASE_VERSION", "").strip().lstrip("v")
     if env_version:
         return env_version
@@ -66,7 +73,18 @@ def release_version() -> str:
 
 
 def bump_file(path: pathlib.Path, version: str) -> bool:
-    """Insert the empty Unreleased block above `## [version]`; True when changed."""
+    """Insert the empty Unreleased block above `## [version]`; True when changed.
+
+    Args:
+        path (pathlib.Path): Changelog file to modify.
+        version (str): Released version to insert above.
+
+    Returns:
+        bool: True when the file was changed, False when already present.
+
+    Raises:
+        SystemExit: When the released heading is not found in the file.
+    """
     text = path.read_text(encoding="utf-8")
     if re.search(r"^## Unreleased$", text, re.MULTILINE):
         return False
@@ -80,7 +98,17 @@ def bump_file(path: pathlib.Path, version: str) -> bool:
 
 
 def dev_version(released: str) -> str:
-    """The PEP 440 development version that follows a release: X.Y.(Z+1).dev0."""
+    """The PEP 440 development version that follows a release: X.Y.(Z+1).dev0.
+
+    Args:
+        released (str): The released version "X.Y.Z".
+
+    Returns:
+        str: The development version "X.Y.(Z+1).dev0".
+
+    Raises:
+        SystemExit: When the released version is malformed.
+    """
     match = DEV_VERSION_RE.match(released)
     if not match:
         raise SystemExit(f"malformed released version {released!r}")
@@ -89,7 +117,17 @@ def dev_version(released: str) -> str:
 
 
 def bump_pyprojects(version: str) -> list[str]:
-    """Set `version = "<dev>"` in every pyproject.toml; returns the changed paths."""
+    """Set `version = "<dev>"` in every pyproject.toml; returns the changed paths.
+
+    Args:
+        version (str): Version to set in each pyproject.
+
+    Returns:
+        list[str]: The changed file paths.
+
+    Raises:
+        SystemExit: When a pyproject has no version line.
+    """
     changed = []
     for path in PYPROJECTS:
         text = path.read_text(encoding="utf-8")
@@ -103,7 +141,11 @@ def bump_pyprojects(version: str) -> list[str]:
 
 
 def main() -> int:
-    """Bump changelogs + pyprojects; print what happened. Exit 0 unless the repo state is odd."""
+    """Bump changelogs + pyprojects; print what happened. Exit 0 unless the repo state is odd.
+
+    Returns:
+        int: Exit code 0.
+    """
     version = release_version()
     changed = [str(p) for p in CHANGELOGS if bump_file(p, version)]
     changed += bump_pyprojects(dev_version(version))

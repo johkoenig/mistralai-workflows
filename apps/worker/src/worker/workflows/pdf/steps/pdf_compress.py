@@ -89,18 +89,21 @@ class PdfCompressInput(pydantic.BaseModel):
     """Start input of the pdf-compress workflow.
 
     Attributes:
-        target_path: Single PDF or folder to compress.
-        recursive: Also process subfolders (folder mode).
-        quality: Compression quality "archive" (default) or "web"; both enforce
-            the 300 dpi downsampling floor and differ only above it.
-        pdfa: Additionally convert to PDF/A-3 (separate flag, not a profile).
-        min_savings: Replace only when the result is at least this fraction
-            smaller (default 0.2 = 20%).
-        keep_original: Opt-in backup (default false): true moves the original to
-            .originals/pdf-compress/<name> before replacement; false replaces in
-            place (Nextcloud file versioning keeps the pre-compression state).
-        apply_changes: False = dry run (report as planned, write nothing).
-        connector: File connector name (empty = default).
+        target_path (str): Single PDF or folder to compress.
+        recursive (bool): Also process subfolders (folder mode).
+        quality (str): Compression quality "archive" (default) or "web"; both
+            enforce the 300 dpi downsampling floor and differ only above it.
+        pdfa (bool): Additionally convert to PDF/A-3 (separate flag, not a
+            profile).
+        min_savings (float): Replace only when the result is at least this
+            fraction smaller (default 0.2 = 20%).
+        keep_original (bool): Opt-in backup (default false): true moves the
+            original to .originals/pdf-compress/<name> before replacement;
+            false replaces in place (Nextcloud file versioning keeps the
+            pre-compression state).
+        apply_changes (bool): False = dry run (report as planned, write
+            nothing).
+        connector (str): File connector name (empty = default).
     """
 
     target_path: str
@@ -154,17 +157,20 @@ async def _compress_file_inner(
     """Downloads a PDF, compresses it with gs and writes it back (or plans).
 
     Args:
-        entry: File dict with name and path (as built by list_targets).
-        quality: Compression quality key.
-        pdfa: PDF/A-3 switch.
-        min_savings: Required savings fraction before replacing.
-        keep_original: Archive the original under .originals/pdf-compress/.
-        apply_changes: False = dry run.
-        nc: ConnectorClient of the file connector.
+        entry (dict[str, Any]): File dict with name and path (as built by
+            list_targets).
+        quality (str): Compression quality key.
+        pdfa (bool): PDF/A-3 switch.
+        min_savings (float): Required savings fraction before replacing.
+        keep_original (bool): Archive the original under
+            .originals/pdf-compress/.
+        apply_changes (bool): False = dry run.
+        nc (Any): ConnectorClient of the file connector.
 
     Returns:
-        The per-file report dict with path, pages, has_text, size_before,
-        size_after, saved_pct and action (replaced | planned | skipped | error).
+        dict[str, Any]: The per-file report dict with path, pages, has_text,
+        size_before, size_after, saved_pct and action (replaced | planned |
+        skipped | error).
     """
     workdir = tempfile.mkdtemp(prefix="pdfcompress-")
     try:
@@ -308,16 +314,18 @@ async def process_file(
     Log wrapper around _compress_file_inner.
 
     Args:
-        entry: File dict with name and path (as built by list_targets).
-        quality: Compression quality key.
-        pdfa: PDF/A-3 switch.
-        min_savings: Required savings fraction before replacing.
-        keep_original: Archive the original under .originals/pdf-compress/.
-        apply_changes: False = dry run.
-        connector: File connector name (empty = default).
+        entry (dict[str, Any]): File dict with name and path (as built by
+            list_targets).
+        quality (str): Compression quality key.
+        pdfa (bool): PDF/A-3 switch.
+        min_savings (float): Required savings fraction before replacing.
+        keep_original (bool): Archive the original under
+            .originals/pdf-compress/.
+        apply_changes (bool): False = dry run.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        The per-file report dict (see _compress_file_inner).
+        dict[str, Any]: The per-file report dict (see _compress_file_inner).
     """
     nc = file_client(connector)
     logger.info(
@@ -361,12 +369,13 @@ class PdfCompressWorkflow:
         """Collects the targets and compresses them with bounded parallelism.
 
         Args:
-            input: The start input (target, quality, switches, connector).
+            input (PdfCompressInput): The start input (target, quality,
+                switches, connector).
 
         Returns:
-            The run report dict: target, kind (file | folder | error), applied,
-            actions (per-file reports) and an optional note (e.g. truncation at
-            MAX_FILES_PER_RUN).
+            dict[str, Any]: The run report dict: target, kind (file | folder |
+            error), applied, actions (per-file reports) and an optional note
+            (e.g. truncation at MAX_FILES_PER_RUN).
         """
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:
@@ -409,6 +418,14 @@ class PdfCompressWorkflow:
         semaphore = asyncio.Semaphore(MAX_CONCURRENT_COMPRESS)
 
         async def handle(file: dict[str, Any]) -> dict[str, Any]:
+            """Compress one file entry under the concurrency limit.
+
+            Args:
+                file (dict[str, Any]): The file entry to compress.
+
+            Returns:
+                dict[str, Any]: The per-file compression result.
+            """
             async with semaphore:
                 try:
                     return await process_file(

@@ -36,7 +36,7 @@ def _page_texts(path: Path) -> list[str]:
     return [(page.extract_text() or "") for page in PdfReader(str(path)).pages]
 
 
-def test_split_fixture_parts_keep_original_pages(tmp_path):
+def test_split_fixture_parts_keep_original_pages(tmp_path: Path) -> None:
     """pdf-split core: splitting the real 2-page fixture yields one part per page, content intact."""
     out1 = tmp_path / "part-1.pdf"
     out2 = tmp_path / "part-2.pdf"
@@ -52,7 +52,7 @@ def test_split_fixture_parts_keep_original_pages(tmp_path):
     assert "Lorem ipsum" in "".join(src_texts)
 
 
-def test_concat_fixture_preserves_order_and_content(tmp_path):
+def test_concat_fixture_preserves_order_and_content(tmp_path: Path) -> None:
     """pdf-merge core: concatenating real fixtures keeps the input order and per-page content."""
     out = tmp_path / "merged.pdf"
     total, ranges = pdf_ops.concat_pdf_files([str(CC0_TEXT), str(LOREM_2P)], str(out))
@@ -64,7 +64,7 @@ def test_concat_fixture_preserves_order_and_content(tmp_path):
     assert texts[2].strip() == _page_texts(LOREM_2P)[1].strip()
 
 
-def test_front_back_interleave_fixture_content(tmp_path):
+def test_front_back_interleave_fixture_content(tmp_path: Path) -> None:
     """pdf-duplex-merge core: duplex interleave of the 2-page fixture yields 4 pages, front first."""
     out = tmp_path / "interleaved.pdf"
     total = pdf_ops.merge_pdf_files(str(LOREM_2P), str(LOREM_2P), str(out))
@@ -78,7 +78,7 @@ def test_front_back_interleave_fixture_content(tmp_path):
     assert texts[3].strip() == src_texts[0].strip()
 
 
-def test_text_fixture_is_detected_and_scores_high_ocr_quality():
+def test_text_fixture_is_detected_and_scores_high_ocr_quality() -> None:
     """pdf-ocr quality gate: a real text-layer fixture is detected and scores high confidence."""
     pages, page_count = pdf_ops.extract_texts(str(CC0_TEXT))
     assert page_count == 1
@@ -91,7 +91,7 @@ def test_text_fixture_is_detected_and_scores_high_ocr_quality():
     assert metrics["metrics"]["alnum_ratio"] > 0.5
 
 
-def test_image_only_fixture_has_no_text_and_scores_low():
+def test_image_only_fixture_has_no_text_and_scores_low() -> None:
     """pdf-ocr quality gate: a scan without text layer is detected as such and scores low."""
     info = ocr.read_text_info(str(IMAGE_ONLY))
     assert info["page_count"] == 1
@@ -125,7 +125,7 @@ def _render_page_to_image_only_pdf(
     not HAS_OCR_STACK,
     reason="ocrmypdf/tesseract are not installed on this runner (CI installs them via apt)",
 )
-def test_real_ocr_adds_text_layer_to_scanned_page(tmp_path, monkeypatch):
+def test_real_ocr_adds_text_layer_to_scanned_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """pdf-ocr end to end: a real ocrmypdf run turns a scanned page into a searchable PDF."""
     monkeypatch.setattr(ocr, "activity_heartbeat", lambda payload: None)
     scan = tmp_path / "scan.pdf"

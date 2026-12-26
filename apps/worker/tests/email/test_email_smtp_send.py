@@ -6,12 +6,13 @@
 import os
 import smtplib
 from datetime import timedelta
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Generator, Self
 
 import pydantic
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
+from temporalio.testing import WorkflowEnvironment
 from worker.workflows.email import smtp
 from worker.workflows.email.steps.email_smtp_send import (
     MAX_BODY_CHARS,
@@ -77,7 +78,7 @@ class FakeSMTP:
 
 
 @pytest.fixture
-def profile_env(monkeypatch):
+def profile_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     """Sets one fully configured dummy EMAIL__STATUS__ profile, clearing other EMAIL__ vars."""
     for var in [v for v in os.environ if v.startswith("EMAIL__")]:
         monkeypatch.delenv(var, raising=False)
@@ -87,7 +88,7 @@ def profile_env(monkeypatch):
 
 
 @pytest.fixture
-def fake_smtplib(monkeypatch):
+def fake_smtplib(monkeypatch: pytest.MonkeyPatch) -> Generator[list[FakeSMTP], None, None]:
     """Routes smtplib.SMTP and smtplib.SMTP_SSL to the fake; returns the instance list."""
     FakeSMTP.instances = []
     FakeSMTP.fail_on = None
@@ -98,7 +99,11 @@ def fake_smtplib(monkeypatch):
     smtp.reset_rate_limits()
 
 
-async def _run(temporal_env, wf_input, run_id="test-email"):
+async def _run(
+    temporal_env: WorkflowEnvironment,
+    wf_input: EmailSmtpSendInput,
+    run_id: str = "test-email",
+) -> Any:
     async with create_test_worker(
         temporal_env, [EmailSmtpSendWorkflow], activities=[send_smtp_mail]
     ):
@@ -112,25 +117,33 @@ async def _run(temporal_env, wf_input, run_id="test-email"):
         return raw["result"] if isinstance(raw, dict) and "result" in raw else raw
 
 
-def test_workflow_is_discovered():
+def test_workflow_is_discovered() -> None:
     classes = workflows.discover_all_workflows_in_package("worker.workflows.email")
     names = [workflows.get_workflow_definition(c).name for c in classes]
     assert "email-smtp-send" in names
 
 
-def test_input_rejects_extra_fields():
+def test_input_rejects_extra_fields() -> None:
     with pytest.raises(pydantic.ValidationError):
-        EmailSmtpSendInput(
-            profile="status", to="ops@example.com", subject="s", body="b", from_="x@y.z"
+        EmailSmtpSendInput.model_validate(
+            {
+                "profile": "status",
+                "to": "ops@example.com",
+                "subject": "s",
+                "body": "b",
+                "from_": "x@y.z",
+            }
         )
 
 
-def test_load_email_profiles_empty_without_env():
+def test_load_email_profiles_empty_without_env() -> None:
     valid, disabled = load_email_profiles({})
     assert valid == {} and disabled == {}
 
 
-def test_load_email_profiles_disabled_on_malformed_allowlist(monkeypatch):
+def test_load_email_profiles_disabled_on_malformed_allowlist(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     for var in [v for v in os.environ if v.startswith("EMAIL__")]:
         monkeypatch.delenv(var, raising=False)
     for var, value in PROFILE_ENV.items():
@@ -141,7 +154,11 @@ def test_load_email_profiles_disabled_on_malformed_allowlist(monkeypatch):
     assert "status" in disabled
 
 
-async def test_sends_mail_end_to_end(profile_env, fake_smtplib, temporal_env):
+async def test_sends_mail_end_to_end(
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     result = await _run(
         temporal_env,
         EmailSmtpSendInput(
@@ -177,7 +194,11 @@ async def test_sends_mail_end_to_end(profile_env, fake_smtplib, temporal_env):
     assert message["Subject"] == "[Status] Scan done"
 
 
-async def test_single_string_recipient(profile_env, fake_smtplib, temporal_env):
+async def test_single_string_recipient(
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     result = await _run(
         temporal_env,
         EmailSmtpSendInput(
@@ -190,8 +211,10 @@ async def test_single_string_recipient(profile_env, fake_smtplib, temporal_env):
 
 
 async def test_non_matching_recipient_fails_before_smtp(
-    profile_env, fake_smtplib, temporal_env
-):
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     result = await _run(
         temporal_env,
         EmailSmtpSendInput(
@@ -208,7 +231,11 @@ async def test_non_matching_recipient_fails_before_smtp(
     assert fake_smtplib == []  # no SMTP I/O happened
 
 
-async def test_unknown_profile_clean_error(profile_env, fake_smtplib, temporal_env):
+async def test_unknown_profile_clean_error(
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     result = await _run(
         temporal_env,
         EmailSmtpSendInput(
@@ -221,7 +248,11 @@ async def test_unknown_profile_clean_error(profile_env, fake_smtplib, temporal_e
     assert fake_smtplib == []
 
 
-async def test_dry_run_sends_nothing(profile_env, fake_smtplib, temporal_env):
+async def test_dry_run_sends_nothing(
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     result = await _run(
         temporal_env,
         EmailSmtpSendInput(
@@ -241,7 +272,11 @@ async def test_dry_run_sends_nothing(profile_env, fake_smtplib, temporal_env):
     assert fake_smtplib == []
 
 
-async def test_subject_and_body_caps_rejected(profile_env, fake_smtplib, temporal_env):
+async def test_subject_and_body_caps_rejected(
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     result = await _run(
         temporal_env,
         EmailSmtpSendInput(
@@ -270,7 +305,11 @@ async def test_subject_and_body_caps_rejected(profile_env, fake_smtplib, tempora
     assert fake_smtplib == []
 
 
-async def test_subject_line_break_rejected(profile_env, fake_smtplib, temporal_env):
+async def test_subject_line_break_rejected(
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     result = await _run(
         temporal_env,
         EmailSmtpSendInput(
@@ -282,7 +321,11 @@ async def test_subject_line_break_rejected(profile_env, fake_smtplib, temporal_e
     assert fake_smtplib == []
 
 
-async def test_per_profile_cap_enforced(profile_env, fake_smtplib, temporal_env):
+async def test_per_profile_cap_enforced(
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     for index in range(3):
         result = await _run(
             temporal_env,
@@ -308,8 +351,11 @@ async def test_per_profile_cap_enforced(profile_env, fake_smtplib, temporal_env)
 
 
 async def test_ssl_security_uses_smtp_ssl(
-    profile_env, fake_smtplib, temporal_env, monkeypatch
-):
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("EMAIL__STATUS__SMTP_SECURITY", "ssl")
     monkeypatch.setenv("EMAIL__STATUS__SMTP_PORT", "465")
     result = await _run(
@@ -327,8 +373,11 @@ async def test_ssl_security_uses_smtp_ssl(
 
 
 async def test_plaintext_security_refused_at_startup(
-    profile_env, fake_smtplib, temporal_env, monkeypatch
-):
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("EMAIL__STATUS__SMTP_SECURITY", "none")
     valid, disabled = load_email_profiles()
     assert valid == {}
@@ -345,8 +394,10 @@ async def test_plaintext_security_refused_at_startup(
 
 
 async def test_smtp_failure_is_structured_error(
-    profile_env, fake_smtplib, temporal_env
-):
+    profile_env: dict[str, str],
+    fake_smtplib: list[FakeSMTP],
+    temporal_env: WorkflowEnvironment,
+) -> None:
     FakeSMTP.fail_on = "login"
     result = await _run(
         temporal_env,
@@ -361,7 +412,9 @@ async def test_smtp_failure_is_structured_error(
     assert "dummy-password" not in result["error"]
 
 
-def test_audit_log_never_contains_credentials(profile_env, caplog):
+def test_audit_log_never_contains_credentials(
+    profile_env: dict[str, str], caplog: pytest.LogCaptureFixture
+) -> None:
     import logging
 
     with caplog.at_level(logging.INFO, logger="worker.email_audit"):

@@ -81,23 +81,21 @@ class PdfDuplexMergeInput(pydantic.BaseModel):
     """Start input of the pdf-duplex-merge workflow.
 
     Attributes:
-        pairs: The pairs to merge; each entry needs "front" and "back" (PDF
-            paths in Nextcloud) and may carry an explicit "title" for the
-            merged file (otherwise "<front stem>_merged.pdf").
-        apply_changes: False = dry run (plan only, write nothing).
-        keep_original: Opt-in backup (default false): false leaves the sources
-            in place; true archives them under
-            .originals/pdf-duplex-merge/<target name>/.
-        connector: File connector name (empty = default).
+        pairs (list[dict[str, Any]]): The pairs to merge; each entry needs
+            "front" and "back" (PDF paths in Nextcloud) and may carry an
+            explicit "title" for the merged file (otherwise
+            "<front stem>_merged.pdf").
+        apply_changes (bool): False = dry run (plan only, write nothing).
+        keep_original (bool): Opt-in backup (default false): with false the
+            merged file is uploaded next to the sources, which stay in place
+            (never deleted, no .originals copy); with true the sources are
+            archived under .originals/pdf-duplex-merge/<target name>/.
+        connector (str): File connector name (empty = default).
     """
 
     pairs: list[dict[str, Any]]
     apply_changes: bool = True
     keep_original: bool = False
-    """Opt-in backup (default false): with false the merged file is uploaded
-    next to the sources, which stay in place (never deleted, no .originals
-    copy); with true the sources are archived under
-    .originals/pdf-duplex-merge/<target name>/."""
     connector: str = ""
 
 
@@ -105,10 +103,10 @@ def entry_error(entry: Any) -> str | None:
     """Validates one pairs entry.
 
     Args:
-        entry: One entry of the pairs list (any type).
+        entry (Any): One entry of the pairs list (any type).
 
     Returns:
-        None when the entry is valid, otherwise an error message.
+        str | None: None when the entry is valid, otherwise an error message.
     """
     if not isinstance(entry, dict):
         return "entry is not an object"
@@ -132,11 +130,11 @@ async def list_folder_names(folder_path: str, connector: str = "") -> list[str]:
     """File names (without folder) of the first level of a folder.
 
     Args:
-        folder_path: Folder to list.
-        connector: File connector name (empty = default).
+        folder_path (str): Folder to list.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        List of file names (subfolders excluded).
+        list[str]: List of file names (subfolders excluded).
     """
     nc = file_client(connector)
     result = await nc_call(nc, "files_list", {"path": folder_path})
@@ -165,12 +163,12 @@ async def check_pair_pages(front_path: str, back_path: str, connector: str = "")
     merging needs no text layer, and no text ever reaches an LLM here.
 
     Args:
-        front_path: Front PDF in Nextcloud.
-        back_path: Back PDF in Nextcloud.
-        connector: File connector name (empty = default).
+        front_path (str): Front PDF in Nextcloud.
+        back_path (str): Back PDF in Nextcloud.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        The page count per side (front and back are equal).
+        int: The page count per side (front and back are equal).
 
     Raises:
         ValueError: When the page counts of front and back differ.
@@ -222,20 +220,21 @@ async def apply_pair(
     """Merges a pair and uploads the target; archives the sources only with keep_original.
 
     Args:
-        front_path: Front PDF in Nextcloud.
-        back_path: Back PDF in Nextcloud (reverse order).
-        target_path: Upload path of the merged PDF.
-        archive_dir: Backup folder for the sources (only used when
+        front_path (str): Front PDF in Nextcloud.
+        back_path (str): Back PDF in Nextcloud (reverse order).
+        target_path (str): Upload path of the merged PDF.
+        archive_dir (str): Backup folder for the sources (only used when
             keep_original is true).
-        keep_original: True moves the sources into archive_dir (as
+        keep_original (bool): True moves the sources into archive_dir (as
             FrontPages.pdf / BackPages_reversed.pdf); false moves them to the
             folder's trashbin after the successful upload (never deletes).
-        connector: File connector name (empty = default).
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with target, archive_dir (None when keep_original is false),
-        trashed (list of trashbin paths when keep_original is false) and
-        pages (total page count of the merged PDF).
+        dict[str, Any]: Dict with target, archive_dir (None when
+        keep_original is false), trashed (list of trashbin paths when
+        keep_original is false) and pages (total page count of the merged
+        PDF).
     """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="mergepair-")
@@ -340,12 +339,16 @@ class PdfDuplexMergeWorkflow:
         """Merges all pairs of the start input.
 
         Args:
-            input: The start input (pairs, switches, connector).
+            input (PdfDuplexMergeInput): The start input (pairs, switches,
+                connector).
 
         Returns:
-            The uniform run report: target, kind "pairs", applied and actions
-            (per pair: path, output, action, pages) and error when the run
-            aborted early.
+            dict[str, Any]: The uniform run report: target, kind "pairs",
+            applied and actions (per pair: path, output, action, pages) and
+            error when the run aborted early.
+
+        Raises:
+            ValueError: When a pairs entry is invalid.
         """
         connector = input.connector or DEFAULT_FILE_CONNECTOR
         if connector not in file_connectors:

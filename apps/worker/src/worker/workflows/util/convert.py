@@ -36,10 +36,10 @@ def is_odf_text_name(name: str) -> bool:
     """Checks whether a name ends in a supported ODF text extension (.odt/.ott).
 
     Args:
-        name: File name to check.
+        name (str): File name to check.
 
     Returns:
-        True when the name ends in .odt or .ott (case insensitive).
+        bool: True when the name ends in .odt or .ott (case insensitive).
     """
     return name.lower().endswith(ODF_TEXT_EXTENSIONS)
 
@@ -48,10 +48,10 @@ def is_odf_spreadsheet_name(name: str) -> bool:
     """Checks whether a name ends in a supported ODF spreadsheet extension (.ods/.ots).
 
     Args:
-        name: File name to check.
+        name (str): File name to check.
 
     Returns:
-        True when the name ends in .ods or .ots (case insensitive).
+        bool: True when the name ends in .ods or .ots (case insensitive).
     """
     return name.lower().endswith(ODF_SPREADSHEET_EXTENSIONS)
 
@@ -60,10 +60,10 @@ def is_odf_presentation_name(name: str) -> bool:
     """Checks whether a name ends in a supported ODF presentation extension (.odp/.otp).
 
     Args:
-        name: File name to check.
+        name (str): File name to check.
 
     Returns:
-        True when the name ends in .odp or .otp (case insensitive).
+        bool: True when the name ends in .odp or .otp (case insensitive).
     """
     return name.lower().endswith(ODF_PRESENTATION_EXTENSIONS)
 
@@ -72,10 +72,10 @@ def pdf_target_name(name: str) -> str:
     """Maps an ODF file name to its PDF target name (same stem, .pdf extension).
 
     Args:
-        name: Source file name, e.g. "Letter.ott".
+        name (str): Source file name, e.g. "Letter.ott".
 
     Returns:
-        "Letter.pdf".
+        str: "Letter.pdf".
     """
     stem = name.rsplit(".", 1)[0] if "." in name else name
     return f"{stem}.pdf"
@@ -85,10 +85,10 @@ def looks_like_pdf(path: str) -> bool:
     """Checks the file header for the PDF magic.
 
     Args:
-        path: Local file to check.
+        path (str): Local file to check.
 
     Returns:
-        True when the first PDF_HEADER_WINDOW bytes contain the PDF magic.
+        bool: True when the first PDF_HEADER_WINDOW bytes contain the PDF magic.
     """
     with open(path, "rb") as handle:
         head = handle.read(PDF_HEADER_WINDOW)
@@ -99,11 +99,11 @@ def build_soffice_command(src_path: str, out_dir: str) -> list[str]:
     """Builds the LibreOffice headless conversion command for one file.
 
     Args:
-        src_path: Local input ODF file.
-        out_dir: Output directory; soffice writes <stem>.pdf into it.
+        src_path (str): Local input ODF file.
+        out_dir (str): Output directory; soffice writes <stem>.pdf into it.
 
     Returns:
-        The command as an argv list.
+        list[str]: The command as an argv list.
     """
     return [
         "soffice",
@@ -126,13 +126,13 @@ async def run_soffice(
     """Runs a soffice command with heartbeats and logs duration and result.
 
     Args:
-        command: The soffice argv (see build_soffice_command).
-        out_path: Expected output file; a run without it counts as failed.
-        base: File name for logging; defaults to the basename of out_path.
-        timeout_s: Max runtime in seconds before the process is killed.
+        command (list[str]): The soffice argv (see build_soffice_command).
+        out_path (str): Expected output file; a run without it counts as failed.
+        base (str): File name for logging; defaults to the basename of out_path.
+        timeout_s (int): Max runtime in seconds before the process is killed.
 
     Returns:
-        Dict {"ok": bool, "error": str | None}; on failure error holds the
+        dict[str, Any]: Dict {"ok": bool, "error": str | None}; on failure error holds the
         trimmed soffice stdout+stderr (max SOFFICE_ERROR_CHARS characters).
     """
     name = base or os.path.basename(out_path)

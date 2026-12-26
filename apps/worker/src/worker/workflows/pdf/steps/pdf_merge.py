@@ -95,30 +95,24 @@ class PdfMergeInput(pydantic.BaseModel):
     """Start input of the pdf-merge workflow.
 
     Attributes:
-        target_paths: Ordered Nextcloud PDF paths (minimum 2); the list order is
-            the page order of the result.
-        output_path: Full path of the merged PDF; when empty, the folder of the
-            first input with the name "<stem>_merged.pdf" is used. An existing
-            file is never overwritten (collision suffix).
-        apply_changes: False = dry run (validate and plan only).
-        keep_original: Opt-in backup (default false): false moves the sources to
-            the output folder's .trashbin after a successful merge; true parks
-            a copy of each under .originals/pdf-merge/.
-        connector: File connector name (empty = default).
+        target_paths (list[str]): Ordered Nextcloud PDF paths (minimum 2); the
+            list order is the page order of the result.
+        output_path (str): Full path of the merged PDF. When empty, the folder
+            of the first input with the name "<stem>_merged.pdf" is used. An
+            existing file is never overwritten (collision suffix); a missing
+            parent folder is an error.
+        apply_changes (bool): False = dry run (validate and plan only).
+        keep_original (bool): Opt-in backup (default false): with false the
+            sources move to the output folder's .trashbin after a successful
+            merge (never deleted); with true a copy of each source is parked
+            under .originals/pdf-merge/.
+        connector (str): File connector name (empty = default).
     """
 
     target_paths: list[str]
-    """Ordered Nextcloud PDF paths (minimum 2); the list order is the page
-    order of the result."""
     output_path: str = ""
-    """Full path of the merged PDF. When empty, the folder of the first input
-    with the name "<stem>_merged.pdf" is used. An existing file is never
-    overwritten (collision suffix); a missing parent folder is an error."""
     apply_changes: bool = True
     keep_original: bool = False
-    """Opt-in backup (default false): with false the sources move to the
-    output folder's .trashbin after a successful merge (never deleted); with
-    true a copy of each source is parked under .originals/pdf-merge/."""
     connector: str = ""
 
 
@@ -126,10 +120,11 @@ def validate_target_paths(target_paths: list[str]) -> list[dict[str, Any]]:
     """Per-input validation (pure): non-empty PDF paths.
 
     Args:
-        target_paths: The input paths to check.
+        target_paths (list[str]): The input paths to check.
 
     Returns:
-        One dict per input: {"path": ..., "error": ...}; error None means ok.
+        list[dict[str, Any]]: One dict per input: {"path": ..., "error": ...};
+        error None means ok.
     """
     entries: list[dict[str, Any]] = []
     for path in target_paths:
@@ -146,10 +141,12 @@ def default_output_path(target_paths: list[str]) -> str:
     """Derived output path: folder of the first input + "<stem>_merged.pdf".
 
     Args:
-        target_paths: Ordered input paths (first entry defines folder and stem).
+        target_paths (list[str]): Ordered input paths (first entry defines
+            folder and stem).
 
     Returns:
-        The derived output path (DEFAULT_OUTPUT_SUFFIX appended to the stem).
+        str: The derived output path (DEFAULT_OUTPUT_SUFFIX appended to the
+        stem).
     """
     first = target_paths[0]
     folder = first.rsplit("/", 1)[0] if "/" in first else ""
@@ -170,12 +167,12 @@ async def merge_pdf_info(
     """Downloads every input and reads its page count.
 
     Args:
-        target_paths: Ordered input paths.
-        connector: File connector name (empty = default).
+        target_paths (list[str]): Ordered input paths.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict {"inputs": [...]} with one entry per input: path, pages on success
-        or error on failure.
+        dict[str, Any]: Dict {"inputs": [...]} with one entry per input: path,
+        pages on success or error on failure.
     """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="mergeinfo-")
@@ -216,12 +213,12 @@ async def check_folder(folder: str, connector: str = "") -> dict[str, Any]:
     """Whether a folder exists and its first-level names (collision suffix).
 
     Args:
-        folder: Folder path to check.
-        connector: File connector name (empty = default).
+        folder (str): Folder path to check.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with exists (bool), names (sorted list of entry names) and error
-        (only when the listing failed).
+        dict[str, Any]: Dict with exists (bool), names (sorted list of entry
+        names) and error (only when the listing failed).
     """
     nc = file_client(connector)
     try:
@@ -256,16 +253,18 @@ async def merge_pdf_concat(
     """Downloads all inputs, concatenates them in order and uploads the result.
 
     Args:
-        target_paths: Ordered input paths (never deleted; moved to trashbin or
-            backed up after the successful upload, see keep_original).
-        output_path: Upload path of the merged PDF.
-        keep_original: False moves the sources to the output folder's .trashbin;
-            true parks a copy of each under .originals/pdf-merge/.
-        connector: File connector name (empty = default).
+        target_paths (list[str]): Ordered input paths (never deleted; moved to
+            trashbin or backed up after the successful upload, see
+            keep_original).
+        output_path (str): Upload path of the merged PDF.
+        keep_original (bool): False moves the sources to the output folder's
+            .trashbin; true parks a copy of each under .originals/pdf-merge/.
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with output, size (bytes), pages (total), inputs (per-input
-        path plus its 1-based page range in the result), trashed / original.
+        dict[str, Any]: Dict with output, size (bytes), pages (total), inputs
+        (per-input path plus its 1-based page range in the result), trashed /
+        original.
     """
     nc = file_client(connector)
     workdir = tempfile.mkdtemp(prefix="mergeconcat-")
@@ -352,18 +351,29 @@ class PdfMergeWorkflow:
         """Validates the inputs, plans the output path and merges (all or nothing).
 
         Args:
-            input: The start input (target_paths, output_path, switches, connector).
+            input (PdfMergeInput): The start input (target_paths, output_path,
+                switches, connector).
 
         Returns:
-            The uniform run report: target (output path), kind "file", applied and
-            actions (exactly one entry with path, output, action
-            (merged | planned | error), inputs, pages, size); on validation
-            errors nothing is written.
+            dict[str, Any]: The uniform run report: target (output path), kind
+            "file", applied and actions (exactly one entry with path, output,
+            action (merged | planned | error), inputs, pages, size); on
+            validation errors nothing is written.
         """
 
         def _abort(
             error: str, output_path: str = "", inputs: list[Any] | None = None
         ) -> dict[str, Any]:
+            """Build the abort result for a failed merge.
+
+            Args:
+                error (str): The error message.
+                output_path (str): The intended output path.
+                inputs (list[Any] | None): The input entries involved.
+
+            Returns:
+                dict[str, Any]: The abort result entry.
+            """
             return {
                 "target": output_path or input.output_path,
                 "kind": "file",

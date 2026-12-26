@@ -197,38 +197,41 @@ class HttpRequestInput(pydantic.BaseModel):
     """Start input of the http-request workflow.
 
     Attributes:
-        url: Absolute http/https URL of the single request per run; no other scheme is
-            accepted (protocol scope: HTTP(S) only, ever).
-        method: HTTP method (default GET; ALLOWED_METHODS covers REST and the
+        url (str): Absolute http/https URL of the single request per run; no other
+            scheme is accepted (protocol scope: HTTP(S) only, ever).
+        method (str): HTTP method (default GET; ALLOWED_METHODS covers REST and the
             RFC 4918 WebDAV methods PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK,
             UNLOCK).
-        headers: Additional request headers; entries override the standard
-            identification headers (Accept, Accept-Language, User-Agent).
-        body: Optional request body (text, sent as UTF-8); only safe for payloads
-            that are already valid UTF-8. Mutually exclusive with body_base64.
-        body_base64: Optional request body as base64; decoded to raw bytes and sent
-            binary-safe (exactly one of body / body_base64 may be set).
-        user_agent: Explicit client identity. Empty (default) leaves the User-Agent
-            unset, so the underlying HTTP library identifies itself honestly; no
-            browser-string list is maintained in the repository.
-        timeout_s: Per-request timeout in seconds (clamped to HTTP_TIMEOUT_MAX_S).
-        max_request_bytes: Maximum decoded request-body size in bytes (clamped to
-            HTTP_MAX_REQUEST_BYTES_CAP); a larger body is an error before any request
-            is sent, never truncated silently.
-        max_response_bytes: Maximum response body size in bytes (clamped to
+        headers (dict[str, str]): Additional request headers; entries override the
+            standard identification headers (Accept, Accept-Language, User-Agent).
+        body (str): Optional request body (text, sent as UTF-8); only safe for
+            payloads that are already valid UTF-8. Mutually exclusive with
+            body_base64.
+        body_base64 (str): Optional request body as base64; decoded to raw bytes and
+            sent binary-safe (exactly one of body / body_base64 may be set).
+        user_agent (str): Explicit client identity. Empty (default) leaves the
+            User-Agent unset, so the underlying HTTP library identifies itself
+            honestly; no browser-string list is maintained in the repository.
+        timeout_s (int): Per-request timeout in seconds (clamped to
+            HTTP_TIMEOUT_MAX_S).
+        max_request_bytes (int): Maximum decoded request-body size in bytes
+            (clamped to HTTP_MAX_REQUEST_BYTES_CAP); a larger body is an error before
+            any request is sent, never truncated silently.
+        max_response_bytes (int): Maximum response body size in bytes (clamped to
             HTTP_MAX_RESPONSE_BYTES_CAP); larger responses are an error, never
             truncated silently.
-        max_redirects: Bound on followed redirects (clamped to HTTP_MAX_REDIRECTS_CAP).
-        profile: Secret profile name (server-side configured via
+        max_redirects (int): Bound on followed redirects (clamped to
+            HTTP_MAX_REDIRECTS_CAP).
+        profile (str): Secret profile name (server-side configured via
             HTTP__<PROFILE>__*). Empty: anonymous request, unchanged behavior. The
             parsed URL origin must match the profile's ALLOWED_ORIGINS (or legacy
             ALLOWED_HOSTS mapped to HTTPS port 443), otherwise the run fails before
             any request is sent.
-        output_path: Nextcloud file path for write-to-file mode (text and binary);
-            empty (default) returns the body inline in the result.
-        apply_changes: False = dry run: the request is validated and performed,
-            but nothing is written to output_path (plan/report only).
-        connector: File connector name for write-to-file mode (empty = default).
+        output_path (str): Nextcloud file path for write-to-file mode (text and
+            binary); empty (default) returns the body inline in the result.
+        apply_changes (bool): False = dry run: the request is validated and
+            performed, but nothing is written to output_path (plan/report only).
+        connector (str): File connector name for write-to-file mode (empty = default).
     """
 
     url: str
@@ -251,11 +254,12 @@ def _is_public_ip_literal(host: str) -> bool | None:
     """Whether a host string is an IP literal, and whether that literal is public.
 
     Args:
-        host: The URL hostname (lowercased, brackets stripped by urlsplit).
+        host (str): The URL hostname (lowercased, brackets stripped by urlsplit).
 
     Returns:
-        None when host is a DNS name (not an IP literal), otherwise True when the
-        literal is globally routable, False for loopback/private/link-local/etc.
+        bool | None: None when host is a DNS name (not an IP literal), otherwise True
+        when the literal is globally routable, False for
+        loopback/private/link-local/etc.
     """
     import ipaddress
 
@@ -275,10 +279,10 @@ def _safe_url(url: str) -> str:
     through this helper.
 
     Args:
-        url: The full request URL.
+        url (str): The full request URL.
 
     Returns:
-        scheme://host[:port]/path — query, fragment and userinfo stripped.
+        str: scheme://host[:port]/path — query, fragment and userinfo stripped.
     """
     import urllib.parse
 
@@ -303,10 +307,10 @@ def validate_url(url: str) -> str | None:
     from server-side profiles only, never from workflow parameters.
 
     Args:
-        url: The URL from the start input.
+        url (str): The URL from the start input.
 
     Returns:
-        None when valid, otherwise a human-readable error message.
+        str | None: None when valid, otherwise a human-readable error message.
     """
     import urllib.parse
 
@@ -328,15 +332,14 @@ def validate_url(url: str) -> str | None:
 def _resolve_host(host: str, port: int) -> list[str]:
     """Resolves a host name to its IP addresses (blocking; called via to_thread).
 
+    Raises OSError when the name does not resolve (from ``socket.getaddrinfo``).
+
     Args:
-        host: The DNS name to resolve.
-        port: The port (part of the getaddrinfo service argument).
+        host (str): The DNS name to resolve.
+        port (int): The port (part of the getaddrinfo service argument).
 
     Returns:
-        The list of resolved IP address strings.
-
-    Raises:
-        OSError: When the name does not resolve.
+        list[str]: The list of resolved IP address strings.
     """
     import socket
 
@@ -361,9 +364,9 @@ async def ensure_public_target(
     redirect hop.
 
     Args:
-        url: The absolute request URL (initial or redirect target).
-        resolver: Host -> addresses function (injectable for tests); defaults to
-            DNS via :func:`_resolve_host`.
+        url (str): The absolute request URL (initial or redirect target).
+        resolver (Callable[[str, int], list[str]] | None): Host -> addresses function
+            (injectable for tests); defaults to DNS via :func:`_resolve_host`.
 
     Raises:
         RequestError: When the target is not allowed; the message names the host and
@@ -416,7 +419,8 @@ def _public_ip_network_backend() -> AsyncNetworkBackend:
     SNI/cert verification still use the original hostname).
 
     Returns:
-        An httpcore AnyIOBackend subclass instance with the pinning connect_tcp.
+        AsyncNetworkBackend: An httpcore AnyIOBackend subclass instance with the
+        pinning connect_tcp.
     """
     import httpcore
     from httpcore._backends.anyio import AnyIOBackend
@@ -435,14 +439,14 @@ def _public_ip_network_backend() -> AsyncNetworkBackend:
             """Resolves host once, rejects non-public answers, connects to a validated IP.
 
             Args:
-                host: The origin hostname (or an IP literal) to connect to.
-                port: The origin port.
-                timeout: Connect timeout in seconds.
-                local_address: Optional local bind address.
-                socket_options: Optional socket options.
+                host (str): The origin hostname (or an IP literal) to connect to.
+                port (int): The origin port.
+                timeout (float | None): Connect timeout in seconds.
+                local_address (str | None): Optional local bind address.
+                socket_options (Any): Optional socket options.
 
             Returns:
-                The connected network stream.
+                AsyncNetworkStream: The connected network stream.
 
             Raises:
                 httpcore.ConnectError: When the host is or resolves to a non-public
@@ -483,7 +487,8 @@ def _pinned_transport() -> httpx.AsyncHTTPTransport:
     """Builds an httpx transport whose connection pool uses the pinning backend (#203).
 
     Returns:
-        An httpx.AsyncHTTPTransport with the pinning network backend in its pool.
+        httpx.AsyncHTTPTransport: An httpx.AsyncHTTPTransport with the pinning
+        network backend in its pool.
     """
     import httpcore
     import httpx
@@ -505,11 +510,11 @@ def check_method(method: str) -> tuple[str, str | None]:
     """Checks the request method against ALLOWED_METHODS.
 
     Args:
-        method: The method from the start input (any case).
+        method (str): The method from the start input (any case).
 
     Returns:
-        Tuple (normalized method, error): the uppercase method and None when valid,
-        otherwise the normalized method and a human-readable error message.
+        tuple[str, str | None]: The uppercase method and None when valid, otherwise
+        the normalized method and a human-readable error message.
     """
     normalized = method.strip().upper()
     if normalized not in ALLOWED_METHODS:
@@ -528,15 +533,17 @@ def clamp_limits(
     """Clamps the request limits to their hard caps.
 
     Args:
-        timeout_s: Requested per-request timeout in seconds.
-        max_request_bytes: Requested maximum decoded request-body size in bytes.
-        max_response_bytes: Requested maximum response size in bytes.
-        max_redirects: Requested redirect bound.
+        timeout_s (int): Requested per-request timeout in seconds.
+        max_request_bytes (int): Requested maximum decoded request-body size in
+            bytes.
+        max_response_bytes (int): Requested maximum response size in bytes.
+        max_redirects (int): Requested redirect bound.
 
     Returns:
-        Tuple (timeout_s, max_request_bytes, max_response_bytes, max_redirects) clamped
-        into [1, HTTP_TIMEOUT_MAX_S], [1, HTTP_MAX_REQUEST_BYTES_CAP],
-        [1, HTTP_MAX_RESPONSE_BYTES_CAP] and [0, HTTP_MAX_REDIRECTS_CAP].
+        tuple[int, int, int, int]: Tuple (timeout_s, max_request_bytes,
+        max_response_bytes, max_redirects) clamped into [1, HTTP_TIMEOUT_MAX_S],
+        [1, HTTP_MAX_REQUEST_BYTES_CAP], [1, HTTP_MAX_RESPONSE_BYTES_CAP] and
+        [0, HTTP_MAX_REDIRECTS_CAP].
     """
     timeout = max(1, min(timeout_s, HTTP_TIMEOUT_MAX_S))
     request_size = max(1, min(max_request_bytes, HTTP_MAX_REQUEST_BYTES_CAP))
@@ -558,13 +565,15 @@ def resolve_request_body(
     decoded bytes.
 
     Args:
-        body: Optional plain-text request body.
-        body_base64: Optional base64-encoded request body.
-        max_decoded_bytes: Optional cap on the decoded body size in bytes.
+        body (str): Optional plain-text request body.
+        body_base64 (str): Optional base64-encoded request body.
+        max_decoded_bytes (int | None): Optional cap on the decoded body size in
+            bytes.
 
     Returns:
-        Tuple (body bytes or None when no body, error): the encoded/decoded body and
-        None when valid, otherwise None and a human-readable error message.
+        tuple[bytes | None, str | None]: Tuple (body bytes or None when no body,
+        error): the encoded/decoded body and None when valid, otherwise None and a
+        human-readable error message.
     """
     if body and body_base64:
         return None, "body and body_base64 are mutually exclusive; set exactly one"
@@ -597,11 +606,12 @@ def build_request_headers(extra: dict[str, str], user_agent: str) -> dict[str, s
     User-Agent header is set at all, so the HTTP library identifies itself honestly.
 
     Args:
-        extra: Per-request headers from the start input; they override the defaults.
-        user_agent: Explicit client identity (empty = library default).
+        extra (dict[str, str]): Per-request headers from the start input; they
+            override the defaults.
+        user_agent (str): Explicit client identity (empty = library default).
 
     Returns:
-        The header dict to send.
+        dict[str, str]: The header dict to send.
     """
     headers: dict[str, str] = {
         "Accept": DEFAULT_ACCEPT,
@@ -622,11 +632,11 @@ def resolve_profile(profile: str, url: str) -> HttpAuthProfile:
     any request is sent - credentials are never sent to an unrelated origin.
 
     Args:
-        profile: The profile name from the start input.
-        url: The absolute request URL.
+        profile (str): The profile name from the start input.
+        url (str): The absolute request URL.
 
     Returns:
-        The validated profile.
+        HttpAuthProfile: The validated profile.
 
     Raises:
         RequestError: On an unknown or disabled profile, an invalid port, or an
@@ -660,8 +670,8 @@ def _write_file(path: str, data: bytes) -> None:
     """Writes bytes to a local file (sync helper, called from activities only).
 
     Args:
-        path: Local destination path.
-        data: The exact bytes to write.
+        path (str): Local destination path.
+        data (bytes): The exact bytes to write.
     """
     with open(path, "wb") as handle:
         handle.write(data)
@@ -671,11 +681,11 @@ def encode_body(body: bytes) -> dict[str, str]:
     """Encodes a response body for the inline result without transforming it.
 
     Args:
-        body: Raw response body bytes exactly as delivered by the server.
+        body (bytes): Raw response body bytes exactly as delivered by the server.
 
     Returns:
-        Dict with `body` and `body_encoding`: UTF-8 text when the body decodes
-        strictly as UTF-8, otherwise the base64 of the raw bytes.
+        dict[str, str]: Dict with `body` and `body_encoding`: UTF-8 text when the
+        body decodes strictly as UTF-8, otherwise the base64 of the raw bytes.
     """
     try:
         return {"body": body.decode("utf-8"), "body_encoding": "utf-8"}
@@ -706,18 +716,21 @@ async def _stream_response(
     from there on.
 
     Args:
-        client: The httpx.AsyncClient (timeout already set; redirects NOT followed
-            by the client, this loop handles them).
-        method: Normalized HTTP method.
-        url: Absolute request URL.
-        headers: Request headers (never logged, may carry the session cookie).
-        body: Optional raw request body bytes (already decoded; sent as-is, binary-safe).
-        auth: httpx auth object for basic authentication, or None.
-        max_response_bytes: Hard cap on the response body size.
-        max_redirects: Bound on followed redirects (already clamped).
+        client (Any): The httpx.AsyncClient (timeout already set; redirects NOT
+            followed by the client, this loop handles them).
+        method (str): Normalized HTTP method.
+        url (str): Absolute request URL.
+        headers (dict[str, str]): Request headers (never logged, may carry the
+            session cookie).
+        body (bytes | None): Optional raw request body bytes (already decoded; sent
+            as-is, binary-safe).
+        auth (Any): httpx auth object for basic authentication, or None.
+        max_response_bytes (int): Hard cap on the response body size.
+        max_redirects (int): Bound on followed redirects (already clamped).
 
     Returns:
-        Dict with status, final_url, content_type, size and body_bytes.
+        dict[str, Any]: Dict with status, final_url, content_type, size and
+        body_bytes.
 
     Raises:
         RequestError: On over-limit responses, HTTP status >= 400, too many redirects
@@ -811,20 +824,23 @@ async def _request_core(
     decoded here, before any request is sent.
 
     Args:
-        url: Absolute request URL.
-        method: Normalized HTTP method.
-        headers: Per-request header overrides.
-        body: Optional plain-text request body (mutually exclusive with body_base64).
-        body_base64: Optional base64-encoded request body (decoded here, binary-safe).
-        user_agent: Explicit client identity (empty = library default).
-        timeout_s: Per-request timeout in seconds (already clamped).
-        max_request_bytes: Decoded request-body cap in bytes (already clamped).
-        max_response_bytes: Response size cap (already clamped).
-        max_redirects: Redirect bound (already clamped).
-        profile: Auth profile name (empty = anonymous request).
+        url (str): Absolute request URL.
+        method (str): Normalized HTTP method.
+        headers (dict[str, str]): Per-request header overrides.
+        body (str): Optional plain-text request body (mutually exclusive with
+            body_base64).
+        body_base64 (str): Optional base64-encoded request body (decoded here,
+            binary-safe).
+        user_agent (str): Explicit client identity (empty = library default).
+        timeout_s (int): Per-request timeout in seconds (already clamped).
+        max_request_bytes (int): Decoded request-body cap in bytes (already
+            clamped).
+        max_response_bytes (int): Response size cap (already clamped).
+        max_redirects (int): Redirect bound (already clamped).
+        profile (str): Auth profile name (empty = anonymous request).
 
     Returns:
-        The response metadata plus the body (see _stream_response).
+        dict[str, Any]: The response metadata plus the body (see _stream_response).
 
     Raises:
         RequestError: On invalid body inputs (before any request), configuration,
@@ -897,23 +913,25 @@ async def request_inline(
     validated/decoded inside _request_core, before any request is sent.
 
     Args:
-        url: Absolute request URL.
-        method: Normalized HTTP method.
-        headers: Per-request header overrides.
-        body: Optional plain-text request body (mutually exclusive with body_base64).
-        body_base64: Optional base64-encoded request body (decoded inside, binary-safe).
-        user_agent: Explicit client identity (empty = library default).
-        timeout_s: Per-request timeout in seconds.
-        max_request_bytes: Decoded request-body cap in bytes.
-        max_response_bytes: Response size cap in bytes.
-        max_redirects: Redirect bound.
-        profile: Auth profile name (empty = anonymous request).
-        apply_changes: False = dry run (action "planned"; the request still runs,
-            nothing is written anywhere).
+        url (str): Absolute request URL.
+        method (str): Normalized HTTP method.
+        headers (dict[str, str]): Per-request header overrides.
+        body (str): Optional plain-text request body (mutually exclusive with
+            body_base64).
+        body_base64 (str): Optional base64-encoded request body (decoded inside,
+            binary-safe).
+        user_agent (str): Explicit client identity (empty = library default).
+        timeout_s (int): Per-request timeout in seconds.
+        max_request_bytes (int): Decoded request-body cap in bytes.
+        max_response_bytes (int): Response size cap in bytes.
+        max_redirects (int): Redirect bound.
+        profile (str): Auth profile name (empty = anonymous request).
+        apply_changes (bool): False = dry run (action "planned"; the request still
+            runs, nothing is written anywhere).
 
     Returns:
-        Dict with action "fetched" (or "planned" on a dry run), status, final_url,
-        content_type, size and the encoded body (see encode_body).
+        dict[str, Any]: Dict with action "fetched" (or "planned" on a dry run),
+        status, final_url, content_type, size and the encoded body (see encode_body).
 
     Raises:
         RequestError: On any failure, or when the body exceeds HTTP_MAX_INLINE_BYTES
@@ -982,25 +1000,27 @@ async def request_to_file(
     validated/decoded inside _request_core, before any request is sent.
 
     Args:
-        url: Absolute request URL.
-        method: Normalized HTTP method.
-        headers: Per-request header overrides.
-        body: Optional plain-text request body (mutually exclusive with body_base64).
-        body_base64: Optional base64-encoded request body (decoded inside, binary-safe).
-        user_agent: Explicit client identity (empty = library default).
-        timeout_s: Per-request timeout in seconds.
-        max_request_bytes: Decoded request-body cap in bytes.
-        max_response_bytes: Response size cap in bytes.
-        max_redirects: Redirect bound.
-        profile: Auth profile name (empty = anonymous request).
-        output_path: Nextcloud target path for the body.
-        apply_changes: False = dry run (nothing is written; action "planned" with
-            the planned output path).
-        connector: File connector name (empty = default).
+        url (str): Absolute request URL.
+        method (str): Normalized HTTP method.
+        headers (dict[str, str]): Per-request header overrides.
+        body (str): Optional plain-text request body (mutually exclusive with
+            body_base64).
+        body_base64 (str): Optional base64-encoded request body (decoded inside,
+            binary-safe).
+        user_agent (str): Explicit client identity (empty = library default).
+        timeout_s (int): Per-request timeout in seconds.
+        max_request_bytes (int): Decoded request-body cap in bytes.
+        max_response_bytes (int): Response size cap in bytes.
+        max_redirects (int): Redirect bound.
+        profile (str): Auth profile name (empty = anonymous request).
+        output_path (str): Nextcloud target path for the body.
+        apply_changes (bool): False = dry run (nothing is written; action "planned"
+            with the planned output path).
+        connector (str): File connector name (empty = default).
 
     Returns:
-        Dict with action "written" (or "planned" on a dry run), status, final_url,
-        content_type, size and the actual target path `output`.
+        dict[str, Any]: Dict with action "written" (or "planned" on a dry run),
+        status, final_url, content_type, size and the actual target path `output`.
     """
     import shutil
 
@@ -1093,16 +1113,26 @@ class HttpRequestWorkflow:
         """Validates the start input and performs the single request.
 
         Args:
-            input: The start input (url, request parameters, auth profile, output mode).
+            input (HttpRequestInput): The start input (url, request parameters, auth
+                profile, output mode).
 
         Returns:
-            The uniform run report: target (safe URL), kind "request", applied and
-            actions (exactly one entry with path, output on file mode, action
-            "fetched" / "written" / "planned" / "error") plus a credential-free
-            error message when the run aborted early.
+            dict[str, Any]: The uniform run report: target (safe URL), kind
+            "request", applied and actions (exactly one entry with path, output on
+            file mode, action "fetched" / "written" / "planned" / "error") plus a
+            credential-free error message when the run aborted early.
         """
 
         def _wrap(entry: dict[str, Any], error: str | None = None) -> dict[str, Any]:
+            """Build the report entry for one request action.
+
+            Args:
+                entry (dict[str, Any]): The recorded action entry.
+                error (str | None): An optional error message.
+
+            Returns:
+                dict[str, Any]: The report entry.
+            """
             applied = input.apply_changes and entry.get("action") not in (
                 "error",
                 "planned",
@@ -1118,6 +1148,14 @@ class HttpRequestWorkflow:
             return report
 
         def _error(message: str) -> dict[str, Any]:
+            """Build the error result for a failed request.
+
+            Args:
+                message (str): The error message.
+
+            Returns:
+                dict[str, Any]: The error result entry.
+            """
             return _wrap({"action": "error", "error": message}, error=message)
 
         url_error = validate_url(input.url)

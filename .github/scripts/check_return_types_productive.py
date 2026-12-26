@@ -88,10 +88,10 @@ def return_type_errors(path: Path) -> list[tuple[str, int, str, str]]:
     """Return one entry per banned top-level return annotation in a Python file.
 
     Args:
-        path: Python file to scan.
+        path (Path): Python file to scan.
 
     Returns:
-        List of (relative path, line, function name, banned name) tuples.
+        list[tuple[str, int, str, str]]: List of (relative path, line, function name, banned name) tuples.
     """
     errors: list[tuple[str, int, str, str]] = []
     relative = path.relative_to(REPO_ROOT).as_posix()

@@ -56,10 +56,10 @@ def read_text_info(pdf_path: str) -> dict[str, Any]:
     """Reads page count, page texts and the text-layer flag of a local PDF.
 
     Args:
-        pdf_path: Local path of the PDF.
+        pdf_path (str): Local path of the PDF.
 
     Returns:
-        Dict with pages (list of per-page texts), page_count (int) and has_text
+        dict[str, Any]: Dict with pages (list of per-page texts), page_count (int) and has_text
         (True when at least one page has non-whitespace text).
     """
     pages, page_count = extract_texts(pdf_path)
@@ -74,17 +74,14 @@ async def read_text_info_bounded(pdf_path: str) -> dict[str, Any]:
     """read_text_info in a worker thread with a PDF_PARSE_TIMEOUT_S deadline.
 
     Keeps the event loop (and the activity heartbeats) responsive while an
-    untrusted PDF is parsed.
+    untrusted PDF is parsed. Raises TimeoutError when the parse exceeds the
+    deadline and ValueError from extract_texts (encrypted or over the caps).
 
     Args:
-        pdf_path: Local path of the PDF.
+        pdf_path (str): Local path of the PDF.
 
     Returns:
-        The read_text_info result.
-
-    Raises:
-        TimeoutError: When the parse exceeds PDF_PARSE_TIMEOUT_S.
-        ValueError: From extract_texts (encrypted or over the caps).
+        dict[str, Any]: The read_text_info result.
     """
     return await asyncio.wait_for(
         asyncio.to_thread(read_text_info, pdf_path), timeout=PDF_PARSE_TIMEOUT_S
@@ -107,14 +104,14 @@ def render_pdf_pages(
     Used by the vision OCR fallback (pdf-vision / vision-ocr-pass).
 
     Args:
-        pdf_path: Local path of the PDF.
-        pages: 1-based page numbers to render.
-        max_px: Maximum length of the longest page edge in pixels.
-        dpi: Render resolution; scale = dpi / 72 (PDF points are 1/72 inch).
-        jpeg_quality: JPEG encoder quality (1-100).
+        pdf_path (str): Local path of the PDF.
+        pages (list[int]): 1-based page numbers to render.
+        max_px (int): Maximum length of the longest page edge in pixels.
+        dpi (int): Render resolution; scale = dpi / 72 (PDF points are 1/72 inch).
+        jpeg_quality (int): JPEG encoder quality (1-100).
 
     Returns:
-        Dict mapping page number to JPEG bytes; out-of-range pages are skipped.
+        dict[int, bytes]: Dict mapping page number to JPEG bytes; out-of-range pages are skipped.
     """
     import pypdfium2 as pdfium
 
@@ -141,11 +138,11 @@ def _pil_to_jpeg(bitmap: Any, quality: int) -> bytes:
     """Converts a pypdfium2 bitmap to JPEG bytes.
 
     Args:
-        bitmap: The rendered page bitmap (result of page.render()).
-        quality: JPEG encoder quality (1-100).
+        bitmap (Any): The rendered page bitmap (result of page.render()).
+        quality (int): JPEG encoder quality (1-100).
 
     Returns:
-        JPEG-encoded image bytes (RGB).
+        bytes: JPEG-encoded image bytes (RGB).
     """
     import io
 
@@ -168,16 +165,16 @@ def build_ocr_command(
     """Builds the ocrmypdf invocation; rotate and deskew are options of the same pass.
 
     Args:
-        input_path: Local input PDF.
-        output_path: Local output PDF.
-        languages: Tesseract language codes, e.g. "deu+eng".
-        rotate: Add --rotate-pages (threshold OCR_ROTATE_THRESHOLD degrees).
-        deskew: Add --deskew.
-        jobs: -j value (pages per file; "1" - parallelism is at file level).
-        force: Add --mode force (re-OCR even with an existing text layer).
+        input_path (str): Local input PDF.
+        output_path (str): Local output PDF.
+        languages (str): Tesseract language codes, e.g. "deu+eng".
+        rotate (bool): Add --rotate-pages (threshold OCR_ROTATE_THRESHOLD degrees).
+        deskew (bool): Add --deskew.
+        jobs (str): -j value (pages per file; "1" - parallelism is at file level).
+        force (bool): Add --mode force (re-OCR even with an existing text layer).
 
     Returns:
-        The command as an argv list, ready for create_subprocess_exec.
+        list[str]: The command as an argv list, ready for create_subprocess_exec.
     """
     command = ["ocrmypdf", "-l", languages, "--output-type", "pdf", "-j", jobs, "-q"]
     if rotate:
@@ -203,18 +200,19 @@ async def run_with_heartbeat[T](
     start_to_close_timeout.
 
     Args:
-        blocking: The blocking callable to run in a thread.
-        *args: Positional arguments for blocking.
-        detail: Heartbeat payload (dict); defaults to an empty dict.
-        **kwargs: Keyword arguments for blocking.
+        blocking (Callable[..., T]): The blocking callable to run in a thread.
+        *args (Any): Positional arguments for blocking.
+        detail (dict[str, Any] | None): Heartbeat payload (dict); defaults to an empty dict.
+        **kwargs (Any): Keyword arguments for blocking.
 
     Returns:
-        The return value of blocking.
+        T: The return value of blocking.
     """
     payload = detail or {}
     stop = asyncio.Event()
 
     async def beat() -> None:
+        """Send activity heartbeats until the stop event is set."""
         while not stop.is_set():
             activity_heartbeat(payload)
             try:
@@ -248,17 +246,17 @@ async def run_ocrmypdf(
     """Runs ocrmypdf with heartbeats and logs duration and result.
 
     Args:
-        input_path: Local input PDF.
-        output_path: Local output PDF (written by ocrmypdf).
-        languages: Tesseract language codes.
-        rotate: Enable --rotate-pages.
-        deskew: Enable --deskew.
-        jobs: -j value (pages per file).
-        timeout_s: Max runtime in seconds before the process is killed.
-        force: --mode force (re-OCR even with an existing text layer).
+        input_path (str): Local input PDF.
+        output_path (str): Local output PDF (written by ocrmypdf).
+        languages (str): Tesseract language codes.
+        rotate (bool): Enable --rotate-pages.
+        deskew (bool): Enable --deskew.
+        jobs (str): -j value (pages per file).
+        timeout_s (int): Max runtime in seconds before the process is killed.
+        force (bool): --mode force (re-OCR even with an existing text layer).
 
     Returns:
-        Dict {"ok": bool, "error": str | None}; on failure error holds the
+        dict[str, Any]: Dict {"ok": bool, "error": str | None}; on failure error holds the
         trimmed ocrmypdf stderr (max OCR_ERROR_CHARS characters).
     """
     command = build_ocr_command(

@@ -9,6 +9,7 @@ import os
 import signal
 
 import pytest
+from mistralai import workflows
 from mistralai_capabilities.workflows import client as workflows_client
 from worker.entrypoints import worker as entrypoint
 
@@ -42,7 +43,7 @@ async def test_a_second_stop_signal_does_not_cut_the_teardown_short(
 
     monkeypatch.setattr(entrypoint, "configure_logging", lambda **_kwargs: None)
     monkeypatch.setattr(
-        entrypoint.workflows, "discover_all_workflows_in_package", lambda _package: []
+        workflows, "discover_all_workflows_in_package", lambda _package: []
     )
     monkeypatch.setattr(workflows_client, "run_worker", _serve_forever)
 

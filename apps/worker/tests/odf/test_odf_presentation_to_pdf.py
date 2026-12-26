@@ -4,6 +4,7 @@
 """Tests for the odf-presentation-to-pdf workflow (ODP/OTP -> PDF)."""
 
 import json
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from typing import Any
 import pytest
 from mistralai import workflows
 from mistralai.workflows.testing import create_test_worker
+from temporalio.testing import WorkflowEnvironment
 from worker.workflows.odf.steps.common import split_entries
 from worker.workflows.odf.steps.odf_presentation_to_pdf import (
     OdfPresentationToPdfInput,
@@ -21,7 +23,7 @@ from worker.workflows.util.convert import is_odf_presentation_name
 pytestmark = pytest.mark.integration
 
 
-LISTING = {
+LISTING: dict[str, Any] = {
     "kind": "folder",
     "files": [
         {"name": "Slides.odp", "path": "/D/Slides.odp", "size": 9000},
@@ -32,12 +34,12 @@ LISTING = {
 }
 
 
-def _write_calls(record_path, entry):
+def _write_calls(record_path: str, entry: dict[str, Any]) -> None:
     with open(record_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
 
 
-def _read_calls(record_path):
+def _read_calls(record_path: str) -> list[dict[str, Any]]:
     record = Path(record_path)
     if not record.exists():
         return []
@@ -46,7 +48,9 @@ def _read_calls(record_path):
     ]
 
 
-def _make_fakes(record_path, listing):
+def _make_fakes(
+    record_path: str, listing: dict[str, Any]
+) -> list[Callable[..., Any]]:
     @workflows.activity(name="odf-list-targets")
     async def fake_list(
         target_path: str, recursive: bool, connector: str = "", format: str = "text"
@@ -78,7 +82,12 @@ def _make_fakes(record_path, listing):
     return [fake_list, fake_convert]
 
 
-async def _run(temporal_env, record_path, wf_input, listing=None):
+async def _run(
+    temporal_env: WorkflowEnvironment,
+    record_path: str,
+    wf_input: OdfPresentationToPdfInput,
+    listing: dict[str, Any] | None = None,
+) -> Any:
     fakes = _make_fakes(record_path, listing or LISTING)
     async with create_test_worker(
         temporal_env, [OdfPresentationToPdfWorkflow], activities=fakes
@@ -93,7 +102,7 @@ async def _run(temporal_env, record_path, wf_input, listing=None):
         return raw["result"] if isinstance(raw, dict) and "result" in raw else raw
 
 
-def test_split_entries_selects_presentations_only():
+def test_split_entries_selects_presentations_only() -> None:
     entries = [
         {"name": "A.odp", "size": 10},
         {"name": "B.odt", "size": 20},
@@ -106,7 +115,9 @@ def test_split_entries_selects_presentations_only():
     assert subfolders == []
 
 
-async def test_converts_with_presentation_format(temporal_env, tmp_path):
+async def test_converts_with_presentation_format(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     result = await _run(
         temporal_env,
@@ -121,7 +132,9 @@ async def test_converts_with_presentation_format(temporal_env, tmp_path):
     assert calls[0]["format"] == "presentation"
 
 
-async def test_dry_run_plans(temporal_env, tmp_path):
+async def test_dry_run_plans(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     result = await _run(
         temporal_env,
@@ -132,7 +145,9 @@ async def test_dry_run_plans(temporal_env, tmp_path):
     assert all(a["action"] == "planned" for a in result["actions"])
 
 
-async def test_empty_folder_reports_no_presentation_files(temporal_env, tmp_path):
+async def test_empty_folder_reports_no_presentation_files(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     empty = {"kind": "folder", "files": [], "total": 0, "truncated": False}
     result = await _run(
@@ -145,7 +160,9 @@ async def test_empty_folder_reports_no_presentation_files(temporal_env, tmp_path
     assert "no ODF presentation files (.odp/.otp) found" in result["note"]
 
 
-async def test_unknown_connector_is_an_error(temporal_env, tmp_path):
+async def test_unknown_connector_is_an_error(
+    temporal_env: WorkflowEnvironment, tmp_path: Path
+) -> None:
     record_path = str(tmp_path / "calls.jsonl")
     result = await _run(
         temporal_env,
@@ -157,7 +174,7 @@ async def test_unknown_connector_is_an_error(temporal_env, tmp_path):
     assert _read_calls(record_path) == []
 
 
-def test_input_schema_documents_defaults():
+def test_input_schema_documents_defaults() -> None:
     schema = OdfPresentationToPdfInput.model_json_schema()["properties"]
     assert schema["recursive"]["default"] is False
     assert schema["apply_changes"]["default"] is True

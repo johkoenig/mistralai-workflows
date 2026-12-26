@@ -30,10 +30,10 @@ def contract_errors(root: Path) -> list[str]:
     """Return all repository-contract violations found under a root.
 
     Args:
-        root: Repository root to inspect.
+        root (Path): Repository root to inspect.
 
     Returns:
-        Human-readable violations; empty when the contract is satisfied.
+        list[str]: Human-readable violations; empty when the contract is satisfied.
     """
     errors: list[str] = []
     for relative in REQUIRED_FILES:
@@ -67,7 +67,11 @@ def contract_errors(root: Path) -> list[str]:
 
 
 def main() -> int:
-    """Run the repository-contract check for the current checkout."""
+    """Run the repository-contract check for the current checkout.
+
+    Returns:
+        int: Exit code 0 or 1.
+    """
     root = Path(__file__).resolve().parent.parent.parent
     errors = contract_errors(root)
     for error in errors:

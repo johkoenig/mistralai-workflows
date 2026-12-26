@@ -64,7 +64,7 @@ def _make_odf(path: Path, name: str = "doc.odt") -> Path:
     return target
 
 
-def test_parse_fc_list_families():
+def test_parse_fc_list_families() -> None:
     output = (
         "Liberation Sans,Liberation Sans Narrow\n"
         '"DejaVu Sans",DejaVu Sans Condensed\n'
@@ -80,7 +80,9 @@ def test_parse_fc_list_families():
     }
 
 
-def test_requested_fonts_from_odf_covers_all_font_name_attributes(tmp_path):
+def test_requested_fonts_from_odf_covers_all_font_name_attributes(
+    tmp_path: Path,
+) -> None:
     odf = _make_odf(tmp_path)
     assert requested_fonts_from_odf(str(odf)) == {
         "FancyMissing",
@@ -90,7 +92,7 @@ def test_requested_fonts_from_odf_covers_all_font_name_attributes(tmp_path):
     }
 
 
-def test_validate_map_accepts_exact_cover():
+def test_validate_map_accepts_exact_cover() -> None:
     errors = validate_substitution_map(
         {"FancyMissing": "Liberation Sans", "Noto Sans CJK": "Selawik"},
         requested={"FancyMissing", "Noto Sans CJK", "Liberation Serif"},
@@ -110,14 +112,18 @@ def test_validate_map_accepts_exact_cover():
         ({"FancyMissing": "Carlito"}, "not covered by the map"),
     ],
 )
-def test_validate_map_rejects_invalid_entries(mapping, fragment):
+def test_validate_map_rejects_invalid_entries(
+    mapping: dict[str, str], fragment: str
+) -> None:
     requested = {"FancyMissing", "Noto Sans CJK", "Liberation Serif"}
     errors = validate_substitution_map(mapping, requested, INSTALLED)
     assert errors, mapping
     assert any(fragment in error for error in errors), errors
 
 
-def test_apply_font_substitutions_rewrites_working_copy_only(tmp_path):
+def test_apply_font_substitutions_rewrites_working_copy_only(
+    tmp_path: Path,
+) -> None:
     odf = _make_odf(tmp_path)
     before = odf.read_bytes()
     substitutions = apply_font_substitutions(
@@ -136,7 +142,7 @@ def test_apply_font_substitutions_rewrites_working_copy_only(tmp_path):
     assert odf.read_bytes() != before
 
 
-def _write_pdf(out_path, pages: int = 1) -> None:
+def _write_pdf(out_path: str, pages: int = 1) -> None:
     """Writes a real, pypdf-parseable PDF with the given number of blank pages."""
     from pypdf import PdfWriter
 
@@ -150,7 +156,13 @@ def _write_pdf(out_path, pages: int = 1) -> None:
 class _FontFakeIo:
     """Faked connector/HTTP/soffice layer for the font flow of convert_file_inner."""
 
-    def __init__(self, monkeypatch, installed, odf_path, pages: int = 1):
+    def __init__(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        installed: set[str],
+        odf_path: Path,
+        pages: int = 1,
+    ) -> None:
         self.pages = pages
         self.uploads: dict[str, bytes] = {}
         self._pending_target = ""
@@ -172,7 +184,9 @@ class _FontFakeIo:
         async def fake_list_names(nc: Any, folder: str) -> set[str]:
             return set()
 
-        async def fake_run_soffice(command, out_path, base="", timeout_s=0):
+        async def fake_run_soffice(
+            command: list[str], out_path: str, base: str = "", timeout_s: int = 0
+        ) -> dict[str, Any]:
             _write_pdf(out_path, self.pages)
             return {"ok": True, "error": None}
 
@@ -198,7 +212,9 @@ def _entry(name: str = "doc.odt") -> dict[str, Any]:
     return {"name": name, "path": f"/Docs/{name}", "size": 1234}
 
 
-def test_convert_fails_with_missing_font_list_without_map(monkeypatch, tmp_path):
+def test_convert_fails_with_missing_font_list_without_map(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     fake = _FontFakeIo(monkeypatch, INSTALLED, odf)
     report = asyncio.run(convert_file_inner(_entry(), True, object()))
@@ -208,7 +224,9 @@ def test_convert_fails_with_missing_font_list_without_map(monkeypatch, tmp_path)
     assert fake.uploads == {}
 
 
-def test_convert_with_valid_map_reports_substitutions(monkeypatch, tmp_path):
+def test_convert_with_valid_map_reports_substitutions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     original_bytes = odf.read_bytes()
     fake = _FontFakeIo(monkeypatch, INSTALLED, odf)
@@ -225,7 +243,9 @@ def test_convert_with_valid_map_reports_substitutions(monkeypatch, tmp_path):
     assert odf.read_bytes() == original_bytes
 
 
-def test_convert_all_fonts_installed_has_empty_substitutions(monkeypatch, tmp_path):
+def test_convert_all_fonts_installed_has_empty_substitutions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     installed = INSTALLED | {"FancyMissing", "Noto Sans CJK"}
     fake = _FontFakeIo(monkeypatch, installed, odf)
@@ -235,7 +255,9 @@ def test_convert_all_fonts_installed_has_empty_substitutions(monkeypatch, tmp_pa
     assert "/Docs/doc.pdf" in fake.uploads
 
 
-def test_convert_rejects_invalid_map_before_conversion(monkeypatch, tmp_path):
+def test_convert_rejects_invalid_map_before_conversion(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     odf = _make_odf(tmp_path)
     fake = _FontFakeIo(monkeypatch, INSTALLED, odf)
     report = asyncio.run(
