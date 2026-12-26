@@ -32,6 +32,9 @@ auf Tag oder PR.
   ([#308](https://github.com/johkoenig/mistralai-workflows/issues/308))
 - PR- und Issue-Metadaten sowie Aggregate-Gates werden mit dedizierten Metadaten-Workflows, eventbewussten required checks und der Entfernung der alten
   Metadaten-Jobs auf EG 2.1.0 migriert. ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
+- Die Dynamic-Boundary-Rückgabetypen unter EG-COD-31 sind Boundary für Boundary geprüft: `unwrap_child_result` liefert jetzt `dict[str, Any]` mit
+  Runtime-Validierung, die fünf tatsächlich dynamischen Boundaries behalten Allowlist-Einträge mit konkreter Begründung, und ein Ratchet-Test beweist,
+  dass veraltete Einträge und neue Bare-Top-Type-Annotationen scheitern. ([#300](https://github.com/johkoenig/mistralai-workflows/issues/300))
 
 ### Deprecated
 

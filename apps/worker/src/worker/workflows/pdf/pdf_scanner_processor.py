@@ -188,21 +188,29 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
 
 # Step workflows of the pipeline, called as child workflows; tests substitute
 # the entries with fakes.
-def unwrap_child_result(raw: Any) -> Any:
+def unwrap_child_result(raw: Any) -> dict[str, Any]:
     """Unwraps the result of an execute_workflow(..., wait=False) handle.
 
     Awaiting such a handle resolves either to the plain child result dict or to
     a {"result": <dict>} wrapper (observed in the test worker); callers must
-    never see the wrapper.
+    never see the wrapper. Every step workflow of the pipeline returns
+    dict[str, Any], so a non-dict handle result violates the child contract.
 
     Args:
         raw (Any): The awaited handle result.
 
     Returns:
-        Any: The plain child result.
+        dict[str, Any]: The plain child result.
+
+    Raises:
+        TypeError: When the awaited handle result is not a dict.
     """
     if isinstance(raw, dict) and set(raw) == {"result"}:
-        return raw["result"]
+        raw = raw["result"]
+    if not isinstance(raw, dict):
+        raise TypeError(
+            f"child workflow result must be a dict, got {type(raw).__name__}"
+        )
     return raw
 
 

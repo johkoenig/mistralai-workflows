@@ -58,17 +58,13 @@ BANNED_NAMES = frozenset(
 # Documented dynamic-boundary allowlist (issue #300): (relative path, function) -> reason.
 ALLOWLIST: dict[tuple[str, str], str] = {
     (
-        "apps/worker/src/worker/workflows/pdf/pdf_scanner_processor.py",
-        "unwrap_child_result",
-    ): "pass-through of the dynamic child-workflow handle result; no closed type available",
-    (
         "apps/worker/src/worker/workflows/util/pdf_ops.py",
         "unwrap_tool_result",
-    ): "tool-response unwrap boundary (JSON/SDK); no closed type available",
+    ): "tool-response unwrap boundary (JSON/SDK); ConnectorClient.call_tool returns Any and tool payloads are dynamic JSON",
     (
         "apps/worker/src/worker/workflows/util/pdf_ops.py",
         "nc_call",
-    ): "connector SDK call boundary; no closed type available",
+    ): "connector SDK call boundary; ConnectorClient.call_tool returns Any",
     (
         "packages/py/env/src/env/_base.py",
         "_blank_is_unset",
@@ -76,11 +72,11 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     (
         "packages/py/env/src/env/_mistral_secrets.py",
         "_get",
-    ): "JSON parse boundary; no closed type available",
+    ): "JSON parse boundary; callers consume heterogeneous shapes per endpoint (dict for /v1/users/me and /v1/secrets/workspaces, list for /v1/secrets/values)",
     (
         ".github/scripts/release_guards.py",
         "gh_json",
-    ): "JSON parse boundary; no closed type available",
+    ): "JSON parse boundary; output shape depends on the gh subcommand passed via *args",
 }
 
 

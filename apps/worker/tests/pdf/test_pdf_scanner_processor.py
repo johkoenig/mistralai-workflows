@@ -225,6 +225,29 @@ class TestScanHelpers:
         assert pdf_ops.scan_order(pdf_ops.merged_scan_name([-1, 7])) is None
 
 
+class TestUnwrapChildResult:
+    def test_plain_dict_passes_through(self) -> None:
+        assert (
+            pdf_scanner_processor.unwrap_child_result({"actions": []})
+            == {"actions": []}
+        )
+
+    def test_result_wrapper_is_unwrapped(self) -> None:
+        assert (
+            pdf_scanner_processor.unwrap_child_result({"result": {"actions": []}})
+            == {"actions": []}
+        )
+
+    def test_dict_with_other_keys_is_not_unwrapped(self) -> None:
+        raw = {"result": 1, "other": 2}
+        assert pdf_scanner_processor.unwrap_child_result(raw) is raw
+
+    @pytest.mark.parametrize("raw", [[], "text", None, 42, {"result": "not a dict"}])
+    def test_non_dict_result_raises(self, raw: Any) -> None:
+        with pytest.raises(TypeError, match="must be a dict"):
+            pdf_scanner_processor.unwrap_child_result(raw)
+
+
 class TestDetectFrontBack:
     def test_consecutive_candidates_pair_despite_different_content(self) -> None:
         # Name/content-independent: the back page of a letter can look totally
