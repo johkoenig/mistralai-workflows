@@ -615,7 +615,8 @@ jobs:
         # with a documented dynamic-boundary allowlist (issue #300).
         run: bash tools/uv.sh run --no-project python .github/scripts/check_return_types_productive.py
 
-  # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt), incl. type stubs for the yaml/jsonschema imports.
+  # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt), incl. type stubs for the yaml/jsonschema imports
+  # and markdown-it-py (PEP 561) for the fence contract test tests/test_markdown_fence_style.py (issue #309).
   strict-typing:
     name: "COD-20: strict typing is enforced"
     runs-on: ubuntu-latest
@@ -628,7 +629,7 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Strict typing over pipeline tools (COD-20)
-        run: bash tools/uv.sh run --no-project --with mypy==2.5.0 --with types-PyYAML==6.0.12.20261223 --with types-jsonschema==4.26.0.20261224 --with pyyaml==6.0.5 --with jsonschema==4.26.0 python .github/workflows/tools/check_strict_typing.py
+        run: bash tools/uv.sh run --no-project --with mypy==2.5.0 --with types-PyYAML==6.0.12.20261223 --with types-jsonschema==4.26.0.20261224 --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with markdown-it-py==4.3.0 python .github/workflows/tools/check_strict_typing.py
 
   # Adopted EG script (1:1).
   workflow-hygiene:
