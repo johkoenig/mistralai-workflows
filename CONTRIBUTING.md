@@ -5,9 +5,8 @@
 # Contributing / Development
 
 > English only. Dev-facing files (this file, `AGENTS.md`, code, comments, docstrings) are English; only the `*.de.md` user docs have German mirrors. Audience
-> documents follow EG-DOC-20 and reference each other instead of replicating content: [README.md](README.md) for users, this file for developers (how we work —
-> identical for humans and AI agents), [AGENTS.md](AGENTS.md) for AI-agent autonomy and automation-steering rules, and the ADRs in `docs/adr/` for architecture
-> decisions (EG-DOC-40).
+> documents follow EG-DOC-20 and reference each other instead of replicating content: [README.md](README.md) for users, this file for developers,
+> [AGENTS.md](AGENTS.md) for the repository's binding working rules, and the ADRs in `docs/adr/` for architecture decisions (EG-DOC-40).
 
 User-facing documentation lives in [README.md](README.md) / [WORKFLOWS.md](WORKFLOWS.md) / [OPERATIONS.md](OPERATIONS.md) / [ARCHITECTURE.md](ARCHITECTURE.md);
 this file covers the development side.
@@ -92,8 +91,7 @@ references its governing issue (for example `Refs #42` or `Closes #42`, EG-DEV-3
 Few exceptions exist for trivial fixes that cannot reasonably be discussed first (for example typos): they are marked as trivial in the pull request (label or
 note in the body) and state the reason; pull requests opened by dependabot are exempt (EG-DEV-30). CI validates the reference with the adopted EG
 `check_pr_issue_ref.py` on pull-request events; per the owner-approved EG-DEV-30 deviation (2026-12-26, `.eg.yaml`) a missing reference is a soft fail (warning)
-instead of a blocking gate. Use `Refs #NN`, never `Closes #NN`, for tracking issues that must stay open. Merging and approving may be delegated by the
-repository owner to an AI agent (owner decision 2026-12-26, EG issue #164); the system-side approval remains with the owner.
+instead of a blocking gate. Use `Refs #NN`, never `Closes #NN`, for tracking issues that must stay open.
 
 ## Update process (deployment)
 

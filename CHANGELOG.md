@@ -30,6 +30,9 @@ bottom.
   exact, case-insensitive, umlaut-normalized name), `check_spdx_headers.py` enforces the EG-LAW-11 format matrix with the documented `.agents/` exclusion,
   `AUTHORS.md` entries are consolidated, and the docs describe commit-only EG-DEV-40 operator attribution.
   ([#308](https://github.com/johkoenig/mistralai-workflows/issues/308))
+- AI-specific autonomy and working-method mandates are removed from `AGENTS.md`, `CONTRIBUTING.md`, `README.md` (+ `.de.md` mirror), and the PR template;
+  the documentation follows a role-based approach under EG 2.1.0 while EG-DEV-40 attribution and EG-LAW-20 author rules remain intact.
+  ([#314](https://github.com/johkoenig/mistralai-workflows/issues/314))
 
 ### Deprecated
 
