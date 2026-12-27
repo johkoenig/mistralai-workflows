@@ -259,10 +259,11 @@ def test_pr_template_contains_future_review_gates() -> None:
     assert "durable preventive artifact" in template
 
 
-def test_agents_contains_review_conventions_and_authorship_rule() -> None:
+def test_agents_contains_no_agent_howto_work_directives() -> None:
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    assert "**Final revision review:**" in agents
-    assert "human developer as Author" in agents
+    assert "**Final revision review:**" not in agents
+    assert "human developer as Author" not in agents
+    assert "AI-assisted commits" not in agents
 
 
 def test_architecture_decisions_live_in_docs_adr_as_madr_files() -> None:
