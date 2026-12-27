@@ -276,8 +276,8 @@ def test_ble001_enforced_repo_wide_with_documented_exceptions() -> None:
         path.read_text(encoding="utf-8").count("# noqa: BLE001")
         for path in workflows_dir.rglob("*.py")
     )
-    assert noqa_count == 19, (
-        f"expected exactly 19 documented BLE001 trust-boundary exceptions, found {noqa_count}"
+    assert noqa_count == 23, (
+        f"expected exactly 23 documented BLE001 trust-boundary exceptions, found {noqa_count}"
     )
 
 

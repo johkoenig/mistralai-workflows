@@ -47,6 +47,9 @@ bottom.
   AI-assisted commit authorship convention again. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
 - `compact_tables.py` keeps tables inside fenced code blocks literal, a CommonMark contract test guards the EG-DOC-30/31 fence style, and the PR template uses
   role-neutral reviewer wording (EG 2.1.0 alignment). ([#309](https://github.com/johkoenig/mistralai-workflows/issues/309))
+- Connector failures in `ensure_folder` and `list_names` are no longer silently swallowed; they propagate to activity-level broad catches that return structured
+  error results. Activities that lacked broad exception handling (`pdf_resize`, `pdf_rotate`, `pdf_split`, `pdf_vision`, `pdf_merge`, `pdf_scanner_processor`)
+  now carry them. ([#299](https://github.com/johkoenig/mistralai-workflows/issues/299))
 
 ### Security
 

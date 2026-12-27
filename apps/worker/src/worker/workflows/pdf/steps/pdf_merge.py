@@ -326,6 +326,13 @@ async def merge_pdf_concat(
             "trashed": trashed,
             "original": original_root,
         }
+    # EG-COD-40 trust boundary: opaque connector failure must not raise; error flows on as structured result (issues #276, #299)
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "output": output_path,
+            "action": "error",
+            "error": str(exc) or exc.__class__.__name__,
+        }
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 

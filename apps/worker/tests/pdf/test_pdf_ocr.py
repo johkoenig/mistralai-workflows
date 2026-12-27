@@ -100,13 +100,28 @@ class TestBackupHelpers:
 
     async def test_park_original_first_backup_keeps_name(self) -> None:
         root = "/D/.originals/pdf-ocr"
-        nc = _FakeNC()
+        nc = _FakeNC({root: []})
         dest = await pdf_ops.park_original(nc, "/D/Rechnung.pdf", root)
         assert dest == f"{root}/Rechnung.pdf"
 
-    async def test_list_names_empty_for_missing_folder(self) -> None:
+    async def test_list_names_raises_for_missing_folder(self) -> None:
         nc = _FakeNC()
-        assert await pdf_ops.list_names(nc, "/D/.originals/pdf-ocr") == set()
+        with pytest.raises(RuntimeError, match="folder not found"):
+            await pdf_ops.list_names(nc, "/D/.originals/pdf-ocr")
+
+    async def test_ensure_folder_propagates_connector_error(self) -> None:
+        nc = _FakeNC()
+        # _FakeNC.call_tool returns {} for files_mkdir (no error), so this succeeds.
+        # To test error propagation, we need a fake that raises on mkdir.
+        class _FailingNC(ConnectorClient):
+            async def call_tool(self, tool_name: str, arguments: dict[str, Any] | None = None) -> Any:
+                if tool_name == "files_mkdir":
+                    raise RuntimeError("mkdir failed")
+                return {}
+
+        failing_nc = _FailingNC("nextcloud")
+        with pytest.raises(RuntimeError, match="mkdir failed"):
+            await pdf_ops.ensure_folder(failing_nc, "/D/test")
 
     def test_originals_dir_per_workflow(self) -> None:
         assert pdf_ops.originals_dir("/D", "pdf-ocr") == "/D/.originals/pdf-ocr"
