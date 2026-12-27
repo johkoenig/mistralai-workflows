@@ -8,7 +8,7 @@
     ],
     "catalog": {
       "typescript": "^7",
-      "@types/bun": "^1.4.5"
+      "@types/bun": "^1.5.0"
     }
   },
   "type": "module",
@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "nx": "^24.1.1",
+    "nx": "^24.2.1",
     "typescript": "catalog:"
   },
   "//overrides": "Every capability package peer-depends on `@tanstack/react-query` at `^5` and dev-depends on it at the same range. The CLI vendors them as `file:` deps, so bun installs those dev deps nested, and `^5` floats to a newer patch than the exact version apps/web pins -- two versions, so nothing hoists. Two copies is not a size problem: each has its own `QueryClientContext`, so a hook inside a capability package throws `No QueryClient set` under the app's own provider. Pin it here, next to the other cross-package singletons.",
@@ -44,8 +44,8 @@
   },
   "packageManager": "bun@1.4.0",
   "dependencies": {
-    "@mistralai-capabilities/backend-workflows": "0.1.99",
-    "@mistralai-capabilities/base-core": "0.1.99",
-    "@mistralai-capabilities/deployment-apps": "0.1.99"
+    "@mistralai-capabilities/backend-workflows": "0.1.102",
+    "@mistralai-capabilities/base-core": "0.1.102",
+    "@mistralai-capabilities/deployment-apps": "0.1.102"
   }
 }
