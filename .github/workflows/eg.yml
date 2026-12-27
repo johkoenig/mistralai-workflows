@@ -369,13 +369,20 @@ jobs:
           /tmp/gitleaks detect --source . --no-git --redact --exit-code 1
 
       - name: CodeQL alerts on the PR head (gate)
-        # codeql.yml uploads the analysis to the Security tab; this step fails the run on
-        # open high/critical alerts of the newest analysis. Without an analysis for the
-        # head yet (fork PR, run pending) it passes - then the codeql.yml check itself is
-        # the gate once required in the ruleset.
+        # codeql.yml analyzes the PR test-merge commit (refs/pull/N/merge, the event's
+        # merge_commit_sha) and uploads the analysis to the Security tab. This step waits a
+        # bounded budget for the completed analysis of the current merge commit and fails on
+        # open high/critical alerts. Same-repository PRs fail closed when no analysis appears
+        # in time; fork PRs cannot upload code-scanning analyses (security-events: write is
+        # not granted to fork tokens) and pass with an explicit note. Behavior and rationale
+        # are documented in the script docstring and TESTING.md.
         if: github.event_name == 'pull_request'
         env:
+          REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}"
 
   # Adopted EG catalog scripts (PR-B1, issue #276) live in .github/workflows/tools/

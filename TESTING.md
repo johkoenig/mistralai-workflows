@@ -84,6 +84,25 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `http-protocol`           | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                                                                    |
 | `test-cli` / `test-utils` | package suites pass with their coverage floors                                                                                                    |
 
+### CodeQL alert gate (static-security)
+
+The `CodeQL alerts on the PR head` step in `static-security` (eg.yml) is the blocking CodeQL gate on pull requests; it feeds the required
+`DEV-50: all checks are green before merge` aggregate. `codeql.yml` analyzes the PR test-merge commit (`refs/pull/<n>/merge`, the event's `merge_commit_sha`)
+and uploads the analysis to the Security tab; the gate step wires `REPOSITORY`, `GITHUB_TOKEN`, `PR_NUMBER`, `MERGE_SHA` and `HEAD_REPOSITORY` into
+`.github/scripts/check_codeql_alerts.py` and passes the head SHA as argument.
+
+- **Fail closed:** missing input exits non-zero instead of skipping. On same-repository PRs the gate polls the analyses of the merge ref until the completed
+  analysis of the current merge commit exists (wait budget `CODEQL_GATE_TIMEOUT_SECONDS`, default 600 s, poll interval `CODEQL_GATE_POLL_SECONDS`, default 15 s)
+  and fails when the budget expires - this absorbs the race with `codeql.yml`, which starts on the same event. The analysis is matched by its `commit_sha`
+  because GitHub keys pull-request analyses by the merge ref and merge-commit SHA, not the head SHA.
+- **Fork PRs:** CodeQL cannot upload code-scanning analyses from fork PRs (`security-events: write` is not granted to fork tokens), so no analysis can exist for
+  the head; the gate passes with an explicit note. Fork PRs remain covered by the semgrep and gitleaks gates in the same job; additionally requiring the
+  `Analyze (python)` check is an owner ruleset action.
+- **Blocking alerts:** open alerts on the merge ref with severity `critical`/`high` or a security score >= 9.0 fail the gate; clean analyses pass. Alerts
+  inherited from the base branch count (the merge commit contains it); dismissed alerts are excluded by the `state=open` filter.
+- **Negative controls:** `tests/test_check_codeql_alerts.py` fakes the GitHub API and covers missing input, missing or stale analyses, fork PRs, and blocking
+  versus clean alerts. Run them with `python -m unittest discover -s tests -p 'test_check_codeql_alerts.py'` from the repo root.
+
 ## Aggregate gate evaluation
 
 Each area workflow aggregates its jobs into one gate job — `worker-gate` (`ci-worker.yml`), `http-gate` (`ci-http.yml`), `packages-gate` (`ci-packages.yml`),

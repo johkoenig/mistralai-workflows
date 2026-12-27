@@ -125,7 +125,8 @@ puts the next development version on `main`; the release-tag workflow skips it.
   `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) - each aggregate job needs every other job in its workflow and fails when any is not
   green. After every workflow change with aggregate jobs, compare the ruleset contexts against the actual check-run names via the API.
 - [ ] `codeql.yml` runs the CodeQL analysis on every pull request and on pushes to `main`; the blocking alert gate is the `CodeQL alerts on the PR head` step
-  inside `static-security` (eg.yml), so the `Analyze (python)` check itself is informational.
+  inside `static-security` (eg.yml), which feeds the required `DEV-50: all checks are green before merge` aggregate, so the `Analyze (python)` check itself is
+  informational unless the owner adds it to the main ruleset's required checks.
 
 ## Scripts (`.github/scripts/`)
 
