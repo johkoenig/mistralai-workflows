@@ -49,6 +49,9 @@ bottom.
 - ci.yml and eg.yml adopt the EG 2.1.0 reference pipeline structure (ADR-0004): the eg.yml aggregate is now `DEV-50: all checks are green before merge` with the
   event-aware gate, ci.yml remains the documented productive repository extension, and the release-tag workflow and main ruleset use the new required-check
   context. ([#311](https://github.com/johkoenig/mistralai-workflows/issues/311))
+- The third-party license inventory (`THIRD-PARTY-LICENSES.md`) now covers every package of `uv.lock` and `bun.lock` with license and provenance, documents the
+  grouping and exclusion rules, and the new `third-party-licenses` CI gate validates the lockfile coverage.
+  ([#335](https://github.com/johkoenig/mistralai-workflows/issues/335))
 
 ### Deprecated
 

@@ -51,7 +51,7 @@ jobs:
     needs: [dependencies, repo-contract, branch-name, lint, markdown-lint, type-check,
       workflow-lints, commit-lint, static-security, changelog, authorship-scan,
       docstrings, exception-handling, layer-structure, pinned-installs, return-types, strict-typing,
-      workflow-hygiene, eg-config, secrets-scan, authors, doc-links, tool-tests]
+      workflow-hygiene, eg-config, secrets-scan, authors, doc-links, tool-tests, third-party-licenses]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results and the aggregate helper.
     timeout-minutes: 2
@@ -389,8 +389,10 @@ jobs:
   # plugin). Since EG 2.1.0 (#173) it keeps tables inside fenced code blocks literal;
   # that behavior and the EG-DOC-30/31 fence style are contract-tested in
   # tests/test_compact_tables.py and tests/test_markdown_fence_style.py (issue #309).
-  # check_dependency_audit/check_third_party_licenses skip cleanly (no requirements*.txt
-  # in the uv/bun ecosystem) and are not wired.
+  # check_dependency_audit skips cleanly (no requirements*.txt in the uv/bun ecosystem)
+  # and is not wired. check_third_party_licenses is a documented repository adaptation
+  # (issue #335): extended to validate uv.lock/bun.lock coverage against
+  # THIRD-PARTY-LICENSES.md and wired below as the third-party-licenses job (EG-LAW-21).
 
   # Adopted EG script (1:1).
   changelog:
@@ -491,6 +493,24 @@ jobs:
         # markdown-it-py (EG catalog pin) backs the CommonMark fence contract test
         # tests/test_markdown_fence_style.py (EG-DOC-30/31, issue #309).
         run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 python -m unittest discover -s tests -p 'test_*.py'
+
+  # Repository adaptation (issue #335): the adopted EG catalog script
+  # check_third_party_licenses.py originally considers requirements*.txt only, which do
+  # not exist in the uv/bun ecosystem, so it skipped cleanly and was not wired. It is
+  # extended to validate that every third-party package of uv.lock and bun.lock is
+  # listed in THIRD-PARTY-LICENSES.md (wildcard groups and local-package exclusions are
+  # machine-read from that file) and wired here as the EG-LAW-21 pipeline gate.
+  third-party-licenses:
+    name: "LAW-21: THIRD-PARTY-LICENSES.md lists all third-party licenses"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: License inventory coverage against uv.lock and bun.lock (gate)
+        run: python3 .github/workflows/tools/check_third_party_licenses.py
 
   # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt).
   docstrings:
