@@ -7,23 +7,23 @@
 > Sprache: Deutsch · [English version](WORKFLOWS.md)
 
 Vollständige Referenz der vierzehn Workflows des Deployments `mistralai-workflows`: Zweck, Start-Input, Ergebnisform und Beispiele. Das Projekt ist in **Areas**
-(Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.de.md](ARCHITECTURE.de.md) gelistet): **Email** (`email-*`), **HTTP** (`http-*`), **Open
-Document** (`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und
-ruft Steps als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Email hat aktuell den einen Step
-`email-smtp-send` (fail-closed-Registrierung — siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell
-den einen Step `http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`,
+(Bereiche) organisiert (die aktuellen Areas sind in [ARCHITECTURE.md](ARCHITECTURE.md) gelistet): **Email** (`email-*`), **HTTP** (`http-*`), **Open Document**
+(`odf-*`) und **PDF** (`pdf-*`). Innerhalb einer Area gibt es Workflows in zwei Rollen: den **Orchestrator** (führt einen Prozess komplett aus und ruft Steps
+als Child-Workflows auf) und **Steps** (einzelne Aufgabe, jeder auch einzeln startbar). Der Bereich Email hat aktuell den einen Step `email-smtp-send`
+(fail-closed-Registrierung — siehe [OPERATIONS.md](OPERATIONS.md#deployment)) — noch keinen Orchestrator. Der Bereich HTTP hat aktuell den einen Step
+`http-request` (Stateless Request) — noch keinen Orchestrator. Der Bereich Open Document hat aktuell die drei Steps `odf-presentation-to-pdf`,
 `odf-spreadsheet-to-pdf` und `odf-text-to-pdf` — noch keinen Orchestrator. Der Bereich PDF hat den Orchestrator `pdf-scanner-processor`, der die Steps
 `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split` und `pdf-vision` als Child-Workflows aufruft; `pdf-merge`, `pdf-resize` und `pdf-rotate` sind
 eigenständige manuelle Steps. Die Benennung folgt festen Konventionen (siehe Zeile Naming unten); die KI-Schritte (Duplex-Paar-Erkennung, Trennstellenplanung)
-folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.de.md), Bedienung und Deployment-Betrieb in
-[README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.de.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines
+folgen der Sprache des Dokuments. Konventionen und Architektur stehen in [ARCHITECTURE.md](ARCHITECTURE.md), Bedienung und Deployment-Betrieb in
+[README.md](README.de.md) und [OPERATIONS.md](OPERATIONS.md). Jeder Start-Input akzeptiert außerdem ein optionales Feld `connector`: der Name eines
 Datei-Connectors aus `FILE_CONNECTORS_NEXTCLOUD_MCP` (leer = Default), damit ein Aufruf gezielt einen der konfigurierten Connector ansprechen kann.
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
 | Area                    | Rolle        | Workflows                                                                                                                                                                                   | Typischer Input                                                                                          |
 |-----------------------|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
-| Email (`email-*`)       | Step         | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.de.md](OPERATIONS.de.md#deployment))                                                 | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils                               |
+| Email (`email-*`)       | Step         | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.md](OPERATIONS.md#deployment))                                                       | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils                               |
 | HTTP (`http-*`)         | Step         | `http-request` (in dieser Area noch kein Orchestrator)                                                                                                                                      | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben                  |
 | Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                              | eine einzelne ODF-Datei oder ein Ordner                                                                  |
 | Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                                                                                   | eine einzelne ODT/OTT-Datei oder ein Ordner                                                              |
@@ -31,25 +31,25 @@ Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orche
 | PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge`, `pdf-resize`, `pdf-rotate` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 
 Registry-Metadaten: `display_name` und `description` stehen nur in den Workflow-Modulen als `WORKFLOW_META` (Konvention in [AGENTS.md](AGENTS.md), Issue #151);
-der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.de.md), Update-Prozess). Diese Referenz wiederholt sie
+der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.md), Update-Prozess). Diese Referenz wiederholt sie
 absichtlich nicht.
 
 Gemeinsame Konventionen aller Workflows — die normativen Regeln (Input-Keys, Dry-Run, Dateinamen-Suffixe, Run-Report-Schema, Backups/Entsorgung) sind einmal in
-den „Interface-Konventionen" von [ARCHITECTURE.de.md](ARCHITECTURE.de.md) festgelegt und werden hier nur referenziert:
+den „Interface-Konventionen" von [ARCHITECTURE.md](ARCHITECTURE.md) festgelegt und werden hier nur referenziert:
 
 | Konvention     | Detail                                                                                                                                                                                                                                                                                                 |
 |--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Start          | manuell (Studio, Chat oder MCP `execute_workflow`); die Steps werden zusätzlich von `pdf-scanner-processor` als Child-Workflows aufgerufen                                                                                                                                                             |
-| Dry-Run        | `apply_changes: false` an jedem Workflow — Semantik in ARCHITECTURE.de.md (Interface-Konventionen)                                                                                                                                                                                                     |
-| Benennung      | Dateinamen-Suffix-Konvention (lowercase, Unterstrich, Seitenbereiche mit Bindestrich, Kollisions-Suffixe) in ARCHITECTURE.de.md (Interface-Konventionen)                                                                                                                                               |
-| Backups        | `.originals` nur auf Opt-in via `keep_original: true`, Papierkorb-Entsorgung bei `keep_original: false`, nie löschen — ARCHITECTURE.de.md (Interface-Konventionen)                                                                                                                                     |
+| Dry-Run        | `apply_changes: false` an jedem Workflow — Semantik in ARCHITECTURE.md (Interface-Konventionen)                                                                                                                                                                                                        |
+| Benennung      | Dateinamen-Suffix-Konvention (lowercase, Unterstrich, Seitenbereiche mit Bindestrich, Kollisions-Suffixe) in ARCHITECTURE.md (Interface-Konventionen)                                                                                                                                                  |
+| Backups        | `.originals` nur auf Opt-in via `keep_original: true`, Papierkorb-Entsorgung bei `keep_original: false`, nie löschen — ARCHITECTURE.md (Interface-Konventionen)                                                                                                                                        |
 | Eingabe-Limits | je Datei: Download gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parse gedeckelt auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` gemeldet, nie unbegrenzt geparst |
 
 ## Ergebnis- und Action-Glossar
 
-Jedes Laufergebnis folgt dem einheitlichen Run-Report-Schema (`target`, `kind`, `applied`, `actions[]`, `error`) aus ARCHITECTURE.de.md
-(Interface-Konventionen). Die `actions`-Einträge des Orchestrators tragen zusätzlich ein `step`-Feld (`backup`, `ocr`, `compress`, `vision`, `front-back`,
-`merge`, `name`, `split`). Einheitliches Action-Vokabular:
+Jedes Laufergebnis folgt dem einheitlichen Run-Report-Schema (`target`, `kind`, `applied`, `actions[]`, `error`) aus ARCHITECTURE.md (Interface-Konventionen).
+Die `actions`-Einträge des Orchestrators tragen zusätzlich ein `step`-Feld (`backup`, `ocr`, `compress`, `vision`, `front-back`, `merge`, `name`, `split`).
+Einheitliches Action-Vokabular:
 
 | Action             | Bedeutung                                                                                          | Workflow                                                         |
 |------------------|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
@@ -85,7 +85,7 @@ auf dem Deployment-Host gebunden): SMTP-Postfach und Credentials, fester Absende
 Betreff-Präfix und das stündliche Cap pro Profil. Die KI kann nie einen Empfänger, Absender oder Präfix erfinden — sie kann nur innerhalb serverseitig
 definierter Kreise wählen. Der Step ist nur registriert, wenn mindestens ein Profil vollständig konfiguriert ist (fail-closed); der Aufruf eines unbekannten
 oder unvollständigen Profils zur Laufzeit schlägt sauber fehl. Die maßgebliche Referenz für Profil-Keys, Defaults und Registrierungsverhalten ist
-[OPERATIONS.de.md](OPERATIONS.de.md#bekannte-limits). Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
+[OPERATIONS.md](OPERATIONS.md#known-limitations). Start manuell (Studio, Chat, MCP); wird von keinem Orchestrator aufgerufen.
 
 **Erlaubte Empfänger** (`EMAIL__<PROFILE>__ALLOWED_RECIPIENTS`): Einträge getrennt durch Komma, Semikolon oder Leerzeichen; eine exakte Adresse
 (`name@example.com`) matcht nur diese Adresse, ein Domain-Muster (`@example.com`, äquivalent `*@example.com`) matcht jeden Local-Part dieser Domain. Jede

@@ -28,7 +28,7 @@ import pathlib
 import re
 import sys
 
-CHANGELOGS = [pathlib.Path("CHANGELOG.md"), pathlib.Path("CHANGELOG.de.md")]
+CHANGELOGS = [pathlib.Path("CHANGELOG.md")]
 PYPROJECTS = [
     pathlib.Path("pyproject.toml"),
     pathlib.Path("apps/worker/pyproject.toml"),

@@ -13,9 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 RELEASE_FILES = (
     "AGENTS.md",
     "OPERATIONS.md",
-    "OPERATIONS.de.md",
     "RELEASE.md",
-    "RELEASE.de.md",
     ".github/scripts/prepare_release.py",
     ".github/scripts/bump_unreleased.py",
     ".github/scripts/release_tag.py",
