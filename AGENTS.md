@@ -4,8 +4,7 @@
 
 # AGENTS.md — Working rules for this repository
 
-> Language: English. User-facing documentation has German mirrors next to the English files (`README.de.md` etc.); code, commits and these rules are
-> English-only.
+> Language: English. `README.de.md` and `WORKFLOWS.de.md` are the German user-facing documentation; code, commits and these rules are English-only.
 
 ## Who this is for
 
@@ -47,7 +46,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - Ruff enforces docstrings: `extend-select = ["D"]` with the pydocstyle google convention; tests are exempted and that exemption is documented in the
   `tool.ruff` config. Every module, class, activity and public function carries a docstring. Docstrings are English (matching the code comments), one first line
-  naming the responsibility, behavior details below if needed; never a rephrased signature. The only German files are the `*.de.md` documentation mirrors.
+  naming the responsibility, behavior details below if needed; never a rephrased signature. The only German files are `README.de.md` and `WORKFLOWS.de.md`.
 
 - Ruff runs with its default rule set plus the documented `extend-select`. Exemptions are config, not code: the central `tool.ruff` section of the root
   `pyproject.toml` documents every exemption with its reason. Per-line `noqa` in code is out of style for the same reason as `# type: ignore` — with one
@@ -88,15 +87,14 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 ## Documentation duties (doc drift is a defect)
 
 - Any new or changed workflow behavior: update `WORKFLOWS.md` **and** `WORKFLOWS.de.md` in the same PR.
-- New activities, start inputs, states or vocabulary: follow the `ARCHITECTURE.md` vocabulary from the consistency run (PR #15) and update both language
-  versions.
-- Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry to `CHANGELOG.md` and `CHANGELOG.de.md` under `Unreleased`, in the same PR. The Unreleased
-  section always carries the six Keep a Changelog categories (`Added`/`Changed`/`Deprecated`/`Removed`/`Fixed`/`Security`), empty ones included. Purely
-  technical PRs (CI, dependency bumps, non-behavioral refactoring) add no entry. Entries are **one-liners**; the **ticket** is linked manually in parentheses at
-  the end, e.g. `([#24](https://github.com/johkoenig/mistralai-workflows/issues/24))` — only when there is no ticket, the pull request is linked instead
-  (`.../pull/NN`). Context and details belong in the PR description, not in the changelog.
-- Operational procedures change: update `OPERATIONS.md` and `OPERATIONS.de.md`.
-- English files are the source of truth; the `.de` mirror is updated in the same commit, not later.
+- New activities, start inputs, states or vocabulary: follow the `ARCHITECTURE.md` vocabulary from the consistency run (PR #15).
+- Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry to `CHANGELOG.md` under `Unreleased`, in the same PR. The Unreleased section always
+  carries the six Keep a Changelog categories (`Added`/`Changed`/`Deprecated`/`Removed`/`Fixed`/`Security`), empty ones included. Purely technical PRs (CI,
+  dependency bumps, non-behavioral refactoring) add no entry. Entries are **one-liners**; the **ticket** is linked manually in parentheses at the end, e.g.
+  `([#24](https://github.com/johkoenig/mistralai-workflows/issues/24))` — only when there is no ticket, the pull request is linked instead (`.../pull/NN`).
+  Context and details belong in the PR description, not in the changelog.
+- Operational procedures change: update `OPERATIONS.md`.
+- English files are the source of truth; `README.de.md` and `WORKFLOWS.de.md` are updated in the same commit, not later.
 - **Architecture decisions** are recorded as ADRs in `docs/adr/` following the MADR template standard (EG-DOC-40), each with a sequential number, date, status,
   and governing issue; the normative conventions and their rationale live in [ARCHITECTURE.md](ARCHITECTURE.md). Do not create a parallel ADR tree elsewhere.
 
@@ -176,7 +174,7 @@ every future PR, not just the current one.
 ## Releases and versioning
 
 - Trunk-based releases: `main` is always releasable. A release is an annotated tag on `main` (`vX.Y.Z`), never a release branch.
-- Changelog discipline: the Unreleased section in both changelogs always carries the six Keep a Changelog categories (**Added, Changed, Deprecated, Removed,
+- Changelog discipline: the Unreleased section in the changelog always carries the six Keep a Changelog categories (**Added, Changed, Deprecated, Removed,
   Fixed, Security**); empty categories are expected and stay. Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry under Unreleased **in the same
   PR**. Purely technical PRs (CI, dependency bumps, non-behavioral refactoring) add no entry. Content PRs never touch version numbers.
 - Changelog entries are **one-liners** (what changed, one sentence at most); the **ticket** is linked manually in parentheses at the end, e.g.
@@ -184,12 +182,12 @@ every future PR, not just the current one.
   context belong in the PR description.
 - The `Unreleased` headline carries **no link definition** (a compare link would need updating on every push); it is a plain `## Unreleased`. Link definitions
   exist only for released versions.
-- **Blank lines around headings in the changelogs**: in `CHANGELOG.md` and `CHANGELOG.de.md`, every heading (`##`, `###`) has exactly one blank line before and
-  after it (an entry never touches a heading). Between the list entries of one category there is **no** blank line - entries sit directly one under another, as
-  in all released sections.
+- **Blank lines around headings in the changelog**: in `CHANGELOG.md`, every heading (`##`, `###`) has exactly one blank line before and after it (an entry
+  never touches a heading). Between the list entries of one category there is **no** blank line - entries sit directly one under another, as in all released
+  sections.
 - Release PR (see [RELEASE.md](RELEASE.md)): a release does nothing but release - the release PR into `main` bumps the version in all five `pyproject.toml`
   files (workspace root plus the four members `apps/worker`, `packages/py/utils`, `packages/py/cli`, `packages/py/env`) to the final `X.Y.Z`, turns
-  `## Unreleased` into `## [X.Y.Z] - YYYY-MM-DD` in both changelogs, **strip the empty categories** from the released section, and adds the version's link
+  `## Unreleased` into `## [X.Y.Z] - YYYY-MM-DD` in the changelog, **strip the empty categories** from the released section, and adds the version's link
   definition pointing at the tag ref (`vX.Y.Z`). It is prepared locally with `prepare_release.py X.Y.Z`; feature content in a release PR is a rule violation. No
   `release/*` branch, no RC commit and no `maint/*` branch exists.
 - Release flow (issue #311, normative description in [RELEASE.md](RELEASE.md), supersedes #95): two PRs into `main`. After the release PR merges, the

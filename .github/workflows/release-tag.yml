@@ -23,7 +23,6 @@ on:
       - packages/py/cli/pyproject.toml
       - packages/py/env/pyproject.toml
       - CHANGELOG.md
-      - CHANGELOG.de.md
   workflow_dispatch:
     inputs:
       tag:

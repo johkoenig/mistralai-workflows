@@ -4,7 +4,7 @@
 
 # Changelog
 
-> Language: English · [Deutsche Version](CHANGELOG.de.md)
+> Language: English
 
 All notable changes to this project are documented in this file.
 
@@ -53,6 +53,9 @@ bottom.
 ### Deprecated
 
 ### Removed
+
+- Removed the non-user-facing German Markdown mirrors `ARCHITECTURE.de.md`, `CHANGELOG.de.md`, `OPERATIONS.de.md`, `RELEASE.de.md`, and `TESTING.de.md`;
+  `README.de.md` and `WORKFLOWS.de.md` remain as the German user-facing documentation. ([#326](https://github.com/johkoenig/mistralai-workflows/issues/326))
 
 ### Fixed
 

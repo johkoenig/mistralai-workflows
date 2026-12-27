@@ -4,7 +4,7 @@
 
 # Operations
 
-> Language: English · [Deutsche Version](OPERATIONS.de.md)
+> Language: English
 
 Deployment and operating rules for `mistralai-workflows`. Workflow usage: [README.md](README.md) and [WORKFLOWS.md](WORKFLOWS.md); architecture:
 [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -76,20 +76,18 @@ the per-job outcome is visible in the Actions check runs.
 
 ## Releases and SBOM
 
-The release flow is the two-PR mainline flow (issue #311, supersedes #95); the normative description is [RELEASE.md](RELEASE.md) (German:
-[RELEASE.de.md](RELEASE.de.md)).
+The release flow is the two-PR mainline flow (issue #311, supersedes #95); the normative description is [RELEASE.md](RELEASE.md).
 
 In short: prepare the release PR locally with `python .github/scripts/prepare_release.py X.Y.Z` on a fresh branch (final version in all five pyprojects +
-changelog rollover in both changelogs), open it into `main` with the label `release`, and approve it after green CI (auto-merge is queued by
-`pr-enable-autocomplete.yaml` for `main` bases). Merging the release PR triggers **release-tag**: it waits for the exact-head `ci-gate` and
-`DEV-50: all checks are green before merge` checks on the merge commit and then creates the annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret (one-time
-setup: fine-grained PAT of the repo owner with `Contents: write`, `Issues: write`, `Metadata: read` and `Workflows: read and write` - the Workflows permission
-is mandatory because tag pushes referencing commits with `.github/workflows/` files are otherwise rejected with GH013; passed as `http.extraHeader`, never in
-the URL; the tag ruleset blocks `GITHUB_TOKEN`), the GitHub release with the `sbom.spdx.json` asset (pinned, sha256-verified syft) in the **same**
-release-create call - immutable releases reject later uploads - plus milestone close and a health check. Development versions and unchanged versions are
-skipped, so the next-dev PR never tags. Then prepare the next-dev PR with `python .github/scripts/bump_unreleased.py` (next `.dev0` + fresh Unreleased) and
-merge it into `main`. The repo setting "Allow GitHub Actions to create and approve pull requests" stays **off** (least privilege): you open the PRs; only tags
-and releases are written with `RELEASE_TOKEN`.
+changelog rollover), open it into `main` with the label `release`, and approve it after green CI (auto-merge is queued by `pr-enable-autocomplete.yaml` for
+`main` bases). Merging the release PR triggers **release-tag**: it waits for the exact-head `ci-gate` and `DEV-50: all checks are green before merge` checks on
+the merge commit and then creates the annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret (one-time setup: fine-grained PAT of the repo owner with
+`Contents: write`, `Issues: write`, `Metadata: read` and `Workflows: read and write` - the Workflows permission is mandatory because tag pushes referencing
+commits with `.github/workflows/` files are otherwise rejected with GH013; passed as `http.extraHeader`, never in the URL; the tag ruleset blocks
+`GITHUB_TOKEN`), the GitHub release with the `sbom.spdx.json` asset (pinned, sha256-verified syft) in the **same** release-create call - immutable releases
+reject later uploads - plus milestone close and a health check. Development versions and unchanged versions are skipped, so the next-dev PR never tags. Then
+prepare the next-dev PR with `python .github/scripts/bump_unreleased.py` (next `.dev0` + fresh Unreleased) and merge it into `main`. The repo setting "Allow
+GitHub Actions to create and approve pull requests" stays **off** (least privilege): you open the PRs; only tags and releases are written with `RELEASE_TOKEN`.
 
 Rulesets (owner, one-time): only the `main` ruleset (PR + approval + code-owner review + the required `ci-gate`, `DEV-50: all checks are green before merge`,
 and metadata aggregate checks) and the tag ruleset `v*` (restrict creation, updates and deletions; admin bypass for the token) remain. The `release/*` and

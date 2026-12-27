@@ -4,12 +4,11 @@
 
 # Architecture
 
-> Language: English · [Deutsche Version](ARCHITECTURE.de.md)
+> Language: English
 
 This repository contains the Mistral workflows for scan and PDF automation. One repository (`mistralai-workflows`), one managed deployment
 (`mistralai-workflows`), several workflows. Usage details are in the README, the complete workflow reference including the result and action glossary in
-WORKFLOWS.md, deployment operations in OPERATIONS.md. German version: [ARCHITECTURE.de.md](ARCHITECTURE.de.md). This file records conventions and the division
-of work.
+WORKFLOWS.md, deployment operations in OPERATIONS.md. This file records conventions and the division of work.
 
 ## Architecture decision records
 

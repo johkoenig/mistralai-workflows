@@ -94,14 +94,12 @@ def test_agents_contains_review_conventions_and_authorship_rule() -> None:
 def test_architecture_decisions_live_in_docs_adr_as_madr_files() -> None:
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     architecture = (REPO_ROOT / "ARCHITECTURE.md").read_text(encoding="utf-8")
-    german = (REPO_ROOT / "ARCHITECTURE.de.md").read_text(encoding="utf-8")
     assert "EG-DOC-05" not in agents, (
         "stale EG-DOC-05 reference must be removed (EG-DOC-40)"
     )
     assert "docs/adr/" in agents
     assert "## Architecture decision records" in architecture
     assert "docs/adr/" in architecture
-    assert "## Architekturentscheidungen (ADRs)" in german
     adr_dir = REPO_ROOT / "docs/adr"
     adr_files = sorted(adr_dir.glob("*.md"))
     assert adr_files, (
@@ -116,6 +114,51 @@ def test_architecture_decisions_live_in_docs_adr_as_madr_files() -> None:
         assert re.search(r"^- Date:", text, re.MULTILINE), (
             f"{adr.name} must follow the MADR template (Date line)"
         )
+
+
+DELETED_GERMAN_MIRRORS = (
+    "ARCHITECTURE.de.md",
+    "CHANGELOG.de.md",
+    "OPERATIONS.de.md",
+    "RELEASE.de.md",
+    "TESTING.de.md",
+)
+RETAINED_GERMAN_DOCS = ("README.de.md", "WORKFLOWS.de.md")
+
+
+def test_german_mirrors_contract() -> None:
+    """Only README.de.md and WORKFLOWS.de.md remain as German documentation.
+
+    The five non-user-facing German mirrors are deleted, the retained German
+    docs reference no deleted file, and no current instruction or automation
+    requires a deleted file (issue #326, AC-01 through AC-03). Changelog
+    history may name removed files, so CHANGELOG.md and this contract test
+    itself are excluded from the reference scan.
+    """
+    for name in DELETED_GERMAN_MIRRORS:
+        assert not (REPO_ROOT / name).exists(), f"{name} must be deleted"
+    for name in RETAINED_GERMAN_DOCS:
+        assert (REPO_ROOT / name).is_file(), f"{name} must be retained"
+        text = (REPO_ROOT / name).read_text(encoding="utf-8")
+        for deleted in DELETED_GERMAN_MIRRORS:
+            assert deleted not in text, f"{name} references deleted {deleted}"
+    excluded_dirs = {".git", "node_modules", ".agents"}
+    excluded_files = {"CHANGELOG.md", "test_repo_contract.py"}
+    for path in REPO_ROOT.rglob("*"):
+        if not path.is_file():
+            continue
+        if any(part in excluded_dirs for part in path.parts):
+            continue
+        if path.name in excluded_files:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue  # binary fixture
+        for name in DELETED_GERMAN_MIRRORS:
+            assert name not in text, (
+                f"{path.relative_to(REPO_ROOT)} references deleted {name}"
+            )
 
 
 def test_markdownlint_config_requires_sequential_ordered_lists() -> None:

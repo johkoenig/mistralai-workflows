@@ -4,7 +4,7 @@
 
 # Testing
 
-> Language: English · [Deutsche Version](TESTING.de.md)
+> Language: English
 
 How this repository tests its worker workflows and packages, and what each CI check proves. The CI pipeline (`.github/workflows/ci.yml`) runs one named job per
 gate category; every gate is blocking and a failing gate shows as its own red check on the PR.

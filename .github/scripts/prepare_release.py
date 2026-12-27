@@ -5,7 +5,7 @@
 
 Run locally on the release PR branch before pushing (see RELEASE.md): the five
 pyproject.toml files (workspace root plus the four members - one project version
-everywhere) get the plain final version `X.Y.Z`, and both changelogs roll
+everywhere) get the plain final version `X.Y.Z`, and the changelog rolls
 `## Unreleased` into `## [X.Y.Z] - YYYY-MM-DD` (empty categories stripped, link
 definition inserted in sorted order). There is no release candidate and no
 release/* branch: the release PR targets `main` directly, and the release-tag
@@ -31,7 +31,7 @@ PYPROJECTS = [
     pathlib.Path("packages/py/cli/pyproject.toml"),
     pathlib.Path("packages/py/env/pyproject.toml"),
 ]
-CHANGELOGS = [pathlib.Path("CHANGELOG.md"), pathlib.Path("CHANGELOG.de.md")]
+CHANGELOGS = [pathlib.Path("CHANGELOG.md")]
 REPO = "johkoenig/mistralai-workflows"
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 UNRELEASED_RE = re.compile(r"^## Unreleased$", re.MULTILINE)
@@ -159,7 +159,7 @@ def release_changelog(path: pathlib.Path, version: str, date: str) -> None:
 
 
 def main() -> None:
-    """Entry point: parse `X.Y.Z`, bump the five pyprojects + roll both changelogs.
+    """Entry point: parse `X.Y.Z`, bump the five pyprojects + roll the changelog.
 
     Raises:
         SystemExit: On invalid usage or a disagreeing workspace.
@@ -173,7 +173,7 @@ def main() -> None:
     bump_pyproject(version)
     for changelog in CHANGELOGS:
         release_changelog(changelog, version, date)
-    print(f"prepared release v{version} ({date}): 5 pyprojects + 2 changelogs")
+    print(f"prepared release v{version} ({date}): 5 pyprojects + 1 changelog")
 
 
 if __name__ == "__main__":

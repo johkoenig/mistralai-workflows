@@ -34,7 +34,7 @@ open)
 ## Checklist
 
 - [ ] Tests added or updated where applicable (EG-COD-50)
-- [ ] Markdown and changelog updated where applicable (English source plus the `.de.md` mirror when user-facing; EG-COD-60, EG-DOC-41)
+- [ ] Markdown and changelog updated where applicable (English source plus the `README.de.md`/`WORKFLOWS.de.md` mirrors when user-facing; EG-COD-60, EG-DOC-41)
 - [ ] No secrets, tokens, or personal data included (EG-SEC-10, EG-SEC-11)
 - [ ] Diagnostics use structured field selection and synthetic data (EG-SEC-11)
 - [ ] Commit messages follow Conventional Commits with mandatory scope and EG-DEV-40 AI attribution

@@ -13,12 +13,12 @@ there is no `release/*` branch, no RC commit and no `maint/*` branch anymore. Th
 A release consists of **two pull requests into `main`**, both carrying only version and changelog changes:
 
 1. **The release PR** carries the final version `X.Y.Z` in all five `pyproject.toml` files and the changelog rollover (`## Unreleased` becomes
-   `## [X.Y.Z] - YYYY-MM-DD` in both changelogs). It is prepared locally with `prepare_release.py` and merged after green CI. The merge commit on `main` is the
+   `## [X.Y.Z] - YYYY-MM-DD` in the changelog). It is prepared locally with `prepare_release.py` and merged after green CI. The merge commit on `main` is the
    only commit that ever carries a final version.
 2. **The release-tag workflow** fires on that merge and waits for the exact-head CI aggregates (`ci-gate` and `DEV-50: all checks are green before merge`). Only
    then does it create the annotated tag `vX.Y.Z` and the GitHub release, including the `sbom.spdx.json` SBOM asset, close the milestone and run a health check.
    All writes use the `RELEASE_TOKEN` owner PAT; `GITHUB_TOKEN` stays read-only.
-3. **The next-dev PR** bumps all five `pyproject.toml` files to `X.Y.(Z+1).dev0` and creates a fresh empty `## Unreleased` section in both changelogs. The
+3. **The next-dev PR** bumps all five `pyproject.toml` files to `X.Y.(Z+1).dev0` and creates a fresh empty `## Unreleased` section in the changelog. The
    release-tag workflow skips development versions and unchanged versions, so it never tags the bump.
 4. **Hotfixes and rollback are new patch releases on `main`**. Tags are never rewritten or deleted, and no release branches are kept.
 
@@ -39,15 +39,15 @@ flowchart TD
 1. Fetch and branch from the current `origin/main` (for example `chore/release-v0-10-1`).
 2. Run `python .github/scripts/prepare_release.py X.Y.Z`. It fails closed when the five pyprojects disagree on the current version, when the argument is not a
    plain `X.Y.Z`, when a changelog has no `## Unreleased` section, or when the released heading already exists. It sets the final version in all five pyprojects
-   and rolls both changelogs (empty categories stripped, link definition inserted in sorted order).
-3. Commit **only** the five pyprojects and the two changelogs, push the branch, and open the PR into `main` with the label `release` (release PRs are exempt
-   from the issue-reference rule, EG-DEV-30). Suggested title: `chore(release): prepare release vX.Y.Z`.
+   and rolls the changelog (empty categories stripped, link definition inserted in sorted order).
+3. Commit **only** the five pyprojects and the changelog, push the branch, and open the PR into `main` with the label `release` (release PRs are exempt from the
+   issue-reference rule, EG-DEV-30). Suggested title: `chore(release): prepare release vX.Y.Z`.
 4. The full CI runs on the PR; `pr-enable-autocomplete.yaml` queues auto-merge. You still approve the PR - that approval plus green CI is the effective gate.
 
 ## The `release-tag` workflow (automatic after the merge)
 
-Workflow `.github/workflows/release-tag.yml`, triggered by pushes to `main` that touch any of the five pyprojects or either changelog, plus `workflow_dispatch`
-for manual recovery (inputs `tag` and `commit`).
+Workflow `.github/workflows/release-tag.yml`, triggered by pushes to `main` that touch any of the five pyprojects or the changelog, plus `workflow_dispatch` for
+manual recovery (inputs `tag` and `commit`).
 
 - **Detect** reads the project version at the exact commit through the API. A development version (`.devN`) or a version unchanged against the previous main
   commit is skipped; a disagreeing workspace fails the run.
@@ -65,9 +65,9 @@ for manual recovery (inputs `tag` and `commit`).
 ## The next-dev PR (local)
 
 After the release PR merged and the tag exists, branch from `main` again and run `python .github/scripts/bump_unreleased.py` (optionally with
-`RELEASE_VERSION=X.Y.Z`). It inserts the fresh empty `## Unreleased` block (all six Keep a Changelog categories) above the released heading in both changelogs
-and sets `X.Y.(Z+1).dev0` in all five pyprojects. It is idempotent. Commit only those seven files and open the PR into `main` with the label `release`. Merging
-it puts the next development version on `main`; the release-tag workflow skips it.
+`RELEASE_VERSION=X.Y.Z`). It inserts the fresh empty `## Unreleased` block (all six Keep a Changelog categories) above the released heading in the changelog and
+sets `X.Y.(Z+1).dev0` in all five pyprojects. It is idempotent. Commit only those six files and open the PR into `main` with the label `release`. Merging it
+puts the next development version on `main`; the release-tag workflow skips it.
 
 ## A release, step by step (the human part)
 
@@ -130,7 +130,7 @@ it puts the next development version on `main`; the release-tag workflow skips i
 
 | Script                     | Used by                   | Purpose                                                                 |
 |--------------------------|-------------------------|-----------------------------------------------------------------------|
-| `prepare_release.py X.Y.Z` | local, release PR branch  | final version in 5 pyprojects + changelog rollover in both changelogs   |
+| `prepare_release.py X.Y.Z` | local, release PR branch  | final version in 5 pyprojects + changelog rollover                      |
 | `bump_unreleased.py`       | local, next-dev PR branch | next dev version + fresh Unreleased (idempotent)                        |
 | `release_tag.py`           | release-tag workflow      | `detect`, `wait-ci`, `finalize` (tag, release, SBOM, milestone, health) |
 
@@ -140,4 +140,4 @@ it puts the next development version on `main`; the release-tag workflow skips i
 - Between releases, `main` carries `X.Y.(Z+1).dev0` (PEP 440). The release merge commit is the only commit on `main` with a final `X.Y.Z`, and it is exactly the
   commit the annotated tag `vX.Y.Z` points to.
 - The next release version is chosen by the human from the dev base plus the merged PR titles; `release_tag.py` validates the final version, the changelog
-  rollover in both languages, and the tag precedence (a release is strictly newer than every other tag). Development versions are never tagged.
+  rollover, and the tag precedence (a release is strictly newer than every other tag). Development versions are never tagged.

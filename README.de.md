@@ -17,7 +17,7 @@ durchgereicht, ODF-zu-PDF-Konvertierung, serverseitige HTTP-Requests und Klartex
 [![Top-Sprache](https://img.shields.io/github/languages/top/johkoenig/mistralai-workflows)](https://github.com/johkoenig/mistralai-workflows)
 
 Ein Repository, ein Managed Deployment (`mistralai-workflows`) in deinem Mistral-Workspace, organisiert in **Areas** (Bereiche, Übersicht in
-[ARCHITECTURE.de.md](ARCHITECTURE.de.md)): **Email** (Status-Mails), **HTTP** (serverseitiger URL-Abruf), **Open Document** (ODF-Konvertierung) und **PDF**
+[ARCHITECTURE.md](ARCHITECTURE.md)): **Email** (Status-Mails), **HTTP** (serverseitiger URL-Abruf), **Open Document** (ODF-Konvertierung) und **PDF**
 (Scan-Automatisierung). Innerhalb einer Area gibt es **Workflows** in zwei Rollen: den großen **Orchestrator** (den englischen Begriff verwenden wir auch auf
 Deutsch), der einen Prozess komplett durchführt, und kleine **Steps** (Schritte) — der Orchestrator ruft die Steps als Child-Workflows auf, jeder Step ist aber
 auch einzeln startbar. Aus dem verbundenen Speicher verlässt nur das, was an die Mistral-API geht (Calls für Vision-Lesezugriff und die LLM-gestützte
@@ -26,7 +26,7 @@ Duplex-Paar-Erkennung und Trennstellenplanung).
 ## ✉️ Email-Workflows (`email-*`)
 
 Aktuell ein **Step** — noch kein Orchestrator (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist, siehe
-[OPERATIONS.de.md](OPERATIONS.de.md#deployment)):
+[OPERATIONS.md](OPERATIONS.md#deployment)):
 
 | Step                 | Was er tut                                                                                                                                                                         |
 |--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -86,21 +86,20 @@ unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kom
 ## 🚀 Schnellstart
 
 1. **Deployment anlegen**: Managed-Workflow-Deployment aus diesem Repository (Dockerfile `deploy/docker/Dockerfile.worker`, `hardened=true`) — Details und
-   nötige Workspace-Secrets in [OPERATIONS.de.md](OPERATIONS.de.md).
+   nötige Workspace-Secrets in [OPERATIONS.md](OPERATIONS.md).
 2. **Auf deinen Speicher zeigen lassen**: deinen Datei-Connector plus den Scanner-Eingangsordner, konfiguriert über Workspace-Secrets.
 3. **Workflow starten** in Studio/Chat oder per MCP — die vollständige Referenz mit allen Start-Inputs, JSON-Beispielen und Ergebnis-Shapes steht in
    [WORKFLOWS.de.md](WORKFLOWS.de.md) (inklusive Backup-Strategie und der Benennungskonventionen).
 
 ## 📚 Dokumentation
 
-| Datei                                    | Inhalt                                                                            |
-|----------------------------------------|---------------------------------------------------------------------------------|
-| Datei                                    | Inhalt                                                                            |
-| [WORKFLOWS.de.md](WORKFLOWS.de.md)       | Referenz aller Workflows: Inputs, Ergebnisse, Pipeline-Diagramm, Backup-Strategie |
-| [ARCHITECTURE.de.md](ARCHITECTURE.de.md) | Wie die Areas, Orchestratoren und Steps aufgebaut sind und warum                  |
-| [OPERATIONS.de.md](OPERATIONS.de.md)     | Deployment, Secrets, laufender Betrieb, Limits                                    |
-| [SECURITY.md](SECURITY.md)               | Sicherheitsmodell und Meldung von Schwachstellen                                  |
-| [CHANGELOG.de.md](CHANGELOG.de.md)       | Änderungshistorie                                                                 |
+| Datei                              | Inhalt                                                                            |
+|----------------------------------|---------------------------------------------------------------------------------|
+| [WORKFLOWS.de.md](WORKFLOWS.de.md) | Referenz aller Workflows: Inputs, Ergebnisse, Pipeline-Diagramm, Backup-Strategie |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Wie die Areas, Orchestratoren und Steps aufgebaut sind und warum                  |
+| [OPERATIONS.md](OPERATIONS.md)     | Deployment, Secrets, laufender Betrieb, Limits                                    |
+| [SECURITY.md](SECURITY.md)         | Sicherheitsmodell und Meldung von Schwachstellen                                  |
+| [CHANGELOG.md](CHANGELOG.md)       | Änderungshistorie                                                                 |
 
 ## 🔒 Datenschutz
 

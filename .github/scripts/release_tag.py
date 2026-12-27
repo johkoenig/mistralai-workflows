@@ -39,7 +39,6 @@ PYPROJECT_PATHS = (
     "packages/py/env/pyproject.toml",
 )
 CHANGELOG_NOTES = "CHANGELOG.md"
-CHANGELOG_MIRROR = "CHANGELOG.de.md"
 SBOM_ASSET = "sbom.spdx.json"
 # Aggregate job names of the push-triggered main pipelines; the ruleset
 # contexts are the job names without the workflow prefix (EG-DEV-50 pattern).
@@ -586,11 +585,6 @@ def run_automatic_release(repository: str, commit: str, previous: str) -> None:
         version,
         CHANGELOG_NOTES,
     )
-    validate_changelog(
-        read_file_at_commit(repository, CHANGELOG_MIRROR, commit),
-        version,
-        CHANGELOG_MIRROR,
-    )
     existing = resolve_tag_commit(repository, tag)
     if existing and existing != commit:
         raise ReleaseError(f"existing tag {tag} points to a different commit")
@@ -634,11 +628,6 @@ def run_manual_release(repository: str, commit: str, tag: str) -> None:
         read_file_at_commit(repository, CHANGELOG_NOTES, commit),
         version,
         CHANGELOG_NOTES,
-    )
-    validate_changelog(
-        read_file_at_commit(repository, CHANGELOG_MIRROR, commit),
-        version,
-        CHANGELOG_MIRROR,
     )
     existing = resolve_tag_commit(repository, tag)
     if existing and existing != commit:

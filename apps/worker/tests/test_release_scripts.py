@@ -53,7 +53,7 @@ def _load_script(name: str) -> Any:
 
 @pytest.fixture
 def release_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """A synthetic workspace with five pyprojects and two changelogs."""
+    """A synthetic workspace with five pyprojects and the changelog."""
     module = _load_script("prepare_release")
     pyprojects = []
     for relative in module.PYPROJECTS:
@@ -63,17 +63,15 @@ def release_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
             PYPROJECT_TEMPLATE.format(version="0.10.1.dev0"), encoding="utf-8"
         )
         pyprojects.append(path)
-    changelogs = []
-    for name in ("CHANGELOG.md", "CHANGELOG.de.md"):
-        path = tmp_path / name
-        path.write_text(CHANGELOG_TEMPLATE, encoding="utf-8")
-        changelogs.append(path)
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(CHANGELOG_TEMPLATE, encoding="utf-8")
+    changelogs = [changelog]
     monkeypatch.setattr(module, "PYPROJECTS", pyprojects)
     monkeypatch.setattr(module, "CHANGELOGS", changelogs)
     return module
 
 
-def test_prepare_release_rolls_versions_and_changelogs(
+def test_prepare_release_rolls_versions_and_changelog(
     release_repo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(sys, "argv", ["prepare_release.py", "0.10.1"])
