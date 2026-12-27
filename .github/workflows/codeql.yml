@@ -4,9 +4,8 @@
 name: CodeQL
 
 # Semantic, taint-tracking static analysis for Python - complements (not
-# replaces) semgrep and ruff/mypy in ci.yml. Runs on every PR (bases `main` and
-# `release/*` - the release-branch ruleset requires this check) and every push
-# to `main`; results land in the repository's Security tab (code scanning) and
+# replaces) semgrep and ruff/mypy in ci.yml. Runs on every PR (base `main`) and
+# every push to `main`; results land in the repository's Security tab (code scanning) and
 # the "Analyze (python)" check is required in the main ruleset, so unresolved
 # PR alerts block the merge.
 #
@@ -15,7 +14,7 @@ name: CodeQL
 # pins current.
 on:
   pull_request:
-    branches: [main, "release/*"]
+    branches: [main]
   push:
     branches: [main]
 

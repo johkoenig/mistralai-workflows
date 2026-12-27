@@ -74,9 +74,9 @@ ALLOWLIST: dict[tuple[str, str], str] = {
         "_get",
     ): "JSON parse boundary; callers consume heterogeneous shapes per endpoint (dict for /v1/users/me and /v1/secrets/workspaces, list for /v1/secrets/values)",
     (
-        ".github/scripts/release_guards.py",
-        "gh_json",
-    ): "JSON parse boundary; output shape depends on the gh subcommand passed via *args",
+        ".github/scripts/release_tag.py",
+        "_gh_json",
+    ): "JSON parse boundary; no closed type available",
 }
 
 

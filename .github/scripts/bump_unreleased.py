@@ -3,11 +3,12 @@
 
 """Re-create the empty `## Unreleased` section and set the dev version after a release.
 
-Run by .github/workflows/post_release.yaml on every tag push `vX.Y.Z` (job `bump`), after the
-release PR has merged and the tag was pushed on its merge commit. Idempotent: when an
-Unreleased section already exists and the pyprojects already carry the dev version, nothing
-is changed and the script exits 0, so a re-run of the workflow or a hotfix tag on an
-already-bumped main is a no-op.
+Run locally on the next-dev PR branch after the release PR has merged and the
+release-tag workflow has tagged the release merge commit on main (see RELEASE.md):
+`python .github/scripts/bump_unreleased.py`, optionally with RELEASE_VERSION set.
+Idempotent: when an Unreleased section already exists and the pyprojects already
+carry the dev version, nothing is changed and the script exits 0, so a re-run on
+an already-bumped main is a no-op.
 
 The released section `## [X.Y.Z] - YYYY-MM-DD` must already exist (the release PR
 created it); the script inserts the empty Unreleased block with all six Keep a

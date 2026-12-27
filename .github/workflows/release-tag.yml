@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+name: Release tag
+
+# Two-PR mainline flow (RELEASE.md, issue #311): after the release PR merges
+# into main, this workflow waits for the exact-head CI aggregates (ci-gate, eg)
+# and finalizes the release: annotated tag vX.Y.Z + GitHub release with the
+# sbom.spdx.json asset + milestone close + health check. Development versions
+# and unchanged versions are skipped, so the next-dev bump PR never creates a
+# tag. There is no release/* branch and no RC commit.
+# All writes use the RELEASE_TOKEN owner PAT (the tag ruleset allows creation
+# only via admin bypass); GITHUB_TOKEN stays read-only. The token never appears
+# in a URL or log line.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - pyproject.toml
+      - apps/worker/pyproject.toml
+      - packages/py/utils/pyproject.toml
+      - packages/py/cli/pyproject.toml
+      - packages/py/env/pyproject.toml
+      - CHANGELOG.md
+      - CHANGELOG.de.md
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag vX.Y.Z to finalize (must match the pyproject version)
+        required: true
+        type: string
+      commit:
+        description: Full commit SHA to tag
+        required: true
+        type: string
+
+concurrency:
+  group: release-tag-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    name: wait for CI and finalize release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      checks: read
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit || github.sha }}
+      - name: Classify the push (release or skip)
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_COMMIT: ${{ inputs.commit || github.sha }}
+          PREVIOUS_COMMIT: ${{ github.event.before }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 .github/scripts/release_tag.py detect --repository "$GITHUB_REPOSITORY" --commit "$RELEASE_COMMIT" --previous-commit "$RELEASE_COMMIT" --tag "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/release_tag.py detect --repository "$GITHUB_REPOSITORY" --commit "$RELEASE_COMMIT" --previous-commit "$PREVIOUS_COMMIT" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Wait for the exact-head main CI
+        if: steps.detect.outputs.phase == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_COMMIT: ${{ inputs.commit || github.sha }}
+        run: python3 .github/scripts/release_tag.py wait-ci --repository "$GITHUB_REPOSITORY" --commit "$RELEASE_COMMIT"
+      - name: Install syft (pinned, sha256-verified release binary)
+        if: steps.detect.outputs.phase == 'release'
+        run: |
+          curl -sSfLo /tmp/syft.tar.gz https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz
+          echo "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b  /tmp/syft.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/syft.tar.gz -C /tmp syft
+          /tmp/syft version
+      - name: Finalize the exact-commit release
+        if: steps.detect.outputs.phase == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          RELEASE_COMMIT: ${{ inputs.commit || github.sha }}
+          PREVIOUS_COMMIT: ${{ github.event.before }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          SYFT_BIN: /tmp/syft
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 .github/scripts/release_tag.py finalize --repository "$GITHUB_REPOSITORY" --commit "$RELEASE_COMMIT" --tag "$RELEASE_TAG"
+          else
+            python3 .github/scripts/release_tag.py finalize --repository "$GITHUB_REPOSITORY" --commit "$RELEASE_COMMIT" --automatic --previous-commit "$PREVIOUS_COMMIT"
+          fi

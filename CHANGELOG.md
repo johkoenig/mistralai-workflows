@@ -43,6 +43,9 @@ bottom.
 - The Engineering Guidelines pin advances to 2.1.0: the rule catalog is no longer vendored under `rules/` but linked from the upstream repository,
   `eg.schema.json` matches the 2.1.0 schema, the superseded `check_issue_metadata.py` and its tests are removed, and the productive mypy gate follows the
   catalog pin 2.5.0. ([#306](https://github.com/johkoenig/mistralai-workflows/issues/306))
+- Releases use the two-PR mainline flow into `main` (release PR + next-dev bump PR) with an exact-head CI-gated `release-tag` workflow; `release/*` and
+  `maint/*` branches, RC commits, and the `release-invoke`/`release-finalize` workflows are removed.
+  ([#311](https://github.com/johkoenig/mistralai-workflows/issues/311))
 
 ### Deprecated
 
