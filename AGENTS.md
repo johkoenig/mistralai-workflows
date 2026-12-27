@@ -176,7 +176,9 @@ every future PR, not just the current one.
 
 - The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (original SPDX headers kept as third-party content; toolchain pins follow the EG
   catalog). The repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks
-  (COD-20/31/40/60) wired as `eg.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276).
+  (COD-20/31/40/60) wired as `eg.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276). One documented
+  adaptation exists (issue #335): `check_third_party_licenses.py` additionally validates `uv.lock`/`bun.lock` coverage against `THIRD-PARTY-LICENSES.md` and is
+  wired as the `third-party-licenses` job (EG-LAW-21).
 
 ## Releases and versioning
 
