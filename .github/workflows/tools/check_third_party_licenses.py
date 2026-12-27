@@ -204,7 +204,10 @@ def bun_lock_dependencies(text: str) -> list[str]:
         ValueError: When the lockfile is not parseable JSON.
     """
     stripped = re.sub(r",(\s*[}\]])", r"\1", text)
-    data: dict[str, Any] = json.loads(stripped)
+    try:
+        data: dict[str, Any] = json.loads(stripped)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"unparseable bun.lock JSON: {error}") from error
     packages = data.get("packages")
     if not isinstance(packages, dict):
         return []

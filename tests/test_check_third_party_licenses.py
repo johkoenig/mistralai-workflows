@@ -95,7 +95,7 @@ class UvLockDependenciesTests(unittest.TestCase):
         self.assertEqual(["anyio"], tpl.uv_lock_dependencies(UV_LOCK_SAMPLE))
 
     def test_local_workspace_members_are_excluded(self) -> None:
-        """editable and virtual sources are first-party code, not third-party."""
+        """Editable and virtual sources are first-party code, not third-party."""
         names = tpl.uv_lock_dependencies(UV_LOCK_SAMPLE)
         self.assertNotIn("cli", names)
         self.assertNotIn("workflows-app", names)
