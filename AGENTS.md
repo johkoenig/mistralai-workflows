@@ -10,9 +10,9 @@
 ## Who this is for
 
 The audience documents follow EG-DOC-20 and reference each other instead of replicating content: [README.md](README.md) addresses users,
-[CONTRIBUTING.md](CONTRIBUTING.md) addresses developers — how we work is identical for humans and AI agents and lives there —, this file addresses AI agents
-(above all how far an agent may act autonomously and the rules that steer automation), and the ADRs in `docs/adr/` address both (EG-DOC-40). Read this file
-before pushing anything; it is the contract that CI enforces where a machine can and you enforce where it cannot.
+[CONTRIBUTING.md](CONTRIBUTING.md) addresses developers, this file records the binding working rules for the repository, and the ADRs in `docs/adr/` address
+architecture decisions (EG-DOC-40). Read this file before pushing anything; it is the contract that CI enforces where a machine can and you enforce where it
+cannot.
 
 ## Non-negotiables
 
@@ -24,18 +24,12 @@ before pushing anything; it is the contract that CI enforces where a machine can
 - **Never push placeholder content** (`__CONTENT__`, `TODO-fill-me`, stub bodies). A push contains final file content, always. A half-done change stays on a
   local branch, not on the remote.
 
-## Autonomy of AI agents
-
-An AI agent may branch, push, and open pull requests. Merging and approving may be delegated by the repository owner to an AI agent (owner decision 2026-12-26,
-EG issue #164): whoever holds the permission to merge or approve may delegate it, and the system-side approval remains with the owner. There is no "merging is
-always a human decision" rule — the delegation is recorded here instead. Never merge before the PR's CI run is green (see Non-negotiables).
-
 ## Quality gates
 
 Every change must pass the two pipelines that run on every PR and every push to `main`: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (productive
 checks) and [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines checks). The binding gate commands with all annotations (blocking
-markers, pins, coverage floor) live in [CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) — how we work is identical for humans and AI agents
-and is not duplicated here (EG-DOC-20). Run them locally before pushing; a red local run does not become a PR.
+markers, pins, coverage floor) live in [CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20). Run them
+locally before pushing; a red local run does not become a PR.
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
 `github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
@@ -53,8 +47,7 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - Ruff enforces docstrings: `extend-select = ["D"]` with the pydocstyle google convention; tests are exempted and that exemption is documented in the
   `tool.ruff` config. Every module, class, activity and public function carries a docstring. Docstrings are English (matching the code comments), one first line
-  naming the responsibility, behavior details below if needed; never a rephrased signature. The only German files are the `*.de.md` documentation mirrors; LLM
-  prompts instruct the model to name and answer in the document's language.
+  naming the responsibility, behavior details below if needed; never a rephrased signature. The only German files are the `*.de.md` documentation mirrors.
 
 - Ruff runs with its default rule set plus the documented `extend-select`. Exemptions are config, not code: the central `tool.ruff` section of the root
   `pyproject.toml` documents every exemption with its reason. Per-line `noqa` in code is out of style for the same reason as `# type: ignore` — with one
@@ -125,8 +118,6 @@ every future PR, not just the current one.
   annotations (owner decision 2026-12-26, issue #301). Private functions and class fields carry documentation blocks too; the repo-own COD-60 gate
   (`.github/scripts/check_docstrings_productive.py`) enforces presence and completeness over `apps/worker/src`, `packages/py/cli/src`, `packages/py/env/src`,
   `packages/py/utils/src`, `.github/scripts`, and `tools` (scope extended in issue #298).
-- **AI-generated code comments** name the engine or LLM on the comment line, for example `# AI: <model>` in Python or `// AI: <model>` in TypeScript. This
-  applies to new comments only; existing comments are not rewritten.
 - **Magic numbers carry a one-line explanation.** Every module-level constant (thresholds, limits, sizes, timeouts) gets a short comment saying what it is and
   why the value.
 - **SPDX headers are generic.** Every first-party comment-capable file carries `SPDX-License-Identifier: AGPL-3.0-only` and
@@ -151,9 +142,9 @@ every future PR, not just the current one.
 
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. Any
   lowercase prefix is allowed except the forbidden `feat` (use `feature`) and `bugfix` (use `fix`) (EG-DEV-21); the author's initials are the human convention.
-  Dependabot branches keep their native generated names. Vibe sessions use their mandated `vibe/<slug>-<suffix>` branches. CI validates the branch name of every
-  pull request with the adopted EG `check_branch_name.py` (`.github/workflows/tools/check_branch_name.py`, EG-DEV-21); release automation branches may carry
-  dots (`release/v1.2.3`, `maint/finalize-v1.2.3` — documented repo adaptation of the EG script, owner decision 2026-12-25).
+  Dependabot branches keep their native generated names. CI validates the branch name of every pull request with the adopted EG `check_branch_name.py`
+  (`.github/workflows/tools/check_branch_name.py`, EG-DEV-21); release automation branches may carry dots (`release/v1.2.3`, `maint/finalize-v1.2.3` —
+  documented repo adaptation of the EG script, owner decision 2026-12-25).
 
 - **Issues and pull requests** carry at least one type label (`bug`, `enhancement`, `documentation`, `question`) and, where applicable, an area label.
 

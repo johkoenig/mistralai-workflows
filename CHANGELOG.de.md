@@ -30,6 +30,11 @@ auf Tag oder PR.
   exakt, case-insensitive, umlaut-normalisierter Name), `check_spdx_headers.py` erzwingt die EG-LAW-11-Formatmatrix mit dokumentierter `.agents/`-Exclusion,
   `AUTHORS.md` ist konsolidiert und die Doku beschreibt commit-only EG-DEV-40-Operator-Attribution.
   ([#308](https://github.com/johkoenig/mistralai-workflows/issues/308))
+- PR- und Issue-Metadaten sowie Aggregate-Gates werden mit dedizierten Metadaten-Workflows und eventbewussten required checks auf EG 2.1.0 migriert.
+  ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
+- KI-spezifische Autonomie- und Working-Method-Vorgaben werden aus `AGENTS.md`, `CONTRIBUTING.md`, `README.md` (+ `.de.md`-Spiegel) und dem PR-Template
+  entfernt; die Dokumentation folgt einem rollenbasierten Ansatz unter EG 2.1.0, während EG-DEV-40-Attribution und EG-LAW-20-Autor-Regeln intakt bleiben.
+  ([#314](https://github.com/johkoenig/mistralai-workflows/issues/314))
 - PR- und Issue-Metadaten sowie Aggregate-Gates werden mit dedizierten Metadaten-Workflows, eventbewussten required checks und der Entfernung der alten
   Metadaten-Jobs auf EG 2.1.0 migriert. ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
 - Die Dynamic-Boundary-Rückgabetypen unter EG-COD-31 sind Boundary für Boundary geprüft: `unwrap_child_result` liefert jetzt `dict[str, Any]` mit
