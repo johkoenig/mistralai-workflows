@@ -16,6 +16,16 @@ Architecture decisions are recorded as ADRs in `docs/adr/` following the MADR te
 [0001-areas-orchestrator-step-model.md](docs/adr/0001-areas-orchestrator-step-model.md). Each ADR has a sequential number, a date, and records context,
 decision, consequences, status, and the governing issue or pull request. The sections below hold the normative architecture conventions and their rationale.
 
+| ADR                                                            | Title                                 | Governing issue |
+|--------------------------------------------------------------|-------------------------------------|---------------|
+| [0001](docs/adr/0001-areas-orchestrator-step-model.md)         | Areas with an orchestrator/step model | —               |
+| [0002](docs/adr/0002-manual-only-triggering.md)                | Manual-only triggering                | —               |
+| [0003](docs/adr/0003-interface-conventions-single-source.md)   | Interface conventions single source   | #225            |
+| [0004](docs/adr/0004-opt-in-backups-trashbin-only-disposal.md) | Opt-in backups, trashbin disposal     | #60             |
+| [0005](docs/adr/0005-rule-catalog-linked-not-vendored.md)      | Rule catalog linked, not vendored     | #306            |
+| [0006](docs/adr/0006-trunk-based-two-pr-release-flow.md)       | Trunk-based two-PR release flow       | #311            |
+| [0007](docs/adr/0007-area-specific-ci-pipelines-ci-gate.md)    | Area-specific CI pipelines            | #325            |
+
 ## Division of work
 
 The project is organized in **areas** (code: `apps/worker/src/worker/workflows/` with area subpackages `<area>/` and shared `util/`; workflow names carry the

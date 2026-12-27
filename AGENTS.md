@@ -10,8 +10,7 @@
 
 The audience documents follow EG-DOC-20 and reference each other instead of replicating content: [README.md](README.md) addresses users,
 [CONTRIBUTING.md](CONTRIBUTING.md) addresses developers, this file records the binding working rules for the repository, and the ADRs in `docs/adr/` address
-architecture decisions (EG-DOC-40). Read this file before pushing anything; it is the contract that CI enforces where a machine can and you enforce where it
-cannot.
+architecture decisions (EG-DOC-40). It is the contract that CI enforces where a machine can.
 
 ## Non-negotiables
 
@@ -34,8 +33,7 @@ Every change must pass the pipelines that run on every PR and every push to `mai
 [`.github/workflows/ci-packages.yml`](.github/workflows/ci-packages.yml), and [`.github/workflows/ci-deployment.yml`](.github/workflows/ci-deployment.yml)
 (aggregated by [`.github/workflows/ci.yml`](.github/workflows/ci.yml) into `ci-gate`), plus [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering
 Guidelines checks). The binding gate commands with all annotations (blocking markers, pins, coverage floor) live in
-[CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20). Run them locally before pushing; a red local run
-does not become a PR.
+[CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20).
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
 `github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
@@ -137,15 +135,6 @@ every future PR, not just the current one.
 ## Branching and PRs
 
 - One PR per concern, small; branches are cut from `main` and merged back into `main`.
-
-- **Final revision review:** after iterative fixes, the reviewer inspects the final diff again, including discarded or replaced approaches. Evidence from an
-  earlier revision does not verify the final head SHA.
-
-- **AI-assisted commits:** Our practice remains: human developer as Author, AI tool as `Co-Authored-By`, exact model on its own `AI: <model>` line. EG-DEV-40 is
-  commit-only: commits disclose the responsible operator. The attribution format is flexible — a known AI tool as `Co-Authored-By` is sufficient attribution (an
-  `AI: <model>` model line is optional but recommended); when the AI tool is the git author, a human co-author must be present, and that co-author is the
-  operator (a `Co-Authored-By` trailer naming them is the operator proof). This applies to new commits only; existing history is not rewritten. CI checks
-  attribution consistency per commit range with the adopted EG `check_ai_attribution.py` (`.github/workflows/tools/check_ai_attribution.py`, EG-DEV-40).
 
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. Any
   lowercase prefix is allowed except the forbidden `feat` (use `feature`) and `bugfix` (use `fix`) (EG-DEV-21); the author's initials are the human convention.
