@@ -342,7 +342,7 @@ def test_check_ci_gate_negative_control_missing_gate_detected() -> None:
     }
     original_gh_api = module._gh_api
     try:
-        module._gh_api = lambda endpoint: fake_response  # type: ignore[assignment]
+        module._gh_api = lambda endpoint: fake_response
         statuses = module._latest_gate_statuses("abc123", "owner/repo")
     finally:
         module._gh_api = original_gh_api
@@ -391,7 +391,7 @@ def test_check_ci_gate_negative_control_failed_gate_detected() -> None:
     }
     original_gh_api = module._gh_api
     try:
-        module._gh_api = lambda endpoint: fake_response  # type: ignore[assignment]
+        module._gh_api = lambda endpoint: fake_response
         statuses = module._latest_gate_statuses("abc123", "owner/repo")
     finally:
         module._gh_api = original_gh_api
