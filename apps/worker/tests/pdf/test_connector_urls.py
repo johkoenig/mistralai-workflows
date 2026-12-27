@@ -14,6 +14,7 @@ import io
 import urllib.request
 from http.client import HTTPMessage
 from pathlib import Path
+from typing import cast
 
 import pytest
 from worker.workflows.util import pdf_ops
@@ -41,7 +42,12 @@ def test_check_connector_url_rejects_non_https() -> None:
 
 
 def test_check_connector_url_accepts_https() -> None:
-    check_connector_url("https://nextcloud.example/download?sig=abc123")
+    # check_connector_url validates and returns None; cast keeps mypy --strict
+    # from rejecting the bind of a None-returning call (func-returns-value).
+    result = cast(
+        object, check_connector_url("https://nextcloud.example/download?sig=abc123")
+    )
+    assert result is None
 
 
 def test_check_connector_url_enforces_host_allowlist(monkeypatch: pytest.MonkeyPatch) -> None:
