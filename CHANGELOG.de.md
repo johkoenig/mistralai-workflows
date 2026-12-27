@@ -40,9 +40,9 @@ auf Tag oder PR.
 - Die Dynamic-Boundary-Rückgabetypen unter EG-COD-31 sind Boundary für Boundary geprüft: `unwrap_child_result` liefert jetzt `dict[str, Any]` mit
   Runtime-Validierung, die fünf tatsächlich dynamischen Boundaries behalten Allowlist-Einträge mit konkreter Begründung, und ein Ratchet-Test beweist, dass
   veraltete Einträge und neue Bare-Top-Type-Annotationen scheitern. ([#300](https://github.com/johkoenig/mistralai-workflows/issues/300))
-- Der EG-Katalog-Pin steigt auf 2.1.0: `rules/` und `eg.schema.json` werden byte-identisch vom Tag `v2.1.0` re-vendored (EG-DEV-22 entfällt), das verwaiste
-  `check_issue_metadata.py` samt Tests wird entfernt, das EG-COD-60-Regelbeispiel kommt mit dem gepinnten pydoclint zu den Contract-Tests, und der produktive
-  mypy-Gate folgt dem Katalog-Pin 2.5.0. ([#306](https://github.com/johkoenig/mistralai-workflows/issues/306))
+- Der Engineering-Guidelines-Pin steigt auf 2.1.0: Der Regelkatalog wird nicht mehr unter `rules/` vendored, sondern vom Upstream-Repository verlinkt,
+  `eg.schema.json` entspricht dem 2.1.0-Schema, das verwaiste `check_issue_metadata.py` samt Tests wird entfernt, und der produktive mypy-Gate folgt dem
+  Katalog-Pin 2.5.0. ([#306](https://github.com/johkoenig/mistralai-workflows/issues/306))
 
 ### Deprecated
 

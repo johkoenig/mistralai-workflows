@@ -98,9 +98,7 @@ ignore_missing_imports = true
 # tool-quality checks (COD-20/31/40/60) wired as eg.yml sub-jobs instead of this repo's ruff rules.
 # tests/ holds the adopted EG tool contract tests (unittest, third-party content like the tools);
 # they are excluded from this repo's ruff rules for the same reason.
-# rules/ holds the vendored EG rule catalog, byte-identical to the upstream tag (issue #306); ruff
-# formats Python code blocks inside Markdown, which must not touch the vendored third-party text.
-extend-exclude = [".agents", ".github/workflows/tools", "tests", "rules"]
+extend-exclude = [".agents", ".github/workflows/tools", "tests"]
 
 [tool.ruff.lint]
 # B008: the workflows SDK injects tool clients via `Depends(...)` argument defaults, the

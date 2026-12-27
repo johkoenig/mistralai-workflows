@@ -169,9 +169,8 @@ jobs:
         # the binding rule set is the pinned .markdownlint.yaml at the repo root. The
         # vendored skill under .agents/ is excluded (documented deviation, AGENTS.md:
         # vendored byte-identical to the pinned package template, the skill-drift gate
-        # forbids editing it); node_modules is ignored by default. The vendored EG rule
-        # catalog under rules/ is excluded as third-party content as well (AGENTS.md).
-        run: bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**" "!rules/**"
+        # forbids editing it); node_modules is ignored by default.
+        run: bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**"
 
       - name: MD033 negative control (gate)
         run: |
@@ -193,10 +192,9 @@ jobs:
         # are excluded as well: they carry YAML frontmatter (name/labels/type),
         # which mdformat cannot parse — it would rewrite the frontmatter as
         # setext headings. The engineering-guidelines repo applies the same
-        # exclusion to its own .github templates. The vendored EG rule catalog
-        # under rules/ is excluded as third-party content (AGENTS.md).
+        # exclusion to its own .github templates.
         run: |
-          git ls-files '*.md' ':(exclude).agents/**' ':(exclude)rules/**' ':(exclude).github/ISSUE_TEMPLATE/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
+          git ls-files '*.md' ':(exclude).agents/**' ':(exclude).github/ISSUE_TEMPLATE/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
             --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
             mdformat --number --check
 
@@ -483,10 +481,8 @@ jobs:
 
       - name: Tool contract tests (DEV-50)
         # markdown-it-py (EG catalog pin) backs the CommonMark fence contract test
-        # tests/test_markdown_fence_style.py (EG-DOC-30/31, issue #309); pydoclint
-        # (EG catalog pin) backs the EG-COD-60 rule example contract test in
-        # tests/test_check_docstrings.py (issue #306).
-        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 --with pydoclint==0.12.0 python -m unittest discover -s tests -p 'test_*.py'
+        # tests/test_markdown_fence_style.py (EG-DOC-30/31, issue #309).
+        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 python -m unittest discover -s tests -p 'test_*.py'
 
   # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt).
   docstrings:
