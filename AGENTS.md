@@ -64,7 +64,7 @@ informational unless the owner adds it to the main ruleset's required checks.
 - `B008` (call in argument default) is exempt repo-wide: the workflows SDK injects tool clients through `Depends(...)` defaults, the established FastAPI idiom.
 
 - `BLE001` (blind exception catch) plus `S110`/`S112` are enforced repo-wide via `extend-select` (EG-COD-40 strict interpretation, issues #276/#299). Workflow
-  activities must not raise: opaque SDK/connector failures flow on as structured error results; each of the 19 documented trust-boundary catches carries a
+  activities must not raise: opaque SDK/connector failures flow on as structured error results; each of the 23 documented trust-boundary catches carries a
   per-line `# noqa: BLE001` with a one-line justification. A broad catch still binds and logs or reports the exception, so nothing is swallowed silently.
 
 - The Mistral capability scaffold under `.agents` is vendored from the template of the pinned npm package `@mistralai-capabilities/backend-workflows`
