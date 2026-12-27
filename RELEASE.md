@@ -15,9 +15,9 @@ A release consists of **two pull requests into `main`**, both carrying only vers
 1. **The release PR** carries the final version `X.Y.Z` in all five `pyproject.toml` files and the changelog rollover (`## Unreleased` becomes
    `## [X.Y.Z] - YYYY-MM-DD` in both changelogs). It is prepared locally with `prepare_release.py` and merged after green CI. The merge commit on `main` is the
    only commit that ever carries a final version.
-2. **The release-tag workflow** fires on that merge and waits for the exact-head CI aggregates (`ci-gate` and `eg`). Only then does it create the annotated tag
-   `vX.Y.Z` and the GitHub release, including the `sbom.spdx.json` SBOM asset, close the milestone and run a health check. All writes use the `RELEASE_TOKEN`
-   owner PAT; `GITHUB_TOKEN` stays read-only.
+2. **The release-tag workflow** fires on that merge and waits for the exact-head CI aggregates (`ci-gate` and `DEV-50: all checks are green before merge`). Only
+   then does it create the annotated tag `vX.Y.Z` and the GitHub release, including the `sbom.spdx.json` SBOM asset, close the milestone and run a health check.
+   All writes use the `RELEASE_TOKEN` owner PAT; `GITHUB_TOKEN` stays read-only.
 3. **The next-dev PR** bumps all five `pyproject.toml` files to `X.Y.(Z+1).dev0` and creates a fresh empty `## Unreleased` section in both changelogs. The
    release-tag workflow skips development versions and unchanged versions, so it never tags the bump.
 4. **Hotfixes and rollback are new patch releases on `main`**. Tags are never rewritten or deleted, and no release branches are kept.
@@ -28,7 +28,7 @@ A release consists of **two pull requests into `main`**, both carrying only vers
 flowchart TD
     A["prepare locally: prepare_release.py X.Y.Z - 5 pyprojects final + changelog rollover"] --> B["push a short-lived branch and open the release PR into main (label release)"]
     B --> C["CI green + human approval; auto-merge queued; merge into main"]
-    C --> D["release-tag workflow: wait for ci-gate + eg on the exact merge commit"]
+    C --> D["release-tag workflow: wait for ci-gate + EG aggregate on the exact merge commit"]
     D --> E["annotated tag vX.Y.Z + GitHub release with sbom.spdx.json + milestone close + health check"]
     E --> F["next-dev PR: bump_unreleased.py - X.Y.(Z+1).dev0 + fresh Unreleased into main"]
     F --> G["main carries the next .dev0 version; release-tag skips dev versions"]
@@ -51,9 +51,9 @@ for manual recovery (inputs `tag` and `commit`).
 
 - **Detect** reads the project version at the exact commit through the API. A development version (`.devN`) or a version unchanged against the previous main
   commit is skipped; a disagreeing workspace fails the run.
-- **Wait for CI** polls the commit's check runs every 10 seconds (timeout 600 seconds) until the aggregate checks `ci-gate` and `eg` are `completed`/`success`
-  on that exact commit. Any other conclusion aborts the release. The metadata aggregate `DEV-50: metadata checks are green before merge` runs only on
-  pull-request events and is therefore not part of the push wait.
+- **Wait for CI** polls the commit's check runs every 10 seconds (timeout 600 seconds) until the aggregate checks `ci-gate` and
+  `DEV-50: all checks are green before merge` are `completed`/`success` on that exact commit. Any other conclusion aborts the release. The metadata aggregate
+  `DEV-50: metadata checks are green before merge` runs only on pull-request events and is therefore not part of the push wait.
 - **Finalize** (with `RELEASE_TOKEN`) validates: the same final version in all five pyprojects, exactly one dated `## [X.Y.Z]` heading in each changelog,
   non-empty release notes, and a version strictly newer than every other `vX.Y.Z` tag. An existing tag pointing at a different commit is an error - tags are
   never rewritten. It then creates the **annotated** tag, builds the SPDX SBOM with the pinned, sha256-verified `syft` binary, and creates the GitHub release
@@ -110,7 +110,7 @@ it puts the next development version on `main`; the release-tag workflow skips i
 ### 3. Rule sets (Settings → Rules → Rule sets)
 
 - [ ] **Main branch** (unchanged): bypass **Repository admin**, target `main`, restrict deletions, require a pull request with 1 approval and Code-Owner review,
-  require status checks `ci-gate`, `eg`, and `DEV-50: metadata checks are green before merge`, block force pushes.
+  require status checks `ci-gate`, `DEV-50: all checks are green before merge`, and `DEV-50: metadata checks are green before merge`, block force pushes.
 - [ ] **Release tags** (unchanged): bypass **Repository admin**, target tags `v*`, restrict creations, updates and deletions, block force pushes - so only
   `RELEASE_TOKEN` can create tags and tags are immutable.
 - [ ] **Release branches `release/*` and maint branches `maint/*`**: these rulesets are **removed** with this flow - no such branches exist anymore. The old
@@ -120,7 +120,7 @@ it puts the next development version on `main`; the release-tag workflow skips i
 
 - [ ] `ci.yml` (productive pipeline) and `eg.yml` (Engineering Guidelines pipeline) trigger on `pull_request` (all bases) and on pushes to `main`;
   `eg-pr-metadata.yml` triggers on pull-request metadata events, and `eg-issue-metadata.yaml` assists issue triage on `issues` events.
-- [ ] The required status checks named in the main ruleset exist as check names: `ci-gate` (ci.yml), `eg` (eg.yml), and
+- [ ] The required status checks named in the main ruleset exist as check names: `ci-gate` (ci.yml), `DEV-50: all checks are green before merge` (eg.yml), and
   `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) - each aggregate job needs every other job in its workflow and fails when any is not
   green. After every workflow change with aggregate jobs, compare the ruleset contexts against the actual check-run names via the API.
 - [ ] `codeql.yml` runs the CodeQL analysis on every pull request and on pushes to `main`; the blocking alert gate is the `CodeQL alerts on the PR head` step

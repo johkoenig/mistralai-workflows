@@ -46,6 +46,9 @@ bottom.
 - Releases use the two-PR mainline flow into `main` (release PR + next-dev bump PR) with an exact-head CI-gated `release-tag` workflow; `release/*` and
   `maint/*` branches, RC commits, and the `release-invoke`/`release-finalize` workflows are removed.
   ([#311](https://github.com/johkoenig/mistralai-workflows/issues/311))
+- ci.yml and eg.yml adopt the EG 2.1.0 reference pipeline structure (ADR-0004): the eg.yml aggregate is now `DEV-50: all checks are green before merge` with the
+  event-aware gate, ci.yml remains the documented productive repository extension, and the release-tag workflow and main ruleset use the new required-check
+  context. ([#311](https://github.com/johkoenig/mistralai-workflows/issues/311))
 
 ### Deprecated
 

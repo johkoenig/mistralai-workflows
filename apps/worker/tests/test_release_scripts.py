@@ -177,22 +177,22 @@ def test_release_tag_validate_changelog() -> None:
 
 def test_release_tag_evaluate_check_runs() -> None:
     module = _load_script("release_tag")
-    required = ("ci-gate", "eg")
+    required = ("ci-gate", "DEV-50: all checks are green before merge")
     green = [
         {"id": 1, "name": "ci-gate", "status": "completed", "conclusion": "success"},
-        {"id": 2, "name": "eg", "status": "completed", "conclusion": "success"},
+        {"id": 2, "name": "DEV-50: all checks are green before merge", "status": "completed", "conclusion": "success"},
     ]
     assert module.evaluate_check_runs(green, required) == "success"
     assert module.evaluate_check_runs(green[:1], required) == "pending"
-    running = [green[0], {"id": 2, "name": "eg", "status": "in_progress"}]
+    running = [green[0], {"id": 2, "name": "DEV-50: all checks are green before merge", "status": "in_progress"}]
     assert module.evaluate_check_runs(running, required) == "pending"
     failed = [
         green[0],
-        {"id": 2, "name": "eg", "status": "completed", "conclusion": "failure"},
+        {"id": 2, "name": "DEV-50: all checks are green before merge", "status": "completed", "conclusion": "failure"},
     ]
     assert module.evaluate_check_runs(failed, required) == "failed"
     newer_failure = failed + [
-        {"id": 3, "name": "eg", "status": "completed", "conclusion": "success"}
+        {"id": 3, "name": "DEV-50: all checks are green before merge", "status": "completed", "conclusion": "success"}
     ]
     assert module.evaluate_check_runs(newer_failure, required) == "success"
 

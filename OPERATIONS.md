@@ -57,9 +57,10 @@ pipeline) are the two full pipelines. [`.github/workflows/eg-pr-metadata.yml`](.
 and on every push to `main`; the metadata workflow runs on pull-request metadata events, and every required check is **blocking**:
 `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (capability workflow rules), strict mypy, the worker/cli/utils test suites, and a
 worker-coverage floor of **80%** (single source of truth: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`; raise it further only with intent). Tool versions are
-pinned in the workflow (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. The aggregate jobs `ci-gate` (ci.yml), `eg` (eg.yml), and
-`DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) are the required status checks on `main` (see [RELEASE.md](RELEASE.md)); each fails when
-any other job in its workflow is not green, so a red or missing gate blocks the merge by itself, and the per-job outcome is visible in the Actions check runs.
+pinned in the workflow (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. The aggregate jobs `ci-gate` (ci.yml),
+`DEV-50: all checks are green before merge` (eg.yml), and `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) are the required status checks
+on `main` (see [RELEASE.md](RELEASE.md)); each fails when any other job in its workflow is not green, so a red or missing gate blocks the merge by itself, and
+the per-job outcome is visible in the Actions check runs.
 
 ## Update process
 
@@ -80,19 +81,21 @@ The release flow is the two-PR mainline flow (issue #311, supersedes #95); the n
 
 In short: prepare the release PR locally with `python .github/scripts/prepare_release.py X.Y.Z` on a fresh branch (final version in all five pyprojects +
 changelog rollover in both changelogs), open it into `main` with the label `release`, and approve it after green CI (auto-merge is queued by
-`pr-enable-autocomplete.yaml` for `main` bases). Merging the release PR triggers **release-tag**: it waits for the exact-head `ci-gate` and `eg` checks on the
-merge commit and then creates the annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret (one-time setup: fine-grained PAT of the repo owner with
-`Contents: write`, `Issues: write`, `Metadata: read` and `Workflows: read and write` - the Workflows permission is mandatory because tag pushes referencing
-commits with `.github/workflows/` files are otherwise rejected with GH013; passed as `http.extraHeader`, never in the URL; the tag ruleset blocks
-`GITHUB_TOKEN`), the GitHub release with the `sbom.spdx.json` asset (pinned, sha256-verified syft) in the **same** release-create call - immutable releases
-reject later uploads - plus milestone close and a health check. Development versions and unchanged versions are skipped, so the next-dev PR never tags. Then
-prepare the next-dev PR with `python .github/scripts/bump_unreleased.py` (next `.dev0` + fresh Unreleased) and merge it into `main`. The repo setting "Allow
-GitHub Actions to create and approve pull requests" stays **off** (least privilege): you open the PRs; only tags and releases are written with `RELEASE_TOKEN`.
+`pr-enable-autocomplete.yaml` for `main` bases). Merging the release PR triggers **release-tag**: it waits for the exact-head `ci-gate` and
+`DEV-50: all checks are green before merge` checks on the merge commit and then creates the annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret (one-time
+setup: fine-grained PAT of the repo owner with `Contents: write`, `Issues: write`, `Metadata: read` and `Workflows: read and write` - the Workflows permission
+is mandatory because tag pushes referencing commits with `.github/workflows/` files are otherwise rejected with GH013; passed as `http.extraHeader`, never in
+the URL; the tag ruleset blocks `GITHUB_TOKEN`), the GitHub release with the `sbom.spdx.json` asset (pinned, sha256-verified syft) in the **same**
+release-create call - immutable releases reject later uploads - plus milestone close and a health check. Development versions and unchanged versions are
+skipped, so the next-dev PR never tags. Then prepare the next-dev PR with `python .github/scripts/bump_unreleased.py` (next `.dev0` + fresh Unreleased) and
+merge it into `main`. The repo setting "Allow GitHub Actions to create and approve pull requests" stays **off** (least privilege): you open the PRs; only tags
+and releases are written with `RELEASE_TOKEN`.
 
-Rulesets (owner, one-time): only the `main` ruleset (PR + approval + code-owner review + the required `ci-gate`, `eg`, and metadata aggregate checks) and the
-tag ruleset `v*` (restrict creation, updates and deletions; admin bypass for the token) remain. The `release/*` and `maint/*` rulesets and the old
-`release/vX.Y.Z` branches are removed once the new flow is live. Hotfixes and rollback are new patch releases on `main`; tags are never rewritten (tag ruleset).
-The worker image is scanned in CI (trivy gate); an image SBOM on releases is a possible follow-up; SBOM signing/provenance is out of scope for now.
+Rulesets (owner, one-time): only the `main` ruleset (PR + approval + code-owner review + the required `ci-gate`, `DEV-50: all checks are green before merge`,
+and metadata aggregate checks) and the tag ruleset `v*` (restrict creation, updates and deletions; admin bypass for the token) remain. The `release/*` and
+`maint/*` rulesets and the old `release/vX.Y.Z` branches are removed once the new flow is live. Hotfixes and rollback are new patch releases on `main`; tags are
+never rewritten (tag ruleset). The worker image is scanned in CI (trivy gate); an image SBOM on releases is a possible follow-up; SBOM signing/provenance is out
+of scope for now.
 
 ## Logs
 

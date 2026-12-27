@@ -15,9 +15,10 @@ Ein Release besteht aus **zwei Pull Requests nach `main`**, die beide nur Versio
 1. **Der Release-PR** trägt die finale Version `X.Y.Z` in allen fünf `pyproject.toml`-Dateien und den Changelog-Rollover (`## Unreleased` wird zu
    `## [X.Y.Z] - YYYY-MM-DD` in beiden Changelogs). Er wird lokal mit `prepare_release.py` vorbereitet und nach grüner CI gemergt. Der Merge-Commit auf `main`
    ist der einzige Commit, der jemals eine finale Version trägt.
-2. **Der Release-Tag-Workflow** startet bei diesem Merge und wartet auf die CI-Aggregate des exakten Heads (`ci-gate` und `eg`). Erst dann erstellt er den
-   annotierten Tag `vX.Y.Z` und das GitHub-Release, einschließlich des `sbom.spdx.json`-SBOM-Assets, schließt den Milestone und führt einen Health-Check aus.
-   Alle Schreibzugriffe laufen über das `RELEASE_TOKEN` (Owner-PAT); `GITHUB_TOKEN` bleibt read-only.
+2. **Der Release-Tag-Workflow** startet bei diesem Merge und wartet auf die CI-Aggregate des exakten Heads (`ci-gate` und
+   `DEV-50: all checks are green before merge`). Erst dann erstellt er den annotierten Tag `vX.Y.Z` und das GitHub-Release, einschließlich des
+   `sbom.spdx.json`-SBOM-Assets, schließt den Milestone und führt einen Health-Check aus. Alle Schreibzugriffe laufen über das `RELEASE_TOKEN` (Owner-PAT);
+   `GITHUB_TOKEN` bleibt read-only.
 3. **Der Next-Dev-PR** hebt alle fünf `pyproject.toml`-Dateien auf `X.Y.(Z+1).dev0` an und erzeugt einen frischen, leeren `## Unreleased`-Abschnitt in beiden
    Changelogs. Der Release-Tag-Workflow überspringt Entwicklungsversionen und unveränderte Versionen und taggt den Bump daher nie.
 4. **Hotfixes und Rollback sind neue Patch-Releases auf `main`**. Tags werden nie umgeschrieben oder gelöscht, und es werden keine Release-Branches behalten.
@@ -28,7 +29,7 @@ Ein Release besteht aus **zwei Pull Requests nach `main`**, die beide nur Versio
 flowchart TD
     A["lokal vorbereiten: prepare_release.py X.Y.Z - 5 pyprojects final + Changelog-Rollover"] --> B["Short-lived Branch pushen und Release-PR nach main öffnen (Label release)"]
     B --> C["CI grün + menschliche Genehmigung; Auto-Merge eingereiht; Merge nach main"]
-    C --> D["Release-Tag-Workflow: auf ci-gate + eg des exakten Merge-Commit warten"]
+    C --> D["Release-Tag-Workflow: auf ci-gate + EG-Aggregate des exakten Merge-Commit warten"]
     D --> E["annotierter Tag vX.Y.Z + GitHub-Release mit sbom.spdx.json + Milestone-Schließung + Health-Check"]
     E --> F["Next-Dev-PR: bump_unreleased.py - X.Y.(Z+1).dev0 + frisches Unreleased nach main"]
     F --> G["main trägt die nächste .dev0-Version; Release-Tag überspringt Dev-Versionen"]
@@ -52,9 +53,9 @@ per `workflow_dispatch` für manuelle Recovery (Inputs `tag` und `commit`).
 
 - **Detect** liest die Projektversion am exakten Commit über die API. Eine Entwicklungsversion (`.devN`) oder eine gegenüber dem vorherigen main-Commit
   unveränderte Version wird übersprungen; ein nicht übereinstimmender Workspace lässt den Lauf fehlschlagen.
-- **Wait for CI** pollt die Check-Runs des Commits alle 10 Sekunden (Timeout 600 Sekunden), bis die Aggregate-Checks `ci-gate` und `eg` auf diesem exakten
-  Commit `completed`/`success` sind. Jede andere Conclusion bricht das Release ab. Das Metadata-Aggregate `DEV-50: metadata checks are green before merge` läuft
-  nur auf Pull-Request-Events und ist daher nicht Teil des Push-Waits.
+- **Wait for CI** pollt die Check-Runs des Commits alle 10 Sekunden (Timeout 600 Sekunden), bis die Aggregate-Checks `ci-gate` und
+  `DEV-50: all checks are green before merge` auf diesem exakten Commit `completed`/`success` sind. Jede andere Conclusion bricht das Release ab. Das
+  Metadata-Aggregate `DEV-50: metadata checks are green before merge` läuft nur auf Pull-Request-Events und ist daher nicht Teil des Push-Waits.
 - **Finalize** (mit `RELEASE_TOKEN`) validiert: dieselbe finale Version in allen fünf pyprojects, genau eine datierte `## [X.Y.Z]`-Überschrift in jedem
   Changelog, nicht-leere Release Notes und eine Version, die strikt neuer ist als jeder andere `vX.Y.Z`-Tag. Ein existierender Tag auf einem anderen Commit ist
   ein Fehler - Tags werden nie umgeschrieben. Danach wird der **annotierte** Tag erstellt, der SPDX-SBOM mit dem gepinnten, sha256-verifizierten `syft`-Binary
@@ -111,7 +112,8 @@ Label `release` öffnen. Der Merge setzt die nächste Entwicklungsversion auf `m
 ### 3. Rule Sets (Settings → Rules → Rule sets)
 
 - [ ] **Main-Branch** (unverändert): Bypass **Repository admin**, Ziel `main`, Löschungen beschränken, Pull Request mit 1 Genehmigung und Code-Owner-Review
-  verlangen, Status-Checks `ci-gate`, `eg` und `DEV-50: metadata checks are green before merge` verlangen, Force-Pushes blocken.
+  verlangen, Status-Checks `ci-gate`, `DEV-50: all checks are green before merge` und `DEV-50: metadata checks are green before merge` verlangen, Force-Pushes
+  blocken.
 - [ ] **Release-Tags** (unverändert): Bypass **Repository admin**, Ziel-Tags `v*`, Erstellung, Updates und Löschungen beschränken, Force-Pushes blocken - nur
   `RELEASE_TOKEN` kann Tags anlegen, Tags sind unveränderlich.
 - [ ] **Release-Branches `release/*` und Maint-Branches `maint/*`**: Diese Rulesets werden mit diesem Flow **entfernt** - es existieren keine solchen Branches
@@ -121,9 +123,10 @@ Label `release` öffnen. Der Merge setzt die nächste Entwicklungsversion auf `m
 
 - [ ] `ci.yml` (produktive Pipeline) und `eg.yml` (Engineering-Guidelines-Pipeline) triggern auf `pull_request` (alle Basen) und auf Pushes nach `main`;
   `eg-pr-metadata.yml` triggern auf Pull-Request-Metadata-Events, und `eg-issue-metadata.yaml` unterstützt die Issue-Triage auf `issues`-Events.
-- [ ] Die in der Main-Ruleset genannten Required Status Checks existieren als Check-Namen: `ci-gate` (ci.yml), `eg` (eg.yml) und
-  `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) - jeder Aggregate-Job braucht jeden anderen Job seines Workflows und schlägt fehl, wenn
-  irgendeiner nicht grün ist. Nach jeder Workflow-Änderung mit Aggregate-Jobs die Ruleset-Contexts per API gegen die tatsächlichen Check-Run-Namen abgleichen.
+- [ ] Die in der Main-Ruleset genannten Required Status Checks existieren als Check-Namen: `ci-gate` (ci.yml), `DEV-50: all checks are green before merge`
+  (eg.yml) und `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) - jeder Aggregate-Job braucht jeden anderen Job seines Workflows und
+  schlägt fehl, wenn irgendeiner nicht grün ist. Nach jeder Workflow-Änderung mit Aggregate-Jobs die Ruleset-Contexts per API gegen die tatsächlichen
+  Check-Run-Namen abgleichen.
 - [ ] `codeql.yml` läuft die CodeQL-Analyse auf jedem Pull Request und auf Pushes nach `main`; das blockierende Alert-Gate ist der Schritt
   `CodeQL alerts on the PR head` in `static-security` (eg.yml), daher ist der Check `Analyze (python)` selbst informativ.
 
