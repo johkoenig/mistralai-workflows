@@ -261,6 +261,23 @@ def test_ci_area_workflows_have_product_specific_names() -> None:
         )
 
 
+def test_productive_workflows_ignore_pull_request_body_edits() -> None:
+    """Body edits must not cancel and restart the productive CI runs.
+
+    The productive workflows intentionally omit the ``edited`` pull-request
+    event. A PR-body update must not create a second run for the same head SHA
+    while the first run is still active, because the aggregate gate could then
+    observe cancelled area gates from the superseded run.
+    """
+    for workflow_name in ("ci.yml", *(name for name, _ in CI_AREA_WORKFLOWS)):
+        workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
+            encoding="utf-8"
+        )
+        assert "types: [opened, reopened, ready_for_review, synchronize]" in workflow, (
+            f"{workflow_name} must not trigger on pull request body edits"
+        )
+
+
 def test_every_productive_check_covered_exactly_once() -> None:
     """Each pre-split ci.yml job lives in exactly one area workflow."""
     expected_jobs = {

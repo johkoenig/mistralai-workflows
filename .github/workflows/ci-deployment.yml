@@ -11,7 +11,7 @@ name: "Mistral Workflows: Deployment"
 # this gate via the check-runs API.
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize, edited]
+    types: [opened, reopened, ready_for_review, synchronize]
   push:
     branches: [main]
 

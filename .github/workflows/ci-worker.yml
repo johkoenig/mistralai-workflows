@@ -11,7 +11,7 @@ name: "Mistral Workflows: Worker"
 # documented repository extension; every EG-rule check lives in eg.yml.
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize, edited]
+    types: [opened, reopened, ready_for_review, synchronize]
   push:
     branches: [main]
 

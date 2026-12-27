@@ -19,7 +19,7 @@ name: "Mistral Workflows: CI"
 # aggregates are green (see RELEASE.md).
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize, edited]
+    types: [opened, reopened, ready_for_review, synchronize]
   push:
     branches: [main]
 
