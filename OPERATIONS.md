@@ -51,16 +51,17 @@ incomplete profiles are logged with their reason at startup.
 
 ## Quality gates (CI)
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) (productive gate) with the area pipelines `ci-worker.yml`, `ci-http.yml`, `ci-packages.yml`, `ci-deployment.yml`, and [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines
-pipeline) are the two full pipelines. [`.github/workflows/eg-pr-metadata.yml`](.github/workflows/eg-pr-metadata.yml) is the dedicated PR metadata gate, and
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) (productive gate) with the area pipelines `ci-worker.yml`, `ci-http.yml`, `ci-packages.yml`,
+`ci-deployment.yml`, and [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines pipeline) are the two full pipelines.
+[`.github/workflows/eg-pr-metadata.yml`](.github/workflows/eg-pr-metadata.yml) is the dedicated PR metadata gate, and
 [`.github/workflows/eg-issue-metadata.yaml`](.github/workflows/eg-issue-metadata.yaml) assists issue triage without failing. The full pipelines run on every PR
 and on every push to `main`; the metadata workflow runs on pull-request metadata events, and every required check is **blocking**:
 `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (capability workflow rules), strict mypy, the worker/cli/utils test suites, and a
-worker-coverage floor of **80%** (single source of truth: `COVERAGE_FLOOR` in `.github/workflows/ci-worker.yml` and `ci-packages.yml`; raise it further only with intent). Tool versions are
-pinned in the workflow (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. The aggregate jobs `ci-gate` (ci.yml, productive gate),
-`DEV-50: all checks are green before merge` (eg.yml), and `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) are the required status checks
-on `main` (see [RELEASE.md](RELEASE.md)); each fails when any other job in its workflow is not green, so a red or missing gate blocks the merge by itself, and
-the per-job outcome is visible in the Actions check runs.
+worker-coverage floor of **80%** (single source of truth: `COVERAGE_FLOOR` in `.github/workflows/ci-worker.yml` and `ci-packages.yml`; raise it further only
+with intent). Tool versions are pinned in the workflow (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. The aggregate jobs `ci-gate`
+(ci.yml, productive gate), `DEV-50: all checks are green before merge` (eg.yml), and `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) are
+the required status checks on `main` (see [RELEASE.md](RELEASE.md)); each fails when any other job in its workflow is not green, so a red or missing gate blocks
+the merge by itself, and the per-job outcome is visible in the Actions check runs.
 
 ## Update process
 

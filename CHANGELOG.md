@@ -21,7 +21,9 @@ bottom.
 
 ### Changed
 
-- The productive CI pipeline is split into area-specific workflows (`Mistral Workflows: Worker`, `HTTP`, `Packages`, `Deployment`) with product-specific display names, aggregated by the unchanged required `ci-gate` check in `ci.yml` (`Mistral Workflows: CI`). ([#325](https://github.com/johkoenig/mistralai-workflows/issues/325))
+- The productive CI pipeline is split into area-specific workflows (`Mistral Workflows: Worker`, `HTTP`, `Packages`, `Deployment`) with product-specific display
+  names, aggregated by the unchanged required `ci-gate` check in `ci.yml` (`Mistral Workflows: CI`).
+  ([#325](https://github.com/johkoenig/mistralai-workflows/issues/325))
 - Architecture decisions are recorded as MADR ADRs in `docs/adr/` (EG-DOC-40) instead of the ARCHITECTURE.md section; the stale EG-DOC-05 references are
   removed. ([#276](https://github.com/johkoenig/mistralai-workflows/issues/276))
 - The contributor docs follow the EG-DOC-20 reference chain (README.md, CONTRIBUTING.md, AGENTS.md, `docs/adr/`) without replicating content, the PR template

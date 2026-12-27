@@ -6,8 +6,9 @@
 
 > Language: English
 
-How this repository tests its worker workflows and packages, and what each CI check proves. The CI pipelines (`.github/workflows/ci-worker.yml`, `ci-http.yml`, `ci-packages.yml`, `ci-deployment.yml`, aggregated by `ci.yml`) run one named job per
-gate category; every gate is blocking and a failing gate shows as its own red check on the PR.
+How this repository tests its worker workflows and packages, and what each CI check proves. The CI pipelines (`.github/workflows/ci-worker.yml`, `ci-http.yml`,
+`ci-packages.yml`, `ci-deployment.yml`, aggregated by `ci.yml`) run one named job per gate category; every gate is blocking and a failing gate shows as its own
+red check on the PR.
 
 ## Test layout and naming
 
