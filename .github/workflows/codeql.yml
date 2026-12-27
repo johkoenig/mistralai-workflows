@@ -4,7 +4,7 @@
 name: CodeQL
 
 # Semantic, taint-tracking static analysis for Python - complements (not
-# replaces) semgrep and ruff/mypy in ci.yml. Runs on every PR (base `main`) and
+# replaces) semgrep and ruff/mypy in the area-specific CI workflows. Runs on every PR (base `main`) and
 # every push to `main`; results land in the repository's Security tab (code
 # scanning). Blocking on open high/critical PR alerts is enforced by the
 # "CodeQL alerts on the PR head" step in eg.yml (static-security), which feeds
@@ -13,7 +13,7 @@ name: CodeQL
 # the main ruleset's required checks.
 #
 # Actions are pinned to full commit SHAs with the release version in a comment
-# (same hardening as ci.yml); Dependabot's github-actions ecosystem keeps the
+# (same hardening as the CI workflows); Dependabot's github-actions ecosystem keeps the
 # pins current.
 on:
   pull_request:

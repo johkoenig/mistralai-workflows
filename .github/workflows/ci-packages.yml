@@ -25,7 +25,7 @@ env:
   # Paths that the pytest invocations (which run with --directory <pkg>) write relative to
   # the repo root; the coverage and JUnit XML reports are uploaded as CI artifacts.
   CI_REPORTS: ${{ github.workspace }}/.ci-reports
-  # Single source of truth for the coverage floor (EG-DOC-11): every --cov-fail-under in this workflow reads this
+  # Single source of truth for the coverage floor (EG-DOC-10): every --cov-fail-under in this workflow reads this
   # value; the docs prescribe 80% and point here instead of storing their own enforced copy.
   COVERAGE_FLOOR: "80"
 
