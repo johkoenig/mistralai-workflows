@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+name: "Mistral Workflows: Deployment"
+
+# Area-specific productive pipeline for deployment tooling and supply-chain
+# gates (issue #325, owner decision 2026-12-27). Builds and scans the worker
+# Docker image and proves the vendored capability skill stays byte-identical
+# to the pinned package template, then aggregates both into the single
+# `deployment-gate` check. The required `ci-gate` aggregate in ci.yml polls
+# this gate via the check-runs API.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-deployment-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  # Aggregate gate for the deployment area. Follows the EG-DEV-50 pattern:
+  # one aggregate per workflow, `if: always()` so it also evaluates failed
+  # needs, and fails when any needed job is not green. The `ci-gate` aggregate
+  # in ci.yml polls this check-run name via the check-runs API.
+  deployment-gate:
+    name: deployment-gate
+    if: always()
+    needs: [docker, skill-drift]
+    runs-on: ubuntu-latest
+    # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Verify all gates green
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 -c '
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          failed = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
+          skipped = sorted(k for k, v in needs.items() if v["result"] == "skipped")
+          if skipped:
+              print("Skipped jobs (tolerated): " + ", ".join(skipped))
+          if failed:
+              print("Not all checks green before merge: " + ", ".join(f"{k}={v}" for k, v in failed.items()))
+              sys.exit(1)
+          print("All checks green before merge")
+          '
+
+  # Repo-own supply-chain rule (productive coding, not an EG rule): the vendored
+  # capability skill must stay byte-identical to the pinned package template.
+  skill-drift:
+    name: skill-drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # A local composite action is resolved from the workspace before its steps
+      # run, so every job checks out the repo itself first (pinned SHA, no
+      # persisted credentials: tokens go via env, never into .git).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Install JS dependencies (setup for the skill-drift gate)
+        # node_modules is only needed to diff the vendored skill against the pinned
+        # package's template; --frozen also proves bun.lock is in sync with package.json.
+        run: bun install --frozen
+
+      - name: Vendored capability skill matches the pinned package (gate)
+        # .agents/skills/capability-workflows is vendored from the template of the pinned
+        # @mistralai-capabilities/backend-workflows package (provenance in AGENTS.md). The
+        # whole skill (SKILL.md, references/, scripts/ incl. the semgrep rules used by the
+        # step above) must be byte-identical to the installed template, so a Dependabot bump
+        # of the capability package re-syncs the entire .agents/skills/capability-workflows/
+        # in the same PR.
+        run: |
+          diff -r .agents/skills/capability-workflows \
+            node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows
+
+  # Worker image build and scans (SEC-20/SEC-32 gates, COD-21 base-image gate).
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # A local composite action is resolved from the workspace before its steps
+      # run, so every job checks out the repo itself first (pinned SHA, no
+      # persisted credentials: tokens go via env, never into .git).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Docker base image compatible with requires-python (COD-21 gate)
+        run: bash tools/uv.sh run --frozen python .github/scripts/check_docker_base.py
+
+      - name: hadolint the worker Dockerfile (SEC-20 gate)
+        # Pinned, sha256-verified release binary (v2.15.1; checksum from the release's
+        # checksums.sha256); fails on warnings and above. Accepted rules live in
+        # .hadolint.yaml with reasons (via --config).
+        run: |
+          curl -sSfLo /tmp/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-Linux-x86_64
+          echo "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507  /tmp/hadolint" | sha256sum -c -
+          chmod +x /tmp/hadolint
+          /tmp/hadolint --config .hadolint.yaml --failure-threshold warning deploy/docker/Dockerfile.worker
+
+      - name: Build the worker image (workflows stage)
+        # Same Dockerfile and stage the managed deployment builds, so the scan below
+        # tests what is actually shipped. The registry_token secret mount gets an empty
+        # source here: tools/uv.sh pins the public index, no private registry is needed.
+        run: docker build --target workflows --secret id=registry_token,src=/dev/null -f deploy/docker/Dockerfile.worker -t workflows:ci .
+
+      - name: Trivy image scan, fail on HIGH/CRITICAL (SEC-32 gate)
+        # Pinned release binary (v0.76.1). --pkg-types library scopes the scan to the
+        # language packages we control (python/rust in the venv); OS-layer (debian base)
+        # findings are excluded on purpose - they are fixed by base-image bumps, which
+        # check_docker_base.py gates together with requires-python. Accepted library
+        # findings are documented in .trivyignore. The aquasecurity/trivy-action package
+        # is deliberately NOT used
+        # (supply-chain compromise 2026-03, TeamPCP) - the CLI binary from the pinned,
+        # sha256-verified (checksums asset) GitHub release is used instead.
+        run: |
+          curl -sSfLo /tmp/trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-64bit.tar.gz
+          echo "c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0  /tmp/trivy.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
+          /tmp/trivy image --scanners vuln --pkg-types library --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore --cache-dir /tmp/trivy-cache workflows:ci
+
+      - name: Trivy config scan of the Dockerfile (SEC-20 gate)
+        # Reuses the pinned trivy binary downloaded by the image-scan step above.
+        # hadolint already lints the Dockerfile; trivy config adds the CIS-style
+        # misconfiguration checks on top.
+        run: /tmp/trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker

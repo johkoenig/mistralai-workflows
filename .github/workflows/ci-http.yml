@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+name: "Mistral Workflows: HTTP"
+
+# Area-specific productive pipeline for the HTTP area (issue #325, owner
+# decision 2026-12-27). Runs the real HTTP origin protocol tests on every
+# supported Python major and aggregates them into the single `http-gate`
+# check. The required `ci-gate` aggregate in ci.yml polls this gate via the
+# check-runs API.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-http-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  # Aggregate gate for the HTTP area. Follows the EG-DEV-50 pattern: one
+  # aggregate per workflow, `if: always()` so it also evaluates failed needs,
+  # and fails when any needed job is not green. The `ci-gate` aggregate in
+  # ci.yml polls this check-run name via the check-runs API.
+  http-gate:
+    name: http-gate
+    if: always()
+    needs: [http-protocol]
+    runs-on: ubuntu-latest
+    # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Verify all gates green
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 -c '
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          failed = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
+          skipped = sorted(k for k, v in needs.items() if v["result"] == "skipped")
+          if skipped:
+              print("Skipped jobs (tolerated): " + ", ".join(skipped))
+          if failed:
+              print("Not all checks green before merge: " + ", ".join(f"{k}={v}" for k, v in failed.items()))
+              sys.exit(1)
+          print("All checks green before merge")
+          '
+
+  # Real HTTP origin protocol tests on every supported Python major (gate).
+  http-protocol:
+    name: http-protocol (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Real HTTP origin protocol tests (gate)
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+          EXPECTED_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: >
+          bash tools/uv.sh run --all-packages --python "$PYTHON_VERSION"
+          --directory apps/worker --frozen python -m pytest
+          tests/http/test_http_protocol.py -q

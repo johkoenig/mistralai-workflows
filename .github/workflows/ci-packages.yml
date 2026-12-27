@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+name: "Mistral Workflows: Packages"
+
+# Area-specific productive pipeline for the shared Python packages (issue
+# #325, owner decision 2026-12-27). Runs the CLI and utils package test
+# suites with their coverage floors and aggregates them into the single
+# `packages-gate` check. The required `ci-gate` aggregate in ci.yml polls this
+# gate via the check-runs API.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Paths that the pytest invocations (which run with --directory <pkg>) write relative to
+  # the repo root; the coverage and JUnit XML reports are uploaded as CI artifacts.
+  CI_REPORTS: ${{ github.workspace }}/.ci-reports
+  # Single source of truth for the coverage floor (EG-DOC-11): every --cov-fail-under in this workflow reads this
+  # value; the docs prescribe 80% and point here instead of storing their own enforced copy.
+  COVERAGE_FLOOR: "80"
+
+jobs:
+
+  # Aggregate gate for the shared packages area. Follows the EG-DEV-50 pattern:
+  # one aggregate per workflow, `if: always()` so it also evaluates failed
+  # needs, and fails when any needed job is not green. The `ci-gate` aggregate
+  # in ci.yml polls this check-run name via the check-runs API.
+  packages-gate:
+    name: packages-gate
+    if: always()
+    needs: [test-cli, test-utils]
+    runs-on: ubuntu-latest
+    # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Verify all gates green
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 -c '
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          failed = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
+          skipped = sorted(k for k, v in needs.items() if v["result"] == "skipped")
+          if skipped:
+              print("Skipped jobs (tolerated): " + ", ".join(skipped))
+          if failed:
+              print("Not all checks green before merge: " + ", ".join(f"{k}={v}" for k, v in failed.items()))
+              sys.exit(1)
+          print("All checks green before merge")
+          '
+
+  # CLI package tests with coverage.
+  test-cli:
+    name: test-cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # A local composite action is resolved from the workspace before its steps
+      # run, so every job checks out the repo itself first (pinned SHA, no
+      # persisted credentials: tokens go via env, never into .git).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: CLI package tests with coverage (COD-51 gate)
+        # Floor from COVERAGE_FLOOR (prescribed 80%, documented in TESTING.md); the entrypoint tests brought the baseline to 100%.
+        run: >
+          bash tools/uv.sh run --directory packages/py/cli --frozen --with pytest-cov
+          python -m pytest -q
+          --cov=cli --cov-fail-under="$COVERAGE_FLOOR"
+          --cov-report=term-missing:skip-covered
+          --cov-report=xml:"$CI_REPORTS"/coverage-cli.xml
+          --junitxml="$CI_REPORTS"/junit-cli.xml
+
+      - name: Upload coverage and test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-coverage-cli
+          path: |
+            .ci-reports/coverage-cli.xml
+            .ci-reports/junit-cli.xml
+          if-no-files-found: ignore
+
+  # Utils package tests with coverage.
+  test-utils:
+    name: test-utils
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # A local composite action is resolved from the workspace before its steps
+      # run, so every job checks out the repo itself first (pinned SHA, no
+      # persisted credentials: tokens go via env, never into .git).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Utils package tests with coverage (COD-51 gate)
+        # Floor from COVERAGE_FLOOR (prescribed 80%, documented in TESTING.md); the telemetry and logging tests brought the baseline to 98%.
+        run: >
+          bash tools/uv.sh run --directory packages/py/utils --frozen --with pytest-cov
+          python -m pytest -q
+          --cov=utils --cov-fail-under="$COVERAGE_FLOOR"
+          --cov-report=term-missing:skip-covered
+          --cov-report=xml:"$CI_REPORTS"/coverage-utils.xml
+          --junitxml="$CI_REPORTS"/junit-utils.xml
+
+      - name: Upload coverage and test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-coverage-utils
+          path: |
+            .ci-reports/coverage-utils.xml
+            .ci-reports/junit-utils.xml
+          if-no-files-found: ignore

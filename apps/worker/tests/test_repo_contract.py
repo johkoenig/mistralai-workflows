@@ -202,8 +202,220 @@ def _assert_aggregate_covers_every_job(workflow_name: str, aggregate_id: str) ->
     assert needed == job_ids - {aggregate_id}
 
 
-def test_ci_has_single_aggregate_gate_covering_every_job() -> None:
-    _assert_aggregate_covers_every_job("ci.yml", "ci-gate")
+CI_AREA_WORKFLOWS = (
+    ("ci-worker.yml", "worker-gate"),
+    ("ci-http.yml", "http-gate"),
+    ("ci-packages.yml", "packages-gate"),
+    ("ci-deployment.yml", "deployment-gate"),
+)
+
+
+def test_ci_gate_is_single_job_workflow_with_api_polling() -> None:
+    """ci.yml holds only the ci-gate aggregate, which polls area gates via API.
+
+    The productive pipeline is split into area-specific workflows (issue
+    #325). Because GitHub Actions `needs:` cannot cross workflow files, the
+    required `ci-gate` aggregate polls the check-runs API for the area
+    aggregate check runs. The job `name: ci-gate` must stay unchanged so the
+    main ruleset context remains valid.
+    """
+    workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    jobs_section = workflow.split("\njobs:\n", 1)[1]
+    job_ids = set(re.findall(r"^  ([a-z][a-z0-9-]*):$", jobs_section, re.MULTILINE))
+    assert job_ids == {"ci-gate"}, f"ci.yml must contain only ci-gate, found {job_ids}"
+    assert "name: ci-gate" in workflow, (
+        "ci-gate job name must stay unchanged (main ruleset required-check context)"
+    )
+    assert "check_ci_gate.py" in workflow, (
+        "ci-gate must poll area gates via .github/workflows/tools/check_ci_gate.py"
+    )
+    assert "actions: read" in workflow, (
+        "ci-gate needs actions: read permission for the check-runs API"
+    )
+    assert 'name: "Mistral Workflows: CI"' in workflow, (
+        "workflow display name must be product-specific, not the generic 'CI'"
+    )
+
+
+def test_ci_area_workflows_have_single_aggregate_covering_every_job() -> None:
+    """Each area workflow carries exactly one aggregate covering all its jobs."""
+    for workflow_name, aggregate_id in CI_AREA_WORKFLOWS:
+        _assert_aggregate_covers_every_job(workflow_name, aggregate_id)
+
+
+def test_ci_area_workflows_have_product_specific_names() -> None:
+    """Every productive workflow display name is distinguishable from EG/metadata."""
+    expected_names = {
+        "ci.yml": "Mistral Workflows: CI",
+        "ci-worker.yml": "Mistral Workflows: Worker",
+        "ci-http.yml": "Mistral Workflows: HTTP",
+        "ci-packages.yml": "Mistral Workflows: Packages",
+        "ci-deployment.yml": "Mistral Workflows: Deployment",
+    }
+    for workflow_name, expected in expected_names.items():
+        workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
+            encoding="utf-8"
+        )
+        assert f'name: "{expected}"' in workflow, (
+            f"{workflow_name} must have display name {expected!r}"
+        )
+
+
+def test_productive_workflows_ignore_pull_request_body_edits() -> None:
+    """Body edits must not cancel and restart the productive CI runs.
+
+    The productive workflows intentionally omit the ``edited`` pull-request
+    event. A PR-body update must not create a second run for the same head SHA
+    while the first run is still active, because the aggregate gate could then
+    observe cancelled area gates from the superseded run.
+    """
+    for workflow_name in ("ci.yml", *(name for name, _ in CI_AREA_WORKFLOWS)):
+        workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
+            encoding="utf-8"
+        )
+        assert "types: [opened, reopened, ready_for_review, synchronize]" in workflow, (
+            f"{workflow_name} must not trigger on pull request body edits"
+        )
+
+
+def test_every_productive_check_covered_exactly_once() -> None:
+    """Each pre-split ci.yml job lives in exactly one area workflow."""
+    expected_jobs = {
+        "ci-worker.yml": {"test-worker"},
+        "ci-http.yml": {"http-protocol"},
+        "ci-packages.yml": {"test-cli", "test-utils"},
+        "ci-deployment.yml": {"docker", "skill-drift"},
+    }
+    seen: dict[str, str] = {}
+    for workflow_name, expected in expected_jobs.items():
+        workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
+            encoding="utf-8"
+        )
+        jobs_section = workflow.split("\njobs:\n", 1)[1]
+        job_ids = set(re.findall(r"^  ([a-z][a-z0-9-]*):$", jobs_section, re.MULTILINE))
+        # Subtract the aggregate job id; what remains are the check jobs.
+        aggregate_id = dict(CI_AREA_WORKFLOWS)[workflow_name]
+        check_jobs = job_ids - {aggregate_id}
+        assert check_jobs == expected, (
+            f"{workflow_name} check jobs {check_jobs} != expected {expected}"
+        )
+        for job in check_jobs:
+            assert job not in seen, (
+                f"job {job} covered in both {seen[job]} and {workflow_name}"
+            )
+            seen[job] = workflow_name
+    assert set(seen) == {
+        "test-worker",
+        "http-protocol",
+        "test-cli",
+        "test-utils",
+        "docker",
+        "skill-drift",
+    }
+
+
+def test_check_ci_gate_script_exists_and_has_expected_gates() -> None:
+    """The ci-gate polling script declares exactly the four area gate names."""
+    script = REPO_ROOT / ".github/workflows/tools/check_ci_gate.py"
+    assert script.is_file(), "check_ci_gate.py must exist"
+    module = _load_script("check_ci_gate", script)
+    assert module.EXPECTED_GATES == frozenset(
+        {"worker-gate", "http-gate", "packages-gate", "deployment-gate"}
+    ), "EXPECTED_GATES must match the four area aggregate job names"
+
+
+def test_check_ci_gate_negative_control_missing_gate_detected() -> None:
+    """A check-runs response missing one area gate must be detected as missing.
+
+    Negative control (issue #325 AC-02): the ci-gate aggregate must fail when
+    a required area gate is absent from the check-runs API response.
+    """
+    script = REPO_ROOT / ".github/workflows/tools/check_ci_gate.py"
+    module = _load_script("check_ci_gate", script)
+
+    # Simulate an API response that only contains three of the four gates.
+    fake_response = {
+        "check_runs": [
+            {
+                "name": "worker-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "http-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "packages-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            # deployment-gate is missing entirely
+        ]
+    }
+    original_gh_api = module._gh_api
+    try:
+        module._gh_api = lambda endpoint: fake_response
+        statuses = module._latest_gate_statuses("abc123", "owner/repo")
+    finally:
+        module._gh_api = original_gh_api
+    missing = module.EXPECTED_GATES - set(statuses)
+    assert missing == {"deployment-gate"}, (
+        f"missing gates should be {{'deployment-gate'}}, got {missing}"
+    )
+
+
+def test_check_ci_gate_negative_control_failed_gate_detected() -> None:
+    """A check-runs response with a failed area gate must be detected as failed.
+
+    Negative control (issue #325 AC-02): the ci-gate aggregate must fail when
+    a required area gate reports a non-success conclusion.
+    """
+    script = REPO_ROOT / ".github/workflows/tools/check_ci_gate.py"
+    module = _load_script("check_ci_gate", script)
+
+    fake_response = {
+        "check_runs": [
+            {
+                "name": "worker-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "http-gate",
+                "status": "completed",
+                "conclusion": "failure",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "packages-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "deployment-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+        ]
+    }
+    original_gh_api = module._gh_api
+    try:
+        module._gh_api = lambda endpoint: fake_response
+        statuses = module._latest_gate_statuses("abc123", "owner/repo")
+    finally:
+        module._gh_api = original_gh_api
+    failed = {k: v for k, v in statuses.items() if v not in ("success", "pending")}
+    assert failed == {"http-gate": "failure"}, (
+        f"failed gates should be {{'http-gate': 'failure'}}, got {failed}"
+    )
 
 
 def test_eg_pipeline_jobs_carry_rule_id_labels() -> None:
@@ -222,16 +434,33 @@ def test_eg_pipeline_jobs_carry_rule_id_labels() -> None:
 
 
 def test_ci_exception_steps_carry_rule_id_labels() -> None:
-    workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert workflow.count("(COD-51 gate)") == 4
-    assert workflow.count("(SEC-20 gate)") == 2
-    assert workflow.count("(SEC-32 gate)") == 1
-    assert workflow.count("(COD-21 gate)") == 1
+    """Gate rule-ID labels live in the area workflows, not in ci.yml."""
+    labels = ("(COD-51 gate)", "(SEC-20 gate)", "(SEC-32 gate)", "(COD-21 gate)")
+    totals = {label: 0 for label in labels}
+    for workflow_name, _ in CI_AREA_WORKFLOWS:
+        workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
+            encoding="utf-8"
+        )
+        for label in labels:
+            totals[label] += workflow.count(label)
+    assert totals["(COD-51 gate)"] == 4  # 2 worker + 1 cli + 1 utils
+    assert totals["(SEC-20 gate)"] == 2  # hadolint + trivy config scan
+    assert totals["(SEC-32 gate)"] == 1  # trivy image scan
+    assert totals["(COD-21 gate)"] == 1  # docker base image compatibility
 
 
 def test_workflow_files_parse_as_yaml() -> None:
     yaml = pytest.importorskip("yaml")
-    for name in ("ci.yml", "eg.yml", "eg-pr-metadata.yml", "eg-issue-metadata.yaml"):
+    for name in (
+        "ci.yml",
+        "ci-worker.yml",
+        "ci-http.yml",
+        "ci-packages.yml",
+        "ci-deployment.yml",
+        "eg.yml",
+        "eg-pr-metadata.yml",
+        "eg-issue-metadata.yaml",
+    ):
         workflow = (REPO_ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
         data = yaml.safe_load(workflow)
         assert isinstance(data, dict) and isinstance(data.get("jobs"), dict), name
@@ -270,10 +499,18 @@ def test_metadata_workflows_are_isolated_from_full_eg_events() -> None:
     eg_events = eg_workflow.split("on:", 1)[1].split("concurrency:", 1)[0]
     assert "types: [opened, synchronize, reopened]" in eg_events
     assert "labeled" not in eg_events and "unlabeled" not in eg_events
-    assert "types: [opened, synchronize, reopened, labeled, unlabeled]" in metadata_workflow
-    assert "group: eg-metadata-${{ github.event.pull_request.number }}" in metadata_workflow
+    assert (
+        "types: [opened, synchronize, reopened, labeled, unlabeled]"
+        in metadata_workflow
+    )
+    assert (
+        "group: eg-metadata-${{ github.event.pull_request.number }}"
+        in metadata_workflow
+    )
     assert "cancel-in-progress: false" in metadata_workflow
-    assert "types: [opened, edited, labeled, unlabeled, typed, untyped]" in issue_workflow
+    assert (
+        "types: [opened, edited, labeled, unlabeled, typed, untyped]" in issue_workflow
+    )
 
 
 def test_eg_aggregate_uses_event_aware_gate_without_legacy_metadata_jobs() -> None:

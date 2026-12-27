@@ -6,8 +6,9 @@
 
 > Language: English
 
-How this repository tests its worker workflows and packages, and what each CI check proves. The CI pipeline (`.github/workflows/ci.yml`) runs one named job per
-gate category; every gate is blocking and a failing gate shows as its own red check on the PR.
+How this repository tests its worker workflows and packages, and what each CI check proves. The CI pipelines (`.github/workflows/ci-worker.yml`, `ci-http.yml`,
+`ci-packages.yml`, `ci-deployment.yml`, aggregated by `ci.yml`) run one named job per gate category; every gate is blocking and a failing gate shows as its own
+red check on the PR.
 
 ## Test layout and naming
 
@@ -42,7 +43,7 @@ Failures are annotated inline on the PR (JUnit XML plus `pytest-github-actions-a
 
 - Worker: `--cov=worker` per invocation, combined with `--cov-append`; the floor **80%** is checked once over the combined coverage. `term-missing` is in the
   log; `coverage-worker-<category>.xml` is uploaded as a CI artifact. The enforced value is stored exactly once, as `COVERAGE_FLOOR` in
-  `.github/workflows/ci.yml`; this document prescribes 80% and points there.
+  `.github/workflows/ci-worker.yml` and `ci-packages.yml`; this document prescribes 80% and points there.
 - CLI package: floor **80%** (baseline 100% with the entrypoint tests), same `COVERAGE_FLOOR` source.
 - Utils package: floor **80%** (baseline 98% with the telemetry and logging tests), same `COVERAGE_FLOOR` source.
 - Per-module floors are a deliberate follow-up, not part of the baseline.

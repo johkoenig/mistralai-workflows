@@ -15,8 +15,12 @@ cannot.
 
 ## Non-negotiables
 
-- **CI is the gate.** Two pipelines run on every PR and on every push to `main`: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (productive checks) and
-  [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines checks).
+- **CI is the gate.** The productive checks run as area-specific pipelines on every PR and on every push to `main`:
+  [`.github/workflows/ci-worker.yml`](.github/workflows/ci-worker.yml) (worker tests), [`.github/workflows/ci-http.yml`](.github/workflows/ci-http.yml) (HTTP
+  protocol), [`.github/workflows/ci-packages.yml`](.github/workflows/ci-packages.yml) (shared packages), and
+  [`.github/workflows/ci-deployment.yml`](.github/workflows/ci-deployment.yml) (deployment and supply-chain gates), aggregated by
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) into the required `ci-gate` check. The Engineering Guidelines pipeline runs in
+  [`.github/workflows/eg.yml`](.github/workflows/eg.yml).
 - **Never merge before the PR's CI run is green.** Merging with a red or still-running CI is a rule violation, not a style choice.
 - **Never commit secrets, tokens, API keys**, and never commit personal data that the disclosure rules in `OPERATIONS.md` neutralize (real scan-folder names,
   health-insurance details, personal paths).
@@ -25,10 +29,13 @@ cannot.
 
 ## Quality gates
 
-Every change must pass the two pipelines that run on every PR and every push to `main`: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (productive
-checks) and [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines checks). The binding gate commands with all annotations (blocking
-markers, pins, coverage floor) live in [CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20). Run them
-locally before pushing; a red local run does not become a PR.
+Every change must pass the pipelines that run on every PR and every push to `main`: the area-specific productive pipelines
+[`.github/workflows/ci-worker.yml`](.github/workflows/ci-worker.yml), [`.github/workflows/ci-http.yml`](.github/workflows/ci-http.yml),
+[`.github/workflows/ci-packages.yml`](.github/workflows/ci-packages.yml), and [`.github/workflows/ci-deployment.yml`](.github/workflows/ci-deployment.yml)
+(aggregated by [`.github/workflows/ci.yml`](.github/workflows/ci.yml) into `ci-gate`), plus [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering
+Guidelines checks). The binding gate commands with all annotations (blocking markers, pins, coverage floor) live in
+[CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20). Run them locally before pushing; a red local run
+does not become a PR.
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
 `github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
@@ -61,8 +68,8 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
 
 - The Mistral capability scaffold under `.agents` is vendored from the template of the pinned npm package `@mistralai-capabilities/backend-workflows`
   (`template/.agents/skills/capability-workflows` inside the package; version pinned in `package.json`/`bun.lock`) and excluded from repo linting. The whole
-  vendored skill must stay byte-identical to the installed package's template — CI gates this (the `skill-drift` job in `ci.yml`), so a Dependabot bump of the
-  capability package re-syncs the entire skill in the same PR:
+  vendored skill must stay byte-identical to the installed package's template — CI gates this (the `skill-drift` job in `ci-deployment.yml`), so a Dependabot
+  bump of the capability package re-syncs the entire skill in the same PR:
   `cp -r node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/. .agents/skills/capability-workflows/`. The
   skill's SDK floor note ("v3.17.1 and higher") covers our `mistralai-workflows >=4.0.0` pin; the v3-only API names were migrated in #77.
 
@@ -155,8 +162,8 @@ every future PR, not just the current one.
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
 
-- The aggregate jobs `ci-gate` (ci.yml, productive pipeline) and `DEV-50: all checks are green before merge` (eg.yml, Engineering Guidelines pipeline, EG 2.1.0
-  reference name, issue #311 phase 2) are required status checks on `main` (see [RELEASE.md](RELEASE.md)).
+- The aggregate jobs `ci-gate` (ci.yml, productive gate polling the area pipelines) and `DEV-50: all checks are green before merge` (eg.yml, Engineering
+  Guidelines pipeline, EG 2.1.0 reference name, issue #311 phase 2) are required status checks on `main` (see [RELEASE.md](RELEASE.md)).
 
 - The metadata aggregate `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) is also required on `main`. Each aggregate needs every other job
   of its workflow and fails when any gate is red, so a PR is never merged while any gate is red or missing. PR metadata label events trigger only the dedicated
@@ -164,8 +171,8 @@ every future PR, not just the current one.
   visible in the Actions check runs.
 
 - Every sub-job in `eg.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
-  `ci.yml` exceptions (coverage gate COD-51 in the test jobs, docker scans SEC-20/SEC-32 in the docker job) carry the ID in their step names. Contract tests
-  assert the labeling (issue #276).
+  area-pipeline exceptions (coverage gate COD-51 in the test jobs of ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of
+  ci-deployment.yml) carry the ID in their step names. Contract tests assert the labeling (issue #276).
 
 - The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (original SPDX headers kept as third-party content; toolchain pins follow the EG
   catalog). The repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks
