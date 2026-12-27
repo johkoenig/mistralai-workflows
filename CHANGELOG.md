@@ -30,8 +30,8 @@ bottom.
   exact, case-insensitive, umlaut-normalized name), `check_spdx_headers.py` enforces the EG-LAW-11 format matrix with the documented `.agents/` exclusion,
   `AUTHORS.md` entries are consolidated, and the docs describe commit-only EG-DEV-40 operator attribution.
   ([#308](https://github.com/johkoenig/mistralai-workflows/issues/308))
-- PR and issue metadata and aggregate gates are migrated to EG 2.1.0 with dedicated metadata workflows and event-aware required checks.
-  ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
+- PR and issue metadata and aggregate gates are migrated to EG 2.1.0 with dedicated metadata workflows, event-aware required checks, and removal of the legacy
+  metadata jobs. ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
 
 ### Deprecated
 
