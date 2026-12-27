@@ -70,16 +70,16 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 
 ## CI checks
 
-| Check (job)               | What it proves                                                                                      |
-|-------------------------|---------------------------------------------------------------------------------------------------|
-| `dependencies`            | `uv.lock`/`bun.lock` sync frozen and free of known vulnerabilities (`uv audit`, `bun audit`)        |
-| `repo-contract`           | required files, issue/PR templates, CODEOWNERS, `src` layouts, and `py.typed` markers are present   |
-| `lint`                    | ruff check, ruff format, and generic SPDX headers are clean                                         |
-| `markdown-lint`           | Markdown lint/format pass; an MD033 negative control rejects inline HTML while allowing comments    |
-| `type-check`              | `mypy --strict` passes on all src trees                                                             |
-| `workflow-lints`          | actionlint + zizmor accept `.github/workflows`                                                      |
-| `static-security`         | semgrep (capability rules + repo-wide), gitleaks, vendored-skill drift, CodeQL alerts               |
-| `docker`                  | base image matches `requires-python`, hadolint clean, image builds, trivy image + config scans pass |
-| `test-worker`             | unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts   |
-| `http-protocol`           | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                      |
-| `test-cli` / `test-utils` | package suites pass with their coverage floors                                                      |
+| Check (job)               | What it proves                                                                                                                                    |
+|-------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| `dependencies`            | `uv.lock`/`bun.lock` sync frozen and free of known vulnerabilities (`uv audit`, `bun audit`)                                                      |
+| `repo-contract`           | required files, issue/PR templates, CODEOWNERS, `src` layouts, `py.typed` markers, and the EG-SEC-31 dependabot schedule and grouping are present |
+| `lint`                    | ruff check, ruff format, and generic SPDX headers are clean                                                                                       |
+| `markdown-lint`           | Markdown lint/format pass; an MD033 negative control rejects inline HTML while allowing comments                                                  |
+| `type-check`              | `mypy --strict` passes on all src trees                                                                                                           |
+| `workflow-lints`          | actionlint + zizmor accept `.github/workflows`                                                                                                    |
+| `static-security`         | semgrep (capability rules + repo-wide), gitleaks, vendored-skill drift, CodeQL alerts                                                             |
+| `docker`                  | base image matches `requires-python`, hadolint clean, image builds, trivy image + config scans pass                                               |
+| `test-worker`             | unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                                 |
+| `http-protocol`           | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                                                                    |
+| `test-cli` / `test-utils` | package suites pass with their coverage floors                                                                                                    |

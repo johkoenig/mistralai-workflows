@@ -49,6 +49,12 @@ updates:
     schedule:
       interval: "weekly"
     rebase-strategy: "auto"
+    # Group minor+patch updates into one PR per ecosystem; majors stay separate
+    # (deliberate, reviewable bumps - the python major ignore below keeps the
+    # base-image major a deliberate PR).
+    groups:
+      minor-patch:
+        update-types: ["minor", "patch"]
     ignore:
       - dependency-name: "python"
         update-types: ["version-update:semver-major"]
