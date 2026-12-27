@@ -25,33 +25,33 @@ jobs:
 
   # Aggregate gate for the HTTP area. Follows the EG-DEV-50 pattern: one
   # aggregate per workflow, `if: always()` so it also evaluates failed needs,
-  # and fails when any needed job is not green. The `ci-gate` aggregate in
-  # ci.yml polls this check-run name via the check-runs API.
+  # and fails closed when any needed job is not green. Evaluation is event-aware
+  # via the shared tools/check_aggregate_gate.py (same helper as eg.yml):
+  # pull_request requires every needed job to succeed; push tolerates `skipped`
+  # only for allowlisted pull-request-only job IDs (PR_ONLY_JOB_IDS is empty:
+  # no job here is guarded by `if: github.event_name == 'pull_request'`).
+  # The checkout is required because this aggregate executes a repository tool.
+  # The `ci-gate` aggregate in ci.yml polls this check-run name via the
+  # check-runs API.
   http-gate:
     name: http-gate
     if: always()
     needs: [http-protocol]
     runs-on: ubuntu-latest
-    # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
+    # 2 minutes: the gate only reads the needs results and the aggregate helper.
     timeout-minutes: 2
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Verify all gates green
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-        run: |
-          python3 -c '
-          import json, os, sys
-          needs = json.loads(os.environ["NEEDS_JSON"])
-          failed = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
-          skipped = sorted(k for k, v in needs.items() if v["result"] == "skipped")
-          if skipped:
-              print("Skipped jobs (tolerated): " + ", ".join(skipped))
-          if failed:
-              print("Not all checks green before merge: " + ", ".join(f"{k}={v}" for k, v in failed.items()))
-              sys.exit(1)
-          print("All checks green before merge")
-          '
+          EVENT_NAME: ${{ github.event_name }}
+          PR_ONLY_JOB_IDS: ""
+        run: python3 .github/workflows/tools/check_aggregate_gate.py
 
   # Real HTTP origin protocol tests on every supported Python major (gate).
   http-protocol:

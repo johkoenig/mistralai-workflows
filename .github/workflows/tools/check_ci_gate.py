@@ -18,8 +18,9 @@ Environment:
     GITHUB_REPOSITORY   Required. ``owner/repo`` slug.
     GH_TOKEN            Required. GitHub token with ``actions: read``.
 
-Exit codes: 0 when all area gates are green, 1 on missing/failed/timed-out
-gates, 2 on usage or API errors.
+Exit codes: 0 when all area gates are green, 1 on missing or non-green
+gates (any conclusion other than ``success`` — including ``skipped``), 2 on
+usage or API errors.
 """
 
 from __future__ import annotations
@@ -43,6 +44,16 @@ EXPECTED_GATES = frozenset(
         "deployment-gate",
     }
 )
+
+# Fail-closed conclusion classification (issue #333, AG-03): `success` is the
+# only green conclusion. Every other concluded state — `failure`, `cancelled`,
+# `skipped`, `timed_out`, `neutral`, `action_required` — fails the gate
+# immediately, so a skipped area gate can never leave the aggregate green. A
+# gate without a conclusion yet (`queued`/`in_progress`) maps to `pending`
+# and keeps polling; a gate absent from the check-runs response is missing
+# and fails at the poll timeout.
+GREEN_CONCLUSION = "success"
+PENDING_RESULT = "pending"
 
 # Poll cadence and timeout: the slowest area job is the docker build/scan
 # stage (30-minute job timeout), so the gate waits up to 40 minutes for all
@@ -114,7 +125,7 @@ def _latest_gate_statuses(sha: str, repo: str) -> dict[str, str]:
         if conclusion:
             value = conclusion
         elif status in ("queued", "in_progress", "pending"):
-            value = "pending"
+            value = PENDING_RESULT
         else:
             continue
         previous = newest.get(name)
@@ -127,8 +138,8 @@ def main() -> int:
     """Poll the check-runs API until all area gates are green or time out.
 
     Returns:
-        int: Exit code 0 (all green), 1 (missing/failed/timed-out gates),
-            2 (usage or API error).
+        int: Exit code 0 (all green), 1 (missing or non-green gates,
+            including skipped), 2 (usage or API error).
     """
     target_sha = os.environ.get("TARGET_SHA")
     repo = os.environ.get("GITHUB_REPOSITORY")
@@ -148,9 +159,11 @@ def main() -> int:
             return 2
 
         missing = EXPECTED_GATES - set(statuses)
-        pending = sorted(k for k, v in statuses.items() if v == "pending")
+        pending = sorted(k for k, v in statuses.items() if v == PENDING_RESULT)
         failed = sorted(
-            f"{k}={v}" for k, v in statuses.items() if v not in ("success", "pending")
+            f"{k}={v}"
+            for k, v in statuses.items()
+            if v not in (GREEN_CONCLUSION, PENDING_RESULT)
         )
 
         if not missing and not pending and not failed:

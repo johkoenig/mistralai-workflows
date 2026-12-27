@@ -4,11 +4,16 @@
 """Unit tests for the repository-contract check."""
 
 import importlib.util
+import io
+import json
+import os
 import re
 import subprocess
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import pytest
 
@@ -581,10 +586,252 @@ def test_check_ci_gate_negative_control_failed_gate_detected() -> None:
         statuses = module._latest_gate_statuses("abc123", "owner/repo")
     finally:
         module._gh_api = original_gh_api
-    failed = {k: v for k, v in statuses.items() if v not in ("success", "pending")}
+    failed = {
+        k: v
+        for k, v in statuses.items()
+        if v not in (module.GREEN_CONCLUSION, module.PENDING_RESULT)
+    }
     assert failed == {"http-gate": "failure"}, (
         f"failed gates should be {{'http-gate': 'failure'}}, got {failed}"
     )
+
+
+def _area_gate_block(workflow_name: str, aggregate_id: str) -> str:
+    """Return the aggregate job block of one area workflow (issue #333 helpers).
+
+    Args:
+        workflow_name (str): Workflow file name under .github/workflows.
+        aggregate_id (str): Job ID of the area aggregate gate.
+
+    Returns:
+        str: The gate job block below the job ID line.
+    """
+    workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(encoding="utf-8")
+    jobs_section = workflow.split("\njobs:\n", 1)[1]
+    match = re.search(
+        rf"^  {aggregate_id}:\n(.*?)(?=^  [a-z])",
+        jobs_section,
+        re.MULTILINE | re.DOTALL,
+    )
+    assert match is not None, f"{workflow_name}: aggregate block not found"
+    return match.group(1)
+
+
+def _gate_needs_ids(workflow_name: str, aggregate_id: str) -> list[str]:
+    """Return the job IDs one area gate declares in its needs list.
+
+    Args:
+        workflow_name (str): Workflow file name under .github/workflows.
+        aggregate_id (str): Job ID of the area aggregate gate.
+
+    Returns:
+        list[str]: Needed job IDs in declaration order.
+    """
+    block = _area_gate_block(workflow_name, aggregate_id)
+    needs_match = re.search(r"needs: \[([^\]]*)\]", block)
+    assert needs_match is not None, f"{workflow_name}: needs list not found"
+    return [item.strip() for item in needs_match.group(1).split(",")]
+
+
+def _run_aggregate_gate(needs: dict[str, str], event_name: str) -> tuple[int, str]:
+    """Run the shared aggregate gate tool's main() with a synthetic needs context.
+
+    Args:
+        needs (dict[str, str]): Job ID to result pairs for NEEDS_JSON.
+        event_name (str): GitHub event name for EVENT_NAME.
+
+    Returns:
+        tuple[int, str]: Exit code and captured standard output.
+    """
+    module = _load_script(
+        "check_aggregate_gate", REPO_ROOT / ".github/workflows/tools/check_aggregate_gate.py"
+    )
+    environment = {
+        "EVENT_NAME": event_name,
+        "NEEDS_JSON": json.dumps(
+            {job_id: {"result": result} for job_id, result in needs.items()}
+        ),
+        "PR_ONLY_JOB_IDS": "",
+    }
+    output = io.StringIO()
+    with mock.patch.dict(os.environ, environment, clear=True), redirect_stdout(output):
+        exit_code: int = module.main()
+    return exit_code, output.getvalue()
+
+
+def _check_run(name: str, conclusion: str) -> dict[str, Any]:
+    """Build one synthetic completed check-run entry for the ci-gate fixtures.
+
+    Args:
+        name (str): Check-run name (an area gate name).
+        conclusion (str): Check-run conclusion.
+
+    Returns:
+        dict[str, Any]: Synthetic check-run entry.
+    """
+    return {
+        "name": name,
+        "status": "completed",
+        "conclusion": conclusion,
+        "started_at": "2026-12-27T12:00:00Z",
+    }
+
+
+def _all_green_check_runs() -> list[dict[str, Any]]:
+    """Build the all-green synthetic check-run fixture for the four area gates.
+
+    Returns:
+        list[dict[str, Any]]: One successful check run per area gate.
+    """
+    return [
+        _check_run("worker-gate", "success"),
+        _check_run("http-gate", "success"),
+        _check_run("packages-gate", "success"),
+        _check_run("deployment-gate", "success"),
+    ]
+
+
+def _run_ci_gate(check_runs: list[dict[str, Any]]) -> tuple[int, str]:
+    """Run check_ci_gate.main() against a synthetic check-runs response.
+
+    Only immediate paths are exercised (all green or a non-green conclusion);
+    missing or pending gates would poll until the timeout.
+
+    Args:
+        check_runs (list[dict[str, Any]]): Synthetic check-run entries.
+
+    Returns:
+        tuple[int, str]: Exit code and captured standard output.
+    """
+    script = REPO_ROOT / ".github/workflows/tools/check_ci_gate.py"
+    module = _load_script("check_ci_gate", script)
+    fake_response = {"check_runs": check_runs}
+    original_gh_api = module._gh_api
+    module._gh_api = lambda endpoint: fake_response
+    environment = {
+        "TARGET_SHA": "abc123",
+        "GITHUB_REPOSITORY": "owner/repo",
+        "GH_TOKEN": "synthetic-token",
+    }
+    output = io.StringIO()
+    try:
+        with mock.patch.dict(os.environ, environment, clear=True), redirect_stdout(output):
+            exit_code: int = module.main()
+    finally:
+        module._gh_api = original_gh_api
+    return exit_code, output.getvalue()
+
+
+def test_ci_area_gates_use_shared_event_aware_gate_tool() -> None:
+    """AG-02 (issue #333): no inline aggregate copies remain in the area workflows.
+
+    Every area gate invokes the shared check_aggregate_gate.py with NEEDS_JSON,
+    EVENT_NAME and an empty PR_ONLY_JOB_IDS allowlist, and checks out the
+    repository because the aggregate executes a repository tool.
+    """
+    for workflow_name, aggregate_id in CI_AREA_WORKFLOWS:
+        block = _area_gate_block(workflow_name, aggregate_id)
+        assert (
+            "run: python3 .github/workflows/tools/check_aggregate_gate.py" in block
+        ), workflow_name
+        assert "NEEDS_JSON: ${{ toJSON(needs) }}" in block, workflow_name
+        assert "EVENT_NAME: ${{ github.event_name }}" in block, workflow_name
+        assert 'PR_ONLY_JOB_IDS: ""' in block, workflow_name
+        assert "actions/checkout@" in block, workflow_name
+        assert "persist-credentials: false" in block, workflow_name
+        assert "python3 -c" not in block, workflow_name
+        workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
+            encoding="utf-8"
+        )
+        assert "Skipped jobs (tolerated)" not in workflow, workflow_name
+
+
+def test_ci_area_gates_fail_closed_on_skipped_needs() -> None:
+    """AG-01 negative control (issue #333): skipped-only needs fail every area gate.
+
+    Each area gate evaluates its own declared needs through the shared tool:
+    skipped-only needs exit non-zero on pull_request and on push (empty
+    allowlist); success-only needs exit 0 on both events.
+    """
+    for workflow_name, aggregate_id in CI_AREA_WORKFLOWS:
+        job_ids = _gate_needs_ids(workflow_name, aggregate_id)
+        assert job_ids, f"{workflow_name}: gate needs list is empty"
+        skipped_only = {job_id: "skipped" for job_id in job_ids}
+        success_only = {job_id: "success" for job_id in job_ids}
+        for event_name in ("pull_request", "push"):
+            exit_code, _ = _run_aggregate_gate(skipped_only, event_name)
+            assert exit_code != 0, (
+                f"{aggregate_id} tolerated skipped needs on {event_name}"
+            )
+            exit_code, _ = _run_aggregate_gate(success_only, event_name)
+            assert exit_code == 0, (
+                f"{aggregate_id} rejected success-only needs on {event_name}"
+            )
+
+
+def test_ci_area_gates_fail_closed_on_non_green_needs() -> None:
+    """AG-01 negative controls (issue #333): further non-green needs fail every gate.
+
+    failed, cancelled and timed_out needs exit non-zero on pull_request, and a
+    needs entry without a result field is a configuration error (exit 2).
+    """
+    for workflow_name, aggregate_id in CI_AREA_WORKFLOWS:
+        job_ids = _gate_needs_ids(workflow_name, aggregate_id)
+        for result in ("failure", "cancelled", "timed_out"):
+            needs = {job_id: "success" for job_id in job_ids}
+            needs[job_ids[0]] = result
+            exit_code, _ = _run_aggregate_gate(needs, "pull_request")
+            assert exit_code != 0, (
+                f"{aggregate_id} tolerated {result} on pull_request"
+            )
+        module = _load_script(
+            "check_aggregate_gate",
+            REPO_ROOT / ".github/workflows/tools/check_aggregate_gate.py",
+        )
+        environment = {
+            "EVENT_NAME": "pull_request",
+            "NEEDS_JSON": json.dumps({job_ids[0]: {}}),
+            "PR_ONLY_JOB_IDS": "",
+        }
+        with mock.patch.dict(os.environ, environment, clear=True), redirect_stdout(
+            io.StringIO()
+        ):
+            exit_code = module.main()
+        assert exit_code != 0, (
+            f"{aggregate_id} accepted a needs entry without a result field"
+        )
+
+
+def test_check_ci_gate_negative_control_skipped_gate_fails() -> None:
+    """AG-03 negative control (issue #333): a skipped area gate fails ci-gate.
+
+    Synthetic check-run fixture: three area gates green, one concluded
+    `skipped` — main() must exit non-zero and name the skipped gate.
+    """
+    runs = _all_green_check_runs()
+    runs[1] = _check_run("http-gate", "skipped")
+    exit_code, output = _run_ci_gate(runs)
+    assert exit_code == 1, f"ci-gate tolerated a skipped area gate: {output}"
+    assert "http-gate=skipped" in output
+
+
+def test_check_ci_gate_negative_control_non_green_conclusions_fail() -> None:
+    """AG-03 negative controls (issue #333): every non-green conclusion fails ci-gate."""
+    for conclusion in ("failure", "cancelled", "timed_out", "neutral", "action_required"):
+        runs = _all_green_check_runs()
+        runs[2] = _check_run("packages-gate", conclusion)
+        exit_code, output = _run_ci_gate(runs)
+        assert exit_code == 1, (
+            f"ci-gate tolerated packages-gate={conclusion}: {output}"
+        )
+        assert f"packages-gate={conclusion}" in output
+
+
+def test_check_ci_gate_all_green_exits_zero() -> None:
+    """AG-03 positive control (issue #333): all-green area gates exit 0."""
+    exit_code, output = _run_ci_gate(_all_green_check_runs())
+    assert exit_code == 0, output
+    assert "All area gates green" in output
 
 
 def test_eg_pipeline_jobs_carry_rule_id_labels() -> None:
