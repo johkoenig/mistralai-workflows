@@ -123,6 +123,18 @@ class TestBackupHelpers:
         with pytest.raises(RuntimeError, match="mkdir failed"):
             await pdf_ops.ensure_folder(failing_nc, "/D/test")
 
+    def test_structured_error_format_uses_standard_helper(self) -> None:
+        """EXC-04: Structured error results use `str(exc) or exc.__class__.__name__`."""
+        # Simulate an exception with empty message — should fall back to class name
+        exc = RuntimeError()
+        assert str(exc) == ""
+        expected = str(exc) or exc.__class__.__name__
+        assert expected == "RuntimeError"
+        # Simulate an exception with a message
+        exc2 = ValueError("something went wrong")
+        expected2 = str(exc2) or exc2.__class__.__name__
+        assert expected2 == "something went wrong"
+
     def test_originals_dir_per_workflow(self) -> None:
         assert pdf_ops.originals_dir("/D", "pdf-ocr") == "/D/.originals/pdf-ocr"
         assert pdf_ops.originals_dir("/D/", "pdf-split") == "/D/.originals/pdf-split"

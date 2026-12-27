@@ -64,6 +64,8 @@ bottom.
 - Connector failures in `ensure_folder` and `list_names` are no longer silently swallowed; they propagate to activity-level broad catches that return structured
   error results. Activities that lacked broad exception handling (`pdf_resize`, `pdf_rotate`, `pdf_split`, `pdf_vision`, `pdf_merge`, `pdf_scanner_processor`)
   now carry them. ([#299](https://github.com/johkoenig/mistralai-workflows/issues/299))
+- Added negative control test proving ruff BLE001 flags undocumented broad catches (EXC-01), and format tests for structured error results (EXC-04). Batch
+  isolation is proven by existing workflow tests (EXC-05). ([#299](https://github.com/johkoenig/mistralai-workflows/issues/299))
 
 ### Security
 

@@ -280,6 +280,33 @@ def test_ble001_enforced_repo_wide_with_documented_exceptions() -> None:
     )
 
 
+def test_ble001_negative_control_undocumented_broad_catch_fails() -> None:
+    """A synthetic undocumented broad catch must fail the ruff BLE001 scan (EXC-01)."""
+    import shutil
+    import tempfile
+
+    ruff_bin = shutil.which("ruff")
+    if ruff_bin is None:
+        pytest.skip("ruff binary not available in PATH")
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        bad_file = Path(tmpdir) / "bad_catch.py"
+        bad_file.write_text(
+            "def f():\n    try:\n        pass\n    except Exception:\n        pass\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [ruff_bin, "check", "--select", "BLE001", "--no-cache", str(bad_file)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode != 0, (
+            "ruff BLE001 must flag an undocumented broad catch (negative control)"
+        )
+        assert "BLE001" in result.stdout, result.stdout
+
+
 def test_cod31_productive_check_passes_with_documented_allowlist() -> None:
     script = REPO_ROOT / ".github/scripts/check_return_types_productive.py"
     result = subprocess.run(
