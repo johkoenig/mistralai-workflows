@@ -67,6 +67,175 @@ def test_codeowners_needs_an_ownership_rule(contract: Any, tmp_path: Path) -> No
     assert "CODEOWNERS has no ownership rules: .github/CODEOWNERS" in errors
 
 
+VALID_DEPENDABOT = """version: 2
+updates:
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    schedule:
+      interval: "weekly"
+    groups:
+      minor-patch:
+        update-types: ["minor", "patch"]
+"""
+
+MISSING_GROUP_DEPENDABOT = """version: 2
+updates:
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    schedule:
+      interval: "weekly"
+"""
+
+MISSING_SCHEDULE_DEPENDABOT = """version: 2
+updates:
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    groups:
+      minor-patch:
+        update-types: ["minor", "patch"]
+"""
+
+MONTHLY_SCHEDULE_DEPENDABOT = """version: 2
+updates:
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    schedule:
+      interval: "monthly"
+    groups:
+      minor-patch:
+        update-types: ["minor", "patch"]
+"""
+
+GROUPED_MAJORS_DEPENDABOT = """version: 2
+updates:
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    schedule:
+      interval: "weekly"
+    groups:
+      minor-patch:
+        update-types: ["minor", "patch", "major"]
+"""
+
+UNGROUPED_TYPES_DEPENDABOT = """version: 2
+updates:
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    schedule:
+      interval: "weekly"
+    groups:
+      all-updates:
+"""
+
+BLOCK_SEQUENCE_DEPENDABOT = """version: 2
+updates:
+  - package-ecosystem: "docker"
+    directory: "/deploy/docker"
+    schedule:
+      interval: "weekly"
+    groups:
+      minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+"""
+
+
+def _write_dependabot(root: Path, text: str) -> None:
+    """Write a synthetic dependabot.yml into a temporary repository root.
+
+    Args:
+        root (Path): Temporary repository root.
+        text (str): dependabot.yml content to write.
+    """
+    path = root / ".github" / "dependabot.yml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_dependabot_current_config_satisfies_eg_sec31(contract: Any) -> None:
+    """Positive fixture (DB-01): the repository config passes the new check."""
+    assert contract.dependabot_errors(REPO_ROOT) == []
+
+
+def test_dependabot_valid_fixture_passes(contract: Any, tmp_path: Path) -> None:
+    """Positive synthetic fixture: weekly schedule plus a minor-patch group."""
+    _write_dependabot(tmp_path, VALID_DEPENDABOT)
+    assert contract.dependabot_errors(tmp_path) == []
+
+
+def test_dependabot_block_sequence_update_types_pass(
+    contract: Any, tmp_path: Path
+) -> None:
+    """A block-sequence update-types list covers minor and patch as well."""
+    _write_dependabot(tmp_path, BLOCK_SEQUENCE_DEPENDABOT)
+    assert contract.dependabot_errors(tmp_path) == []
+
+
+def test_dependabot_missing_group_fails(contract: Any, tmp_path: Path) -> None:
+    """Negative fixture (DB-02): no group covers minor and patch updates."""
+    _write_dependabot(tmp_path, MISSING_GROUP_DEPENDABOT)
+    errors = contract.dependabot_errors(tmp_path)
+    assert any("no group covers minor and patch updates" in error for error in errors)
+
+
+def test_dependabot_missing_schedule_interval_fails(
+    contract: Any, tmp_path: Path
+) -> None:
+    """Negative fixture (DB-02): an entry without a schedule interval."""
+    _write_dependabot(tmp_path, MISSING_SCHEDULE_DEPENDABOT)
+    errors = contract.dependabot_errors(tmp_path)
+    assert any("missing schedule interval" in error for error in errors)
+
+
+def test_dependabot_too_long_schedule_interval_fails(
+    contract: Any, tmp_path: Path
+) -> None:
+    """Negative fixture (DB-02): an interval less frequent than weekly."""
+    _write_dependabot(tmp_path, MONTHLY_SCHEDULE_DEPENDABOT)
+    errors = contract.dependabot_errors(tmp_path)
+    assert any("less frequent than weekly" in error for error in errors)
+
+
+def test_dependabot_grouped_majors_fail(contract: Any, tmp_path: Path) -> None:
+    """Negative fixture (DB-02): a group whose update-types include major."""
+    _write_dependabot(tmp_path, GROUPED_MAJORS_DEPENDABOT)
+    errors = contract.dependabot_errors(tmp_path)
+    assert any("groups major updates" in error for error in errors)
+
+
+def test_dependabot_group_without_update_types_groups_majors(
+    contract: Any, tmp_path: Path
+) -> None:
+    """Negative fixture (DB-02): a group without update-types includes majors."""
+    _write_dependabot(tmp_path, UNGROUPED_TYPES_DEPENDABOT)
+    errors = contract.dependabot_errors(tmp_path)
+    assert any("groups major updates" in error for error in errors)
+
+
+def test_contract_errors_include_dependabot_violations(
+    contract: Any, tmp_path: Path
+) -> None:
+    """The dependabot validation is wired into the main contract entry point."""
+    _write_dependabot(tmp_path, MISSING_GROUP_DEPENDABOT)
+    errors = contract.contract_errors(tmp_path)
+    assert any("no group covers minor and patch updates" in error for error in errors)
+
+
+def test_repo_contract_gate_covers_dependabot_grouping_in_ci() -> None:
+    """DB-02: the repo-contract job runs the check under its EG-SEC-31 label."""
+    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    match = re.search(
+        r"^  repo-contract:\n(.*?)(?=^  [a-z])",
+        workflow,
+        re.MULTILINE | re.DOTALL,
+    )
+    assert match is not None
+    block = match.group(1)
+    assert "SEC-31" in block
+    assert "python3 .github/scripts/check_repo_contract.py" in block
+
+
 def test_eg_includes_repo_contract_as_its_own_gate_job() -> None:
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
     assert '  repo-contract:\n    name: "COD-11:' in workflow
