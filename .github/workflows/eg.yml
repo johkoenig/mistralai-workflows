@@ -3,17 +3,23 @@
 
 name: EG
 
-# The Engineering Guidelines pipeline (owner decision 2026-12-25, issue #276): every check
-# whose existence traces back to a rule of the Engineering Guidelines catalog runs
-# here as a sub-job, with exactly one aggregate check on top (`eg`, first job below).
-# Checks that arose from productive coding (product image build, functional test suites,
-# HTTP protocol tests, vendored-skill drift) live in ci.yml instead. Job `name:` fields
-# are stable: the rulesets on `main` and `release/*` pin the `eg` context in addition to
-# `ci-gate` (see RELEASE.md); do not rename a job without updating the rulesets in the
-# same change. During the EG 2.1.0 two-phase migration, PR metadata is also gated by
-# eg-pr-metadata.yml; label events trigger only that dedicated workflow. CodeQL runs as
-# a separate workflow (codeql.yml); the blocking alert gate is the `CodeQL alerts on the
-# PR head` step inside `static-security`.
+# The Engineering Guidelines pipeline, adapted from the EG 2.1.0 reference
+# implementation (engineering-guidelines root eg.yml; the template/ directory is
+# deprecated since 2.1.0, ADR-0004, issue #311 phase 2): every check whose
+# existence traces back to a rule of the Engineering Guidelines catalog runs
+# here as a sub-job, with exactly one aggregate check on top (`eg`, first job
+# below) named "DEV-50: all checks are green before merge". Job `name:` fields
+# state the ensured property as a verb phrase and carry the enforced rule ID;
+# the aggregate is the only required check of this workflow. The main ruleset
+# pins this context in addition to `ci-gate` (ci.yml) and the metadata aggregate
+# from eg-pr-metadata.yml (see RELEASE.md); do not rename the aggregate without
+# updating the ruleset in the same change. Productive checks without an EG
+# equivalent (image build and scans, functional test suites with coverage
+# floors, HTTP protocol tests, vendored-skill drift) live in ci.yml as the
+# documented repository extension. CodeQL runs as a separate workflow
+# (codeql.yml); the blocking alert gate is the `CodeQL alerts on the PR head`
+# step inside `static-security`. Pull request metadata is gated by
+# eg-pr-metadata.yml; label events trigger only that dedicated workflow.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -29,16 +35,18 @@ permissions:
 
 jobs:
 
-  # Single aggregate check on top of this pipeline (owner decision 2026-12-25, issue #276):
-  # the rulesets on `main` and `release/*` pin this check context in addition to `ci-gate`.
-  # Do not rename the job without updating the rulesets in the same change. The gate runs
-  # on every event (`if: always()`, so it also evaluates failed needs). Evaluation is
-  # event-aware via tools/check_aggregate_gate.py: pull-request events require every
-  # needed job to succeed; push events allow `skipped` only for explicitly allowlisted
-  # pull-request-only jobs (none remain in this workflow). The checkout is required
-  # because this aggregate executes a repository tool.
+  # Single pinned aggregate gate (EG-DEV-50), adopted from the EG 2.1.0 reference
+  # implementation: the main ruleset requires exactly this check context on pull
+  # requests. Do not rename without updating the ruleset in the same change. The
+  # gate runs on every event (`if: always()`, so it also evaluates failed needs).
+  # Evaluation is event-aware via tools/check_aggregate_gate.py: pull-request
+  # events require every needed job to succeed; push events allow `skipped` only
+  # for explicitly allowlisted pull-request-only job IDs (PR_ONLY_JOB_IDS below
+  # is empty because no job in this workflow is guarded by
+  # `if: github.event_name == 'pull_request'`). The checkout is required because
+  # this aggregate executes a repository tool.
   eg:
-    name: eg
+    name: "DEV-50: all checks are green before merge"
     if: always()
     needs: [dependencies, repo-contract, branch-name, lint, markdown-lint, type-check,
       workflow-lints, commit-lint, static-security, changelog, authorship-scan,

@@ -170,9 +170,11 @@ def test_eg_pipeline_jobs_carry_rule_id_labels() -> None:
         n.strip('"')
         for n in re.findall(r"^    name: (.+)$", jobs_section, re.MULTILINE)
     ]
-    assert names[0] == "eg", "aggregate keeps the pinned `eg` context"
+    assert names[0] == "DEV-50: all checks are green before merge", (
+        "aggregate adopts the EG 2.1.0 reference required-check name"
+    )
     assert len(names) > 1
-    for name in names[1:]:
+    for name in names:
         assert re.match(r"^([A-Z]{3}-\d{2}|ADR-\d{4}):", name), name
 
 
@@ -201,8 +203,6 @@ def test_eg_job_names_with_rule_ids_are_yaml_quoted() -> None:
         if not match:
             continue
         value = match.group(1)
-        if value == "eg":
-            continue
         assert value.startswith('"') and value.endswith('"'), (
             f"unquoted job name (YAML colon hazard): {value}"
         )

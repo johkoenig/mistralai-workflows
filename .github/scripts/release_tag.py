@@ -43,7 +43,8 @@ CHANGELOG_MIRROR = "CHANGELOG.de.md"
 SBOM_ASSET = "sbom.spdx.json"
 # Aggregate job names of the push-triggered main pipelines; the ruleset
 # contexts are the job names without the workflow prefix (EG-DEV-50 pattern).
-REQUIRED_CHECK_CONTEXTS = ("ci-gate", "eg")
+# The EG aggregate adopts the EG 2.1.0 reference name (issue #311 phase 2).
+REQUIRED_CHECK_CONTEXTS = ("ci-gate", "DEV-50: all checks are green before merge")
 # CI wait cadence: poll the check-runs endpoint every 10 s, give up after 600 s.
 CI_POLL_SECONDS = 10
 CI_WAIT_TIMEOUT_SECONDS = 600

@@ -157,13 +157,13 @@ every future PR, not just the current one.
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
 
-- The aggregate jobs `ci-gate` (ci.yml, productive pipeline) and `eg` (eg.yml, Engineering Guidelines pipeline) are required status checks on `main` and
-  `release/*` (see [RELEASE.md](RELEASE.md)).
+- The aggregate jobs `ci-gate` (ci.yml, productive pipeline) and `DEV-50: all checks are green before merge` (eg.yml, Engineering Guidelines pipeline, EG 2.1.0
+  reference name, issue #311 phase 2) are required status checks on `main` (see [RELEASE.md](RELEASE.md)).
 
-- The metadata aggregate `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) is also required on those branches. Each aggregate needs every
-  other job of its workflow and fails when any gate is red, so a PR is never merged while any gate is red or missing. PR metadata label events trigger only the
-  dedicated metadata workflow; the issue triage assistant never fails and is not a merge gate. There are no report-only steps: every CI step is a gate whose
-  outcome is visible in the Actions check runs.
+- The metadata aggregate `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) is also required on `main`. Each aggregate needs every other job
+  of its workflow and fails when any gate is red, so a PR is never merged while any gate is red or missing. PR metadata label events trigger only the dedicated
+  metadata workflow; the issue triage assistant never fails and is not a merge gate. There are no report-only steps: every CI step is a gate whose outcome is
+  visible in the Actions check runs.
 
 - Every sub-job in `eg.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
   `ci.yml` exceptions (coverage gate COD-51 in the test jobs, docker scans SEC-20/SEC-32 in the docker job) carry the ID in their step names. Contract tests
@@ -193,10 +193,11 @@ every future PR, not just the current one.
   definition pointing at the tag ref (`vX.Y.Z`). It is prepared locally with `prepare_release.py X.Y.Z`; feature content in a release PR is a rule violation. No
   `release/*` branch, no RC commit and no `maint/*` branch exists.
 - Release flow (issue #311, normative description in [RELEASE.md](RELEASE.md), supersedes #95): two PRs into `main`. After the release PR merges, the
-  `release-tag` workflow waits for the exact-head `ci-gate` and `eg` checks and creates the annotated tag `vX.Y.Z` via `RELEASE_TOKEN` (owner PAT, never in a
-  URL), the GitHub release with the `sbom.spdx.json` asset in the same release-create call (immutable releases), milestone close, and health check. A follow-up
-  next-dev PR bumps all five pyprojects to `X.Y.(Z+1).dev0` and creates a fresh `Unreleased` section via `bump_unreleased.py`; the release-tag workflow skips
-  development and unchanged versions. Hotfixes and rollback are new patch releases on `main`; tags are never rewritten and no release branches are kept.
+  `release-tag` workflow waits for the exact-head `ci-gate` and `DEV-50: all checks are green before merge` checks and creates the annotated tag `vX.Y.Z` via
+  `RELEASE_TOKEN` (owner PAT, never in a URL), the GitHub release with the `sbom.spdx.json` asset in the same release-create call (immutable releases),
+  milestone close, and health check. A follow-up next-dev PR bumps all five pyprojects to `X.Y.(Z+1).dev0` and creates a fresh `Unreleased` section via
+  `bump_unreleased.py`; the release-tag workflow skips development and unchanged versions. Hotfixes and rollback are new patch releases on `main`; tags are
+  never rewritten and no release branches are kept.
 - **One project version, everywhere**: the root `pyproject.toml` and the four member pyprojects always carry the same version and are only ever updated together
   in one commit (`prepare_release.py` for the release PR, `bump_unreleased.py` for the next-dev PR, see [RELEASE.md](RELEASE.md)). Between releases `main`
   carries a PEP 440 development version: after releasing `X.Y.Z` all five files say `X.Y.(Z+1).dev0`; only the release merge commit carries the final `X.Y.Z`
