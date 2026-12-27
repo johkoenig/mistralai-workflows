@@ -83,3 +83,18 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `test-worker`             | unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                                 |
 | `http-protocol`           | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                                                                    |
 | `test-cli` / `test-utils` | package suites pass with their coverage floors                                                                                                    |
+
+## Aggregate gate evaluation
+
+Each area workflow aggregates its jobs into one gate job — `worker-gate` (`ci-worker.yml`), `http-gate` (`ci-http.yml`), `packages-gate` (`ci-packages.yml`),
+`deployment-gate` (`ci-deployment.yml`) — and `ci.yml` aggregates the four area gates into the required `ci-gate` check by polling the check-runs API
+(`.github/workflows/tools/check_ci_gate.py`). All aggregates evaluate fail-closed and event-aware; the four area gates share the same helper as `eg.yml`
+(`.github/workflows/tools/check_aggregate_gate.py`, EG-COD-13):
+
+- `pull_request` events: every needed job must report `success`; `failure`, `cancelled`, `skipped`, and `timed_out` all fail the gate.
+- `push` events (push to `main`): `skipped` is tolerated only for job IDs allowlisted via `PR_ONLY_JOB_IDS`. The allowlist is empty in all four area workflows
+  and in `eg.yml` (no job is guarded by `if: github.event_name == 'pull_request'`), so every needed job must report `success` on push too.
+- `ci-gate`: only `success` is green. A pending area gate keeps polling, a missing one fails at the poll timeout, and any other conclusion — including `skipped`
+  — fails immediately.
+
+The negative controls for these semantics (synthetic needs and check-run fixtures per gate) live in `apps/worker/tests/test_repo_contract.py`.
