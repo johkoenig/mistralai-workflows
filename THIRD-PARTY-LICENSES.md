@@ -119,9 +119,9 @@ declarations); no npm package ships in the worker image.
   containing them and no modification beyond document subsetting (subsetting/embedding into generated PDFs is explicitly licensed). Flag-enabled images are
   private to that operator's deployment and must never be pushed to a public registry. **Owner review completed (EG-LAW-22, issue #335, 2026-12-27):** the
   license-compatibility assessment of the MS Core Fonts EULA with this AGPL-3.0-only repository has been reviewed by the owner. The fonts are not distributed
-  via this package or repository; they are only optionally enabled by the deployer through the `ACCEPT_MS_CORE_FONTS_EULA` build switch. This approach does
-  not conflict with the EULA: the fonts remain a private, operator-selected reference during deployment, never redistributed. The owner has determined that
-  this deployment-time opt-in mechanism is acceptable.
+  via this package or repository; they are only optionally enabled by the deployer through the `ACCEPT_MS_CORE_FONTS_EULA` build switch. This approach does not
+  conflict with the EULA: the fonts remain a private, operator-selected reference during deployment, never redistributed. The owner has determined that this
+  deployment-time opt-in mechanism is acceptable.
 
 These run as separate processes invoked by OCRmyPDF; they are not linked into the Python code. The AGPL-3.0 obligations therefore attach to the image/service,
 which is why the repository itself is AGPL-3.0-only and the README states the §13 source offer.
