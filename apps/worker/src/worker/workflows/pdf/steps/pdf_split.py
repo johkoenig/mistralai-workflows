@@ -448,6 +448,9 @@ async def split_file(
             original=moved_to if keep_original else None,
             trashed=None if keep_original else moved_to,
         )
+    # EG-COD-40 trust boundary: opaque connector failure must not raise; error flows on as structured result (issues #276, #299)
+    except Exception as exc:  # noqa: BLE001
+        return report("error", error=f"connector operation failed: {exc}")
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 

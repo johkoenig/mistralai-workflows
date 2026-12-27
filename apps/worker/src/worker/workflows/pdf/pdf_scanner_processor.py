@@ -394,10 +394,18 @@ async def backup_scan_file(from_path: str, connector: str = "") -> dict[str, Any
         never overwrites - name collisions get a _2, _3, ... suffix).
     """
     nc = file_client(connector)
-    backup = await park_original(
-        nc, from_path, originals_dir(os.path.dirname(from_path), WORKFLOW_NAME)
-    )
-    return {"from": from_path, "backup": backup}
+    try:
+        backup = await park_original(
+            nc, from_path, originals_dir(os.path.dirname(from_path), WORKFLOW_NAME)
+        )
+        return {"from": from_path, "backup": backup}
+    # EG-COD-40 trust boundary: opaque connector failure must not raise; error flows on as structured result (issues #276, #299)
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "from": from_path,
+            "action": "error",
+            "error": str(exc) or exc.__class__.__name__,
+        }
 
 
 @workflows.activity(

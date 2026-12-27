@@ -926,16 +926,12 @@ async def ensure_folder(nc: ConnectorClient, path: str) -> None:
         nc (ConnectorClient): ConnectorClient of the file connector.
         path (str): Folder path to create; an existing folder is fine.
 
-    Returns:
-        None: Mkdir errors are logged at debug level and ignored.
+    Raises:
+        Exception: Connector failures propagate to the caller's error handling.
     """
-    try:
-        await nc_call(
-            nc, "files_mkdir", {"path": path, "confirm": True, "confirm_shared": True}
-        )
-    # EG-COD-40 trust boundary: best-effort helper by design; mkdir errors are debug-logged and ignored (issues #276, #299)
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("files_mkdir %s skipped (probably exists): %s", path, exc)
+    await nc_call(
+        nc, "files_mkdir", {"path": path, "confirm": True, "confirm_shared": True}
+    )
 
 
 async def list_names(nc: ConnectorClient, folder: str) -> set[str]:
@@ -946,13 +942,12 @@ async def list_names(nc: ConnectorClient, folder: str) -> set[str]:
         folder (str): Folder path.
 
     Returns:
-        set[str]: Set of entry names; empty set when the folder does not exist (yet).
+        set[str]: Set of entry names.
+
+    Raises:
+        Exception: Connector failures propagate to the caller's error handling.
     """
-    try:
-        listing = await nc_call(nc, "files_list", {"path": folder})
-    # EG-COD-40 trust boundary: best-effort helper by design; listing errors yield an empty set (issues #276, #299)
-    except Exception:  # noqa: BLE001
-        return set()
+    listing = await nc_call(nc, "files_list", {"path": folder})
     return {
         cast("str", entry.get("name"))
         for entry in listing_entries(listing)
