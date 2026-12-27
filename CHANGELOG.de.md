@@ -48,8 +48,8 @@ auf Tag oder PR.
 - `compact_tables.py` lässt Tabellen in Fenced-Code-Blöcken unverändert, ein CommonMark-Contract-Test sichert den EG-DOC-30/31-Fence-Style ab, und das
   PR-Template verwendet rollenneutrale Reviewer-Formulierungen (Angleichung an EG 2.1.0). ([#309](https://github.com/johkoenig/mistralai-workflows/issues/309))
 - Connector-Fehler in `ensure_folder` und `list_names` werden nicht mehr still verschluckt; sie propagieren zu Broad-Catches auf Activity-Ebene, die
-  strukturierte Fehlerergebnisse zurückgeben. Activities ohne Broad-Exception-Handling (`pdf_resize`, `pdf_rotate`, `pdf_split`, `pdf_vision`,
-  `pdf_merge`, `pdf_scanner_processor`) besitzen sie nun. ([#299](https://github.com/johkoenig/mistralai-workflows/issues/299))
+  strukturierte Fehlerergebnisse zurückgeben. Activities ohne Broad-Exception-Handling (`pdf_resize`, `pdf_rotate`, `pdf_split`, `pdf_vision`, `pdf_merge`,
+  `pdf_scanner_processor`) besitzen sie nun. ([#299](https://github.com/johkoenig/mistralai-workflows/issues/299))
 
 ### Security
 

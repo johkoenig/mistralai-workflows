@@ -925,9 +925,6 @@ async def ensure_folder(nc: ConnectorClient, path: str) -> None:
     Args:
         nc (ConnectorClient): ConnectorClient of the file connector.
         path (str): Folder path to create; an existing folder is fine.
-
-    Raises:
-        Exception: Connector failures propagate to the caller's error handling.
     """
     await nc_call(
         nc, "files_mkdir", {"path": path, "confirm": True, "confirm_shared": True}
@@ -943,9 +940,6 @@ async def list_names(nc: ConnectorClient, folder: str) -> set[str]:
 
     Returns:
         set[str]: Set of entry names.
-
-    Raises:
-        Exception: Connector failures propagate to the caller's error handling.
     """
     listing = await nc_call(nc, "files_list", {"path": folder})
     return {
