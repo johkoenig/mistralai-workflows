@@ -83,8 +83,8 @@ the full pipelines locally via `bash tools/uv.sh ...`:
 Rules that CI cannot enforce are in [AGENTS.md](AGENTS.md): no `type: ignore` (mypy strict), docstrings English (ruff `D`, google convention), every behavior
 change ships its test, content PRs update the required docs (including the `README.de.md`/`WORKFLOWS.de.md` mirrors where user-facing) and `CHANGELOG.md`, and
 CI is green before merge. One owner-approved exception (2026-12-26, EG-COD-40): documented trust-boundary exception catches carry a per-line `# noqa: BLE001`
-with a one-line reason. Branch names, PR labels and AI-assisted commit authorship follow [AGENTS.md](AGENTS.md#branching-and-prs). Every human contributor is
-named in [AUTHORS.md](AUTHORS.md) (EG-LAW-20).
+with a one-line reason. Branch names and PR labels follow [AGENTS.md](AGENTS.md#branching-and-prs). Every human contributor is named in [AUTHORS.md](AUTHORS.md)
+(EG-LAW-20).
 
 ## Issues and pull requests
 
