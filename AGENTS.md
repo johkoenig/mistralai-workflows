@@ -144,8 +144,7 @@ every future PR, not just the current one.
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. Any
   lowercase prefix is allowed except the forbidden `feat` (use `feature`) and `bugfix` (use `fix`) (EG-DEV-21); the author's initials are the human convention.
   Dependabot branches keep their native generated names. CI validates the branch name of every pull request with the adopted EG `check_branch_name.py`
-  (`.github/workflows/tools/check_branch_name.py`, EG-DEV-21); release automation branches may carry dots (`release/v1.2.3`, `maint/finalize-v1.2.3` —
-  documented repo adaptation of the EG script, owner decision 2026-12-25).
+  (`.github/workflows/tools/check_branch_name.py`, EG-DEV-21).
 
 - **Issues and pull requests** carry at least one type label (`bug`, `enhancement`, `documentation`, `question`) and, where applicable, an area label.
 
@@ -188,26 +187,22 @@ every future PR, not just the current one.
 - **Blank lines around headings in the changelogs**: in `CHANGELOG.md` and `CHANGELOG.de.md`, every heading (`##`, `###`) has exactly one blank line before and
   after it (an entry never touches a heading). Between the list entries of one category there is **no** blank line - entries sit directly one under another, as
   in all released sections.
-- Release commit (created by the pipeline, see [RELEASE.md](RELEASE.md)): a release does nothing but release — bump the version in all five `pyproject.toml`
-  files (workspace root plus the four members `apps/worker`, `packages/py/utils`, `packages/py/cli`, `packages/py/env`), turn `## Unreleased` into
-  `## [X.Y.Z] - YYYY-MM-DD` in both changelogs, **strip the empty categories** from the released section, and add the version's link definition pointing at the
-  tag ref (`vX.Y.Z`). Feature content in a release PR is a rule violation.
-- Automated release flow v2 (issue #95, normative description in [RELEASE.md](RELEASE.md)): `release-invoke` (`workflow_dispatch`) creates `release/vX.Y.Z`
-  (commit 1: changelog rollover to `[X.Y.Z]` + 5 pyprojects to `X.Y.Zrc1` via `prepare_release.py --rc 1`), `maint/finalize-vX.Y.Z` (commit 2: final version via
-  `finalize_release.py`) with PR #A into the release branch, and `maint/bump-to-vX.Y.Z` (commit 3: next `X.Y.(Z+1).dev0` + fresh Unreleased via
-  `bump_unreleased.py`) with PR #B into main; each commit is diff-whitelisted. Merging PR #A pushes a final-version commit onto `release/*`, which triggers
-  `release-finalize`: annotated tag `vX.Y.Z` via `RELEASE_TOKEN` (owner PAT, `http.extraHeader`, never in a URL), GitHub release with the `sbom.spdx.json` asset
-  in the same release-create call (immutable releases), milestone close, health check. RC fixes go as PRs onto `release/vX.Y.Z` and are rebased into both flow
-  PRs automatically (`release-finalize` / rebase-chain). main always carries only a `.dev0` version; release branches are locked by a ruleset and kept forever;
-  `maint/*` branches are auto-deleted after their PRs merge; rollback is always a new patch release, never a tag rewrite (tag ruleset).
+- Release PR (see [RELEASE.md](RELEASE.md)): a release does nothing but release - the release PR into `main` bumps the version in all five `pyproject.toml`
+  files (workspace root plus the four members `apps/worker`, `packages/py/utils`, `packages/py/cli`, `packages/py/env`) to the final `X.Y.Z`, turns
+  `## Unreleased` into `## [X.Y.Z] - YYYY-MM-DD` in both changelogs, **strip the empty categories** from the released section, and adds the version's link
+  definition pointing at the tag ref (`vX.Y.Z`). It is prepared locally with `prepare_release.py X.Y.Z`; feature content in a release PR is a rule violation. No
+  `release/*` branch, no RC commit and no `maint/*` branch exists.
+- Release flow (issue #311, normative description in [RELEASE.md](RELEASE.md), supersedes #95): two PRs into `main`. After the release PR merges, the
+  `release-tag` workflow waits for the exact-head `ci-gate` and `eg` checks and creates the annotated tag `vX.Y.Z` via `RELEASE_TOKEN` (owner PAT, never in a
+  URL), the GitHub release with the `sbom.spdx.json` asset in the same release-create call (immutable releases), milestone close, and health check. A follow-up
+  next-dev PR bumps all five pyprojects to `X.Y.(Z+1).dev0` and creates a fresh `Unreleased` section via `bump_unreleased.py`; the release-tag workflow skips
+  development and unchanged versions. Hotfixes and rollback are new patch releases on `main`; tags are never rewritten and no release branches are kept.
 - **One project version, everywhere**: the root `pyproject.toml` and the four member pyprojects always carry the same version and are only ever updated together
-  in one commit (maint-branch commits via `prepare_release.py` / `finalize_release.py` / `bump_unreleased.py`, see [RELEASE.md](RELEASE.md)). Between releases
-  `main` carries a PEP 440 development version: after releasing `X.Y.Z` all five files say `X.Y.(Z+1).dev0`; the release branch goes `X.Y.Zrc1` (commit 1) then
-  plain `X.Y.Z` (commit 2, the finalize PR), while main stays on `.dev0` via the bump PR. The next release version is computed from the last tag plus the merged
-  PR titles, never read from a pyproject.
-- Hotfix / RC fix (see [RELEASE.md](RELEASE.md)): an urgent fix branches off the tag `vX.Y.Z` (`hotfix/X.Y.(Z+1)`), gets a PR to main and its own patch tag, or
-  is released via `release-invoke` with `bump=patch`; an RC fix during an open release goes as a PR onto `release/vX.Y.Z` and is rebased into the flow PRs
-  automatically.
+  in one commit (`prepare_release.py` for the release PR, `bump_unreleased.py` for the next-dev PR, see [RELEASE.md](RELEASE.md)). Between releases `main`
+  carries a PEP 440 development version: after releasing `X.Y.Z` all five files say `X.Y.(Z+1).dev0`; only the release merge commit carries the final `X.Y.Z`
+  and is the commit the annotated tag points to.
+- Hotfix / rollback (see [RELEASE.md](RELEASE.md)): an urgent fix goes as a normal patch release PR into `main` (the fix plus `prepare_release.py X.Y.(Z+1)`);
+  rollback is a revert plus a new patch release. Tags are never rewritten (tag ruleset).
 
 ## Naming convention and registry metadata (#151)
 

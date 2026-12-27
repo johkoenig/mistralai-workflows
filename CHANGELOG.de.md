@@ -43,6 +43,9 @@ auf Tag oder PR.
 - Der Engineering-Guidelines-Pin steigt auf 2.1.0: Der Regelkatalog wird nicht mehr unter `rules/` vendored, sondern vom Upstream-Repository verlinkt,
   `eg.schema.json` entspricht dem 2.1.0-Schema, das verwaiste `check_issue_metadata.py` samt Tests wird entfernt, und der produktive mypy-Gate folgt dem
   Katalog-Pin 2.5.0. ([#306](https://github.com/johkoenig/mistralai-workflows/issues/306))
+- Releases nutzen den Two-PR-Mainline-Flow nach `main` (Release-PR + Next-Dev-Bump-PR) mit einem `release-tag`-Workflow, der nach grüner CI des exakten
+  Merge-Commit taggt; `release/*`- und `maint/*`-Branches, RC-Commits sowie `release-invoke`/`release-finalize` werden entfernt.
+  ([#311](https://github.com/johkoenig/mistralai-workflows/issues/311))
 
 ### Deprecated
 

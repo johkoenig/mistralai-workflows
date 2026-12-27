@@ -1,15 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
 
-"""Turn `## Unreleased` into a released section and bump the project version (commit 1).
+"""Prepare a release PR: final version in all pyprojects + changelog rollover.
 
-Run by .github/workflows/release-invoke.yml on the new `release/vX.Y.Z` branch: with
-`--rc N` the five pyproject.toml files (workspace root plus the four members - one project
-version everywhere) get the release candidate version `X.Y.ZrcN`, while the changelog
-heading is final directly (`## [X.Y.Z] - YYYY-MM-DD`, empty categories stripped, link
-definition added newest first) - the finalize commit then only changes the pyprojects.
-Without `--rc` the pyprojects get the plain final version (legacy single-commit mode).
-Pure stdlib, so it is safe to run in CI.
+Run locally on the release PR branch before pushing (see RELEASE.md): the five
+pyproject.toml files (workspace root plus the four members - one project version
+everywhere) get the plain final version `X.Y.Z`, and both changelogs roll
+`## Unreleased` into `## [X.Y.Z] - YYYY-MM-DD` (empty categories stripped, link
+definition inserted in sorted order). There is no release candidate and no
+release/* branch: the release PR targets `main` directly, and the release-tag
+workflow tags its merge commit on `main` after green CI.
+
+The current versions of all five pyprojects must agree before the bump (one
+project version everywhere); a disagreeing workspace is a contract violation and
+aborts the run. Pure stdlib, so it is safe to run in CI and is covered by tests.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
+import tomllib
 from datetime import UTC, datetime
 
 PYPROJECTS = [
@@ -35,8 +40,35 @@ LINK_DEF_RE = re.compile(r"^\[\d+\.\d+\.\d+\]: ", re.MULTILINE)
 VERSION_LINE_RE = re.compile(r'^version = ".*"$', re.MULTILINE)
 
 
+def current_versions() -> set[str]:
+    """Read `project.version` from all five pyprojects; they must agree.
+
+    Returns:
+        set[str]: The single current version (one element).
+
+    Raises:
+        SystemExit: When a pyproject has no version or the versions disagree.
+    """
+    versions: set[str] = set()
+    for path in PYPROJECTS:
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+            version = data["project"]["version"]
+        except (KeyError, tomllib.TOMLDecodeError) as error:
+            raise SystemExit(
+                f"{path}: no readable project.version ({error})"
+            ) from error
+        versions.add(version)
+    if len(versions) != 1:
+        raise SystemExit(
+            f"pyprojects disagree on the project version: {sorted(versions)}; "
+            "one project version everywhere (AGENTS.md)"
+        )
+    return versions
+
+
 def bump_pyproject(version: str) -> None:
-    """Set `version = "X.Y.Z"` in every pyproject.toml (root + members), stripping any `.devN`.
+    """Set `version = "X.Y.Z"` in every pyproject.toml (root + members).
 
     Args:
         version (str): Version to set.
@@ -127,29 +159,21 @@ def release_changelog(path: pathlib.Path, version: str, date: str) -> None:
 
 
 def main() -> None:
-    """Entry point: parse `X.Y.Z [--rc N]`, bump pyprojects (rc or final) + roll the changelogs.
+    """Entry point: parse `X.Y.Z`, bump the five pyprojects + roll both changelogs.
 
     Raises:
-        SystemExit: On invalid usage.
+        SystemExit: On invalid usage or a disagreeing workspace.
     """
     args = sys.argv[1:]
-    rc = 0
-    if "--rc" in args:
-        index = args.index("--rc")
-        if index + 1 >= len(args) or not args[index + 1].isdigit():
-            raise SystemExit(f"usage: {sys.argv[0]} X.Y.Z [--rc N]")
-        rc = int(args[index + 1])
-        del args[index : index + 2]
     if len(args) != 1 or not VERSION_RE.match(args[0]):
-        raise SystemExit(f"usage: {sys.argv[0]} X.Y.Z [--rc N]")
+        raise SystemExit(f"usage: {sys.argv[0]} X.Y.Z")
     version = args[0]
-    pyproject_version = f"{version}rc{rc}" if rc else version
+    current_versions()
     date = datetime.now(UTC).date().isoformat()
-    bump_pyproject(pyproject_version)
+    bump_pyproject(version)
     for changelog in CHANGELOGS:
         release_changelog(changelog, version, date)
-    suffix = f" (rc{rc})" if rc else ""
-    print(f"prepared release v{version}{suffix} ({date}): 5 pyprojects + 2 changelogs")
+    print(f"prepared release v{version} ({date}): 5 pyprojects + 2 changelogs")
 
 
 if __name__ == "__main__":

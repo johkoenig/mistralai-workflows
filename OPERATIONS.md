@@ -58,9 +58,8 @@ and on every push to `main`; the metadata workflow runs on pull-request metadata
 `uv sync --all-packages --frozen`, ruff lint, ruff format, semgrep (capability workflow rules), strict mypy, the worker/cli/utils test suites, and a
 worker-coverage floor of **80%** (single source of truth: `COVERAGE_FLOOR` in `.github/workflows/ci.yml`; raise it further only with intent). Tool versions are
 pinned in the workflow (ruff 0.17.6, mypy 2.4.1, semgrep 1.176.0) so runs are reproducible. The aggregate jobs `ci-gate` (ci.yml), `eg` (eg.yml), and
-`DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) are the required status checks on `main` and `release/*` (see [RELEASE.md](RELEASE.md));
-each fails when any other job in its workflow is not green, so a red or missing gate blocks the merge by itself, and the per-job outcome is visible in the
-Actions check runs.
+`DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) are the required status checks on `main` (see [RELEASE.md](RELEASE.md)); each fails when
+any other job in its workflow is not green, so a red or missing gate blocks the merge by itself, and the per-job outcome is visible in the Actions check runs.
 
 ## Update process
 
@@ -76,28 +75,24 @@ Actions check runs.
 
 ## Releases and SBOM
 
-The release flow v2 (issue #95) is fully automated and event-driven; the normative description is [RELEASE.md](RELEASE.md) (German:
+The release flow is the two-PR mainline flow (issue #311, supersedes #95); the normative description is [RELEASE.md](RELEASE.md) (German:
 [RELEASE.de.md](RELEASE.de.md)).
 
-In short: run workflow **release-invoke** (`workflow_dispatch`; `bump` defaults to `auto`). It guards (commits on main since the last bump, latest main CI green
-\- waits while running, computed tag absent, `RELEASE_TOKEN` present), computes vX.Y.Z from the merged PR titles since the last tag, and creates `release/vX.Y.Z`
-(commit 1: changelog `[X.Y.Z]` + 5 pyprojects `X.Y.Zrc1`), `maint/finalize-vX.Y.Z` (commit 2: final version) with PR #A into the release branch, and
-`maint/bump-to-vX.Y.Z` (commit 3: next `.dev0` + fresh Unreleased) with PR #B into main. Approve both PRs - auto-merge is queued automatically
-(`pr-enable-autocomplete.yaml` covers main and `release/*` bases); the only human steps are starting the pipeline and approving the two PRs.
+In short: prepare the release PR locally with `python .github/scripts/prepare_release.py X.Y.Z` on a fresh branch (final version in all five pyprojects +
+changelog rollover in both changelogs), open it into `main` with the label `release`, and approve it after green CI (auto-merge is queued by
+`pr-enable-autocomplete.yaml` for `main` bases). Merging the release PR triggers **release-tag**: it waits for the exact-head `ci-gate` and `eg` checks on the
+merge commit and then creates the annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret (one-time setup: fine-grained PAT of the repo owner with
+`Contents: write`, `Issues: write`, `Metadata: read` and `Workflows: read and write` - the Workflows permission is mandatory because tag pushes referencing
+commits with `.github/workflows/` files are otherwise rejected with GH013; passed as `http.extraHeader`, never in the URL; the tag ruleset blocks
+`GITHUB_TOKEN`), the GitHub release with the `sbom.spdx.json` asset (pinned, sha256-verified syft) in the **same** release-create call - immutable releases
+reject later uploads - plus milestone close and a health check. Development versions and unchanged versions are skipped, so the next-dev PR never tags. Then
+prepare the next-dev PR with `python .github/scripts/bump_unreleased.py` (next `.dev0` + fresh Unreleased) and merge it into `main`. The repo setting "Allow
+GitHub Actions to create and approve pull requests" stays **off** (least privilege): you open the PRs; only tags and releases are written with `RELEASE_TOKEN`.
 
-Merging PR #A pushes the final-version commit onto `release/*`, which triggers **release-finalize**: annotated tag `vX.Y.Z` via the `RELEASE_TOKEN` repo secret
-(one-time setup: fine-grained PAT of the repo owner with `Contents: write`, `Pull requests: write`, `Issues: write`, `Metadata: read` and
-`Workflows: read and write` - the Workflows permission is mandatory because tag pushes referencing commits with `.github/workflows/` files are otherwise
-rejected with GH013; passed as `http.extraHeader`, never in the URL; the tag ruleset blocks `GITHUB_TOKEN`), GitHub release with the `sbom.spdx.json` asset
-(pinned, sha256-verified syft) in the **same** release-create call - immutable releases reject later uploads - plus milestone close and a health check. The repo
-setting "Allow GitHub Actions to create and approve pull requests" stays **off** (least privilege): PRs and the tag are created/pushed with `RELEASE_TOKEN`.
-
-Rulesets (owner, one-time): `release/*` like main (no direct pushes, PR + approval + code-owner review + the required `ci-gate`, `eg`, and metadata aggregate
-checks; admin bypass for the token; locked forever) and `maint/*` (technical, no human pushes). Repo setting "Automatically delete head branches" on, so
-`maint/*` is deleted after its PRs merge. Release branches are kept forever and are the only branches carrying a final version; main always carries only
-`.dev0`. RC fixes: PR against `release/vX.Y.Z` - the rebase chain in `release-finalize` carries them into both flow PRs (no cherry-pick needed while PR #B is
-open). Rollback is always a new patch release; tags are never rewritten (tag ruleset). The worker image is scanned in CI (trivy gate); an image SBOM on releases
-is a possible follow-up; SBOM signing/provenance is out of scope for now.
+Rulesets (owner, one-time): only the `main` ruleset (PR + approval + code-owner review + the required `ci-gate`, `eg`, and metadata aggregate checks) and the
+tag ruleset `v*` (restrict creation, updates and deletions; admin bypass for the token) remain. The `release/*` and `maint/*` rulesets and the old
+`release/vX.Y.Z` branches are removed once the new flow is live. Hotfixes and rollback are new patch releases on `main`; tags are never rewritten (tag ruleset).
+The worker image is scanned in CI (trivy gate); an image SBOM on releases is a possible follow-up; SBOM signing/provenance is out of scope for now.
 
 ## Logs
 
