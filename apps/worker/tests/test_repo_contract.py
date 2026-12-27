@@ -507,13 +507,22 @@ def test_every_productive_check_covered_exactly_once() -> None:
 
 
 def test_check_ci_gate_script_exists_and_has_expected_gates() -> None:
-    """The ci-gate polling script declares exactly the four area gate names."""
+    """The ci-gate polling script declares exactly the eight area gate names."""
     script = REPO_ROOT / ".github/workflows/tools/check_ci_gate.py"
     assert script.is_file(), "check_ci_gate.py must exist"
     module = _load_script("check_ci_gate", script)
     assert module.EXPECTED_GATES == frozenset(
-        {"worker-gate", "http-gate", "packages-gate", "deployment-gate"}
-    ), "EXPECTED_GATES must match the four area aggregate job names"
+        {
+            "pdf-gate",
+            "odf-gate",
+            "email-gate",
+            "http-gate",
+            "util-gate",
+            "worker-gate",
+            "packages-gate",
+            "deployment-gate",
+        }
+    ), "EXPECTED_GATES must match the eight area aggregate job names"
 
 
 def test_check_ci_gate_negative_control_missing_gate_detected() -> None:
@@ -525,17 +534,41 @@ def test_check_ci_gate_negative_control_missing_gate_detected() -> None:
     script = REPO_ROOT / ".github/workflows/tools/check_ci_gate.py"
     module = _load_script("check_ci_gate", script)
 
-    # Simulate an API response that only contains three of the four gates.
+    # Simulate an API response that only contains seven of the eight gates.
     fake_response = {
         "check_runs": [
             {
-                "name": "worker-gate",
+                "name": "pdf-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "odf-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "email-gate",
                 "status": "completed",
                 "conclusion": "success",
                 "started_at": "2026-12-27T12:00:00Z",
             },
             {
                 "name": "http-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "util-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "worker-gate",
                 "status": "completed",
                 "conclusion": "success",
                 "started_at": "2026-12-27T12:00:00Z",
@@ -573,7 +606,19 @@ def test_check_ci_gate_negative_control_failed_gate_detected() -> None:
     fake_response = {
         "check_runs": [
             {
-                "name": "worker-gate",
+                "name": "pdf-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "odf-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "email-gate",
                 "status": "completed",
                 "conclusion": "success",
                 "started_at": "2026-12-27T12:00:00Z",
@@ -582,6 +627,18 @@ def test_check_ci_gate_negative_control_failed_gate_detected() -> None:
                 "name": "http-gate",
                 "status": "completed",
                 "conclusion": "failure",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "util-gate",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-12-27T12:00:00Z",
+            },
+            {
+                "name": "worker-gate",
+                "status": "completed",
+                "conclusion": "success",
                 "started_at": "2026-12-27T12:00:00Z",
             },
             {
