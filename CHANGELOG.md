@@ -35,6 +35,11 @@ bottom.
 - AI-specific autonomy and working-method mandates are removed from `AGENTS.md`, `CONTRIBUTING.md`, `README.md` (+ `.de.md` mirror), and the PR template; the
   documentation follows a role-based approach under EG 2.1.0 while EG-DEV-40 attribution and EG-LAW-20 author rules remain intact.
   ([#314](https://github.com/johkoenig/mistralai-workflows/issues/314))
+- PR and issue metadata and aggregate gates are migrated to EG 2.1.0 with dedicated metadata workflows, event-aware required checks, and removal of the legacy
+  metadata jobs. ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
+- Dynamic-boundary return types under EG-COD-31 are reviewed per boundary: `unwrap_child_result` now returns `dict[str, Any]` with runtime validation, the five
+  genuinely dynamic boundaries keep allowlist entries with concrete reasons, and a ratchet test proves stale entries and new bare-top-type annotations fail.
+  ([#300](https://github.com/johkoenig/mistralai-workflows/issues/300))
 
 ### Deprecated
 
@@ -50,6 +55,9 @@ bottom.
   AI-assisted commit authorship convention again. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
 - `compact_tables.py` keeps tables inside fenced code blocks literal, a CommonMark contract test guards the EG-DOC-30/31 fence style, and the PR template uses
   role-neutral reviewer wording (EG 2.1.0 alignment). ([#309](https://github.com/johkoenig/mistralai-workflows/issues/309))
+- Connector failures in `ensure_folder` and `list_names` are no longer silently swallowed; they propagate to activity-level broad catches that return structured
+  error results. Activities that lacked broad exception handling (`pdf_resize`, `pdf_rotate`, `pdf_split`, `pdf_vision`, `pdf_merge`, `pdf_scanner_processor`)
+  now carry them. ([#299](https://github.com/johkoenig/mistralai-workflows/issues/299))
 
 ### Security
 

@@ -233,14 +233,15 @@ def test_metadata_workflows_are_isolated_from_full_eg_events() -> None:
     assert "types: [opened, edited, labeled, unlabeled, typed, untyped]" in issue_workflow
 
 
-def test_eg_aggregate_uses_event_aware_gate_and_legacy_metadata_jobs() -> None:
+def test_eg_aggregate_uses_event_aware_gate_without_legacy_metadata_jobs() -> None:
     workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
     assert "EVENT_NAME: ${{ github.event_name }}" in workflow
-    assert "PR_ONLY_JOB_IDS: pr-body,issue-metadata" in workflow
+    assert 'PR_ONLY_JOB_IDS: ""' in workflow
     assert "run: python3 .github/workflows/tools/check_aggregate_gate.py" in workflow
+    assert "pr-body" not in workflow
+    assert "issue-metadata" not in workflow
     assert "check_issue_metadata.py" not in workflow
     assert "continue-on-error: true" not in workflow
-    assert "if: github.event_name == 'pull_request'" in workflow
 
 
 def test_metadata_gate_has_exact_required_check_name() -> None:
@@ -274,8 +275,8 @@ def test_ble001_enforced_repo_wide_with_documented_exceptions() -> None:
         path.read_text(encoding="utf-8").count("# noqa: BLE001")
         for path in workflows_dir.rglob("*.py")
     )
-    assert noqa_count == 19, (
-        f"expected exactly 19 documented BLE001 trust-boundary exceptions, found {noqa_count}"
+    assert noqa_count == 23, (
+        f"expected exactly 23 documented BLE001 trust-boundary exceptions, found {noqa_count}"
     )
 
 

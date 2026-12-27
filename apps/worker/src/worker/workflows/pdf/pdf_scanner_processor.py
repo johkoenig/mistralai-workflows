@@ -188,21 +188,29 @@ class PdfScannerProcessorInput(pydantic.BaseModel):
 
 # Step workflows of the pipeline, called as child workflows; tests substitute
 # the entries with fakes.
-def unwrap_child_result(raw: Any) -> Any:
+def unwrap_child_result(raw: Any) -> dict[str, Any]:
     """Unwraps the result of an execute_workflow(..., wait=False) handle.
 
     Awaiting such a handle resolves either to the plain child result dict or to
     a {"result": <dict>} wrapper (observed in the test worker); callers must
-    never see the wrapper.
+    never see the wrapper. Every step workflow of the pipeline returns
+    dict[str, Any], so a non-dict handle result violates the child contract.
 
     Args:
         raw (Any): The awaited handle result.
 
     Returns:
-        Any: The plain child result.
+        dict[str, Any]: The plain child result.
+
+    Raises:
+        TypeError: When the awaited handle result is not a dict.
     """
     if isinstance(raw, dict) and set(raw) == {"result"}:
-        return raw["result"]
+        raw = raw["result"]
+    if not isinstance(raw, dict):
+        raise TypeError(
+            f"child workflow result must be a dict, got {type(raw).__name__}"
+        )
     return raw
 
 
@@ -394,10 +402,18 @@ async def backup_scan_file(from_path: str, connector: str = "") -> dict[str, Any
         never overwrites - name collisions get a _2, _3, ... suffix).
     """
     nc = file_client(connector)
-    backup = await park_original(
-        nc, from_path, originals_dir(os.path.dirname(from_path), WORKFLOW_NAME)
-    )
-    return {"from": from_path, "backup": backup}
+    try:
+        backup = await park_original(
+            nc, from_path, originals_dir(os.path.dirname(from_path), WORKFLOW_NAME)
+        )
+        return {"from": from_path, "backup": backup}
+    # EG-COD-40 trust boundary: opaque connector failure must not raise; error flows on as structured result (issues #276, #299)
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "from": from_path,
+            "action": "error",
+            "error": str(exc) or exc.__class__.__name__,
+        }
 
 
 @workflows.activity(

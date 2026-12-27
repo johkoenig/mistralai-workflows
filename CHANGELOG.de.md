@@ -35,6 +35,11 @@ auf Tag oder PR.
 - KI-spezifische Autonomie- und Working-Method-Vorgaben werden aus `AGENTS.md`, `CONTRIBUTING.md`, `README.md` (+ `.de.md`-Spiegel) und dem PR-Template
   entfernt; die Dokumentation folgt einem rollenbasierten Ansatz unter EG 2.1.0, während EG-DEV-40-Attribution und EG-LAW-20-Autor-Regeln intakt bleiben.
   ([#314](https://github.com/johkoenig/mistralai-workflows/issues/314))
+- PR- und Issue-Metadaten sowie Aggregate-Gates werden mit dedizierten Metadaten-Workflows, eventbewussten required checks und der Entfernung der alten
+  Metadaten-Jobs auf EG 2.1.0 migriert. ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
+- Die Dynamic-Boundary-Rückgabetypen unter EG-COD-31 sind Boundary für Boundary geprüft: `unwrap_child_result` liefert jetzt `dict[str, Any]` mit
+  Runtime-Validierung, die fünf tatsächlich dynamischen Boundaries behalten Allowlist-Einträge mit konkreter Begründung, und ein Ratchet-Test beweist, dass
+  veraltete Einträge und neue Bare-Top-Type-Annotationen scheitern. ([#300](https://github.com/johkoenig/mistralai-workflows/issues/300))
 
 ### Deprecated
 
@@ -50,6 +55,9 @@ auf Tag oder PR.
   die Konvention für KI-unterstützte Commits wieder. ([#251](https://github.com/johkoenig/mistralai-workflows/issues/251))
 - `compact_tables.py` lässt Tabellen in Fenced-Code-Blöcken unverändert, ein CommonMark-Contract-Test sichert den EG-DOC-30/31-Fence-Style ab, und das
   PR-Template verwendet rollenneutrale Reviewer-Formulierungen (Angleichung an EG 2.1.0). ([#309](https://github.com/johkoenig/mistralai-workflows/issues/309))
+- Connector-Fehler in `ensure_folder` und `list_names` werden nicht mehr still verschluckt; sie propagieren zu Broad-Catches auf Activity-Ebene, die
+  strukturierte Fehlerergebnisse zurückgeben. Activities ohne Broad-Exception-Handling (`pdf_resize`, `pdf_rotate`, `pdf_split`, `pdf_vision`, `pdf_merge`,
+  `pdf_scanner_processor`) besitzen sie nun. ([#299](https://github.com/johkoenig/mistralai-workflows/issues/299))
 
 ### Security
 
