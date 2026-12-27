@@ -5,9 +5,12 @@ name: CodeQL
 
 # Semantic, taint-tracking static analysis for Python - complements (not
 # replaces) semgrep and ruff/mypy in ci.yml. Runs on every PR (base `main`) and
-# every push to `main`; results land in the repository's Security tab (code scanning) and
-# the "Analyze (python)" check is required in the main ruleset, so unresolved
-# PR alerts block the merge.
+# every push to `main`; results land in the repository's Security tab (code
+# scanning). Blocking on open high/critical PR alerts is enforced by the
+# "CodeQL alerts on the PR head" step in eg.yml (static-security), which feeds
+# the required "DEV-50: all checks are green before merge" aggregate; the
+# "Analyze (python)" check itself is informational unless the owner adds it to
+# the main ruleset's required checks.
 #
 # Actions are pinned to full commit SHAs with the release version in a comment
 # (same hardening as ci.yml); Dependabot's github-actions ecosystem keeps the

@@ -39,7 +39,8 @@ does not become a PR.
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
 `github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
-`static-security` (eg.yml), so the `Analyze (python)` check itself is informational.
+`static-security` (eg.yml), which feeds the required `DEV-50: all checks are green before merge` aggregate, so the `Analyze (python)` check itself is
+informational unless the owner adds it to the main ruleset's required checks.
 
 ## Typing rules
 
