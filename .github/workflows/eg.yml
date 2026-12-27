@@ -169,9 +169,8 @@ jobs:
         # the binding rule set is the pinned .markdownlint.yaml at the repo root. The
         # vendored skill under .agents/ is excluded (documented deviation, AGENTS.md:
         # vendored byte-identical to the pinned package template, the skill-drift gate
-        # forbids editing it); node_modules is ignored by default. The vendored EG rule
-        # catalog under rules/ is excluded as third-party content as well (AGENTS.md).
-        run: bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**" "!rules/**"
+        # forbids editing it); node_modules is ignored by default.
+        run: bun x markdownlint-cli2@0.24.2 --config .markdownlint.yaml "**/*.md" "!node_modules/**" "!.agents/**"
 
       - name: MD033 negative control (gate)
         run: |
@@ -193,10 +192,9 @@ jobs:
         # are excluded as well: they carry YAML frontmatter (name/labels/type),
         # which mdformat cannot parse — it would rewrite the frontmatter as
         # setext headings. The engineering-guidelines repo applies the same
-        # exclusion to its own .github templates. The vendored EG rule catalog
-        # under rules/ is excluded as third-party content (AGENTS.md).
+        # exclusion to its own .github templates.
         run: |
-          git ls-files '*.md' ':(exclude).agents/**' ':(exclude)rules/**' ':(exclude).github/ISSUE_TEMPLATE/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
+          git ls-files '*.md' ':(exclude).agents/**' ':(exclude).github/ISSUE_TEMPLATE/**' | xargs bash tools/uv.sh tool run --from mdformat==1.0.0 \
             --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
             mdformat --number --check
 
@@ -220,7 +218,7 @@ jobs:
         # remediated and the temporary EG-COD-20 deviation was removed from
         # .eg.yaml in the same change.
         run: >
-          bash tools/uv.sh run --all-packages --frozen --with 'mypy==2.4.1' mypy
+          bash tools/uv.sh run --all-packages --frozen --with 'mypy==2.5.0' mypy
           apps/worker/src apps/worker/tests packages/py/cli/src packages/py/env/src
           packages/py/utils/src .github/scripts tools
           --strict --namespace-packages --show-error-codes

@@ -7,6 +7,12 @@ eg.schema.json, and applies the semantic checks: deviation rule IDs must exist
 in the rule catalog, open deviations keep CI or review blocked, and temporary
 or standing deviations must not be expired or overdue for review. The pinned
 version in guidelines_version is authoritative and needs no external match.
+
+Repo adaptation (documented deviation from the EG 1:1 script, owner instruction
+in consuming-repo issue #306): the rule catalog is not vendored under rules/
+anymore; the consumer links to the upstream repository instead. Without a local
+catalog the rule ID existence check is skipped, while all other semantic
+checks (status, dates, expiry) remain enforced.
 """
 
 import json
@@ -91,7 +97,8 @@ def known_rule_ids(root: Path) -> set[str]:
         root (Path): Repository root directory containing rules/.
 
     Returns:
-        set[str]: Rule IDs found in the rule catalog.
+        set[str]: Rule IDs found in the rule catalog, or an empty set when the
+            catalog is not vendored (see the module docstring repo adaptation).
     """
     ids = set()
     for path in sorted((root / "rules").glob("EG-*.md")):
@@ -140,7 +147,10 @@ def semantic_errors(config: dict[str, Any], known_rules: set[str], today: date) 
             errors.append(f"{label}: must be a mapping")
             continue
         rule = deviation.get("rule")
-        if not isinstance(rule, str) or rule not in known_rules:
+        # Repo adaptation (issue #306): without a vendored catalog (empty
+        # known_rules) the rule ID existence check is skipped; every other
+        # semantic check below remains enforced.
+        if known_rules and (not isinstance(rule, str) or rule not in known_rules):
             errors.append(f"{label}: unknown rule ID {rule!r}")
         status = deviation.get("status")
         if status == "open":

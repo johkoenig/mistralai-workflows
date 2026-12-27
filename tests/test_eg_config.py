@@ -194,6 +194,18 @@ class SemanticErrorsTests(unittest.TestCase):
         errors = self.check(config)
         self.assertTrue(any("unknown rule ID" in error for error in errors))
 
+    def test_unknown_rule_passes_without_vendored_catalog(self) -> None:
+        """Skip the rule ID existence check without a vendored catalog (issue #306).
+
+        The remaining semantic checks stay enforced.
+        """
+        config = valid_config()
+        config["deviations"][0]["rule"] = "EG-DEV-99"
+        self.assertEqual(eg_config.semantic_errors(config, set(), TODAY), [])
+        config["deviations"][0]["status"] = "open"
+        errors = eg_config.semantic_errors(config, set(), TODAY)
+        self.assertTrue(any("not approved" in error for error in errors))
+
     def test_open_status_fails(self) -> None:
         """An open deviation keeps CI or review blocked and fails."""
         config = valid_config()

@@ -67,9 +67,10 @@ CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-c
   `cp -r node_modules/@mistralai-capabilities/backend-workflows/template/.agents/skills/capability-workflows/. .agents/skills/capability-workflows/`. The
   skill's SDK floor note ("v3.17.1 and higher") covers our `mistralai-workflows >=4.0.0` pin; the v3-only API names were migrated in #77.
 
-- The Engineering Guidelines rule catalog is vendored byte-identically under `rules/` (from the tag matching `guidelines_version` in `.eg.yaml`, original MIT
-  headers kept) so that `check_eg_config.py` can validate deviation rule IDs (EG issue #165). Like `.agents/`, it is third-party content and excluded from the
-  repo's markdown gates.
+- The Engineering Guidelines rule catalog is not vendored in this repository; the rules are linked from the upstream
+  [johkoenig/engineering-guidelines](https://github.com/johkoenig/engineering-guidelines) repository at the tag matching `guidelines_version` in `.eg.yaml`.
+  Without a local catalog, `check_eg_config.py` skips the deviation rule ID existence check (repo adaptation, issue #306); all other configuration checks remain
+  enforced.
 
 ## Testing rules
 

@@ -17,9 +17,7 @@ This test parses every git-tracked Markdown document with the pinned CommonMark
 parser and fails on any violation. Exclusions, mirroring the repository's other
 Markdown gates:
 
-- `rules/` and `.agents/` are vendored third-party content that must stay
-  byte-identical; re-vendoring happens through the EG catalog child issue, never
-  by editing the vendored text.
+- `.agents/` is vendored third-party content that must stay byte-identical.
 - `.github/ISSUE_TEMPLATE/` carries YAML frontmatter, which is not CommonMark;
   the mdformat gate excludes the same path.
 
@@ -37,7 +35,7 @@ from markdown_it import MarkdownIt
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_HEADING = re.compile(r"^#{1,3} ([✅❌].*)$")
 FENCE_MARKER = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-EXCLUDED_PREFIXES = (".github/ISSUE_TEMPLATE/", "rules/", ".agents/")
+EXCLUDED_PREFIXES = (".github/ISSUE_TEMPLATE/", ".agents/")
 
 MERGED_FIXTURE = """# Rule
 

@@ -55,7 +55,7 @@
           "owner": {
             "type": "string",
             "minLength": 1,
-            "description": "Responsible owner who approves the deviation; AI agents may propose but not approve."
+            "description": "Responsible owner who approves the deviation."
           },
           "approved_at": {
             "type": "string",
