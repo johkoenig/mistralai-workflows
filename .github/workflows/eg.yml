@@ -34,14 +34,14 @@ jobs:
   # Do not rename the job without updating the rulesets in the same change. The gate runs
   # on every event (`if: always()`, so it also evaluates failed needs). Evaluation is
   # event-aware via tools/check_aggregate_gate.py: pull-request events require every
-  # needed job to succeed; push events allow `skipped` only for the explicitly
-  # allowlisted pull-request-only jobs below. The checkout is required because this
-  # aggregate executes a repository tool.
+  # needed job to succeed; push events allow `skipped` only for explicitly allowlisted
+  # pull-request-only jobs (none remain in this workflow). The checkout is required
+  # because this aggregate executes a repository tool.
   eg:
     name: eg
     if: always()
-    needs: [dependencies, repo-contract, pr-body, branch-name, lint, markdown-lint, type-check,
-      workflow-lints, commit-lint, static-security, issue-metadata, changelog, authorship-scan,
+    needs: [dependencies, repo-contract, branch-name, lint, markdown-lint, type-check,
+      workflow-lints, commit-lint, static-security, changelog, authorship-scan,
       docstrings, exception-handling, layer-structure, pinned-installs, return-types, strict-typing,
       workflow-hygiene, eg-config, secrets-scan, authors, doc-links, tool-tests]
     runs-on: ubuntu-latest
@@ -57,7 +57,7 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
-          PR_ONLY_JOB_IDS: pr-body,issue-metadata
+          PR_ONLY_JOB_IDS: ""
         run: python3 .github/workflows/tools/check_aggregate_gate.py
 
   dependencies:
@@ -104,27 +104,6 @@ jobs:
 
       - name: Repository contract (gate)
         run: python3 .github/scripts/check_repo_contract.py
-
-  pr-body:
-    name: "DEV-30: every pull request references an issue"
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Validate the pull request body (gate)
-        # Retained for the two-phase migration; eg-pr-metadata.yml is the
-        # dedicated EG 2.1.0 gate. Settling matches the metadata workflow.
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ITEM_SETTLE_DELAY_SECONDS: "30"
-        run: python3 .github/workflows/tools/check_pr_issue_ref.py
 
   branch-name:
     name: "DEV-21: branch names are lowercase and carry a prefix"
@@ -406,29 +385,6 @@ jobs:
   # tests/test_compact_tables.py and tests/test_markdown_fence_style.py (issue #309).
   # check_dependency_audit/check_third_party_licenses skip cleanly (no requirements*.txt
   # in the uv/bun ecosystem) and are not wired.
-
-  # Legacy phase-1 job: EG 2.1.0 item metadata accepts every label except
-  # `needs-triage`; the dedicated workflow is the authoritative metadata gate.
-  issue-metadata:
-    name: "DEV-31: pull request labels are set"
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: PR metadata check (DEV-31)
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ITEM_SETTLE_DELAY_SECONDS: "30"
-        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_item_metadata.py
 
   # Adopted EG script (1:1).
   changelog:
