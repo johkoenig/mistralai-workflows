@@ -32,6 +32,9 @@ bottom.
   ([#308](https://github.com/johkoenig/mistralai-workflows/issues/308))
 - PR and issue metadata and aggregate gates are migrated to EG 2.1.0 with dedicated metadata workflows and event-aware required checks.
   ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
+- AI-specific autonomy and working-method mandates are removed from `AGENTS.md`, `CONTRIBUTING.md`, `README.md` (+ `.de.md` mirror), and the PR template;
+  the documentation follows a role-based approach under EG 2.1.0 while EG-DEV-40 attribution and EG-LAW-20 author rules remain intact.
+  ([#314](https://github.com/johkoenig/mistralai-workflows/issues/314))
 
 ### Deprecated
 

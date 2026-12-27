@@ -17,8 +17,7 @@ open)
      high level, and how to verify the change. A reviewer who has not read the
      diff yet must be able to tell all three from this section alone.
      Do NOT restate the diff file by file, paste raw tool output, or pad with
-     filler. Further details (prompts, plans, tool logs) go into the
-     collapsed details block at the bottom. -->
+     filler. -->
 
 ## Verification evidence
 
@@ -42,13 +41,3 @@ open)
 - [ ] PR description is written for readers: problem, high-level change, and verification are clear without reading the diff
 - [ ] Final diff reviewed after iterative fixes, including discarded or replaced approaches
 - [ ] Every confirmed review finding produced a durable preventive artifact
-
-______________________________________________________________________
-
-<details>
-<summary>Agent-only details (collapsed — optional)</summary>
-
-<!-- Prompts, plans, tool logs, and other agent-only information goes here.
-     Reviewers can skip this section. -->
-
-</details>

@@ -87,7 +87,6 @@ def test_pr_template_contains_future_review_gates() -> None:
 
 def test_agents_contains_review_conventions_and_authorship_rule() -> None:
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    assert "**AI-generated code comments**" in agents
     assert "**Final revision review:**" in agents
     assert "human developer as Author" in agents
 
