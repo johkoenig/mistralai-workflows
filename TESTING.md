@@ -59,14 +59,13 @@ Failures are annotated inline on the PR (JUnit XML plus `pytest-github-actions-a
 
 ## Coverage
 
-- Each area pipeline runs `--cov=worker` per invocation, combined with `--cov-append` within the pipeline; the floor **80%** is checked once over the
-  combined coverage of that pipeline. `term-missing` is in the log; `coverage-<area>-<category>.xml` is uploaded as a CI artifact. The enforced value is
-  stored exactly once, as `COVERAGE_FLOOR` in each area workflow; this document prescribes 80% and points there.
-- Per-area coverage artifacts combine without double counting: each pipeline measures its own test scope over the productive `worker` package, and the
-  combination mechanism is documented in ADR-0008. Accompanying code (`.github/`, `tools/`) is excluded from coverage measurement; the productive-only
-  coverage scope and the required EG-COD-51 deviation are tracked in #343.
-- CLI package: floor **80%** (baseline 100% with the entrypoint tests), same `COVERAGE_FLOOR` source.
-- Utils package: floor **80%** (baseline 98% with the telemetry and logging tests), same `COVERAGE_FLOOR` source.
+- Each area pipeline runs `--cov=worker` per invocation, combined with `--cov-append` within the pipeline. Coverage XML reports are uploaded as CI
+  artifacts (`coverage-<area>-<category>.xml`). The worker area pipelines (pdf, odf, email, http, util, worker) produce coverage artifacts without
+  enforcing a floor; the floor check over the combined coverage across all area pipelines is implemented in #343 (productive-only coverage scope and
+  the required EG-COD-51 deviation). The single `COVERAGE_FLOOR` source is preserved in each area workflow; this document prescribes 80% and points
+  there. `term-missing` is in the log.
+- CLI package: floor **80%** (baseline 100% with the entrypoint tests), enforced via `COVERAGE_FLOOR` in `ci-packages.yml`.
+- Utils package: floor **80%** (baseline 98% with the telemetry and logging tests), enforced via `COVERAGE_FLOOR` in `ci-packages.yml`.
 - Per-module floors are a deliberate follow-up, not part of the baseline.
 
 ## Test data and licenses

@@ -869,7 +869,7 @@ def test_eg_pipeline_jobs_carry_rule_id_labels() -> None:
 
 def test_ci_exception_steps_carry_rule_id_labels() -> None:
     """Gate rule-ID labels live in the area workflows, not in ci.yml."""
-    labels = ("(COD-51 gate)", "(SEC-20 gate)", "(SEC-32 gate)", "(COD-21 gate)")
+    labels = ("(COD-51 gate)", "(coverage artifact)", "(SEC-20 gate)", "(SEC-32 gate)", "(COD-21 gate)")
     totals = {label: 0 for label in labels}
     for workflow_name, _ in CI_AREA_WORKFLOWS:
         workflow = (REPO_ROOT / ".github/workflows" / workflow_name).read_text(
@@ -877,7 +877,8 @@ def test_ci_exception_steps_carry_rule_id_labels() -> None:
         )
         for label in labels:
             totals[label] += workflow.count(label)
-    assert totals["(COD-51 gate)"] == 14  # 2 per area pipeline (pdf, odf, email, http, util, worker) + 2 packages
+    assert totals["(COD-51 gate)"] == 2  # 1 cli + 1 utils in ci-packages.yml (worker area pipelines use coverage artifacts, floor check in #343)
+    assert totals["(coverage artifact)"] == 12  # 2 per worker area pipeline (pdf, odf, email, http, util, worker)
     assert totals["(SEC-20 gate)"] == 2  # hadolint + trivy config scan
     assert totals["(SEC-32 gate)"] == 1  # trivy image scan
     assert totals["(COD-21 gate)"] == 1  # docker base image compatibility

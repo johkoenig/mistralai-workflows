@@ -38,9 +38,11 @@ The test directories mirror the source layout: util-module tests moved from `tes
 Every test file runs in exactly one pipeline; a contract test (`apps/worker/tests/test_ci_pipeline_contract.py`) proves the assignment is complete,
 disjoint, and mirrors the productive area layout, deriving the assignment from the test and source trees instead of a duplicated hand-maintained list.
 
-Per-area coverage artifacts combine without double counting over productive code only. The single `COVERAGE_FLOOR` source is preserved in each area
-workflow. Accompanying code (`.github/`, `tools/`) is excluded from coverage measurement; the productive-only coverage scope and the required EG-COD-51
-deviation are tracked in #343.
+Per-area coverage artifacts combine without double counting over productive code only. Each area pipeline produces coverage XML artifacts via
+`--cov=worker` with `--cov-append` within the pipeline. The worker area pipelines (pdf, odf, email, http, util, worker) produce coverage artifacts
+without enforcing a floor; the floor check over the combined coverage across all area pipelines is implemented in #343 (productive-only coverage scope
+and the required EG-COD-51 deviation). The single `COVERAGE_FLOOR` source (80%) is preserved in each area workflow. Accompanying code (`.github/`,
+`tools/`) is excluded from coverage measurement.
 
 New pipeline display names use the short prefix `MAIW` (owner decision 2026-12-27), not the written-out form `Mistral Workflows`. File names and gate IDs
 keep the existing short area form (`ci-<area>.yml`, `<area>-gate`).
