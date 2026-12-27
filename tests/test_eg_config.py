@@ -195,9 +195,10 @@ class SemanticErrorsTests(unittest.TestCase):
         self.assertTrue(any("unknown rule ID" in error for error in errors))
 
     def test_unknown_rule_passes_without_vendored_catalog(self) -> None:
-        """Repo adaptation (issue #306): with no vendored catalog the rule ID
-        existence check is skipped, while the remaining semantic checks stay
-        enforced."""
+        """Skip the rule ID existence check without a vendored catalog (issue #306).
+
+        The remaining semantic checks stay enforced.
+        """
         config = valid_config()
         config["deviations"][0]["rule"] = "EG-DEV-99"
         self.assertEqual(eg_config.semantic_errors(config, set(), TODAY), [])
