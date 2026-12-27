@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+name: "Mistral Workflows: Worker"
+
+# Area-specific productive pipeline for the worker test suites (issue #325,
+# owner decision 2026-12-27). Runs the worker unit and integration tests with
+# their coverage floors and aggregates them into the single `worker-gate`
+# check. The required `ci-gate` aggregate in ci.yml polls this gate via the
+# check-runs API. Productive checks without an EG equivalent live here as the
+# documented repository extension; every EG-rule check lives in eg.yml.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize, edited]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Paths that the pytest invocations (which run with --directory <pkg>) write relative to
+  # the repo root; the coverage and JUnit XML reports are uploaded as CI artifacts.
+  CI_REPORTS: ${{ github.workspace }}/.ci-reports
+  # Single source of truth for the coverage floor (EG-DOC-11): every --cov-fail-under in this workflow reads this
+  # value; the docs prescribe 80% and point here instead of storing their own enforced copy.
+  COVERAGE_FLOOR: "80"
+
+jobs:
+
+  # Aggregate gate for the worker area. Follows the EG-DEV-50 pattern: one
+  # aggregate per workflow, `if: always()` so it also evaluates failed needs,
+  # and fails when any needed job is not green. The `ci-gate` aggregate in
+  # ci.yml polls this check-run name via the check-runs API.
+  worker-gate:
+    name: worker-gate
+    if: always()
+    needs: [test-worker]
+    runs-on: ubuntu-latest
+    # 2 minutes: the gate only reads the needs results; no checkout or tool setup is needed.
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Verify all gates green
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 -c '
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          failed = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
+          skipped = sorted(k for k, v in needs.items() if v["result"] == "skipped")
+          if skipped:
+              print("Skipped jobs (tolerated): " + ", ".join(skipped))
+          if failed:
+              print("Not all checks green before merge: " + ", ".join(f"{k}={v}" for k, v in failed.items()))
+              sys.exit(1)
+          print("All checks green before merge")
+          '
+
+  # Worker unit and integration test suites with their coverage floors.
+  # Covers all workflow areas (Email, HTTP, Open Document, PDF) through the
+  # shared worker test suite.
+  test-worker:
+    name: test-worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # A local composite action is resolved from the workspace before its steps
+      # run, so every job checks out the repo itself first (pinned SHA, no
+      # persisted credentials: tokens go via env, never into .git).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Worker unit tests with coverage (COD-51 gate)
+        # Markers are registered in apps/worker/pyproject.toml and --strict-markers is
+        # enforced there, so an unmarked test fails collection. JUnit XML feeds the PR
+        # annotations (pytest-github-actions-annotate-failures, active on GITHUB_ACTIONS).
+        run: >
+          bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
+          python -m pytest -m unit -q
+          --cov=worker --cov-report=term-missing:skip-covered
+          --cov-report=xml:"$CI_REPORTS"/coverage-worker-unit.xml
+          --junitxml="$CI_REPORTS"/junit-worker-unit.xml
+
+      - name: Worker integration tests with coverage (COD-51 gate)
+        # --cov-append accumulates onto the unit run's data file; the floor from COVERAGE_FLOOR is checked
+        # once over the combined coverage at the end of this run.
+        run: >
+          bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
+          python -m pytest -m integration -q
+          --cov=worker --cov-append --cov-fail-under="$COVERAGE_FLOOR"
+          --cov-report=term-missing:skip-covered
+          --cov-report=xml:"$CI_REPORTS"/coverage-worker-integration.xml
+          --junitxml="$CI_REPORTS"/junit-worker-integration.xml
+
+      - name: Upload coverage and test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-coverage-worker
+          path: |
+            .ci-reports/coverage-worker-unit.xml
+            .ci-reports/coverage-worker-integration.xml
+            .ci-reports/junit-worker-unit.xml
+            .ci-reports/junit-worker-integration.xml
+          if-no-files-found: ignore
