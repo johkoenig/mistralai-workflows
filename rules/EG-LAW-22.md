@@ -3,7 +3,7 @@ id: EG-LAW-22
 title: Third-party licenses are compatible with the repository license
 enforcement: review
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -25,7 +25,7 @@ All third-party licenses listed in `THIRD-PARTY-LICENSES.md` are **compatible** 
 
 ## Enforcement
 
-- **Review**: Human review checks license compatibility
+- **Review**: The reviewer checks license compatibility
 - No automated pipeline check (legal judgment required)
 
 ## References

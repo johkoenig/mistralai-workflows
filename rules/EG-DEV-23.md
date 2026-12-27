@@ -3,7 +3,7 @@ id: EG-DEV-23
 title: Pull request branches run on the latest main
 enforcement: pipeline
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -31,5 +31,4 @@ Pull request branches always run on the latest main:
 
 ## References
 
-- Related: EG-DEV-20 (main is protected and changes go through pull requests)
-- Related: EG-DEV-22 (History is rewritten only outside protected branches)
+- Related: EG-DEV-20 (Protected branches require pull requests and reject history rewrites)

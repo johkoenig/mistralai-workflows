@@ -3,7 +3,7 @@ id: EG-COD-52
 title: Every test asserts a defined expectation
 enforcement: review
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -28,11 +28,12 @@ Each test focuses on one behavior and asserts it concretely:
 
 ### ✅ Good
 
-````python
+```python
 def test_calculate_total():
     result = calculate_total([10.0, 20.0], 0.19)
     assert result == 35.70  # concrete expected value
-```text
+```
+
 ### ❌ Bad
 
 ```python
@@ -40,11 +41,11 @@ def test_calculate_total():
     result = calculate_total([10.0, 20.0], 0.19)
     assert result is not None  # weak — just checks it's not NaN
     # or worse: no assertion at all
-````
+```
 
 ## Enforcement
 
-- **Review**: Human review checks that tests assert concrete expectations
+- **Review**: The reviewer checks that tests assert concrete expectations
 - No automated pipeline check (semantic, context-dependent)
 
 ## References

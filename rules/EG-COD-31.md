@@ -3,7 +3,7 @@ id: EG-COD-31
 title: Return values use distinct types
 enforcement: pipeline
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -29,7 +29,7 @@ Output sides use distinct, defined types rather than generic ones:
 
 ### ✅ Good (Java)
 
-````java
+```java
 public String getUserName(Long id) {  // specific type
     // ...
 }
@@ -37,27 +37,29 @@ public String getUserName(Long id) {  // specific type
 public Optional<User> findUser(String email) {  // specific, expresses absence
     // ...
 }
-```text
+```
+
 ### ❌ Bad (Java)
 
 ```java
 public Object getUserData(String id) {  // too generic
     // ...
 }
-````
+```
 
 ### ✅ Good (Python)
 
-````python
+```python
 def get_user(user_id: int) -> User | None:
     # ...
-```text
+```
+
 ### ❌ Bad (Python)
 
 ```python
 def get_user(user_id: int) -> Any:  # too generic
     # ...
-````
+```
 
 ## Enforcement
 

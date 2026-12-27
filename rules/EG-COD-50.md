@@ -3,7 +3,7 @@ id: EG-COD-50
 title: Tests are scoped to their own unit's responsibility
 enforcement: review
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -44,7 +44,7 @@ Function A tests → also test function B's edge cases (belongs to B's tests)
 
 ## Enforcement
 
-- **Review**: Human review checks test scoping
+- **Review**: The reviewer checks test scoping
 - No automated pipeline check (architectural, context-dependent)
 
 ## References

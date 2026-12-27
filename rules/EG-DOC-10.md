@@ -3,7 +3,7 @@ id: EG-DOC-10
 title: Documentation has exactly one authoritative location
 enforcement: review
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -45,7 +45,7 @@ docs/installation.md → "Install with: pip install myproject"  # duplicated!
 
 ## Enforcement
 
-- **Review**: Human review checks for duplicated documentation
+- **Review**: The reviewer checks for duplicated documentation
 - No automated pipeline check (semantic, context-dependent)
 
 ## References

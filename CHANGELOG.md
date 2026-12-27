@@ -40,6 +40,9 @@ bottom.
 - Dynamic-boundary return types under EG-COD-31 are reviewed per boundary: `unwrap_child_result` now returns `dict[str, Any]` with runtime validation, the five
   genuinely dynamic boundaries keep allowlist entries with concrete reasons, and a ratchet test proves stale entries and new bare-top-type annotations fail.
   ([#300](https://github.com/johkoenig/mistralai-workflows/issues/300))
+- The EG catalog pin advances to 2.1.0: `rules/` and `eg.schema.json` are re-vendored byte-identically from tag `v2.1.0` (EG-DEV-22 retired), the superseded
+  `check_issue_metadata.py` and its tests are removed, the EG-COD-60 rule example joins the contract tests via the pinned pydoclint, and the productive mypy
+  gate follows the catalog pin 2.5.0. ([#306](https://github.com/johkoenig/mistralai-workflows/issues/306))
 
 ### Deprecated
 

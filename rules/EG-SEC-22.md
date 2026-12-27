@@ -3,7 +3,7 @@ id: EG-SEC-22
 title: Workflow permissions are least privilege
 enforcement: pipeline
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -28,7 +28,7 @@ Workflow permissions are **least privilege**:
 
 ### ✅ Good
 
-````yaml
+```yaml
 permissions:
   contents: read
   pull-requests: write
@@ -36,14 +36,15 @@ permissions:
 - uses: actions/checkout@...
   with:
     persist-credentials: false
-```text
+```
+
 ### ❌ Bad
 
 ```yaml
 # No permissions block — defaults to broad permissions
 - uses: actions/checkout@...
   # missing persist-credentials: false
-````
+```
 
 ## Enforcement
 

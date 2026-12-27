@@ -3,7 +3,7 @@ id: EG-COD-40
 title: Exceptions are never swallowed
 enforcement: pipeline
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -29,13 +29,14 @@ Exceptions are never swallowed:
 
 ### ✅ Good (Python)
 
-````python
+```python
 try:
     result = risky_operation()
 except SpecificException as e:
     logger.error(f"Operation failed: {e}")
     raise  # re-raise after logging
-```text
+```
+
 ### ❌ Bad (Python)
 
 ```python
@@ -43,18 +44,19 @@ try:
     result = risky_operation()
 except Exception:
     pass  # swallowed!
-````
+```
 
 ### ✅ Good (Java)
 
-````java
+```java
 try {
     result = riskyOperation();
 } catch (SpecificException e) {
     logger.error("Operation failed", e);
     throw e;  // re-throw
 }
-```text
+```
+
 ### ❌ Bad (Java)
 
 ```java
@@ -63,7 +65,7 @@ try {
 } catch (Exception e) {
     // empty catch block — swallowed!
 }
-````
+```
 
 ## Enforcement
 

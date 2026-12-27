@@ -3,7 +3,7 @@ id: EG-DEV-51
 title: Issue and pull request templates are provided
 enforcement: pipeline
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -31,5 +31,5 @@ Issue and pull request templates are provided:
 
 ## References
 
-- Related: EG-DEV-30 (Every pull request references an issue)
+- Related: EG-DEV-30 (Pull requests reference issues unless explicitly exempt)
 - Related: EG-DEV-31 (Issues carry type and area metadata)

@@ -1,24 +1,26 @@
 ---
 id: EG-DEV-40
-title: AI involvement is disclosed and has a human operator
+title: Commits disclose the responsible operator
 enforcement: pipeline
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
 
 <!-- SPDX-FileCopyrightText: 2026 The engineering-guidelines contributors -->
 
-# AI involvement is disclosed and has a human operator
+# Commits disclose the responsible operator
 
 ## Purpose
 
-Responsibility stays with the human; AI involvement is transparent. The exact attribution format is flexible — what matters is that AI involvement is disclosed.
+Responsibility stays with the operator; AI involvement in commits is transparent. The exact attribution format is flexible — what matters is that AI involvement
+is disclosed.
 
 ## Rule
 
-AI involvement in commits and pull requests is disclosed. The attribution format is flexible:
+AI involvement in **commits** is disclosed. For this rule, the human co-author and the operator are the same person, and a `Co-Authored-By` trailer naming that
+person is the operator proof when AI performed the work. The attribution format is flexible:
 
 - **No attribution at all** = human contribution (acceptable)
 - **Known AI tool as `Co-Authored-By`** = sufficient attribution (no separate model line needed)

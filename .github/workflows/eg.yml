@@ -220,7 +220,7 @@ jobs:
         # remediated and the temporary EG-COD-20 deviation was removed from
         # .eg.yaml in the same change.
         run: >
-          bash tools/uv.sh run --all-packages --frozen --with 'mypy==2.4.1' mypy
+          bash tools/uv.sh run --all-packages --frozen --with 'mypy==2.5.0' mypy
           apps/worker/src apps/worker/tests packages/py/cli/src packages/py/env/src
           packages/py/utils/src .github/scripts tools
           --strict --namespace-packages --show-error-codes
@@ -483,8 +483,10 @@ jobs:
 
       - name: Tool contract tests (DEV-50)
         # markdown-it-py (EG catalog pin) backs the CommonMark fence contract test
-        # tests/test_markdown_fence_style.py (EG-DOC-30/31, issue #309).
-        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 python -m unittest discover -s tests -p 'test_*.py'
+        # tests/test_markdown_fence_style.py (EG-DOC-30/31, issue #309); pydoclint
+        # (EG catalog pin) backs the EG-COD-60 rule example contract test in
+        # tests/test_check_docstrings.py (issue #306).
+        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 --with pydoclint==0.12.0 python -m unittest discover -s tests -p 'test_*.py'
 
   # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt).
   docstrings:

@@ -7,7 +7,7 @@ name: CI
 # productive coding run here - the worker image build and its scans, the functional test
 # suites with their coverage floors, the real HTTP protocol tests on every supported
 # Python major, and the vendored-skill drift gate. Every check whose existence traces back
-# to an Engineering Guidelines v2.0.0 rule lives in eg.yml instead (own aggregate `eg`).
+# to an Engineering Guidelines v2.1.0 rule lives in eg.yml instead (own aggregate `eg`).
 # A PR is never merged before all required aggregates are green. Merge control (owner decision,
 # issue #276): the aggregate job `ci-gate` (first job below) is a required status check on
 # `main` and `release/*` together with `eg` from eg.yml and the metadata aggregate from

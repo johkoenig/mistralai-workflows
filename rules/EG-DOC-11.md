@@ -3,7 +3,7 @@ id: EG-DOC-11
 title: Developer documentation defaults to English
 enforcement: review
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -42,7 +42,7 @@ README.de.md       # German only, no English version
 
 ## Enforcement
 
-- **Review**: Human review checks documentation language
+- **Review**: The reviewer checks documentation language
 - No automated pipeline check
 
 ## References

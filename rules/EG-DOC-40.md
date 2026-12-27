@@ -3,7 +3,7 @@ id: EG-DOC-40
 title: Architecture decisions are recorded as ADRs
 enforcement: review
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -38,7 +38,7 @@ docs/adr/
 
 ## Enforcement
 
-- **Review**: Human review checks that significant decisions are recorded as ADRs
+- **Review**: The reviewer checks that significant decisions are recorded as ADRs
 - No automated pipeline check for ADR creation (process-oriented)
 
 ## References

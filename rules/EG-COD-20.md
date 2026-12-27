@@ -3,7 +3,7 @@ id: EG-COD-20
 title: Strict typing is enforced
 enforcement: pipeline
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -30,31 +30,33 @@ All code is strictly typed, as strict as the language and tooling allow:
 
 ### ✅ Good (Python)
 
-````python
+```python
 def calculate_total(prices: list[float], tax_rate: float) -> float:
     return sum(prices) * (1 + tax_rate)
-```text
+```
+
 ### ❌ Bad (Python)
 
 ```python
 def calculate_total(prices, tax_rate):  # no type hints
     return sum(prices) * (1 + tax_rate)
-````
+```
 
 ### ✅ Good (Java)
 
-````java
+```java
 public double calculateTotal(List<Double> prices, double taxRate) {
     return prices.stream().mapToDouble(Double::doubleValue).sum() * (1 + taxRate);
 }
-```text
+```
+
 ### ❌ Bad (Java)
 
 ```java
 public Object calculateTotal(List prices, Object taxRate) {  // raw types, Object return
     // ...
 }
-````
+```
 
 ## Enforcement
 

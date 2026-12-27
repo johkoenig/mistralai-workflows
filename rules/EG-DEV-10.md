@@ -3,7 +3,7 @@ id: EG-DEV-10
 title: Commit messages follow Conventional Commits
 enforcement: pipeline
 binding: MUST
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -65,4 +65,4 @@ WIP
 
 - External: [Conventional Commits](https://www.conventionalcommits.org/)
 - Related: EG-DEV-11 (Versions follow Semantic Versioning)
-- Related: EG-DEV-40 (AI involvement is disclosed and has a human operator)
+- Related: EG-DEV-40 (Commits disclose the responsible operator)

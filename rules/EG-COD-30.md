@@ -3,7 +3,7 @@ id: EG-COD-30
 title: Input sides accept broad types
 enforcement: review
 binding: SHOULD
-last-change: 2.0.0
+last-change: 2.1.0
 ---
 
 <!-- SPDX-License-Identifier: MIT -->
@@ -28,12 +28,13 @@ Input sides — parameters, constructor arguments, configuration — tend toward
 
 ### ✅ Good (Java)
 
-````java
+```java
 // Accept interface, not concrete implementation
 public void processData(Collection<String> data) {
     // ...
 }
-```text
+```
+
 ### ❌ Bad (Java)
 
 ```java
@@ -41,26 +42,27 @@ public void processData(Collection<String> data) {
 public void processData(ArrayList<String> data) {
     // ...
 }
-````
+```
 
 ### ✅ Good (Python)
 
-````python
+```python
 from typing import Sequence
 
 def process_items(items: Sequence[str]) -> None:
     # ...
-```text
+```
+
 ### ❌ Bad (Python)
 
 ```python
 def process_items(items: list[str]) -> None:  # too narrow
     # ...
-````
+```
 
 ## Enforcement
 
-- **Review**: Human review checks whether broader types could be accepted
+- **Review**: The reviewer checks whether broader types could be accepted
 - No automated pipeline check (context-dependent)
 
 ## References

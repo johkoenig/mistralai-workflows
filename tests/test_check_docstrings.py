@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 The engineering-guidelines contributors
-"""Tests for .github/workflows/tools/check_docstrings.py (EG-COD-60). Synthetic data only."""
+"""Tests for .github/workflows/tools/check_docstrings.py (EG-COD-60). Synthetic data only.
+
+The RuleExampleTests additionally extract the good Python example from
+rules/EG-COD-60.md and run it through the pinned pydoclint configuration, so
+the rule example cannot drift from the gate it documents.
+"""
 
 import importlib.util
 import io
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -13,6 +19,21 @@ from unittest.mock import patch
 
 import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
 import check_docstrings as docstring_gate
+
+RULE_FILE = Path(__file__).resolve().parents[1] / "rules" / "EG-COD-60.md"
+PYDOCLINT_FLAGS = ["--style=google", "--skip-checking-short-docstrings=False", "--allow-init-docstring=True"]
+SYNTHETIC_NO_TYPE_HINTS = '''def calculate_total(prices: list[float], tax_rate: float) -> float:
+    """Calculate the total price including tax.
+
+    Args:
+        prices: List of individual item prices.
+        tax_rate: Tax rate as a decimal (e.g., 0.19 for 19%).
+
+    Returns:
+        Total price including tax.
+    """
+    return sum(prices) * (1 + tax_rate)
+'''
 
 
 def completed(returncode: int) -> subprocess.CompletedProcess[str]:
@@ -51,6 +72,38 @@ def fake_run(responses: list[subprocess.CompletedProcess[str]]) -> object:
         return next(remaining)
 
     return run
+
+
+def extract_python_example(rule_text: str, heading: str) -> str:
+    """Extract the fenced Python example that follows a heading.
+
+    Args:
+        rule_text (str): Markdown content of the rule file.
+        heading (str): Exact heading line that introduces the example.
+
+    Returns:
+        str: Python source of the first fenced python block after the heading.
+
+    Raises:
+        ValueError: When the heading, the opening fence, or the closing fence is missing.
+    """
+    lines = rule_text.splitlines()
+    if heading not in lines:
+        raise ValueError(f"heading not found: {heading}")
+    start = lines.index(heading)
+    opening = next(
+        (index for index in range(start + 1, len(lines)) if lines[index].startswith("```python")),
+        None,
+    )
+    if opening is None:
+        raise ValueError(f"no python fence after heading: {heading}")
+    closing = next(
+        (index for index in range(opening + 1, len(lines)) if lines[index].strip() == "```"),
+        None,
+    )
+    if closing is None:
+        raise ValueError(f"unclosed python fence after heading: {heading}")
+    return "\n".join(lines[opening + 1 : closing]) + "\n"
 
 
 class MainTests(unittest.TestCase):
@@ -164,6 +217,45 @@ class MainTests(unittest.TestCase):
             for command in commands:
                 self.assertIn(".github/workflows/tools", command)
                 self.assertIn("tests", command)
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec("pydoclint") is not None,
+    "pydoclint is not installed; install the pinned CI toolchain (requirements-ci.txt)",
+)
+class RuleExampleTests(unittest.TestCase):
+    """The good Python example of EG-COD-60 passes the enforced pydoclint configuration."""
+
+    def run_pydoclint(self, source: str) -> subprocess.CompletedProcess[str]:
+        """Run the pinned pydoclint configuration over one Python source.
+
+        Args:
+            source (str): Python source text to check.
+
+        Returns:
+            subprocess.CompletedProcess[str]: The pydoclint process result.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "example.py"
+            target.write_text(source, encoding="utf-8")
+            return subprocess.run(
+                [sys.executable, "-m", "pydoclint.main", *PYDOCLINT_FLAGS, str(target)],
+                capture_output=True,
+                text=True,
+                cwd=tmp,
+            )
+
+    def test_good_python_example_passes_gate(self) -> None:
+        """The good Python example of EG-COD-60 passes the pinned pydoclint flags."""
+        example = extract_python_example(RULE_FILE.read_text(encoding="utf-8"), "### ✅ Good (Python)")
+        result = self.run_pydoclint(example)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_python_example_without_type_hints_fails_gate(self) -> None:
+        """A synthetic example without docstring type hints fails the pinned pydoclint flags."""
+        result = self.run_pydoclint(SYNTHETIC_NO_TYPE_HINTS)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("DOC109", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
