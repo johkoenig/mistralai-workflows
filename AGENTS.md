@@ -165,8 +165,9 @@ every future PR, not just the current one.
   visible in the Actions check runs.
 
 - Every sub-job in `eg.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
-  area-pipeline exceptions (coverage gate COD-51 in the test jobs of the area workflows ci-pdf.yml/ci-odf.yml/ci-email.yml/ci-http.yml/ci-util.yml/ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of
-  ci-deployment.yml) carry the ID in their step names. Contract tests assert the labeling (issue #276).
+  area-pipeline exceptions (coverage gate COD-51 in the test jobs of the area workflows ci-pdf.yml/ci-odf.yml/ci-email.yml/ci-http.yml/ci-util.yml/
+  ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of ci-deployment.yml) carry the ID in their step names. Contract tests
+  assert the labeling (issue #276).
 
 - The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (original SPDX headers kept as third-party content; toolchain pins follow the EG
   catalog). The repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks

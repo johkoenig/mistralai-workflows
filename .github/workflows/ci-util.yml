@@ -61,8 +61,9 @@ jobs:
           PR_ONLY_JOB_IDS: ""
         run: python3 .github/workflows/tools/check_aggregate_gate.py
 
-  # Shared util module tests: unit and integration tests under
-  # apps/worker/tests/util plus the shared support/ fakes.
+  # Shared util module tests: unit tests under apps/worker/tests/util plus the
+  # shared support/ fakes. All current util tests carry the `unit` marker; there
+  # are no `integration` tests in this area yet.
   test-util:
     name: test-util
     runs-on: ubuntu-latest
@@ -88,17 +89,6 @@ jobs:
           --cov-report=xml:"$CI_REPORTS"/coverage-util-unit.xml
           --junitxml="$CI_REPORTS"/junit-util-unit.xml
 
-      - name: Util integration tests with coverage (coverage artifact)
-        # --cov-append accumulates onto the unit run's data file; the floor from COVERAGE_FLOOR is checked
-        # once over the combined coverage at the end of this run.
-        run: >
-          bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
-          python -m pytest tests/util tests/support -m integration -q
-          --cov=worker --cov-append 
-          --cov-report=term-missing:skip-covered
-          --cov-report=xml:"$CI_REPORTS"/coverage-util-integration.xml
-          --junitxml="$CI_REPORTS"/junit-util-integration.xml
-
       - name: Upload coverage and test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -106,7 +96,5 @@ jobs:
           name: ci-coverage-util
           path: |
             .ci-reports/coverage-util-unit.xml
-            .ci-reports/coverage-util-integration.xml
             .ci-reports/junit-util-unit.xml
-            .ci-reports/junit-util-integration.xml
           if-no-files-found: ignore
