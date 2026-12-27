@@ -32,9 +32,9 @@ bottom.
   ([#308](https://github.com/johkoenig/mistralai-workflows/issues/308))
 - PR and issue metadata and aggregate gates are migrated to EG 2.1.0 with dedicated metadata workflows, event-aware required checks, and removal of the legacy
   metadata jobs. ([#307](https://github.com/johkoenig/mistralai-workflows/issues/307))
-- Dynamic-boundary return types under EG-COD-31 are reviewed per boundary: `unwrap_child_result` now returns `dict[str, Any]` with runtime validation,
-  the five genuinely dynamic boundaries keep allowlist entries with concrete reasons, and a ratchet test proves stale entries and new bare-top-type
-  annotations fail. ([#300](https://github.com/johkoenig/mistralai-workflows/issues/300))
+- Dynamic-boundary return types under EG-COD-31 are reviewed per boundary: `unwrap_child_result` now returns `dict[str, Any]` with runtime validation, the five
+  genuinely dynamic boundaries keep allowlist entries with concrete reasons, and a ratchet test proves stale entries and new bare-top-type annotations fail.
+  ([#300](https://github.com/johkoenig/mistralai-workflows/issues/300))
 
 ### Deprecated
 
