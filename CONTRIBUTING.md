@@ -13,12 +13,8 @@ this file covers the development side.
 
 ## Repository structure
 
-The worker source is organized in feature areas under `apps/worker/src/worker/` - the current areas are listed in [ARCHITECTURE.md](ARCHITECTURE.md). Area
-workflows live as modules in `apps/worker/src/worker/workflows/<area>/` (orchestrator) and its subpackage `steps/` (single-purpose step workflows); the shared
-ops modules (pdf_ops, ocr, compress, convert) live in `apps/worker/src/worker/workflows/util/`. The worker discovers and registers them automatically and
-recursively from the `worker.workflows` package (`discover_all_workflows_in_package`) - no registration list. Shared logic lives in
-`apps/worker/src/worker/workflows/util/pdf_ops.py` (file-name sanitizing, duplex interleaving, front/back detection, file-connector transfer), the OCR pipeline
-in `apps/worker/src/worker/workflows/util/ocr.py`. A new workflow is a new module file plus a test file in `apps/worker/tests/<area>/`:
+The worker source is organized in feature areas under `apps/worker/src/worker/` - the current areas, source layout, and automatic discovery are described in
+[ARCHITECTURE.md](ARCHITECTURE.md#code-conventions). A new workflow is a new module file plus a test file in `apps/worker/tests/<area>/`:
 
 ```text
 apps/worker/src/worker/workflows/util/pdf_ops.py                          # shared logic (sanitizing, interleaving, front/back detection, transfer)
@@ -49,10 +45,9 @@ development environment, run `pre-commit install` to activate the repository's S
 
 ## Quality gates (run before pushing)
 
-The area-specific productive pipelines (`.github/workflows/ci-worker.yml`, `ci-http.yml`, `ci-packages.yml`, `ci-deployment.yml`, aggregated by `ci.yml` into
-`ci-gate`) and `.github/workflows/eg.yml` (Engineering Guidelines checks) run on every PR and every push to `main`. `.github/workflows/eg-pr-metadata.yml` adds
-the dedicated PR metadata gate on pull-request metadata events, and `.github/workflows/eg-issue-metadata.yaml` assists issue triage without failing. Replicate
-the full pipelines locally via `bash tools/uv.sh ...`:
+The area-specific productive pipelines and `.github/workflows/eg.yml` (Engineering Guidelines checks) run on every PR and every push to `main` (pipeline map:
+[TESTING.md](TESTING.md)). `.github/workflows/eg-pr-metadata.yml` adds the dedicated PR metadata gate on pull-request metadata events, and
+`.github/workflows/eg-issue-metadata.yaml` assists issue triage without failing. Replicate the full pipelines locally via `bash tools/uv.sh ...`:
 
 | Gate                      | Command (run via `bash tools/uv.sh ...`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 |-------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
