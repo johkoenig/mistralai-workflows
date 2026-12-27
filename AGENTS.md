@@ -16,9 +16,10 @@ architecture decisions (EG-DOC-40). It is the contract that CI enforces where a 
 
 - **CI is the gate.** The productive checks run as area-specific pipelines on every PR and on every push to `main`:
   [`.github/workflows/ci-pdf.yml`](.github/workflows/ci-pdf.yml) (PDF tests), [`.github/workflows/ci-odf.yml`](.github/workflows/ci-odf.yml) (ODF tests),
-  [`.github/workflows/ci-email.yml`](.github/workflows/ci-email.yml) (Email tests), [`.github/workflows/ci-http.yml`](.github/workflows/ci-http.yml) (HTTP
-  tests + protocol), [`.github/workflows/ci-util.yml`](.github/workflows/ci-util.yml) (shared util tests), [`.github/workflows/ci-worker.yml`](.github/workflows/ci-worker.yml)
-  (worker-core tests), [`.github/workflows/ci-packages.yml`](.github/workflows/ci-packages.yml) (shared packages), and
+  [`.github/workflows/ci-email.yml`](.github/workflows/ci-email.yml) (Email tests), [`.github/workflows/ci-http.yml`](.github/workflows/ci-http.yml) (HTTP tests
+  \+ protocol), [`.github/workflows/ci-util.yml`](.github/workflows/ci-util.yml) (shared util tests),
+  [`.github/workflows/ci-worker.yml`](.github/workflows/ci-worker.yml) (worker-core tests),
+  [`.github/workflows/ci-packages.yml`](.github/workflows/ci-packages.yml) (shared packages), and
   [`.github/workflows/ci-deployment.yml`](.github/workflows/ci-deployment.yml) (deployment and supply-chain gates), aggregated by
   [`.github/workflows/ci.yml`](.github/workflows/ci.yml) into the required `ci-gate` check. The Engineering Guidelines pipeline runs in
   [`.github/workflows/eg.yml`](.github/workflows/eg.yml).
@@ -166,8 +167,8 @@ every future PR, not just the current one.
 
 - Every sub-job in `eg.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
   area-pipeline exceptions (coverage gate COD-51 in the test jobs of the area workflows ci-pdf.yml/ci-odf.yml/ci-email.yml/ci-http.yml/ci-util.yml/
-  ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of ci-deployment.yml) carry the ID in their step names. Contract tests
-  assert the labeling (issue #276).
+  ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of ci-deployment.yml) carry the ID in their step names. Contract tests assert the
+  labeling (issue #276).
 
 - The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (original SPDX headers kept as third-party content; toolchain pins follow the EG
   catalog). The repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks
