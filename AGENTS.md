@@ -10,9 +10,9 @@
 ## Who this is for
 
 The audience documents follow EG-DOC-20 and reference each other instead of replicating content: [README.md](README.md) addresses users,
-[CONTRIBUTING.md](CONTRIBUTING.md) addresses developers, this file records the binding working rules for the repository, and the ADRs in `docs/adr/`
-address architecture decisions (EG-DOC-40). Read this file before pushing anything; it is the contract that CI enforces where a machine can and you
-enforce where it cannot.
+[CONTRIBUTING.md](CONTRIBUTING.md) addresses developers, this file records the binding working rules for the repository, and the ADRs in `docs/adr/` address
+architecture decisions (EG-DOC-40). Read this file before pushing anything; it is the contract that CI enforces where a machine can and you enforce where it
+cannot.
 
 ## Non-negotiables
 
@@ -142,9 +142,9 @@ every future PR, not just the current one.
 
 - **Work branches** use `<prefix>/<issue-number>-<short-description>` (or `<prefix>/<short-description>` without an issue), in lowercase kebab-case. Any
   lowercase prefix is allowed except the forbidden `feat` (use `feature`) and `bugfix` (use `fix`) (EG-DEV-21); the author's initials are the human convention.
-  Dependabot branches keep their native generated names. CI validates the branch name of every
-  pull request with the adopted EG `check_branch_name.py` (`.github/workflows/tools/check_branch_name.py`, EG-DEV-21); release automation branches may carry
-  dots (`release/v1.2.3`, `maint/finalize-v1.2.3` — documented repo adaptation of the EG script, owner decision 2026-12-25).
+  Dependabot branches keep their native generated names. CI validates the branch name of every pull request with the adopted EG `check_branch_name.py`
+  (`.github/workflows/tools/check_branch_name.py`, EG-DEV-21); release automation branches may carry dots (`release/v1.2.3`, `maint/finalize-v1.2.3` —
+  documented repo adaptation of the EG script, owner decision 2026-12-25).
 
 - **Issues and pull requests** carry at least one type label (`bug`, `enhancement`, `documentation`, `question`) and, where applicable, an area label.
 

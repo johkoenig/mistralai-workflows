@@ -123,6 +123,6 @@ hier öffentlich.
 
 ## 👩‍💻 Für Entwickler
 
-Contribution, lokales Setup, Tests und die CI-Gates stehen in [CONTRIBUTING.md](CONTRIBUTING.md); die verbindlichen Arbeitsregeln in
-[AGENTS.md](AGENTS.md). Kurz: `bash tools/uv.sh sync --all-packages --frozen`, dann die in AGENTS.md aufgeführten Gates lokal laufen lassen, bevor du pushst —
-die CI führt genau diese aus.
+Contribution, lokales Setup, Tests und die CI-Gates stehen in [CONTRIBUTING.md](CONTRIBUTING.md); die verbindlichen Arbeitsregeln in [AGENTS.md](AGENTS.md).
+Kurz: `bash tools/uv.sh sync --all-packages --frozen`, dann die in AGENTS.md aufgeführten Gates lokal laufen lassen, bevor du pushst — die CI führt genau diese
+aus.
