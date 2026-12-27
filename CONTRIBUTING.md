@@ -13,8 +13,12 @@ this file covers the development side.
 
 ## Repository structure
 
-The worker source is organized in feature areas under `apps/worker/src/worker/` - the current areas, source layout, and automatic discovery are described in
-[ARCHITECTURE.md](ARCHITECTURE.md#code-conventions). A new workflow is a new module file plus a test file in `apps/worker/tests/<area>/`:
+The worker source is organized in feature areas under `apps/worker/src/worker/` - the current areas are listed in [ARCHITECTURE.md](ARCHITECTURE.md). Area
+workflows live as modules in `apps/worker/src/worker/workflows/<area>/` (orchestrator) and its subpackage `steps/` (single-purpose step workflows); the shared
+ops modules (pdf_ops, ocr, compress, convert) live in `apps/worker/src/worker/workflows/util/`. The worker discovers and registers them automatically and
+recursively from the `worker.workflows` package (`discover_all_workflows_in_package`) - no registration list. Shared logic lives in
+`apps/worker/src/worker/workflows/util/pdf_ops.py` (file-name sanitizing, duplex interleaving, front/back detection, file-connector transfer), the OCR pipeline
+in `apps/worker/src/worker/workflows/util/ocr.py`. A new workflow is a new module file plus a test file in `apps/worker/tests/<area>/`:
 
 ```text
 apps/worker/src/worker/workflows/util/pdf_ops.py                          # shared logic (sanitizing, interleaving, front/back detection, transfer)
@@ -45,8 +49,9 @@ development environment, run `pre-commit install` to activate the repository's S
 
 ## Quality gates (run before pushing)
 
-The area-specific productive pipelines and `.github/workflows/eg.yml` (Engineering Guidelines checks) run on every PR and every push to `main` (pipeline map:
-[TESTING.md](TESTING.md)). `.github/workflows/eg-pr-metadata.yml` adds the dedicated PR metadata gate on pull-request metadata events, and
+The area-specific productive pipelines (`.github/workflows/ci-pdf.yml`, `ci-odf.yml`, `ci-email.yml`, `ci-http.yml`, `ci-util.yml`, `ci-worker.yml`,
+`ci-packages.yml`, `ci-deployment.yml`, aggregated by `ci.yml` into `ci-gate`) and `.github/workflows/eg.yml` (Engineering Guidelines checks) run on every
+PR and every push to `main`. `.github/workflows/eg-pr-metadata.yml` adds the dedicated PR metadata gate on pull-request metadata events, and
 `.github/workflows/eg-issue-metadata.yaml` assists issue triage without failing. Replicate the full pipelines locally via `bash tools/uv.sh ...`:
 
 | Gate                      | Command (run via `bash tools/uv.sh ...`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -71,7 +76,7 @@ The area-specific productive pipelines and `.github/workflows/eg.yml` (Engineeri
 | Dockerfile config scan    | `trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/docker` (reuses the pinned trivy binary from the image scan) *(blocking)*                                                                                                                                                                                                                                                                                                                                                                                     |
 | Type-check                | `run --all-packages --frozen --with mypy==2.5.0 mypy apps/worker/src apps/worker/tests packages/py/cli/src packages/py/env/src packages/py/utils/src .github/scripts tools --strict --namespace-packages --show-error-codes` *(blocking)* — covers all first-party Python code including `apps/worker/tests` since issue #298; the temporary EG-COD-20 deviation was removed from `.eg.yaml`                                                                                                                              |
 | Docstrings (productive)   | `run --no-project --with ruff==0.17.8 --with pydoclint==0.12.0 python .github/scripts/check_docstrings_productive.py apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src .github/scripts tools` *(blocking)* — repo-own COD-60 gate (issues #301, #298): AST presence check for private constructs and class fields, plus pydoclint completeness with type hints in Args/Returns/Raises/Attributes over all first-party productive trees *(blocking)*                                           |
-| Tests                     | `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=80` (coverage floor 80%, enforced via `COVERAGE_FLOOR` in `.github/workflows/ci-worker.yml` and `ci-packages.yml` as single source of truth; ratcheted up from 55% in #79 and 75% later; raise it further with intent; CI runs the `unit`/`integration` marker categories separately, see [TESTING.md](TESTING.md)), plus the `packages/py/cli` and `packages/py/utils` test suites with their own coverage floors |
+| Tests                     | `run --directory apps/worker --frozen --with pytest-cov python -m pytest --cov=worker --cov-fail-under=80` (coverage floor 80%, enforced via `COVERAGE_FLOOR` in the area workflows `ci-pdf.yml`, `ci-odf.yml`, `ci-email.yml`, `ci-http.yml`, `ci-util.yml`, `ci-worker.yml`, and `ci-packages.yml` as single source of truth; ratcheted up from 55% in #79 and 75% later; raise it further with intent; CI runs the `unit`/`integration` marker categories separately per area pipeline, see [TESTING.md](TESTING.md)), plus the `packages/py/cli` and `packages/py/utils` test suites with their own coverage floors |
 | HTTP protocol             | `run --all-packages --python <major> --directory apps/worker --frozen python -m pytest tests/http/test_http_protocol.py -q` on Python 3.12-3.15 against the exact head SHA *(blocking)*                                                                                                                                                                                                                                                                                                                                   |
 | CodeQL alerts             | on PRs, the `CodeQL alerts on the PR head` step in `static-security` (eg.yml) waits for the completed CodeQL analysis of the PR merge commit and fails on open high/critical alerts; same-repo PRs fail closed without an analysis in the wait budget, fork PRs pass with a documented note (details: [TESTING.md](TESTING.md#codeql-alert-gate-static-security)); negative controls in `tests/test_check_codeql_alerts.py` (CodeQL runs in `.github/workflows/codeql.yml`, actions pinned to commit SHAs)                |
 

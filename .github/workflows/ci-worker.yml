@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
 
-name: "Mistral Workflows: Worker"
+name: "MAIW: Worker"
 
-# Area-specific productive pipeline for the worker test suites (issue #325,
-# owner decision 2026-12-27). Runs the worker unit and integration tests with
-# their coverage floors and aggregates them into the single `worker-gate`
-# check. The required `ci-gate` aggregate in ci.yml polls this gate via the
-# check-runs API. Productive checks without an EG equivalent live here as the
-# documented repository extension; every EG-rule check lives in eg.yml.
+# Area-specific productive pipeline for the worker core (issue #341, owner
+# decision 2026-12-27, extends the #325 pattern). Runs the worker-core tests:
+# top-level entrypoint, discovery, shutdown, layer architecture, and
+# repo-automation tests under apps/worker/tests/ (top-level test_*.py files)
+# plus the env suite under apps/worker/tests/env. Aggregates them into the
+# single `worker-gate` check. The required `ci-gate` aggregate in ci.yml polls
+# this gate via the check-runs API.
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
@@ -62,9 +63,10 @@ jobs:
           PR_ONLY_JOB_IDS: ""
         run: python3 .github/workflows/tools/check_aggregate_gate.py
 
-  # Worker unit and integration test suites with their coverage floors.
-  # Covers all workflow areas (Email, HTTP, Open Document, PDF) through the
-  # shared worker test suite.
+  # Worker-core tests: top-level test_*.py files (entrypoint, discovery,
+  # shutdown, layer architecture, repo automation) plus the env suite.
+  # Area-specific tests live in their own pipelines (ci-pdf, ci-odf, ci-email,
+  # ci-http, ci-util).
   test-worker:
     name: test-worker
     runs-on: ubuntu-latest
@@ -79,23 +81,26 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Worker unit tests with coverage (COD-51 gate)
-        # Markers are registered in apps/worker/pyproject.toml and --strict-markers is
-        # enforced there, so an unmarked test fails collection. JUnit XML feeds the PR
-        # annotations (pytest-github-actions-annotate-failures, active on GITHUB_ACTIONS).
+      - name: Worker-core unit tests with coverage (COD-51 gate)
+        # Runs top-level test_*.py files and the env suite. Markers are registered in
+        # apps/worker/pyproject.toml and --strict-markers is enforced there, so an
+        # unmarked test fails collection. JUnit XML feeds the PR annotations
+        # (pytest-github-actions-annotate-failures, active on GITHUB_ACTIONS).
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
-          python -m pytest -m unit -q
+          python -m pytest tests/ --ignore=tests/pdf --ignore=tests/odf --ignore=tests/email
+          --ignore=tests/http --ignore=tests/util -m unit -q
           --cov=worker --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-unit.xml
           --junitxml="$CI_REPORTS"/junit-worker-unit.xml
 
-      - name: Worker integration tests with coverage (COD-51 gate)
+      - name: Worker-core integration tests with coverage (COD-51 gate)
         # --cov-append accumulates onto the unit run's data file; the floor from COVERAGE_FLOOR is checked
         # once over the combined coverage at the end of this run.
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
-          python -m pytest -m integration -q
+          python -m pytest tests/ --ignore=tests/pdf --ignore=tests/odf --ignore=tests/email
+          --ignore=tests/http --ignore=tests/util -m integration -q
           --cov=worker --cov-append --cov-fail-under="$COVERAGE_FLOOR"
           --cov-report=term-missing:skip-covered
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-integration.xml

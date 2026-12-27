@@ -118,7 +118,7 @@ puts the next development version on `main`; the release-tag workflow skips it.
 
 ### 4. CI wiring
 
-- [ ] The productive area pipelines (`ci-worker.yml`, `ci-http.yml`, `ci-packages.yml`, `ci-deployment.yml`, aggregated by `ci.yml` into `ci-gate`) and `eg.yml`
+- [ ] The productive area pipelines (`ci-pdf.yml`, `ci-odf.yml`, `ci-email.yml`, `ci-http.yml`, `ci-util.yml`, `ci-worker.yml`, `ci-packages.yml`, `ci-deployment.yml`, aggregated by `ci.yml` into `ci-gate`) and `eg.yml`
   (Engineering Guidelines pipeline) trigger on `pull_request` (all bases) and on pushes to `main`; `eg-pr-metadata.yml` triggers on pull-request metadata
   events, and `eg-issue-metadata.yaml` assists issue triage on `issues` events.
 - [ ] The required status checks named in the main ruleset exist as check names: `ci-gate` (ci.yml), `DEV-50: all checks are green before merge` (eg.yml), and

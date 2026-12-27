@@ -4,7 +4,8 @@
 """Wait for area-specific productive pipeline gates and verify all are green.
 
 The productive pipeline is split into area-specific workflows
-(``ci-worker.yml``, ``ci-http.yml``, ``ci-packages.yml``,
+(``ci-pdf.yml``, ``ci-odf.yml``, ``ci-email.yml``, ``ci-http.yml``,
+``ci-util.yml``, ``ci-worker.yml``, ``ci-packages.yml``,
 ``ci-deployment.yml``), each carrying its own aggregate gate job. This script
 implements the ``ci-gate`` aggregate in ``ci.yml``: because GitHub Actions
 ``needs:`` cannot cross workflow files, ``ci-gate`` polls the check-runs API
@@ -36,10 +37,15 @@ from typing import Any
 # aggregate job). These are the check-run names the API returns. Every
 # productive check from the pre-split ci.yml lives in exactly one area
 # workflow, and each area workflow aggregates its jobs into one gate here.
+# The gate list has exactly one authoritative source: this set.
 EXPECTED_GATES = frozenset(
     {
-        "worker-gate",
+        "pdf-gate",
+        "odf-gate",
+        "email-gate",
         "http-gate",
+        "util-gate",
+        "worker-gate",
         "packages-gate",
         "deployment-gate",
     }

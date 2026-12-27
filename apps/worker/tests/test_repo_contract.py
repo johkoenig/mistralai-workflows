@@ -378,8 +378,12 @@ def _assert_aggregate_covers_every_job(workflow_name: str, aggregate_id: str) ->
 
 
 CI_AREA_WORKFLOWS = (
-    ("ci-worker.yml", "worker-gate"),
+    ("ci-pdf.yml", "pdf-gate"),
+    ("ci-odf.yml", "odf-gate"),
+    ("ci-email.yml", "email-gate"),
     ("ci-http.yml", "http-gate"),
+    ("ci-util.yml", "util-gate"),
+    ("ci-worker.yml", "worker-gate"),
     ("ci-packages.yml", "packages-gate"),
     ("ci-deployment.yml", "deployment-gate"),
 )
@@ -422,9 +426,13 @@ def test_ci_area_workflows_have_product_specific_names() -> None:
     """Every productive workflow display name is distinguishable from EG/metadata."""
     expected_names = {
         "ci.yml": "Mistral Workflows: CI",
-        "ci-worker.yml": "Mistral Workflows: Worker",
-        "ci-http.yml": "Mistral Workflows: HTTP",
-        "ci-packages.yml": "Mistral Workflows: Packages",
+        "ci-pdf.yml": "MAIW: PDF",
+        "ci-odf.yml": "MAIW: ODF",
+        "ci-email.yml": "MAIW: Email",
+        "ci-http.yml": "MAIW: HTTP",
+        "ci-util.yml": "MAIW: Util",
+        "ci-worker.yml": "MAIW: Worker",
+        "ci-packages.yml": "MAIW: Packages",
         "ci-deployment.yml": "Mistral Workflows: Deployment",
     }
     for workflow_name, expected in expected_names.items():
@@ -456,8 +464,12 @@ def test_productive_workflows_ignore_pull_request_body_edits() -> None:
 def test_every_productive_check_covered_exactly_once() -> None:
     """Each pre-split ci.yml job lives in exactly one area workflow."""
     expected_jobs = {
+        "ci-pdf.yml": {"test-pdf"},
+        "ci-odf.yml": {"test-odf"},
+        "ci-email.yml": {"test-email"},
+        "ci-http.yml": {"test-http", "http-protocol"},
+        "ci-util.yml": {"test-util"},
         "ci-worker.yml": {"test-worker"},
-        "ci-http.yml": {"http-protocol"},
         "ci-packages.yml": {"test-cli", "test-utils"},
         "ci-deployment.yml": {"docker", "skill-drift"},
     }
@@ -480,8 +492,13 @@ def test_every_productive_check_covered_exactly_once() -> None:
             )
             seen[job] = workflow_name
     assert set(seen) == {
-        "test-worker",
+        "test-pdf",
+        "test-odf",
+        "test-email",
+        "test-http",
         "http-protocol",
+        "test-util",
+        "test-worker",
         "test-cli",
         "test-utils",
         "docker",
@@ -860,7 +877,7 @@ def test_ci_exception_steps_carry_rule_id_labels() -> None:
         )
         for label in labels:
             totals[label] += workflow.count(label)
-    assert totals["(COD-51 gate)"] == 4  # 2 worker + 1 cli + 1 utils
+    assert totals["(COD-51 gate)"] == 14  # 2 per area pipeline (pdf, odf, email, http, util, worker) + 2 packages
     assert totals["(SEC-20 gate)"] == 2  # hadolint + trivy config scan
     assert totals["(SEC-32 gate)"] == 1  # trivy image scan
     assert totals["(COD-21 gate)"] == 1  # docker base image compatibility
@@ -870,8 +887,12 @@ def test_workflow_files_parse_as_yaml() -> None:
     yaml = pytest.importorskip("yaml")
     for name in (
         "ci.yml",
-        "ci-worker.yml",
+        "ci-pdf.yml",
+        "ci-odf.yml",
+        "ci-email.yml",
         "ci-http.yml",
+        "ci-util.yml",
+        "ci-worker.yml",
         "ci-packages.yml",
         "ci-deployment.yml",
         "eg.yml",

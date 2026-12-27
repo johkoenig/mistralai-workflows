@@ -4,8 +4,7 @@
 
 # AGENTS.md — Working rules for this repository
 
-> Language: English. `README.de.md` and `WORKFLOWS.de.md` are the German user-facing documentation; code, commits and these rules are English-only (language
-> rules: [CONTRIBUTING.md](CONTRIBUTING.md)).
+> Language: English. `README.de.md` and `WORKFLOWS.de.md` are the German user-facing documentation; code, commits and these rules are English-only.
 
 ## Who this is for
 
@@ -15,8 +14,14 @@ architecture decisions (EG-DOC-40). It is the contract that CI enforces where a 
 
 ## Non-negotiables
 
-- **CI is the gate.** The productive checks run as area-specific pipelines on every PR and on every push to `main` (pipeline map: [TESTING.md](TESTING.md)). The
-  Engineering Guidelines pipeline runs in [`.github/workflows/eg.yml`](.github/workflows/eg.yml).
+- **CI is the gate.** The productive checks run as area-specific pipelines on every PR and on every push to `main`:
+  [`.github/workflows/ci-pdf.yml`](.github/workflows/ci-pdf.yml) (PDF tests), [`.github/workflows/ci-odf.yml`](.github/workflows/ci-odf.yml) (ODF tests),
+  [`.github/workflows/ci-email.yml`](.github/workflows/ci-email.yml) (Email tests), [`.github/workflows/ci-http.yml`](.github/workflows/ci-http.yml) (HTTP
+  tests + protocol), [`.github/workflows/ci-util.yml`](.github/workflows/ci-util.yml) (shared util tests), [`.github/workflows/ci-worker.yml`](.github/workflows/ci-worker.yml)
+  (worker-core tests), [`.github/workflows/ci-packages.yml`](.github/workflows/ci-packages.yml) (shared packages), and
+  [`.github/workflows/ci-deployment.yml`](.github/workflows/ci-deployment.yml) (deployment and supply-chain gates), aggregated by
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) into the required `ci-gate` check. The Engineering Guidelines pipeline runs in
+  [`.github/workflows/eg.yml`](.github/workflows/eg.yml).
 - **Never merge before the PR's CI run is green.** Merging with a red or still-running CI is a rule violation, not a style choice.
 - **Never commit secrets, tokens, API keys**, and never commit personal data that the disclosure rules in `OPERATIONS.md` neutralize (real scan-folder names,
   health-insurance details, personal paths).
@@ -25,9 +30,14 @@ architecture decisions (EG-DOC-40). It is the contract that CI enforces where a 
 
 ## Quality gates
 
-Every change must pass the pipelines that run on every PR and every push to `main` (pipeline map: [TESTING.md](TESTING.md)), plus
-[`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines checks). The binding gate commands with all annotations (blocking markers, pins,
-coverage floor) live in [CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20).
+Every change must pass the pipelines that run on every PR and every push to `main`: the area-specific productive pipelines
+[`.github/workflows/ci-pdf.yml`](.github/workflows/ci-pdf.yml), [`.github/workflows/ci-odf.yml`](.github/workflows/ci-odf.yml),
+[`.github/workflows/ci-email.yml`](.github/workflows/ci-email.yml), [`.github/workflows/ci-http.yml`](.github/workflows/ci-http.yml),
+[`.github/workflows/ci-util.yml`](.github/workflows/ci-util.yml), [`.github/workflows/ci-worker.yml`](.github/workflows/ci-worker.yml),
+[`.github/workflows/ci-packages.yml`](.github/workflows/ci-packages.yml), and [`.github/workflows/ci-deployment.yml`](.github/workflows/ci-deployment.yml)
+(aggregated by [`.github/workflows/ci.yml`](.github/workflows/ci.yml) into `ci-gate`), plus [`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering
+Guidelines checks). The binding gate commands with all annotations (blocking markers, pins, coverage floor) live in
+[CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20).
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
 `github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
@@ -46,7 +56,7 @@ informational unless the owner adds it to the main ruleset's required checks.
 
 - Ruff enforces docstrings: `extend-select = ["D"]` with the pydocstyle google convention; tests are exempted and that exemption is documented in the
   `tool.ruff` config. Every module, class, activity and public function carries a docstring. Docstrings are English (matching the code comments), one first line
-  naming the responsibility, behavior details below if needed; never a rephrased signature.
+  naming the responsibility, behavior details below if needed; never a rephrased signature. The only German files are `README.de.md` and `WORKFLOWS.de.md`.
 
 - Ruff runs with its default rule set plus the documented `extend-select`. Exemptions are config, not code: the central `tool.ruff` section of the root
   `pyproject.toml` documents every exemption with its reason. Per-line `noqa` in code is out of style for the same reason as `# type: ignore` — with one
@@ -88,11 +98,13 @@ informational unless the owner adds it to the main ruleset's required checks.
 
 - Any new or changed workflow behavior: update `WORKFLOWS.md` **and** `WORKFLOWS.de.md` in the same PR.
 - New activities, start inputs, states or vocabulary: follow the `ARCHITECTURE.md` vocabulary from the consistency run (PR #15).
-- Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry to `CHANGELOG.md` under `Unreleased`, in the same PR. Changelog categories, one-line entry
-  format, and ticket-link rules are defined in [RELEASE.md](RELEASE.md#versioning-rules); purely technical PRs add no entry.
+- Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry to `CHANGELOG.md` under `Unreleased`, in the same PR. The Unreleased section always
+  carries the six Keep a Changelog categories (`Added`/`Changed`/`Deprecated`/`Removed`/`Fixed`/`Security`), empty ones included. Purely technical PRs (CI,
+  dependency bumps, non-behavioral refactoring) add no entry. Entries are **one-liners**; the **ticket** is linked manually in parentheses at the end, e.g.
+  `([#24](https://github.com/johkoenig/mistralai-workflows/issues/24))` — only when there is no ticket, the pull request is linked instead (`.../pull/NN`).
+  Context and details belong in the PR description, not in the changelog.
 - Operational procedures change: update `OPERATIONS.md`.
-- English files are the source of truth; `README.de.md` and `WORKFLOWS.de.md` are updated in the same commit, not later (language rules:
-  [CONTRIBUTING.md](CONTRIBUTING.md)).
+- English files are the source of truth; `README.de.md` and `WORKFLOWS.de.md` are updated in the same commit, not later.
 - **Architecture decisions** are recorded as ADRs in `docs/adr/` following the MADR template standard (EG-DOC-40), each with a sequential number, date, status,
   and governing issue; the normative conventions and their rationale live in [ARCHITECTURE.md](ARCHITECTURE.md). Do not create a parallel ADR tree elsewhere.
 
@@ -101,7 +113,8 @@ informational unless the owner adds it to the main ruleset's required checks.
 Owner instructions apply **repo-wide and generally** — when a rule is stated, record it here (or in the fitting resource) in the same change, so it holds for
 every future PR, not just the current one.
 
-- **Changelog links tickets, not PRs.** See [RELEASE.md](RELEASE.md#versioning-rules) for the changelog link rules.
+- **Changelog links tickets, not PRs.** Entries link the ticket number (`.../issues/NN`); only when no ticket exists, the PR (`.../pull/NN`) is linked. This
+  applies to the whole changelog history (reworked down to 0.2.0), not just new entries.
 - **Every Markdown file is reviewed on every docs change.** Doc drift is a defect: when touching any `*.md`, sweep all Markdown files for stale references to
   removed/renamed behavior (e.g. the removed control-file variant of `pdf-duplex-merge`), wrong step numbers, or outdated defaults.
 - **`README.md` is the human-friendly start page** — headline, badges, a few emojis, a short list of what the workflows do, and points to license, privacy and
@@ -134,8 +147,11 @@ every future PR, not just the current one.
 
 - **Issues and pull requests** carry at least one type label (`bug`, `enhancement`, `documentation`, `question`) and, where applicable, an area label.
 
-- Worker source layout and automatic discovery: see [ARCHITECTURE.md](ARCHITECTURE.md#code-conventions). Workflow names carry the area as prefix, lowercase with
-  hyphen: `<area>-<action>` (`email-smtp-send`, `http-request`, `odf-text-to-pdf`, `pdf-ocr`, ...).
+- Worker source lives under `apps/worker/src/worker/workflows/`: one subpackage per feature area (the current areas are listed in
+  [ARCHITECTURE.md](ARCHITECTURE.md)) with its workflows (orchestrator + `steps/`), plus the shared ops/util modules (pdf_ops, ocr, compress, convert, profiles)
+  in `util/`. Workflows are discovered automatically and recursively from the `worker.workflows` package (`discover_all_workflows_in_package` in
+  `worker/entrypoints/worker.py`) - no registration list to update. Workflow names carry the area as prefix, lowercase with hyphen: `<area>-<action>`
+  (`email-smtp-send`, `http-request`, `odf-text-to-pdf`, `pdf-ocr`, ...).
 
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
@@ -149,7 +165,7 @@ every future PR, not just the current one.
   visible in the Actions check runs.
 
 - Every sub-job in `eg.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
-  area-pipeline exceptions (coverage gate COD-51 in the test jobs of ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of
+  area-pipeline exceptions (coverage gate COD-51 in the test jobs of the area workflows ci-pdf.yml/ci-odf.yml/ci-email.yml/ci-http.yml/ci-util.yml/ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of
   ci-deployment.yml) carry the ID in their step names. Contract tests assert the labeling (issue #276).
 
 - The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (original SPDX headers kept as third-party content; toolchain pins follow the EG
@@ -161,8 +177,34 @@ every future PR, not just the current one.
 ## Releases and versioning
 
 - Trunk-based releases: `main` is always releasable. A release is an annotated tag on `main` (`vX.Y.Z`), never a release branch.
-- Changelog discipline, entry format, release flow, versioning rules, and hotfix/rollback: see [RELEASE.md](RELEASE.md), the canonical document for all
-  changelog and release rules. Content PRs add their changelog entry under Unreleased in the same PR; purely technical PRs add no entry.
+- Changelog discipline: the Unreleased section in the changelog always carries the six Keep a Changelog categories (**Added, Changed, Deprecated, Removed,
+  Fixed, Security**); empty categories are expected and stay. Every content PR (`feat`, `fix`, user-facing `docs`) adds its entry under Unreleased **in the same
+  PR**. Purely technical PRs (CI, dependency bumps, non-behavioral refactoring) add no entry. Content PRs never touch version numbers.
+- Changelog entries are **one-liners** (what changed, one sentence at most); the **ticket** is linked manually in parentheses at the end, e.g.
+  `([#24](https://github.com/johkoenig/mistralai-workflows/issues/24))`, and only without a ticket the pull request (`.../pull/NN`). Longer rationale and
+  context belong in the PR description.
+- The `Unreleased` headline carries **no link definition** (a compare link would need updating on every push); it is a plain `## Unreleased`. Link definitions
+  exist only for released versions.
+- **Blank lines around headings in the changelog**: in `CHANGELOG.md`, every heading (`##`, `###`) has exactly one blank line before and after it (an entry
+  never touches a heading). Between the list entries of one category there is **no** blank line - entries sit directly one under another, as in all released
+  sections.
+- Release PR (see [RELEASE.md](RELEASE.md)): a release does nothing but release - the release PR into `main` bumps the version in all five `pyproject.toml`
+  files (workspace root plus the four members `apps/worker`, `packages/py/utils`, `packages/py/cli`, `packages/py/env`) to the final `X.Y.Z`, turns
+  `## Unreleased` into `## [X.Y.Z] - YYYY-MM-DD` in the changelog, **strip the empty categories** from the released section, and adds the version's link
+  definition pointing at the tag ref (`vX.Y.Z`). It is prepared locally with `prepare_release.py X.Y.Z`; feature content in a release PR is a rule violation. No
+  `release/*` branch, no RC commit and no `maint/*` branch exists.
+- Release flow (issue #311, normative description in [RELEASE.md](RELEASE.md), supersedes #95): two PRs into `main`. After the release PR merges, the
+  `release-tag` workflow waits for the exact-head `ci-gate` and `DEV-50: all checks are green before merge` checks and creates the annotated tag `vX.Y.Z` via
+  `RELEASE_TOKEN` (owner PAT, never in a URL), the GitHub release with the `sbom.spdx.json` asset in the same release-create call (immutable releases),
+  milestone close, and health check. A follow-up next-dev PR bumps all five pyprojects to `X.Y.(Z+1).dev0` and creates a fresh `Unreleased` section via
+  `bump_unreleased.py`; the release-tag workflow skips development and unchanged versions. Hotfixes and rollback are new patch releases on `main`; tags are
+  never rewritten and no release branches are kept.
+- **One project version, everywhere**: the root `pyproject.toml` and the four member pyprojects always carry the same version and are only ever updated together
+  in one commit (`prepare_release.py` for the release PR, `bump_unreleased.py` for the next-dev PR, see [RELEASE.md](RELEASE.md)). Between releases `main`
+  carries a PEP 440 development version: after releasing `X.Y.Z` all five files say `X.Y.(Z+1).dev0`; only the release merge commit carries the final `X.Y.Z`
+  and is the commit the annotated tag points to.
+- Hotfix / rollback (see [RELEASE.md](RELEASE.md)): an urgent fix goes as a normal patch release PR into `main` (the fix plus `prepare_release.py X.Y.(Z+1)`);
+  rollback is a revert plus a new patch release. Tags are never rewritten (tag ruleset).
 
 ## Naming convention and registry metadata (#151)
 
