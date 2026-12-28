@@ -41,6 +41,31 @@ VALID = """# Changelog
 [1.0.0]: https://example.com/releases/tag/v1.0.0
 """
 
+RELEASE_STATE = """# Changelog
+
+## [1.2.0] - 2026-12-28
+
+### Added
+
+- Something ([#1](https://example.com/issues/1))
+
+## [1.1.0] - 2026-12-21
+
+### Added
+
+- Something ([#1](https://example.com/issues/1))
+
+## [1.0.0] - 2026-12-19
+
+### Added
+
+- Initial release
+
+[1.2.0]: https://example.com/releases/tag/v1.2.0
+[1.1.0]: https://example.com/releases/tag/v1.1.0
+[1.0.0]: https://example.com/releases/tag/v1.0.0
+"""
+
 
 class ChangelogTests(unittest.TestCase):
     """Exercise the Keep-a-Changelog structure checks."""
@@ -53,6 +78,21 @@ class ChangelogTests(unittest.TestCase):
         """A changelog without an Unreleased heading is reported."""
         content = VALID.replace("## [Unreleased]", "## [1.2.0] - 2026-12-22", 1)
         errors = check_changelog.changelog_errors(content)
+        self.assertTrue(any("Unreleased" in error for error in errors))
+
+    def test_release_state_without_unreleased_passes(self) -> None:
+        """A rolled-over changelog without Unreleased passes in the release state."""
+        errors = check_changelog.changelog_errors(RELEASE_STATE, project_version="1.2.0")
+        self.assertEqual([], errors)
+
+    def test_missing_unreleased_with_dev_version_fails(self) -> None:
+        """Without Unreleased and a dev project version, the heading is still required."""
+        errors = check_changelog.changelog_errors(RELEASE_STATE, project_version="1.2.1.dev0")
+        self.assertTrue(any("Unreleased" in error for error in errors))
+
+    def test_missing_unreleased_with_version_mismatch_fails(self) -> None:
+        """Without Unreleased and a mismatching project version, the heading is required."""
+        errors = check_changelog.changelog_errors(RELEASE_STATE, project_version="9.9.9")
         self.assertTrue(any("Unreleased" in error for error in errors))
 
     def test_missing_category_fails(self) -> None:

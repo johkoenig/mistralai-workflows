@@ -15,9 +15,7 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the
 bottom.
 
-## Unreleased
-
-### Added
+## [0.10.1] - 2026-12-28
 
 ### Changed
 
@@ -50,8 +48,6 @@ bottom.
 - The third-party license inventory (`THIRD-PARTY-LICENSES.md`) now covers every package of `uv.lock` and `bun.lock` with license and provenance, documents the
   grouping and exclusion rules, and the new `third-party-licenses` CI gate validates the lockfile coverage.
   ([#335](https://github.com/johkoenig/mistralai-workflows/issues/335))
-
-### Deprecated
 
 ### Removed
 
@@ -467,6 +463,7 @@ The git history was squashed when the repository was recreated for publication; 
 
 [0.1.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.1.0
 [0.10.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.10.0
+[0.10.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.10.1
 [0.2.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.0
 [0.2.1]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.2.1
 [0.3.0]: https://github.com/johkoenig/mistralai-workflows/releases/tag/v0.3.0
