@@ -17,21 +17,21 @@ literal and never reach this postprocessor.
 
 import re
 from collections.abc import Mapping
-from typing import Any, Optional
+from typing import Any
 
 _DELIMITER_LINE = re.compile(r"^\|[\s:\-|]+\|$")
 
 RENDERERS: Mapping[str, Any] = {}
 
 
-def _compact_separator_cell(cell: str) -> Optional[str]:
+def _compact_separator_cell(cell: str) -> str | None:
     """Collapse one separator cell to three dashes, keeping alignment colons.
 
     Args:
         cell (str): One separator cell including surrounding whitespace.
 
     Returns:
-        Optional[str]: The compact cell, or None when the cell is not a
+        str | None: The compact cell, or None when the cell is not a
         dash-only separator cell.
     """
     stripped = cell.strip()
@@ -57,9 +57,14 @@ def _compact_table(text: str, node: Any, context: Any) -> str:
     compacted = []
     for line in text.split("\n"):
         if _DELIMITER_LINE.match(line):
-            cells = [_compact_separator_cell(cell) for cell in line.strip("|").split("|")]
-            if all(cell is not None for cell in cells):
-                compacted.append("|" + "|".join(cell for cell in cells if cell is not None) + "|")
+            separator_cells = []
+            for cell in line.strip("|").split("|"):
+                compacted_cell = _compact_separator_cell(cell)
+                if compacted_cell is None:
+                    break
+                separator_cells.append(compacted_cell)
+            else:
+                compacted.append("|" + "|".join(separator_cells) + "|")
                 continue
         if line.startswith("|") and line.endswith("|"):
             cells = [cell.strip() for cell in line.strip("|").split("|")]
