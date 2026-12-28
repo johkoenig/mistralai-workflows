@@ -66,11 +66,13 @@ jobs:
   # Worker-core tests: top-level test_*.py files (entrypoint, discovery,
   # shutdown, layer architecture, repo automation) plus the env suite.
   # Area-specific tests live in their own pipelines (ci-pdf, ci-odf, ci-email,
-  # ci-http, ci-util).
+  # ci-http, ci-util). Uses explicit file lists instead of --ignore to avoid
+  # scanning the entire tests/ tree, and skips coverage report generation
+  # (only data collection for artifacts) to keep the job fast.
   test-worker:
     name: test-worker
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       # A local composite action is resolved from the workspace before its steps
       # run, so every job checks out the repo itself first (pinned SHA, no
@@ -81,28 +83,39 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Worker-core unit tests with coverage (coverage artifact)
-        # Runs top-level test_*.py files and the env suite. Markers are registered in
-        # apps/worker/pyproject.toml and --strict-markers is enforced there, so an
-        # unmarked test fails collection. JUnit XML feeds the PR annotations
-        # (pytest-github-actions-annotate-failures, active on GITHUB_ACTIONS).
+      - name: Worker-core unit tests (coverage artifact)
+        # Explicit file list avoids scanning area directories. Markers are registered
+        # in apps/worker/pyproject.toml and --strict-markers is enforced there.
+        # Coverage data is collected for artifacts but no report is generated
+        # (report generation is slow and not needed for the floor check in #343).
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
-          python -m pytest tests/ --ignore=tests/pdf --ignore=tests/odf --ignore=tests/email
-          --ignore=tests/http --ignore=tests/util -m unit -q
-          --cov=worker --cov-report=term-missing:skip-covered
+          python -m pytest
+          tests/test_check_docstrings_productive.py
+          tests/test_check_return_types_productive.py
+          tests/test_ci_pipeline_contract.py
+          tests/test_dev_entrypoint.py
+          tests/test_release_branch_conventions.py
+          tests/test_release_scripts.py
+          tests/test_repo_contract.py
+          tests/test_workflow_layer_architecture.py
+          tests/env/
+          -m unit -q
+          --cov=worker
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-unit.xml
           --junitxml="$CI_REPORTS"/junit-worker-unit.xml
 
-      - name: Worker-core integration tests with coverage (coverage artifact)
-        # --cov-append accumulates onto the unit run's data file; the floor from COVERAGE_FLOOR is checked
-        # once over the combined coverage at the end of this run.
+      - name: Worker-core integration tests (coverage artifact)
+        # Integration tests start real worker processes and are slower.
+        # --cov-append accumulates onto the unit run's data file.
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
-          python -m pytest tests/ --ignore=tests/pdf --ignore=tests/odf --ignore=tests/email
-          --ignore=tests/http --ignore=tests/util -m integration -q
-          --cov=worker --cov-append 
-          --cov-report=term-missing:skip-covered
+          python -m pytest
+          tests/test_graceful_shutdown.py
+          tests/test_repeated_stop_signals.py
+          tests/test_worker_discovery.py
+          -m integration -q
+          --cov=worker --cov-append
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-integration.xml
           --junitxml="$CI_REPORTS"/junit-worker-integration.xml
 
