@@ -59,7 +59,9 @@ Failures are annotated inline on the PR (JUnit XML plus `pytest-github-actions-a
 
 ## Coverage
 
-Coverage measures **productive code only**: first-party runtime and package source under `apps/worker/src` and `packages/py/*/src`. Accompanying code — tests, documentation, configuration, `.github/`, `tools/`, and vendored `.agents/` — is excluded from measurement (owner decision 2026-12-27, EG-COD-51 deviation recorded in `.eg.yaml`, tracking issue #343).
+Coverage measures **productive code only**: first-party runtime and package source under `apps/worker/src` and `packages/py/*/src`. Accompanying code —
+tests, documentation, configuration, `.github/`, `tools/`, and vendored `.agents/` — is excluded from measurement (owner decision 2026-12-27, EG-COD-51
+deviation recorded in `.eg.yaml`, tracking issue #343).
 
 - Each area pipeline runs `--cov=worker` per invocation, combined with `--cov-append` within the pipeline. Coverage XML reports are uploaded as CI artifacts
   (`coverage-<area>-<category>.xml`). The worker area pipelines (pdf, odf, email, http, util, worker) produce coverage artifacts without enforcing a floor; the

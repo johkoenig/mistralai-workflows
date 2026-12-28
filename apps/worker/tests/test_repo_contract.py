@@ -470,7 +470,7 @@ def test_every_productive_check_covered_exactly_once() -> None:
         "ci-http.yml": {"test-http", "http-protocol"},
         "ci-util.yml": {"test-util"},
         "ci-worker.yml": {"test-worker-unit", "test-worker-integration"},
-        "ci-packages.yml": {"test-cli", "test-utils"},
+        "ci-packages.yml": {"test-cli", "test-utils", "test-env"},
         "ci-deployment.yml": {"docker", "skill-drift"},
     }
     seen: dict[str, str] = {}
@@ -502,6 +502,7 @@ def test_every_productive_check_covered_exactly_once() -> None:
         "test-worker-integration",
         "test-cli",
         "test-utils",
+        "test-env",
         "docker",
         "skill-drift",
     }
