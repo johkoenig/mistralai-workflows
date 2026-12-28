@@ -13,26 +13,8 @@ this file covers the development side.
 
 ## Repository structure
 
-The worker source is organized in feature areas under `apps/worker/src/worker/` - the current areas are listed in [ARCHITECTURE.md](ARCHITECTURE.md). Area
-workflows live as modules in `apps/worker/src/worker/workflows/<area>/` (orchestrator) and its subpackage `steps/` (single-purpose step workflows); the shared
-ops modules (pdf_ops, ocr, compress, convert) live in `apps/worker/src/worker/workflows/util/`. The worker discovers and registers them automatically and
-recursively from the `worker.workflows` package (`discover_all_workflows_in_package`) - no registration list. Shared logic lives in
-`apps/worker/src/worker/workflows/util/pdf_ops.py` (file-name sanitizing, duplex interleaving, front/back detection, file-connector transfer), the OCR pipeline
-in `apps/worker/src/worker/workflows/util/ocr.py`. A new workflow is a new module file plus a test file in `apps/worker/tests/<area>/`:
-
-```text
-apps/worker/src/worker/workflows/util/pdf_ops.py                          # shared logic (sanitizing, interleaving, front/back detection, transfer)
-apps/worker/src/worker/workflows/util/ocr.py                              # reusable OCR pipeline (OCRmyPDF, rotate, deskew)
-apps/worker/src/worker/workflows/pdf/pdf_scanner_processor.py  # orchestrator + activities
-apps/worker/src/worker/workflows/pdf/steps/pdf_ocr.py          # step: workflow + activities
-apps/worker/src/worker/workflows/pdf/steps/pdf_duplex_merge.py # step: workflow + activities
-apps/worker/src/worker/workflows/pdf/steps/pdf_split.py        # step: workflow + activities
-apps/worker/tests/pdf/test_pdf_scanner_processor.py            # tests
-apps/worker/tests/pdf/test_pdf_duplex_merge.py            # tests
-apps/worker/tests/pdf/test_pdf_ocr.py                          # tests
-apps/worker/tests/pdf/test_pdf_split.py                        # tests
-deploy/docker/worker-packages/workflows.txt                     # apt packages of the worker image
-```
+The worker source layout, area structure, and automatic discovery are defined in [ARCHITECTURE.md](ARCHITECTURE.md#division-of-work). This file covers the
+contributor-facing setup: local environment, quality-gate commands, and the development workflow.
 
 Root `pyproject.toml` is a uv workspace (`package = false`, members `apps/*`, `packages/py/*`).
 
@@ -49,10 +31,10 @@ development environment, run `pre-commit install` to activate the repository's S
 
 ## Quality gates (run before pushing)
 
-The area-specific productive pipelines (`.github/workflows/ci-pdf.yml`, `ci-odf.yml`, `ci-email.yml`, `ci-http.yml`, `ci-util.yml`, `ci-worker.yml`,
-`ci-packages.yml`, `ci-deployment.yml`, aggregated by `ci.yml` into `ci-gate`) and `.github/workflows/eg.yml` (Engineering Guidelines checks) run on every PR
-and every push to `main`. `.github/workflows/eg-pr-metadata.yml` adds the dedicated PR metadata gate on pull-request metadata events, and
-`.github/workflows/eg-issue-metadata.yaml` assists issue triage without failing. Replicate the full pipelines locally via `bash tools/uv.sh ...`:
+The area-specific productive pipelines (aggregated by `ci.yml` into `ci-gate`; pipeline map: [TESTING.md](TESTING.md#pipeline-map)) and
+`.github/workflows/eg.yml` (Engineering Guidelines checks) run on every PR and every push to `main`. `.github/workflows/eg-pr-metadata.yml` adds the dedicated
+PR metadata gate on pull-request metadata events, and `.github/workflows/eg-issue-metadata.yaml` assists issue triage without failing. Replicate the full
+pipelines locally via `bash tools/uv.sh ...`:
 
 | Gate | Command (run via `bash tools/uv.sh ...`) |
 |---|---|
