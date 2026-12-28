@@ -11,12 +11,18 @@ must be short (at most two lines) and reference their ticket; older history is
 grandfathered (baseline pattern, like the commitlint and AI-attribution
 baselines).
 
+Documented repository adaptation (upstream ticket
+johkoenig/engineering-guidelines#212): a missing Unreleased section is only
+accepted in the release state (see in_release_state); in every other state the
+Unreleased requirement with all six categories remains enforced.
+
 Usage:
     python3 .github/workflows/tools/check_changelog.py
 """
 
 import re
 import sys
+import tomllib
 
 CHANGELOG = "CHANGELOG.md"
 CATEGORIES = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
@@ -26,6 +32,50 @@ ISSUE_REF = re.compile(r"#\d+|/issues/\d+")
 # Entries in releases newer than this version and in Unreleased are checked;
 # older history is grandfathered. Remove the baseline once legacy history is gone.
 BASELINE_VERSION = (1, 2, 0)
+FINAL_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+DATED_VERSION_HEADING = re.compile(
+    r"^## \[(\d+)\.(\d+)\.(\d+)\] - \d{4}-\d{2}-\d{2}", re.MULTILINE
+)
+
+
+def read_project_version() -> str | None:
+    """Read the workspace project version from pyproject.toml.
+
+    Returns:
+        str | None: The project version, or None when it cannot be read.
+    """
+    try:
+        with open("pyproject.toml", "rb") as handle:
+            data = tomllib.load(handle)
+        version = data["project"]["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return None
+    return version if isinstance(version, str) else None
+
+
+def in_release_state(content: str, project_version: str | None) -> bool:
+    """Detect the release state of a changelog without an Unreleased section.
+
+    The state is release-like only when the workspace carries a final (non-dev)
+    project version and the newest dated release heading in the changelog
+    matches it. In every other state the Unreleased requirement remains
+    enforced.
+
+    Args:
+        content (str): Changelog content to scan.
+        project_version (str | None): Explicit project version, or None to read
+            it from pyproject.toml.
+
+    Returns:
+        bool: True when the changelog is in the release state.
+    """
+    version = project_version if project_version is not None else read_project_version()
+    if version is None or not FINAL_VERSION_RE.match(version):
+        return False
+    headings = DATED_VERSION_HEADING.findall(content)
+    if not headings:
+        return False
+    return ".".join(headings[0]) == version
 
 
 def entry_errors(content: str) -> list[str]:
@@ -73,11 +123,13 @@ def entry_errors(content: str) -> list[str]:
     return errors
 
 
-def changelog_errors(content: str) -> list[str]:
+def changelog_errors(content: str, project_version: str | None = None) -> list[str]:
     """Return Keep-a-Changelog structure and entry errors for a changelog document.
 
     Args:
         content (str): Changelog content to validate.
+        project_version (str | None): Explicit project version for the
+            release-state detection, or None to read it from pyproject.toml.
 
     Returns:
         list[str]: Structure errors (missing Unreleased heading, missing categories, wrong version order) plus entry errors.
@@ -85,7 +137,8 @@ def changelog_errors(content: str) -> list[str]:
     errors = []
     unreleased = re.search(r"^## \[?Unreleased\]?", content, re.MULTILINE)
     if not unreleased:
-        errors.append("missing '## [Unreleased]' heading (EG-DOC-41)")
+        if not in_release_state(content, project_version):
+            errors.append("missing '## [Unreleased]' heading (EG-DOC-41)")
     else:
         first_release = VERSION_HEADING.search(content)
         section_end = first_release.start() if first_release else len(content)

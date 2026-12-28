@@ -206,3 +206,22 @@ deviations:
     approved_at: "2026-12-27"
     review_by: "2027-06-27"
     issue: "#343"
+  - rule: EG-DOC-41
+    status: standing
+    paths:
+      - .github/workflows/tools/check_changelog.py
+      - .github/workflows/eg.yml
+    reason: >-
+      Documented repository adaptation (upstream ticket
+      johkoenig/engineering-guidelines#212): during releases the changelog
+      rolls ## Unreleased into a dated release heading, so no Unreleased
+      section exists in the release pull request and between release merge
+      and the next-dev bump. The gate accepts a missing Unreleased section
+      only in that release state (newest dated release heading matches the
+      final project version in pyproject.toml); in every other state the
+      Unreleased requirement with all six categories remains enforced.
+      Owner decision 2026-12-28.
+    owner: repository owner
+    approved_at: "2026-12-28"
+    review_by: "2027-06-28"
+    issue: "https://github.com/johkoenig/engineering-guidelines/issues/212"
