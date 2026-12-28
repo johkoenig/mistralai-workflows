@@ -41,6 +41,10 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# Explicit fixture loop scope: pytest-asyncio defaults to "function" in future
+# versions; setting it here avoids the PytestDeprecationWarning about the unset
+# asyncio_default_fixture_loop_scope option.
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 # Unmarked tests fail: every test file declares its category via a module-level
 # `pytestmark` (see TESTING.md); CI runs the three categories in separate invocations.
@@ -49,5 +53,14 @@ markers = [
     "unit: pure logic, faked subprocess/connector I/O",
     "integration: multiple modules together, still no network",
     "protocol: real loopback HTTP protocol tests against the exact checkout",
+]
+# Suppress third-party deprecation warnings that are not actionable in this
+# repository (temporalio's opentelemetry._logs deprecation, pydantic's dict
+# method deprecation). These originate from pinned dependencies, not from
+# first-party code.
+filterwarnings = [
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
+    "ignore:The `dict` method is deprecated:DeprecationWarning",
+    "ignore:If you're using Pydantic v2:DeprecationWarning",
 ]
 
