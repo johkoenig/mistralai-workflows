@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
 
-name: "Mistral Workflows: Packages"
+name: "MAIW: Packages"
 
 # Area-specific productive pipeline for the shared Python packages (issue
 # #325, owner decision 2026-12-27). Runs the CLI and utils package test

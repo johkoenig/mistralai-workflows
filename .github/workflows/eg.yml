@@ -16,7 +16,8 @@ name: EG
 # updating the ruleset in the same change. Productive checks without an EG
 # equivalent (image build and scans, functional test suites with coverage
 # floors, HTTP protocol tests, vendored-skill drift) live in the area-specific
-# workflows (ci-worker.yml, ci-http.yml, ci-packages.yml, ci-deployment.yml)
+# workflows (ci-pdf.yml, ci-odf.yml, ci-email.yml, ci-http.yml, ci-util.yml,
+# ci-worker.yml, ci-packages.yml, ci-deployment.yml)
 # aggregated by ci.yml as the documented repository extension. CodeQL runs as a separate workflow
 # (codeql.yml); the blocking alert gate is the `CodeQL alerts on the PR head`
 # step inside `static-security`. Pull request metadata is gated by

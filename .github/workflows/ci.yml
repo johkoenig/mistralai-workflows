@@ -3,20 +3,22 @@
 
 name: "Mistral Workflows: CI"
 
-# The productive pipeline gate (owner decision 2026-12-27, issue #325): the
-# productive checks are split into area-specific workflows —
-# `Mistral Workflows: Worker` (ci-worker.yml), `Mistral Workflows: HTTP`
-# (ci-http.yml), `Mistral Workflows: Packages` (ci-packages.yml), and
-# `Mistral Workflows: Deployment` (ci-deployment.yml) — each carrying its own
-# aggregate gate job. This workflow holds the single required aggregate
-# `ci-gate` (job `name: ci-gate`, unchanged so the main ruleset context stays
-# valid). Because GitHub Actions `needs:` cannot cross workflow files,
-# `ci-gate` polls the check-runs API via
-# `.github/workflows/tools/check_ci_gate.py` for the four area aggregate check
+# The productive pipeline gate (owner decision 2026-12-27, issue #325,
+# extended by issue #341): the productive checks are split into area-specific
+# workflows — `MAIW: PDF` (ci-pdf.yml), `MAIW: ODF` (ci-odf.yml),
+# `MAIW: Email` (ci-email.yml), `MAIW: HTTP` (ci-http.yml),
+# `MAIW: Util` (ci-util.yml), `MAIW: Worker` (ci-worker.yml),
+# `MAIW: Packages` (ci-packages.yml), and `Mistral Workflows: Deployment`
+# (ci-deployment.yml) — each carrying its own aggregate gate job. This
+# workflow holds the single required aggregate `ci-gate` (job `name: ci-gate`,
+# unchanged so the main ruleset context stays valid). Because GitHub Actions
+# `needs:` cannot cross workflow files, `ci-gate` polls the check-runs API
+# via `.github/workflows/tools/check_ci_gate.py` for the area aggregate check
 # runs on the target SHA and fails when any of them is missing or not green.
-# Every productive check from the pre-split ci.yml lives in exactly one area
-# workflow. A PR is never merged before `ci-gate` and the EG/metadata
-# aggregates are green (see RELEASE.md).
+# The gate list has exactly one authoritative source: the EXPECTED_GATES set
+# in check_ci_gate.py. Every productive check from the pre-split ci.yml lives
+# in exactly one area workflow. A PR is never merged before `ci-gate` and the
+# EG/metadata aggregates are green (see RELEASE.md).
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]

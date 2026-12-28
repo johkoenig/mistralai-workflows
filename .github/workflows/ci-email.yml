@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
+
+name: "MAIW: Email"
+
+# Area-specific productive pipeline for the Email area (issue #341, owner
+# decision 2026-12-27). Runs all tests under apps/worker/tests/email (unit,
+# integration) and aggregates them into the single `email-gate` check. The
+# required `ci-gate` aggregate in ci.yml polls this gate via the check-runs API.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-email-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Paths that the pytest invocations (which run with --directory <pkg>) write relative to
+  # the repo root; the coverage and JUnit XML reports are uploaded as CI artifacts.
+  CI_REPORTS: ${{ github.workspace }}/.ci-reports
+  # Single source of truth for the coverage floor (EG-DOC-10): every --cov-fail-under in this workflow reads this
+  # value; the docs prescribe 80% and point here instead of storing their own enforced copy.
+  COVERAGE_FLOOR: "80"
+
+jobs:
+
+  # Aggregate gate for the Email area. Follows the EG-DEV-50 pattern: one
+  # aggregate per workflow, `if: always()` so it also evaluates failed needs,
+  # and fails closed when any needed job is not green. Evaluation is event-aware
+  # via the shared tools/check_aggregate_gate.py (same helper as eg.yml):
+  # pull_request requires every needed job to succeed; push tolerates `skipped`
+  # only for allowlisted pull-request-only job IDs (PR_ONLY_JOB_IDS is empty:
+  # no job here is guarded by `if: github.event_name == 'pull_request'`).
+  # The checkout is required because this aggregate executes a repository tool.
+  # The `ci-gate` aggregate in ci.yml polls this check-run name via the
+  # check-runs API.
+  email-gate:
+    name: email-gate
+    if: always()
+    needs: [test-email]
+    runs-on: ubuntu-latest
+    # 2 minutes: the gate only reads the needs results and the aggregate helper.
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify all gates green
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_ONLY_JOB_IDS: ""
+        run: python3 .github/workflows/tools/check_aggregate_gate.py
+
+  # Email area tests: all unit and integration tests under apps/worker/tests/email.
+  test-email:
+    name: test-email
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # A local composite action is resolved from the workspace before its steps
+      # run, so every job checks out the repo itself first (pinned SHA, no
+      # persisted credentials: tokens go via env, never into .git).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Email unit tests with coverage (coverage artifact)
+        # Markers are registered in apps/worker/pyproject.toml and --strict-markers is
+        # enforced there, so an unmarked test fails collection. JUnit XML feeds the PR
+        # annotations (pytest-github-actions-annotate-failures, active on GITHUB_ACTIONS).
+        run: >
+          bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
+          python -m pytest tests/email -m unit -q
+          --cov=worker --cov-report=term-missing:skip-covered
+          --cov-report=xml:"$CI_REPORTS"/coverage-email-unit.xml
+          --junitxml="$CI_REPORTS"/junit-email-unit.xml
+
+      - name: Email integration tests with coverage (coverage artifact)
+        # --cov-append accumulates onto the unit run's data file; the floor from COVERAGE_FLOOR is checked
+        # once over the combined coverage at the end of this run.
+        run: >
+          bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
+          python -m pytest tests/email -m integration -q
+          --cov=worker --cov-append 
+          --cov-report=term-missing:skip-covered
+          --cov-report=xml:"$CI_REPORTS"/coverage-email-integration.xml
+          --junitxml="$CI_REPORTS"/junit-email-integration.xml
+
+      - name: Upload coverage and test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-coverage-email
+          path: |
+            .ci-reports/coverage-email-unit.xml
+            .ci-reports/coverage-email-integration.xml
+            .ci-reports/junit-email-unit.xml
+            .ci-reports/junit-email-integration.xml
+          if-no-files-found: ignore
