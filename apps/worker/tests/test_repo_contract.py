@@ -754,14 +754,18 @@ def _check_run(name: str, conclusion: str) -> dict[str, Any]:
 
 
 def _all_green_check_runs() -> list[dict[str, Any]]:
-    """Build the all-green synthetic check-run fixture for the four area gates.
+    """Build the all-green synthetic check-run fixture for the eight area gates.
 
     Returns:
         list[dict[str, Any]]: One successful check run per area gate.
     """
     return [
-        _check_run("worker-gate", "success"),
+        _check_run("pdf-gate", "success"),
+        _check_run("odf-gate", "success"),
+        _check_run("email-gate", "success"),
         _check_run("http-gate", "success"),
+        _check_run("util-gate", "success"),
+        _check_run("worker-gate", "success"),
         _check_run("packages-gate", "success"),
         _check_run("deployment-gate", "success"),
     ]
@@ -885,7 +889,7 @@ def test_check_ci_gate_negative_control_skipped_gate_fails() -> None:
     `skipped` — main() must exit non-zero and name the skipped gate.
     """
     runs = _all_green_check_runs()
-    runs[1] = _check_run("http-gate", "skipped")
+    runs[3] = _check_run("http-gate", "skipped")
     exit_code, output = _run_ci_gate(runs)
     assert exit_code == 1, f"ci-gate tolerated a skipped area gate: {output}"
     assert "http-gate=skipped" in output
@@ -895,7 +899,7 @@ def test_check_ci_gate_negative_control_non_green_conclusions_fail() -> None:
     """AG-03 negative controls (issue #333): every non-green conclusion fails ci-gate."""
     for conclusion in ("failure", "cancelled", "timed_out", "neutral", "action_required"):
         runs = _all_green_check_runs()
-        runs[2] = _check_run("packages-gate", conclusion)
+        runs[6] = _check_run("packages-gate", conclusion)
         exit_code, output = _run_ci_gate(runs)
         assert exit_code == 1, (
             f"ci-gate tolerated packages-gate={conclusion}: {output}"
