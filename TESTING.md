@@ -26,16 +26,16 @@ category; every gate is blocking and a failing gate shows as its own red check o
 Every test file runs in exactly one pipeline. The assignment mirrors the productive area layout and is enforced by a contract test
 (`apps/worker/tests/test_ci_pipeline_contract.py`):
 
-| Pipeline file       | Workflow name                   | Gate              | Test scope                                                      |
-|-------------------|-------------------------------|-----------------|---------------------------------------------------------------|
-| `ci-pdf.yml`        | `MAIW: PDF`                     | `pdf-gate`        | `apps/worker/tests/pdf/` (unit, integration, functional)        |
-| `ci-odf.yml`        | `MAIW: ODF`                     | `odf-gate`        | `apps/worker/tests/odf/` (unit, integration, functional)        |
-| `ci-email.yml`      | `MAIW: Email`                   | `email-gate`      | `apps/worker/tests/email/` (unit, integration)                  |
-| `ci-http.yml`       | `MAIW: HTTP`                    | `http-gate`       | `apps/worker/tests/http/` (unit, integration) + protocol matrix |
-| `ci-util.yml`       | `MAIW: Util`                    | `util-gate`       | `apps/worker/tests/util/` + `apps/worker/tests/support/`        |
-| `ci-worker.yml`     | `MAIW: Worker`                  | `worker-gate`     | Top-level `test_*.py` + `apps/worker/tests/env/`                |
+| Pipeline file       | Workflow name                   | Gate              | Test scope                                                                     |
+|-------------------|-------------------------------|-----------------|------------------------------------------------------------------------------|
+| `ci-pdf.yml`        | `MAIW: PDF`                     | `pdf-gate`        | `apps/worker/tests/pdf/` (unit, integration, functional)                       |
+| `ci-odf.yml`        | `MAIW: ODF`                     | `odf-gate`        | `apps/worker/tests/odf/` (unit, integration, functional)                       |
+| `ci-email.yml`      | `MAIW: Email`                   | `email-gate`      | `apps/worker/tests/email/` (unit, integration)                                 |
+| `ci-http.yml`       | `MAIW: HTTP`                    | `http-gate`       | `apps/worker/tests/http/` (unit, integration) + protocol matrix                |
+| `ci-util.yml`       | `MAIW: Util`                    | `util-gate`       | `apps/worker/tests/util/` + `apps/worker/tests/support/`                       |
+| `ci-worker.yml`     | `MAIW: Worker`                  | `worker-gate`     | Top-level `test_*.py` + `apps/worker/tests/env/`                               |
 | `ci-packages.yml`   | `MAIW: Packages`                | `packages-gate`   | `packages/py/cli/tests/`, `packages/py/utils/tests/`, `packages/py/env/tests/` |
-| `ci-deployment.yml` | `Mistral Workflows: Deployment` | `deployment-gate` | Deployment and supply-chain gates (unchanged)                   |
+| `ci-deployment.yml` | `Mistral Workflows: Deployment` | `deployment-gate` | Deployment and supply-chain gates (unchanged)                                  |
 
 ## Test categories (worker suite)
 
@@ -59,9 +59,9 @@ Failures are annotated inline on the PR (JUnit XML plus `pytest-github-actions-a
 
 ## Coverage
 
-Coverage measures **productive code only**: first-party runtime and package source under `apps/worker/src` and `packages/py/*/src`. Accompanying code —
-tests, documentation, configuration, `.github/`, `tools/`, and vendored `.agents/` — is excluded from measurement (owner decision 2026-12-27, EG-COD-51
-deviation recorded in `.eg.yaml`, tracking issue #343).
+Coverage measures **productive code only**: first-party runtime and package source under `apps/worker/src` and `packages/py/*/src`. Accompanying code — tests,
+documentation, configuration, `.github/`, `tools/`, and vendored `.agents/` — is excluded from measurement (owner decision 2026-12-27, EG-COD-51 deviation
+recorded in `.eg.yaml`, tracking issue #343).
 
 - Each area pipeline runs `--cov=worker` per invocation, combined with `--cov-append` within the pipeline. Coverage XML reports are uploaded as CI artifacts
   (`coverage-<area>-<category>.xml`). The worker area pipelines (pdf, odf, email, http, util, worker) produce coverage artifacts without enforcing a floor; the
@@ -95,24 +95,24 @@ bash tools/uv.sh run --directory packages/py/env --frozen pytest -q
 
 ## CI checks
 
-| Check (job)                   | What it proves                                                                                                                                    |
-|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
-| `dependencies`                | `uv.lock`/`bun.lock` sync frozen and free of known vulnerabilities (`uv audit`, `bun audit`)                                                      |
-| `repo-contract`               | required files, issue/PR templates, CODEOWNERS, `src` layouts, `py.typed` markers, and the EG-SEC-31 dependabot schedule and grouping are present |
-| `lint`                        | ruff check, ruff format, and generic SPDX headers are clean                                                                                       |
-| `markdown-lint`               | Markdown lint/format pass; an MD033 negative control rejects inline HTML while allowing comments                                                  |
-| `type-check`                  | `mypy --strict` passes on all src trees                                                                                                           |
-| `workflow-lints`              | actionlint + zizmor accept `.github/workflows`                                                                                                    |
-| `static-security`             | semgrep (capability rules + repo-wide), gitleaks, vendored-skill drift, CodeQL alerts                                                             |
-| `docker`                      | base image matches `requires-python`, hadolint clean, image builds, trivy image + config scans pass                                               |
-| `test-pdf` / `pdf-gate`       | PDF area unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                        |
-| `test-odf` / `odf-gate`       | ODF area unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                        |
-| `test-email` / `email-gate`   | Email area unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                      |
-| `test-http` / `http-gate`     | HTTP area unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                       |
-| `http-protocol`               | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                                                                    |
-| `test-util` / `util-gate`     | Shared util module tests + support fakes pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                  |
-| `test-worker` / `worker-gate` | Worker-core top-level + env tests pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                         |
-| `test-cli` / `test-utils` / `test-env` | package suites pass with their coverage floors (`packages-gate`) |
+| Check (job)                            | What it proves                                                                                                                                    |
+|--------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| `dependencies`                         | `uv.lock`/`bun.lock` sync frozen and free of known vulnerabilities (`uv audit`, `bun audit`)                                                      |
+| `repo-contract`                        | required files, issue/PR templates, CODEOWNERS, `src` layouts, `py.typed` markers, and the EG-SEC-31 dependabot schedule and grouping are present |
+| `lint`                                 | ruff check, ruff format, and generic SPDX headers are clean                                                                                       |
+| `markdown-lint`                        | Markdown lint/format pass; an MD033 negative control rejects inline HTML while allowing comments                                                  |
+| `type-check`                           | `mypy --strict` passes on all src trees                                                                                                           |
+| `workflow-lints`                       | actionlint + zizmor accept `.github/workflows`                                                                                                    |
+| `static-security`                      | semgrep (capability rules + repo-wide), gitleaks, vendored-skill drift, CodeQL alerts                                                             |
+| `docker`                               | base image matches `requires-python`, hadolint clean, image builds, trivy image + config scans pass                                               |
+| `test-pdf` / `pdf-gate`                | PDF area unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                        |
+| `test-odf` / `odf-gate`                | ODF area unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                        |
+| `test-email` / `email-gate`            | Email area unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                      |
+| `test-http` / `http-gate`              | HTTP area unit + integration suites pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                       |
+| `http-protocol`                        | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                                                                    |
+| `test-util` / `util-gate`              | Shared util module tests + support fakes pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                  |
+| `test-worker` / `worker-gate`          | Worker-core top-level + env tests pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                         |
+| `test-cli` / `test-utils` / `test-env` | package suites pass with their coverage floors (`packages-gate`)                                                                                  |
 
 ### CodeQL alert gate (static-security)
 
