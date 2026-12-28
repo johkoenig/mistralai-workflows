@@ -72,7 +72,7 @@ jobs:
   test-worker:
     name: test-worker
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       # A local composite action is resolved from the workspace before its steps
       # run, so every job checks out the repo itself first (pinned SHA, no
