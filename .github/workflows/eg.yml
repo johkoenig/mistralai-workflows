@@ -393,11 +393,12 @@ jobs:
   # (completed); the full catalog synchronization was completed in #306. Scripts with open
   # findings are NOT wired yet — PR-C backlog in issue #276: check_doc_links (9 anchor
   # findings), check_authors (name variant), check_secrets (vendored .agents hit),
-  # check_action_pins (sub-path action regex). compact_tables is not wired (conflicts
-  # with the repo's mdformat table style; DOC-31 stays enforced via the mdformat
-  # plugin). Since EG 2.1.0 (#173) it keeps tables inside fenced code blocks literal;
-  # that behavior and the EG-DOC-30/31 fence style are contract-tested in
-  # tests/test_compact_tables.py and tests/test_markdown_fence_style.py (issue #309).
+  # check_action_pins (sub-path action regex). The EG-DOC-31 compact table form is
+  # produced by the repo-local mdformat extension tools/mdformat_tight_table_sep and
+  # enforced by the mdformat gate; the repo-wide compact-style contract test is
+  # tests/test_compact_table_style.py, the compactor unit tests and the EG-DOC-30/31
+  # fence style are covered by tests/test_compact_tables.py and
+  # tests/test_markdown_fence_style.py (issue #309).
   # check_dependency_audit skips cleanly (no requirements*.txt in the uv/bun ecosystem)
   # and is not wired. check_third_party_licenses is a documented repository adaptation
   # (issue #335): extended to validate uv.lock/bun.lock coverage against

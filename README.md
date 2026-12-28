@@ -26,8 +26,8 @@ planning.
 
 Currently one **step** — no orchestrator yet (registered only with at least one configured mail profile, see [OPERATIONS.md](OPERATIONS.md#deployment)):
 
-| Step                 | What it does                                                                                                                                                 |
-|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Step | What it does |
+|---|---|
 | ✉️ `email-smtp-send` | Sends one plain-text status mail per run over SMTP (TLS enforced) to server-defined allowed recipients only, profile-based via `EMAIL__<PROFILE>__*` secrets |
 
 Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#email-workflows-email---step).
@@ -36,8 +36,8 @@ Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#email-workflows-email-
 
 Currently one **step** — no orchestrator yet:
 
-| Step              | What it does                                                                                                                                                                                                      |
-|-----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Step | What it does |
+|---|---|
 | 🌍 `http-request` | Stateless Request: executes one HTTP(S) request server-side (configurable method/headers/text or binary-safe body, Basic or form-login auth) and returns the response exactly as delivered or writes it to a file |
 
 Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http---step).
@@ -46,11 +46,11 @@ Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#http-workflows-http---
 
 Currently three **steps** — no orchestrator yet:
 
-| Step                         | What it does                                                        |
-|----------------------------|-------------------------------------------------------------------|
-| 🧾 `odf-presentation-to-pdf` | Converts ODF presentations (ODP/OTP) to PDF (LibreOffice headless)  |
-| 🧾 `odf-spreadsheet-to-pdf`  | Converts ODF spreadsheets (ODS/OTS) to PDF (LibreOffice headless)   |
-| 🧾 `odf-text-to-pdf`         | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
+| Step | What it does |
+|---|---|
+| 🧾 `odf-presentation-to-pdf` | Converts ODF presentations (ODP/OTP) to PDF (LibreOffice headless) |
+| 🧾 `odf-spreadsheet-to-pdf` | Converts ODF spreadsheets (ODS/OTS) to PDF (LibreOffice headless) |
+| 🧾 `odf-text-to-pdf` | Converts ODF text documents (ODT/OTT) to PDF (LibreOffice headless) |
 
 Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#open-document-workflows-odf---step).
 
@@ -59,22 +59,22 @@ Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#open-document-workflow
 **Orchestrator** — drives the whole scanner-inbox process end to end on a folder, a single PDF, or `"|"`-separated PDF files (`target_path`, required start
 input):
 
-| Orchestrator               | What it does                                                                                                       |
-|--------------------------|------------------------------------------------------------------------------------------------------------------|
+| Orchestrator | What it does |
+|---|---|
 | 🧠 `pdf-scanner-processor` | The complete scan-inbox pipeline — backup, OCR, compression, vision fallback, duplex-pair detection + merge, split |
 
 **Steps** — each also runs standalone on a single PDF (or any folder) in your storage:
 
-| Step                  | What it does                                                                |
-|---------------------|---------------------------------------------------------------------------|
-| 🗜️ `pdf-compress`     | Shrinks scans (300 dpi floor, optional PDF/A)                               |
-| 📄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF                            |
-| ➕ `pdf-merge`        | Concatenates an ordered list of PDFs into one new PDF                       |
-| 📝 `pdf-ocr`          | Adds a searchable text layer to PDFs                                        |
-| 🖼️ `pdf-resize`       | Resizes pages to a target frame and scales content (A3/A4/A5/Letter/custom) |
-| 🔄 `pdf-rotate`       | Rotates all or selected pages by 90/180/270 degrees                         |
-| ✂️ `pdf-split`        | Splits a PDF into parts (explicit or AI-planned split points)               |
-| 👁️ `pdf-vision`       | Vision fallback for weak OCR results (sidecar text, PDF untouched)          |
+| Step | What it does |
+|---|---|
+| 🗜️ `pdf-compress` | Shrinks scans (300 dpi floor, optional PDF/A) |
+| 📄 `pdf-duplex-merge` | Interleaves duplex front/back pairs into one PDF |
+| ➕ `pdf-merge` | Concatenates an ordered list of PDFs into one new PDF |
+| 📝 `pdf-ocr` | Adds a searchable text layer to PDFs |
+| 🖼️ `pdf-resize` | Resizes pages to a target frame and scales content (A3/A4/A5/Letter/custom) |
+| 🔄 `pdf-rotate` | Rotates all or selected pages by 90/180/270 degrees |
+| ✂️ `pdf-split` | Splits a PDF into parts (explicit or AI-planned split points) |
+| 👁️ `pdf-vision` | Vision fallback for weak OCR results (sidecar text, PDF untouched) |
 
 Start input and result shape: [WORKFLOWS.md](WORKFLOWS.md#pdf-workflows-pdf---steps).
 
@@ -91,14 +91,14 @@ job. Every workflow supports a full **dry run** (`apply_changes: false`).
 
 ## 📚 Documentation
 
-| File                               | Contents                                                                       |
-|----------------------------------|------------------------------------------------------------------------------|
-| File                               | Contents                                                                       |
-| [WORKFLOWS.md](WORKFLOWS.md)       | Reference of all workflows: inputs, results, pipeline diagram, backup strategy |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | How the areas, orchestrators and steps are built and why                       |
-| [OPERATIONS.md](OPERATIONS.md)     | Deployment, secrets, day-to-day operations, limits                             |
-| [SECURITY.md](SECURITY.md)         | Security model and reporting                                                   |
-| [CHANGELOG.md](CHANGELOG.md)       | Change history                                                                 |
+| File | Contents |
+|---|---|
+| File | Contents |
+| [WORKFLOWS.md](WORKFLOWS.md) | Reference of all workflows: inputs, results, pipeline diagram, backup strategy |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the areas, orchestrators and steps are built and why |
+| [OPERATIONS.md](OPERATIONS.md) | Deployment, secrets, day-to-day operations, limits |
+| [SECURITY.md](SECURITY.md) | Security model and reporting |
+| [CHANGELOG.md](CHANGELOG.md) | Change history |
 
 ## 🔒 Privacy
 

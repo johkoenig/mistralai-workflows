@@ -10,7 +10,7 @@ name = "mdformat-tight-table-sep"
 version = "0.1.0"
 description = "mdformat parser extension: table separator rows without spaces (|----| style)"
 license = "AGPL-3.0-only"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = ["mdformat>=0.7.5"]
 
 [project.entry-points."mdformat.parser_extension"]
