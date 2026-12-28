@@ -21,14 +21,14 @@ Datei-Connectors aus `FILE_CONNECTORS_NEXTCLOUD_MCP` (leer = Default), damit ein
 
 Areas und Rollen auf einen Blick — jede Area hat Workflows in den Rollen Orchestrator / Steps:
 
-| Area                    | Rolle        | Workflows                                                                                                                                                                                   | Typischer Input                                                                                          |
-|-----------------------|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
-| Email (`email-*`)       | Step         | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.md](OPERATIONS.md#deployment))                                                       | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils                               |
-| HTTP (`http-*`)         | Step         | `http-request` (in dieser Area noch kein Orchestrator)                                                                                                                                      | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben                  |
-| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                              | eine einzelne ODF-Datei oder ein Ordner                                                                  |
-| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator)                                                                                                                                   | eine einzelne ODT/OTT-Datei oder ein Ordner                                                              |
-| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                                                     | ein Scanner-Eingangsordner, eine einzelne PDF oder \`"                                                   |
-| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge`, `pdf-resize`, `pdf-rotate` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
+| Area | Rolle | Workflows | Typischer Input |
+|---|---|---|---|
+| Email (`email-*`) | Step | `email-smtp-send` (in dieser Area noch kein Orchestrator; fail-closed-Registrierung, siehe [OPERATIONS.md](OPERATIONS.md#deployment)) | ein Profilname plus Empfänger aus der serverseitigen Allowlist des Profils |
+| HTTP (`http-*`) | Step | `http-request` (in dieser Area noch kein Orchestrator) | eine einzelne URL — inline zurückgegeben oder auf einen Nextcloud-Dateipfad geschrieben |
+| Open Document (`odf-*`) | Steps | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODF-Datei oder ein Ordner |
+| Open Document (`odf-*`) | Step | `odf-text-to-pdf` (in dieser Area noch kein Orchestrator) | eine einzelne ODT/OTT-Datei oder ein Ordner |
+| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | ein Scanner-Eingangsordner, eine einzelne PDF oder \`" |
+| PDF (`pdf-*`) | Steps | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (werden vom Orchestrator als Child-Workflows aufgerufen) und `pdf-merge`, `pdf-resize`, `pdf-rotate` (nur manuell) | auch eine einzelne PDF irgendwo in deinem Speicher — jeder Step läuft eigenständig auf Datei oder Ordner |
 
 Registry-Metadaten: `display_name` und `description` stehen nur in den Workflow-Modulen als `WORKFLOW_META` (Konvention in [AGENTS.md](AGENTS.md), Issue #151);
 der verpflichtende Deploy-Sync traegt sie per Update-Workflow-API ein (Ablauf: [OPERATIONS.md](OPERATIONS.md), Update-Prozess). Diese Referenz wiederholt sie
@@ -37,12 +37,12 @@ absichtlich nicht.
 Gemeinsame Konventionen aller Workflows — die normativen Regeln (Input-Keys, Dry-Run, Dateinamen-Suffixe, Run-Report-Schema, Backups/Entsorgung) sind einmal in
 den „Interface-Konventionen" von [ARCHITECTURE.md](ARCHITECTURE.md) festgelegt und werden hier nur referenziert:
 
-| Konvention     | Detail                                                                                                                                                                                                                                                                                                 |
-|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Start          | manuell (Studio, Chat oder MCP `execute_workflow`); die Steps werden zusätzlich von `pdf-scanner-processor` als Child-Workflows aufgerufen                                                                                                                                                             |
-| Dry-Run        | `apply_changes: false` an jedem Workflow — Semantik in ARCHITECTURE.md (Interface-Konventionen)                                                                                                                                                                                                        |
-| Benennung      | Dateinamen-Suffix-Konvention (lowercase, Unterstrich, Seitenbereiche mit Bindestrich, Kollisions-Suffixe) in ARCHITECTURE.md (Interface-Konventionen)                                                                                                                                                  |
-| Backups        | `.originals` nur auf Opt-in via `keep_original: true`, Papierkorb-Entsorgung bei `keep_original: false`, nie löschen — ARCHITECTURE.md (Interface-Konventionen)                                                                                                                                        |
+| Konvention | Detail |
+|---|---|
+| Start | manuell (Studio, Chat oder MCP `execute_workflow`); die Steps werden zusätzlich von `pdf-scanner-processor` als Child-Workflows aufgerufen |
+| Dry-Run | `apply_changes: false` an jedem Workflow — Semantik in ARCHITECTURE.md (Interface-Konventionen) |
+| Benennung | Dateinamen-Suffix-Konvention (lowercase, Unterstrich, Seitenbereiche mit Bindestrich, Kollisions-Suffixe) in ARCHITECTURE.md (Interface-Konventionen) |
+| Backups | `.originals` nur auf Opt-in via `keep_original: true`, Papierkorb-Entsorgung bei `keep_original: false`, nie löschen — ARCHITECTURE.md (Interface-Konventionen) |
 | Eingabe-Limits | je Datei: Download gedeckelt auf `MAX_DOWNLOAD_BYTES` (Default 500 MiB), Parse gedeckelt auf `MAX_PAGES` (2000) Seiten, `MAX_TOTAL_TEXT_CHARS` (20 Mio. Zeichen) Text und eine Deadline von `PDF_PARSE_TIMEOUT_S` (120 s); ueberlimitierte Dateien werden als `error` gemeldet, nie unbegrenzt geparst |
 
 ## Ergebnis- und Action-Glossar
@@ -51,29 +51,29 @@ Jedes Laufergebnis folgt dem einheitlichen Run-Report-Schema (`target`, `kind`, 
 Die `actions`-Einträge des Orchestrators tragen zusätzlich ein `step`-Feld (`backup`, `ocr`, `compress`, `vision`, `front-back`, `merge`, `name`, `split`).
 Einheitliches Action-Vokabular:
 
-| Action             | Bedeutung                                                                                          | Workflow                                                         |
-|------------------|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
-| `sent`             | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger                | email-smtp-send                                                  |
-| `fetched`          | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-request                                                     |
-| `written`          | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär)        | http-request                                                     |
-| `converted`        | ODF-Datei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen                     | odf-presentation-to-pdf, odf-spreadsheet-to-pdf, odf-text-to-pdf |
-| `converted`        | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen                 | odf-text-to-pdf                                                  |
-| `merged`           | Duplex-Paar gemischt                                                                               | Merge-Step (auch Orchestrator-Step `merge`)                      |
-| `replaced`         | PDF wurde (per OCR) ersetzt                                                                        | ocr                                                              |
-| `resized`          | Seiten auf den Zielrahmen skaliert, Inhalt je nach Skaliermodus proportional angepasst             | resize                                                           |
-| `rotated`          | Seiten um die angegebenen Grad gedreht (nur Metadaten `/Rotate`, voll umkehrbar)                   | rotate                                                           |
-| `skipped`          | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei)                      | ocr                                                              |
-| `renamed`          | Datei nach `<Name>_processed.pdf` umbenannt                                                        | Orchestrator (Step `name`)                                       |
-| `renamed_parts`    | Split-Teile nach `<Stamm>_processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen)            | Orchestrator (Step `name`)                                       |
-| `planned_parts`    | Dry-Run: Teile bekämen die processed-Namen                                                         | Orchestrator (Step `name`)                                       |
-| `pair` / `no_pair` | Vorder-/Rückseiten-Entscheidung des LLM-Checks                                                     | Orchestrator (Step `front-back`)                                 |
-| `deferred`         | Dry-Run: gemischte Datei ist nur geplant, Split käme nach einem echten Merge                       | Orchestrator (Step `split`)                                      |
-| `split`            | PDF wurde aufgeteilt                                                                               | split                                                            |
-| `no_split`         | alles ein zusammenhängendes Dokument, kein Split                                                   | split                                                            |
-| `clarification`    | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben                              | split                                                            |
-| `vision_pass`      | Vision-OCR lief (Markdown-Sidecar, Quell-PDF unangetastet)                                         | vision (auch Orchestrator-Step `vision`)                         |
-| `planned`          | Dry-Run: dies würde passieren                                                                      | alle                                                             |
-| `error`            | Fehler mit `error`-Meldung                                                                         | alle                                                             |
+| Action | Bedeutung | Workflow |
+|---|---|---|
+| `sent` | reine Text-Statusmail per SMTP versendet (TLS erzwungen), nur an erlaubte Empfänger | email-smtp-send |
+| `fetched` | URL serverseitig abgerufen, Body inline exakt wie geliefert zurückgegeben (UTF-8-Text oder base64) | http-request |
+| `written` | URL serverseitig abgerufen, Body auf einen Nextcloud-Dateipfad geschrieben (Text und Binär) | http-request |
+| `converted` | ODF-Datei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-presentation-to-pdf, odf-spreadsheet-to-pdf, odf-text-to-pdf |
+| `converted` | ODF-Textdatei nach PDF konvertiert, als `<Stamm>.pdf` neben die Quelle hochgeladen | odf-text-to-pdf |
+| `merged` | Duplex-Paar gemischt | Merge-Step (auch Orchestrator-Step `merge`) |
+| `replaced` | PDF wurde (per OCR) ersetzt | ocr |
+| `resized` | Seiten auf den Zielrahmen skaliert, Inhalt je nach Skaliermodus proportional angepasst | resize |
+| `rotated` | Seiten um die angegebenen Grad gedreht (nur Metadaten `/Rotate`, voll umkehrbar) | rotate |
+| `skipped` | Datei übersprungen (Textebene vorhanden, `force` nicht gesetzt; Backup-Datei) | ocr |
+| `renamed` | Datei nach `<Name>_processed.pdf` umbenannt | Orchestrator (Step `name`) |
+| `renamed_parts` | Split-Teile nach `<Stamm>_processed.pdf`, `_2`, ... umbenannt (`from`/`to` sind Listen) | Orchestrator (Step `name`) |
+| `planned_parts` | Dry-Run: Teile bekämen die processed-Namen | Orchestrator (Step `name`) |
+| `pair` / `no_pair` | Vorder-/Rückseiten-Entscheidung des LLM-Checks | Orchestrator (Step `front-back`) |
+| `deferred` | Dry-Run: gemischte Datei ist nur geplant, Split käme nach einem echten Merge | Orchestrator (Step `split`) |
+| `split` | PDF wurde aufgeteilt | split |
+| `no_split` | alles ein zusammenhängendes Dokument, kein Split | split |
+| `clarification` | unsicher, Rückfrage mit `question` und `proposal`, nichts geschrieben | split |
+| `vision_pass` | Vision-OCR lief (Markdown-Sidecar, Quell-PDF unangetastet) | vision (auch Orchestrator-Step `vision`) |
+| `planned` | Dry-Run: dies würde passieren | alle |
+| `error` | Fehler mit `error`-Meldung | alle |
 
 ## Email-Workflows (`email-*`) — Step
 

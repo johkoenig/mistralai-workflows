@@ -21,14 +21,14 @@ connectors.
 
 Areas and roles at a glance — each area has workflows in the roles orchestrator / steps:
 
-| Area                    | Role         | Workflows                                                                                                                                                                   | Typical input                                                                                  |
-|-----------------------|------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| Email (`email-*`)       | Step         | `email-smtp-send` (no orchestrator in this area yet; fail-closed registration, see [OPERATIONS.md](OPERATIONS.md#deployment))                                               | one profile name plus recipients from that profile's server-side allowlist                     |
-| HTTP (`http-*`)         | Step         | `http-request` (no orchestrator in this area yet)                                                                                                                           | a single URL — returned inline or written to a Nextcloud file path                             |
-| Open Document (`odf-*`) | Steps        | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (no orchestrator in this area yet)                                                                   | a single ODF file or a folder                                                                  |
-| Open Document (`odf-*`) | Step         | `odf-text-to-pdf` (no orchestrator in this area yet)                                                                                                                        | a single ODT/OTT file or a folder                                                              |
-| PDF (`pdf-*`)           | Orchestrator | `pdf-scanner-processor`                                                                                                                                                     | a scanner-inbox folder, a single PDF, or \`"                                                   |
-| PDF (`pdf-*`)           | Steps        | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (called by the orchestrator as children) and `pdf-merge`, `pdf-resize`, `pdf-rotate` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
+| Area | Role | Workflows | Typical input |
+|---|---|---|---|
+| Email (`email-*`) | Step | `email-smtp-send` (no orchestrator in this area yet; fail-closed registration, see [OPERATIONS.md](OPERATIONS.md#deployment)) | one profile name plus recipients from that profile's server-side allowlist |
+| HTTP (`http-*`) | Step | `http-request` (no orchestrator in this area yet) | a single URL — returned inline or written to a Nextcloud file path |
+| Open Document (`odf-*`) | Steps | `odf-presentation-to-pdf`, `odf-spreadsheet-to-pdf`, `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODF file or a folder |
+| Open Document (`odf-*`) | Step | `odf-text-to-pdf` (no orchestrator in this area yet) | a single ODT/OTT file or a folder |
+| PDF (`pdf-*`) | Orchestrator | `pdf-scanner-processor` | a scanner-inbox folder, a single PDF, or \`" |
+| PDF (`pdf-*`) | Steps | `pdf-compress`, `pdf-duplex-merge`, `pdf-ocr`, `pdf-split`, `pdf-vision` (called by the orchestrator as children) and `pdf-merge`, `pdf-resize`, `pdf-rotate` (manual only) | also a single PDF anywhere in your storage — every step works standalone on a file or a folder |
 
 Registry metadata: `display_name` and `description` live only in each workflow module as `WORKFLOW_META` (convention in [AGENTS.md](AGENTS.md), issue #151); the
 mandatory deploy sync applies them via the Update Workflow API (procedure: [OPERATIONS.md](OPERATIONS.md), Update process). This reference deliberately does not
@@ -37,12 +37,12 @@ repeat them.
 Conventions shared by all workflows — the normative rules (input keys, dry run, file-name suffixes, run-report schema, backups/disposal) are specified once in
 the "Interface conventions" section of [ARCHITECTURE.md](ARCHITECTURE.md) and only referenced here:
 
-| Convention   | Detail                                                                                                                                                                                                                                                                          |
-|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Start        | manually (Studio, chat, or MCP `execute_workflow`); the steps are additionally called by `pdf-scanner-processor` as child workflows                                                                                                                                             |
-| Dry run      | `apply_changes: false` on every workflow — semantics in ARCHITECTURE.md (Interface conventions)                                                                                                                                                                                 |
-| Naming       | file-name suffix convention (lowercase, underscore separator, split ranges with hyphen, collision suffixes) in ARCHITECTURE.md (Interface conventions)                                                                                                                          |
-| Backups      | `.originals` opt-in via `keep_original: true`, trashbin disposal on `keep_original: false`, never delete — ARCHITECTURE.md (Interface conventions)                                                                                                                              |
+| Convention | Detail |
+|---|---|
+| Start | manually (Studio, chat, or MCP `execute_workflow`); the steps are additionally called by `pdf-scanner-processor` as child workflows |
+| Dry run | `apply_changes: false` on every workflow — semantics in ARCHITECTURE.md (Interface conventions) |
+| Naming | file-name suffix convention (lowercase, underscore separator, split ranges with hyphen, collision suffixes) in ARCHITECTURE.md (Interface conventions) |
+| Backups | `.originals` opt-in via `keep_original: true`, trashbin disposal on `keep_original: false`, never delete — ARCHITECTURE.md (Interface conventions) |
 | Input limits | per file: download capped at `MAX_DOWNLOAD_BYTES` (default 500 MiB), parse capped at `MAX_PAGES` (2000) pages, `MAX_TOTAL_TEXT_CHARS` (20M chars) extracted text and a `PDF_PARSE_TIMEOUT_S` (120 s) deadline; over-limit files are reported as `error`, never parsed unbounded |
 
 ## Result and action glossary
@@ -51,29 +51,29 @@ Every run result follows the uniform run-report schema (`target`, `kind`, `appli
 The orchestrator's `actions` entries additionally carry a `step` field (`backup`, `ocr`, `compress`, `vision`, `front-back`, `merge`, `name`, `split`). Unified
 action vocabulary:
 
-| Action             | Meaning                                                                                     | Workflow                                                         |
-|------------------|-------------------------------------------------------------------------------------------|----------------------------------------------------------------|
-| `sent`             | plain-text status mail sent over SMTP (TLS enforced) to allowed recipients only             | email-smtp-send                                                  |
-| `fetched`          | URL retrieved server-side, body returned inline exactly as delivered (UTF-8 text or base64) | http-request                                                     |
-| `written`          | URL retrieved server-side, body written to a Nextcloud file path (text and binary)          | http-request                                                     |
-| `converted`        | ODF file converted to PDF, uploaded as `<stem>.pdf` next to the source                      | odf-presentation-to-pdf, odf-spreadsheet-to-pdf, odf-text-to-pdf |
-| `converted`        | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source                 | odf-text-to-pdf                                                  |
-| `merged`           | duplex pair merged                                                                          | merge step (also orchestrator step `merge`)                      |
-| `replaced`         | PDF was replaced (via OCR)                                                                  | ocr                                                              |
-| `resized`          | pages resized to the target frame, content proportionally scaled per scale mode             | resize                                                           |
-| `rotated`          | pages rotated by the given degrees (metadata-only `/Rotate`, fully reversible)              | rotate                                                           |
-| `skipped`          | file skipped (text layer present, `force` not set)                                          | ocr                                                              |
-| `renamed`          | file renamed to `<name>_processed.pdf`                                                      | orchestrator (step `name`)                                       |
-| `renamed_parts`    | split parts renamed to `<stem>_processed.pdf`, `_2`, ... (`from`/`to` are lists)            | orchestrator (step `name`)                                       |
-| `planned_parts`    | dry run: parts would get the processed names                                                | orchestrator (step `name`)                                       |
-| `pair` / `no_pair` | front/back decision of the LLM check                                                        | orchestrator (step `front-back`)                                 |
-| `deferred`         | dry run: merged file is only planned, split would run on it after a real merge              | orchestrator (step `split`)                                      |
-| `split`            | PDF was split                                                                               | split                                                            |
-| `no_split`         | everything is one coherent document, no split                                               | split                                                            |
-| `clarification`    | uncertain, follow-up question with `question` and `proposal`, nothing written               | split                                                            |
-| `vision_pass`      | vision OCR ran (Markdown sidecar, source PDF untouched)                                     | vision (also orchestrator step `vision`)                         |
-| `planned`          | dry run: this would happen                                                                  | all                                                              |
-| `error`            | failure with `error` message                                                                | all                                                              |
+| Action | Meaning | Workflow |
+|---|---|---|
+| `sent` | plain-text status mail sent over SMTP (TLS enforced) to allowed recipients only | email-smtp-send |
+| `fetched` | URL retrieved server-side, body returned inline exactly as delivered (UTF-8 text or base64) | http-request |
+| `written` | URL retrieved server-side, body written to a Nextcloud file path (text and binary) | http-request |
+| `converted` | ODF file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-presentation-to-pdf, odf-spreadsheet-to-pdf, odf-text-to-pdf |
+| `converted` | ODF text file converted to PDF, uploaded as `<stem>.pdf` next to the source | odf-text-to-pdf |
+| `merged` | duplex pair merged | merge step (also orchestrator step `merge`) |
+| `replaced` | PDF was replaced (via OCR) | ocr |
+| `resized` | pages resized to the target frame, content proportionally scaled per scale mode | resize |
+| `rotated` | pages rotated by the given degrees (metadata-only `/Rotate`, fully reversible) | rotate |
+| `skipped` | file skipped (text layer present, `force` not set) | ocr |
+| `renamed` | file renamed to `<name>_processed.pdf` | orchestrator (step `name`) |
+| `renamed_parts` | split parts renamed to `<stem>_processed.pdf`, `_2`, ... (`from`/`to` are lists) | orchestrator (step `name`) |
+| `planned_parts` | dry run: parts would get the processed names | orchestrator (step `name`) |
+| `pair` / `no_pair` | front/back decision of the LLM check | orchestrator (step `front-back`) |
+| `deferred` | dry run: merged file is only planned, split would run on it after a real merge | orchestrator (step `split`) |
+| `split` | PDF was split | split |
+| `no_split` | everything is one coherent document, no split | split |
+| `clarification` | uncertain, follow-up question with `question` and `proposal`, nothing written | split |
+| `vision_pass` | vision OCR ran (Markdown sidecar, source PDF untouched) | vision (also orchestrator step `vision`) |
+| `planned` | dry run: this would happen | all |
+| `error` | failure with `error` message | all |
 
 ## Email Workflows (`email-*`) — step
 

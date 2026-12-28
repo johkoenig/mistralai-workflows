@@ -130,11 +130,11 @@ puts the next development version on `main`; the release-tag workflow skips it.
 
 ## Scripts (`.github/scripts/`)
 
-| Script                     | Used by                   | Purpose                                                                 |
-|--------------------------|-------------------------|-----------------------------------------------------------------------|
-| `prepare_release.py X.Y.Z` | local, release PR branch  | final version in 5 pyprojects + changelog rollover                      |
-| `bump_unreleased.py`       | local, next-dev PR branch | next dev version + fresh Unreleased (idempotent)                        |
-| `release_tag.py`           | release-tag workflow      | `detect`, `wait-ci`, `finalize` (tag, release, SBOM, milestone, health) |
+| Script | Used by | Purpose |
+|---|---|---|
+| `prepare_release.py X.Y.Z` | local, release PR branch | final version in 5 pyprojects + changelog rollover |
+| `bump_unreleased.py` | local, next-dev PR branch | next dev version + fresh Unreleased (idempotent) |
+| `release_tag.py` | release-tag workflow | `detect`, `wait-ci`, `finalize` (tag, release, SBOM, milestone, health) |
 
 ## Versioning rules
 

@@ -28,8 +28,8 @@ Duplex-Paar-Erkennung und Trennstellenplanung).
 Aktuell ein **Step** — noch kein Orchestrator (nur registriert, wenn mindestens ein Mail-Profil konfiguriert ist, siehe
 [OPERATIONS.md](OPERATIONS.md#deployment)):
 
-| Step                 | Was er tut                                                                                                                                                                         |
-|--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Step | Was er tut |
+|---|---|
 | ✉️ `email-smtp-send` | Versendet pro Lauf genau eine reine Text-Statusmail über SMTP (TLS erzwungen), ausschließlich an serverseitig erlaubte Empfänger, profilbasiert über `EMAIL__<PROFILE>__*`-Secrets |
 
 Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#email-workflows-email---step).
@@ -38,8 +38,8 @@ Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#email-workflows-
 
 Aktuell ein **Step** — noch kein Orchestrator:
 
-| Step              | Was er tut                                                                                                                                                                                                                                         |
-|-----------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Step | Was er tut |
+|---|---|
 | 🌍 `http-request` | Stateless Request: genau ein serverseitiger HTTP(S)-Request pro Lauf (konfigurierbare Methode/Header/Text- oder binärsicherer Body, Basic- oder Form-Login-Auth), Antwort exakt wie geliefert inline zurückgegeben oder auf eine Datei geschrieben |
 
 Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#http-workflows-http---step).
@@ -48,11 +48,11 @@ Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#http-workflows-h
 
 Aktuell drei **Steps** — noch kein Orchestrator:
 
-| Step                         | Was er tut                                                                        |
-|----------------------------|---------------------------------------------------------------------------------|
-| 🧾 `odf-presentation-to-pdf` | Konvertiert ODF-Präsentationen (ODP/OTP) per LibreOffice headless nach PDF        |
-| 🧾 `odf-spreadsheet-to-pdf`  | Konvertiert ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF |
-| 🧾 `odf-text-to-pdf`         | Konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF         |
+| Step | Was er tut |
+|---|---|
+| 🧾 `odf-presentation-to-pdf` | Konvertiert ODF-Präsentationen (ODP/OTP) per LibreOffice headless nach PDF |
+| 🧾 `odf-spreadsheet-to-pdf` | Konvertiert ODF-Tabellenkalkulationen (ODS/OTS) per LibreOffice headless nach PDF |
+| 🧾 `odf-text-to-pdf` | Konvertiert ODF-Textdokumente (ODT/OTT) per LibreOffice headless nach PDF |
 
 Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#open-document-workflows-odf---step).
 
@@ -61,22 +61,22 @@ Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#open-document-wo
 **Orchestrator** — führt den kompletten Scanner-Inbox-Prozess durch, auf einem Ordner, einer einzelnen PDF oder `"|"`-getrennten PDF-Dateien (`target_path`,
 Pflicht-Start-Eingabe):
 
-| Orchestrator               | Was er tut                                                                                                                 |
-|--------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| Orchestrator | Was er tut |
+|---|---|
 | 🧠 `pdf-scanner-processor` | Die komplette Scanner-Inbox-Pipeline — Backup, OCR, Komprimierung, Vision-Fallback, Duplex-Paar-Erkennung + Mischen, Split |
 
 **Steps** — jeder Step läuft auch eigenständig auf einer einzelnen PDF (oder einem Ordner) in deinem Speicher:
 
-| Step                  | Was er tut                                                                                  |
-|---------------------|-------------------------------------------------------------------------------------------|
-| 🗜️ `pdf-compress`     | Komprimiert Scans (300-dpi-Grenze, optional PDF/A)                                          |
-| 📄 `pdf-duplex-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten) alternierend zu einer PDF                          |
-| ➕ `pdf-merge`        | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF                               |
-| 📝 `pdf-ocr`          | Fügt PDFs eine durchsuchbare Textebene hinzu                                                |
-| 🖼️ `pdf-resize`       | Skaliert Seiten auf einen Zielrahmen und den Inhalt mit (A3/A4/A5/Letter/benutzerdefiniert) |
-| 🔄 `pdf-rotate`       | Dreht alle oder ausgewählte Seiten um 90/180/270 Grad                                       |
-| ✂️ `pdf-split`        | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen)                           |
-| 👁️ `pdf-vision`       | Vision-Fallback bei schwachem OCR-Ergebnis (Sidecar-Text, PDF unangetastet)                 |
+| Step | Was er tut |
+|---|---|
+| 🗜️ `pdf-compress` | Komprimiert Scans (300-dpi-Grenze, optional PDF/A) |
+| 📄 `pdf-duplex-merge` | Mischt Duplex-Paare (Vorder-/Rückseiten) alternierend zu einer PDF |
+| ➕ `pdf-merge` | Konkateniert eine geordnete Liste von PDFs zu einer neuen PDF |
+| 📝 `pdf-ocr` | Fügt PDFs eine durchsuchbare Textebene hinzu |
+| 🖼️ `pdf-resize` | Skaliert Seiten auf einen Zielrahmen und den Inhalt mit (A3/A4/A5/Letter/benutzerdefiniert) |
+| 🔄 `pdf-rotate` | Dreht alle oder ausgewählte Seiten um 90/180/270 Grad |
+| ✂️ `pdf-split` | Teilt eine PDF in Teile (explizite oder KI-geplante Trennstellen) |
+| 👁️ `pdf-vision` | Vision-Fallback bei schwachem OCR-Ergebnis (Sidecar-Text, PDF unangetastet) |
 
 Start-Input und Ergebnisform: [WORKFLOWS.de.md](WORKFLOWS.de.md#pdf-workflows-pdf---steps).
 
@@ -93,13 +93,13 @@ unvollständigen Scan-Job auseinanderreißt. Jeder Workflow beherrscht einen kom
 
 ## 📚 Dokumentation
 
-| Datei                              | Inhalt                                                                            |
-|----------------------------------|---------------------------------------------------------------------------------|
+| Datei | Inhalt |
+|---|---|
 | [WORKFLOWS.de.md](WORKFLOWS.de.md) | Referenz aller Workflows: Inputs, Ergebnisse, Pipeline-Diagramm, Backup-Strategie |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Wie die Areas, Orchestratoren und Steps aufgebaut sind und warum                  |
-| [OPERATIONS.md](OPERATIONS.md)     | Deployment, Secrets, laufender Betrieb, Limits                                    |
-| [SECURITY.md](SECURITY.md)         | Sicherheitsmodell und Meldung von Schwachstellen                                  |
-| [CHANGELOG.md](CHANGELOG.md)       | Änderungshistorie                                                                 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Wie die Areas, Orchestratoren und Steps aufgebaut sind und warum |
+| [OPERATIONS.md](OPERATIONS.md) | Deployment, Secrets, laufender Betrieb, Limits |
+| [SECURITY.md](SECURITY.md) | Sicherheitsmodell und Meldung von Schwachstellen |
+| [CHANGELOG.md](CHANGELOG.md) | Änderungshistorie |
 
 ## 🔒 Datenschutz
 
