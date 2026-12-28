@@ -186,3 +186,23 @@ deviations:
     approved_at: "2026-12-25"
     review_by: "2027-06-25"
     issue: "#276"
+  - rule: EG-COD-51
+    status: standing
+    paths:
+      - apps/worker/src
+      - packages/py/cli/src
+      - packages/py/env/src
+      - packages/py/utils/src
+    reason: >-
+      Owner instruction 2026-12-27 supersedes the entire-codebase
+      interpretation: coverage measures productive code only (first-party
+      runtime and package source under apps/worker/src and packages/py/*/src),
+      never accompanying code (.github/, tools/, tests, documentation,
+      configuration, vendored .agents/). The 80% floor is enforced once over
+      the combined productive-code coverage via the single COVERAGE_FLOOR
+      source. Tracking issue #343, coordinated with the deviation register
+      in #337.
+    owner: repository owner
+    approved_at: "2026-12-27"
+    review_by: "2027-06-27"
+    issue: "#343"

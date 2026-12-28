@@ -19,7 +19,7 @@ category; every gate is blocking and a failing gate shows as its own red check o
 - Naming convention: `test_<step-name>.py` per workflow step (e.g. `test_pdf_ocr.py` for `pdf-ocr`), `test_<module>_helpers.py` for util-module tests (e.g.
   `test_ocr_helpers.py` for `apps/worker/src/worker/workflows/util/ocr.py`), `test_<area>_functional.py` for tests that run real binaries against real fixtures
   (e.g. `test_pdf_content_functional.py`, `test_odf_convert_functional.py`), and `support/` for shared fakes.
-- `packages/py/cli/tests/`, `packages/py/utils/tests/` — the package suites.
+- `packages/py/cli/tests/`, `packages/py/utils/tests/`, `packages/py/env/tests/` — the package suites.
 
 ## Pipeline map
 
@@ -34,7 +34,7 @@ Every test file runs in exactly one pipeline. The assignment mirrors the product
 | `ci-http.yml`       | `MAIW: HTTP`                    | `http-gate`       | `apps/worker/tests/http/` (unit, integration) + protocol matrix |
 | `ci-util.yml`       | `MAIW: Util`                    | `util-gate`       | `apps/worker/tests/util/` + `apps/worker/tests/support/`        |
 | `ci-worker.yml`     | `MAIW: Worker`                  | `worker-gate`     | Top-level `test_*.py` + `apps/worker/tests/env/`                |
-| `ci-packages.yml`   | `MAIW: Packages`                | `packages-gate`   | `packages/py/cli/tests/`, `packages/py/utils/tests/`            |
+| `ci-packages.yml`   | `MAIW: Packages`                | `packages-gate`   | `packages/py/cli/tests/`, `packages/py/utils/tests/`, `packages/py/env/tests/` |
 | `ci-deployment.yml` | `Mistral Workflows: Deployment` | `deployment-gate` | Deployment and supply-chain gates (unchanged)                   |
 
 ## Test categories (worker suite)
@@ -59,12 +59,15 @@ Failures are annotated inline on the PR (JUnit XML plus `pytest-github-actions-a
 
 ## Coverage
 
+Coverage measures **productive code only**: first-party runtime and package source under `apps/worker/src` and `packages/py/*/src`. Accompanying code — tests, documentation, configuration, `.github/`, `tools/`, and vendored `.agents/` — is excluded from measurement (owner decision 2026-12-27, EG-COD-51 deviation recorded in `.eg.yaml`, tracking issue #343).
+
 - Each area pipeline runs `--cov=worker` per invocation, combined with `--cov-append` within the pipeline. Coverage XML reports are uploaded as CI artifacts
   (`coverage-<area>-<category>.xml`). The worker area pipelines (pdf, odf, email, http, util, worker) produce coverage artifacts without enforcing a floor; the
   floor check over the combined coverage across all area pipelines is implemented in #343 (productive-only coverage scope and the required EG-COD-51 deviation).
   The single `COVERAGE_FLOOR` source is preserved in each area workflow; this document prescribes 80% and points there. `term-missing` is in the log.
 - CLI package: floor **80%** (baseline 100% with the entrypoint tests), enforced via `COVERAGE_FLOOR` in `ci-packages.yml`.
 - Utils package: floor **80%** (baseline 98% with the telemetry and logging tests), enforced via `COVERAGE_FLOOR` in `ci-packages.yml`.
+- Env package: floor **80%**, enforced via `COVERAGE_FLOOR` in `ci-packages.yml` (focused suite added in #343).
 - Per-module floors are a deliberate follow-up, not part of the baseline.
 
 ## Test data and licenses
@@ -85,6 +88,7 @@ bash tools/uv.sh run --directory apps/worker --frozen --with pytest-cov \
 # package suites
 bash tools/uv.sh run --directory packages/py/cli --frozen pytest -q
 bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
+bash tools/uv.sh run --directory packages/py/env --frozen pytest -q
 ```
 
 ## CI checks
@@ -106,7 +110,7 @@ bash tools/uv.sh run --directory packages/py/utils --frozen pytest -q
 | `http-protocol`               | real loopback origin tests pass on Python 3.12-3.15 against the exact head SHA                                                                    |
 | `test-util` / `util-gate`     | Shared util module tests + support fakes pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                  |
 | `test-worker` / `worker-gate` | Worker-core top-level + env tests pass, combined coverage ≥ 80%, JUnit + annotations + coverage artifacts                                         |
-| `test-cli` / `test-utils`     | package suites pass with their coverage floors (`packages-gate`)                                                                                  |
+| `test-cli` / `test-utils` / `test-env` | package suites pass with their coverage floors (`packages-gate`) |
 
 ### CodeQL alert gate (static-security)
 

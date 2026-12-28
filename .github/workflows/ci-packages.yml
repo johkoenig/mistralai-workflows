@@ -4,10 +4,10 @@
 name: "MAIW: Packages"
 
 # Area-specific productive pipeline for the shared Python packages (issue
-# #325, owner decision 2026-12-27). Runs the CLI and utils package test
-# suites with their coverage floors and aggregates them into the single
-# `packages-gate` check. The required `ci-gate` aggregate in ci.yml polls this
-# gate via the check-runs API.
+# #325, owner decision 2026-12-27, extended by #343). Runs the CLI, utils, and
+# env package test suites with their coverage floors and aggregates them into
+# the single `packages-gate` check. The required `ci-gate` aggregate in ci.yml
+# polls this gate via the check-runs API.
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
@@ -44,7 +44,7 @@ jobs:
   packages-gate:
     name: packages-gate
     if: always()
-    needs: [test-cli, test-utils]
+    needs: [test-cli, test-utils, test-env]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results and the aggregate helper.
     timeout-minutes: 2
@@ -129,4 +129,39 @@ jobs:
           path: |
             .ci-reports/coverage-utils.xml
             .ci-reports/junit-utils.xml
+          if-no-files-found: ignore
+
+  # Env package tests with coverage.
+  test-env:
+    name: test-env
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # A local composite action is resolved from the workspace before its steps
+      # run, so every job checks out the repo itself first (pinned SHA, no
+      # persisted credentials: tokens go via env, never into .git).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Env package tests with coverage (COD-51 gate)
+        # Floor from COVERAGE_FLOOR (prescribed 80%, documented in TESTING.md); the focused suite covers settings, email profiles, and workspace secrets.
+        run: >
+          bash tools/uv.sh run --directory packages/py/env --frozen --with pytest-cov
+          python -m pytest -q
+          --cov=env --cov-fail-under="$COVERAGE_FLOOR"
+          --cov-report=term-missing:skip-covered
+          --cov-report=xml:"$CI_REPORTS"/coverage-env.xml
+          --junitxml="$CI_REPORTS"/junit-env.xml
+
+      - name: Upload coverage and test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-coverage-env
+          path: |
+            .ci-reports/coverage-env.xml
+            .ci-reports/junit-env.xml
           if-no-files-found: ignore
