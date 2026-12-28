@@ -470,7 +470,7 @@ def test_every_productive_check_covered_exactly_once() -> None:
         "ci-http.yml": {"test-http", "http-protocol"},
         "ci-util.yml": {"test-util"},
         "ci-worker.yml": {"test-worker-unit", "test-worker-integration"},
-        "ci-packages.yml": {"test-cli", "test-utils"},
+        "ci-packages.yml": {"test-cli", "test-utils", "test-env"},
         "ci-deployment.yml": {"docker", "skill-drift"},
     }
     seen: dict[str, str] = {}
@@ -502,6 +502,7 @@ def test_every_productive_check_covered_exactly_once() -> None:
         "test-worker-integration",
         "test-cli",
         "test-utils",
+        "test-env",
         "docker",
         "skill-drift",
     }
@@ -939,7 +940,7 @@ def test_ci_exception_steps_carry_rule_id_labels() -> None:
         )
         for label in labels:
             totals[label] += workflow.count(label)
-    assert totals["(COD-51 gate)"] == 2  # 1 cli + 1 utils in ci-packages.yml (worker area pipelines use coverage artifacts, floor check in #343)
+    assert totals["(COD-51 gate)"] == 3  # 1 cli + 1 utils + 1 env in ci-packages.yml (worker area pipelines use coverage artifacts, floor check in #343)
     assert totals["(coverage artifact)"] == 11  # pdf/odf/email/http/worker: 2 each, util: 1 (unit only)
     assert totals["(SEC-20 gate)"] == 2  # hadolint + trivy config scan
     assert totals["(SEC-32 gate)"] == 1  # trivy image scan
