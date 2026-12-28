@@ -469,7 +469,7 @@ def test_every_productive_check_covered_exactly_once() -> None:
         "ci-email.yml": {"test-email"},
         "ci-http.yml": {"test-http", "http-protocol"},
         "ci-util.yml": {"test-util"},
-        "ci-worker.yml": {"test-worker"},
+        "ci-worker.yml": {"test-worker-unit", "test-worker-integration"},
         "ci-packages.yml": {"test-cli", "test-utils"},
         "ci-deployment.yml": {"docker", "skill-drift"},
     }
@@ -498,7 +498,8 @@ def test_every_productive_check_covered_exactly_once() -> None:
         "test-http",
         "http-protocol",
         "test-util",
-        "test-worker",
+        "test-worker-unit",
+        "test-worker-integration",
         "test-cli",
         "test-utils",
         "docker",

@@ -7,9 +7,11 @@ name: "MAIW: Worker"
 # decision 2026-12-27, extends the #325 pattern). Runs the worker-core tests:
 # top-level entrypoint, discovery, shutdown, layer architecture, and
 # repo-automation tests under apps/worker/tests/ (top-level test_*.py files)
-# plus the env suite under apps/worker/tests/env. Aggregates them into the
-# single `worker-gate` check. The required `ci-gate` aggregate in ci.yml polls
-# this gate via the check-runs API.
+# plus the env suite under apps/worker/tests/env. Unit tests and integration
+# tests run as separate jobs so fast unit feedback is not blocked by the
+# slower process-starting integration tests. Aggregates them into the single
+# `worker-gate` check. The required `ci-gate` aggregate in ci.yml polls this
+# gate via the check-runs API.
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
@@ -46,7 +48,7 @@ jobs:
   worker-gate:
     name: worker-gate
     if: always()
-    needs: [test-worker]
+    needs: [test-worker-unit, test-worker-integration]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results and the aggregate helper.
     timeout-minutes: 2
@@ -63,20 +65,15 @@ jobs:
           PR_ONLY_JOB_IDS: ""
         run: python3 .github/workflows/tools/check_aggregate_gate.py
 
-  # Worker-core tests: top-level test_*.py files (entrypoint, discovery,
-  # shutdown, layer architecture, repo automation) plus the env suite.
-  # Area-specific tests live in their own pipelines (ci-pdf, ci-odf, ci-email,
-  # ci-http, ci-util). Uses explicit file lists instead of --ignore to avoid
-  # scanning the entire tests/ tree, and skips coverage report generation
-  # (only data collection for artifacts) to keep the job fast.
-  test-worker:
-    name: test-worker
+  # Worker-core unit tests: top-level test_*.py files (entrypoint, discovery,
+  # layer architecture, repo automation, CI contract) plus the env suite.
+  # Explicit file list avoids scanning area directories. Verbose output with
+  # short tracebacks and full test summary for CI log transparency.
+  test-worker-unit:
+    name: test-worker-unit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -84,10 +81,6 @@ jobs:
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Worker-core unit tests (coverage artifact)
-        # Explicit file list avoids scanning area directories. Markers are registered
-        # in apps/worker/pyproject.toml and --strict-markers is enforced there.
-        # Coverage data is collected for artifacts but no report is generated
-        # (report generation is slow and not needed for the floor check in #343).
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
           python -m pytest
@@ -100,22 +93,45 @@ jobs:
           tests/test_repo_contract.py
           tests/test_workflow_layer_architecture.py
           tests/env/
-          -m unit -q
+          -m unit -v --tb=short -rA
           --cov=worker
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-unit.xml
           --junitxml="$CI_REPORTS"/junit-worker-unit.xml
 
+      - name: Upload coverage and test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-coverage-worker-unit
+          path: |
+            .ci-reports/coverage-worker-unit.xml
+            .ci-reports/junit-worker-unit.xml
+          if-no-files-found: ignore
+
+  # Worker-core integration tests: graceful shutdown, repeated stop signals,
+  # and worker discovery. These start real worker processes and are slower
+  # than unit tests, so they run as a separate job to avoid blocking fast
+  # unit feedback.
+  test-worker-integration:
+    name: test-worker-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
       - name: Worker-core integration tests (coverage artifact)
-        # Integration tests start real worker processes and are slower.
-        # --cov-append accumulates onto the unit run's data file.
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
           python -m pytest
           tests/test_graceful_shutdown.py
           tests/test_repeated_stop_signals.py
           tests/test_worker_discovery.py
-          -m integration -q
-          --cov=worker --cov-append
+          -m integration -v --tb=short -rA
+          --cov=worker
           --cov-report=xml:"$CI_REPORTS"/coverage-worker-integration.xml
           --junitxml="$CI_REPORTS"/junit-worker-integration.xml
 
@@ -123,10 +139,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-coverage-worker
+          name: ci-coverage-worker-integration
           path: |
-            .ci-reports/coverage-worker-unit.xml
             .ci-reports/coverage-worker-integration.xml
-            .ci-reports/junit-worker-unit.xml
             .ci-reports/junit-worker-integration.xml
           if-no-files-found: ignore
