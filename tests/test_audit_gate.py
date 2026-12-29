@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TOOLS_DIR = REPO_ROOT / "tools"
@@ -20,7 +21,7 @@ def make_entry(
     advisory_id: str = "GHSA-test-1234",
     package: str = "example",
     issue: int = 1,
-) -> dict:
+) -> dict[str, Any]:
     """Builds a valid known-unfixed entry dict.
 
     Args:
@@ -47,7 +48,7 @@ def make_advisory(
     version: str = "1.0.0",
     fix_versions: list[str] | None = None,
     aliases: list[str] | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Builds a normalized advisory dict as produced by the audit runners.
 
     Args:
