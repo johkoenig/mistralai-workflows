@@ -373,7 +373,7 @@ class TestHttpIo:
             def __enter__(self) -> Any:
                 return io.BytesIO(b"pdf-bytes")
 
-            def __exit__(self, *args: Any) -> Literal[False]:
+            def __exit__(self, *args: object) -> Literal[False]:
                 return False
 
         class _Opener:
@@ -394,7 +394,7 @@ class TestHttpIo:
             def __enter__(self) -> Any:
                 return self
 
-            def __exit__(self, *args: Any) -> Literal[False]:
+            def __exit__(self, *args: object) -> Literal[False]:
                 return False
 
             def read(self) -> bytes:
