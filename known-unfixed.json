@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "entries": [
+    {
+      "id": "GHSA-rr9w-vmjp-9cg9",
+      "package": "pillow",
+      "issue": 273,
+      "reason": "No fix version available upstream; lock already on latest pillow 13.0.0. ImageMath integer division and modulo can trigger a hardware exception (alias CVE-2026-137940).",
+      "added": "2026-12-23",
+      "review_by": "2027-01-23"
+    }
+  ]
+}

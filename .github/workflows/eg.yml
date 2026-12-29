@@ -89,7 +89,7 @@ jobs:
 
       - name: Dependency audit against the committed locks (gate; known-unfixed list tolerated with warning)
         # uv.lock via `uv audit`, bun.lock via `bun audit`, classified by tools/audit_gate.py
-        # against known-unfixed-vulnerabilities.yaml: an advisory with an available fix, or
+        # against known-unfixed.json: an advisory with an available fix, or
         # one without a fix that is not listed, FAILS the gate; a listed advisory without a
         # fix only WARNS. Fix availability is re-checked on every run, so the gate goes red
         # again as soon as upstream ships a fix. uv is pinned via the setup-uv `version`
