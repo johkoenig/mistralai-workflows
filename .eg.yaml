@@ -30,19 +30,6 @@ deviations:
     approved_at: "2026-12-27"
     review_by: "2027-06-27"
     issue: "#337"
-  - rule: EG-SEC-32
-    status: standing
-    paths:
-      - tools/audit_gate.py
-      - .github/workflows/eg.yml
-    reason: >-
-      Dependency audit classifies advisories against
-      known-unfixed-vulnerabilities.yaml instead of the known-unfixed.json
-      named by EG-SEC-32; the gate re-evaluates fix availability on every run.
-    owner: repository owner
-    approved_at: "2026-12-27"
-    review_by: "2027-06-27"
-    issue: "#337"
   - rule: EG-SEC-21
     status: standing
     paths:
