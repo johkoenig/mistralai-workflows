@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 The mistralai-workflows contributors
 
-"""CI gate for the dependency audits with a known-unfixed-vulnerabilities list.
+"""CI gate for the dependency audits with a known-unfixed list.
 
 Runs ``uv audit --frozen --output-format json`` (Python lock) and ``bun audit --json``
 (JS/TS lock), then classifies every reported advisory against the committed list
-``known-unfixed-vulnerabilities.yaml`` (repo root). Semantics, re-evaluated on every
-run:
+``known-unfixed.json`` (repo root). Semantics, re-evaluated on every run:
 
 - advisory WITH an available fix version -> FAIL (exit 1), even when listed;
 - advisory without a fix, NOT listed     -> FAIL (exit 1);
@@ -14,7 +13,15 @@ run:
 
 So the gate goes red again the moment upstream ships a fix, until the lock is bumped
 and the entry removed. A missing list file counts as an empty list (every unfixed
-advisory fails). Each list entry must reference an open security-labeled issue.
+advisory fails).
+
+Every entry MUST reference an open issue labeled `security` (field `issue`) that
+tracks "bump the lock as soon as a fix exists". When upstream ships a fix: bump the
+lock, remove the entry here, close the referenced issue.
+
+Entry fields: id (OSV id; CVE/GHSA aliases from the audit output match too), package,
+issue (GitHub issue number), reason, added (YYYY-MM-DD), review_by (YYYY-MM-DD).
+The list uses a top-level ``entries`` list as named by EG-SEC-32.
 """
 
 from __future__ import annotations
@@ -25,10 +32,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
-KNOWN_FILE = REPO_ROOT / "known-unfixed-vulnerabilities.yaml"
+KNOWN_FILE = REPO_ROOT / "known-unfixed.json"
 
 # Advisory fields that carry fix information in the audit JSON outputs.
 _FIX_FIELDS = ("fix_versions", "patched_versions", "fixAvailable", "fix_available")
@@ -38,7 +43,7 @@ def load_known_advisories(path: Path) -> list[dict[str, Any]]:
     """Loads and validates the known-unfixed list; a missing file counts as empty.
 
     Args:
-        path (Path): Path of the YAML list file.
+        path (Path): Path of the JSON list file.
 
     Returns:
         list[dict[str, Any]]: The list of entry dicts (each with id, package, issue,
@@ -49,22 +54,20 @@ def load_known_advisories(path: Path) -> list[dict[str, Any]]:
     """
     if not path.exists():
         return []
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("advisories"), list):
-        raise SystemExit(f"{path.name} must be a mapping with an 'advisories' list")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
+        raise SystemExit(f"{path.name} must be a mapping with an 'entries' list")
     entries: list[dict[str, Any]] = []
-    for entry in data["advisories"]:
+    for entry in data["entries"]:
         if not isinstance(entry, dict):
-            raise SystemExit(f"{path.name}: every advisory entry must be a mapping")
+            raise SystemExit(f"{path.name}: every entry must be a mapping")
         missing = [
             key
             for key in ("id", "package", "issue", "added", "review_by")
             if key not in entry
         ]
         if missing:
-            raise SystemExit(
-                f"{path.name}: advisory entry missing field(s) {missing}: {entry}"
-            )
+            raise SystemExit(f"{path.name}: entry missing field(s) {missing}: {entry}")
         entries.append(entry)
     return entries
 
