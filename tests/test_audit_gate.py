@@ -30,7 +30,7 @@ def make_entry(
         issue (int): The tracking issue number.
 
     Returns:
-        dict: A valid entry with all required fields.
+        dict[str, Any]: A valid entry with all required fields.
     """
     return {
         "id": advisory_id,
@@ -59,7 +59,7 @@ def make_advisory(
         aliases (list[str] | None): Alternative advisory ids.
 
     Returns:
-        dict: A normalized advisory dict.
+        dict[str, Any]: A normalized advisory dict.
     """
     return {
         "id": advisory_id,
