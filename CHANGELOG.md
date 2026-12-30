@@ -27,6 +27,9 @@ bottom.
 
 ### Fixed
 
+- pdf-vision: workdir cleanup moved out of workflow code into the `vision-cleanup-workdir` activity (Temporal sandbox violation); failed vision runs now release
+  the workdir and end in a terminal per-file error. ([#365](https://github.com/johkoenig/mistralai-workflows/issues/365))
+
 ### Security
 
 ## [0.10.1] - 2026-12-28
