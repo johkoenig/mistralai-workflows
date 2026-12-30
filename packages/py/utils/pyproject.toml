@@ -3,7 +3,7 @@
 
 [project]
 name = "utils"
-version = "0.10.1"
+version = "0.10.2.dev0"
 requires-python = ">=3.12,<3.16"
 dependencies = [
     "structlog>=25.5.0",
