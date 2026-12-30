@@ -15,6 +15,23 @@ Entries are one-liners; the ticket is linked manually in parentheses at the end 
 ticket. `Unreleased` carries no link definition (it would need updating on every push); released versions link to their tag or PR via the definitions at the
 bottom.
 
+## [Unreleased]
+
+### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- pdf-vision: workdir cleanup moved out of workflow code into the `vision-cleanup-workdir` activity (Temporal sandbox violation); failed vision runs now release
+  the workdir and end in a terminal per-file error. ([#365](https://github.com/johkoenig/mistralai-workflows/issues/365))
+
+### Security
+
 ## [0.10.1] - 2026-12-28
 
 ### Changed
