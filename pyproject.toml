@@ -72,10 +72,11 @@ exclude = ["apps/web"]
 strict = true
 namespace_packages = true
 show_error_codes = true
-# Root contract tests import the repo-own gate scripts from .github/scripts as top-level
-# modules (the same pattern as the EG pipeline tools, which resolve because they are mypy
-# targets); this search path lets mypy resolve those imports statically (issue #332).
-mypy_path = ".github/scripts"
+# Root contract tests import the repo-own gate scripts from .github/scripts and tools
+# as top-level modules (the same pattern as the EG pipeline tools, which resolve because
+# they are mypy targets); this search path lets mypy resolve those imports statically
+# (issue #332, tools/ added for the audit-gate contract tests in #361).
+mypy_path = ".github/scripts:tools"
 # pypdfium2 ships no py.typed marker; its use is confined to render_pdf_pages (worker/pdf/ocr.py),
 # which keeps the returned values narrowly typed itself.
 [[tool.mypy.overrides]]

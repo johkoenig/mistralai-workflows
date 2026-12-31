@@ -349,6 +349,35 @@ async def vision_store_result(
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+@workflows.activity(
+    name="vision-cleanup-workdir",
+    start_to_close_timeout=timedelta(minutes=5),
+    heartbeat_timeout=HEARTBEAT_TIMEOUT,
+)
+async def vision_cleanup_workdir(workdir: str) -> dict[str, Any]:
+    """Removes the temp workdir of a loaded file outside workflow code (#365).
+
+    Filesystem cleanup must never run inside workflow code: the Temporal
+    workflow sandbox forbids it and aborts the run with
+    RestrictedWorkflowAccessError. This activity is the cleanup path for the
+    failure branches of the workflow (vision pass error, activity failure);
+    vision_load_file and vision_store_result keep their own cleanup on their
+    success and error paths.
+
+    Args:
+        workdir (str): Temp dir created by vision_load_file; an empty or
+            already removed dir is valid input.
+
+    Returns:
+        dict[str, Any]: Dict with workdir and action "cleaned".
+    """
+    if workdir:
+        # same pattern as the other cleanups in this module: ignore_errors
+        # swallows OS errors, no trust-boundary catch is needed
+        shutil.rmtree(workdir, ignore_errors=True)
+    return {"workdir": workdir, "action": "cleaned"}
+
+
 # Registry metadata for the deploy sync (issue #151); applied via the Update Workflow API on every deploy.
 WORKFLOW_META = {
     "display_name": "PDF: Vision OCR",
@@ -398,6 +427,9 @@ class PdfVisionWorkflow:
         async def handle(file: dict[str, Any]) -> dict[str, Any]:
             """Process one file entry under the concurrency limit.
 
+            On failure the workdir cleanup runs in the vision-cleanup-workdir
+            activity, never in workflow code (#365).
+
             Args:
                 file (dict[str, Any]): The file entry to process.
 
@@ -415,6 +447,7 @@ class PdfVisionWorkflow:
                         loaded["local_path"], loaded["render_pages"], input.model
                     )
                     if vision.get("error"):
+                        await vision_cleanup_workdir(loaded.get("workdir", ""))
                         return {
                             "path": loaded["path"],
                             "action": "error",
@@ -430,7 +463,7 @@ class PdfVisionWorkflow:
                     )
                 # EG-COD-40 trust boundary: per-file isolation; one opaque failure must not abort the batch (issues #276, #299)
                 except Exception as exc:  # noqa: BLE001
-                    shutil.rmtree(loaded.get("workdir", ""), ignore_errors=True)
+                    await vision_cleanup_workdir(loaded.get("workdir", ""))
                     return {
                         "path": loaded["path"],
                         "action": "error",
