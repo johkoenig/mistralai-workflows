@@ -335,7 +335,7 @@ class FindCurrentAnalysisTests(unittest.TestCase):
         """The newest analysis of the current merge commit wins."""
         analyses = [make_analysis(1), make_analysis(2), make_analysis(3, commit_sha="3" * 40)]
         found = check_codeql_alerts.find_current_analysis(analyses, MERGE_SHA)
-        assert found is not None
+        self.assertIsNotNone(found)
         self.assertEqual(2, found["id"])
 
     def test_ignores_other_categories(self) -> None:

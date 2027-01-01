@@ -3,7 +3,8 @@
 
 name: EG
 
-# The Engineering Guidelines pipeline, adapted from the EG 2.1.0 reference
+# The Engineering Guidelines pipeline, pinned to EG 3.0.0 (.eg.yaml
+# guidelines_version). Originally adapted from the EG 2.1.0 reference
 # implementation (engineering-guidelines root eg.yml; the template/ directory is
 # deprecated since 2.1.0, ADR-0004, issue #311 phase 2): every check whose
 # existence traces back to a rule of the Engineering Guidelines catalog runs
@@ -53,7 +54,8 @@ jobs:
     needs: [dependencies, repo-contract, branch-name, lint, markdown-lint, type-check,
       workflow-lints, commit-lint, static-security, changelog, authorship-scan,
       docstrings, exception-handling, layer-structure, pinned-installs, return-types, strict-typing,
-      workflow-hygiene, eg-config, secrets-scan, authors, doc-links, tool-tests, third-party-licenses]
+      workflow-hygiene, eg-config, secrets-scan, authors, doc-links, tool-tests, third-party-licenses,
+      doc-language, pii-scan, test-assertions]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results and the aggregate helper.
     timeout-minutes: 2
@@ -646,9 +648,9 @@ jobs:
       - name: Workflow permission hygiene (SEC-22)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_workflow_hygiene.py --check permissions
 
-  # Adopted EG script (1:1) + eg_config.py + eg.schema.json at the repo root. Validates .eg.yaml against the EG schema.
+  # Adopted EG script (1:1) + eg_config.py + eg.schema.json at the repo root. Validates .eg.yaml against the EG schema (EG-DEV-24).
   eg-config:
-    name: "ADR-0003: consumer configuration is valid"
+    name: "DEV-24: .eg.yaml configuration and deviations are valid"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -658,6 +660,51 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: EG config check (ADR-0003)
+      - name: EG config check (DEV-24)
         run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 python .github/workflows/tools/check_eg_config.py
+
+  # Adopted EG script (1:1) for EG-DOC-11: developer documentation defaults to English.
+  doc-language:
+    name: "DOC-11: developer documentation defaults to English"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Documentation language check (DOC-11)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_doc_language.py
+
+  # Adopted EG script (1:1) for EG-SEC-11: only synthetic data is used.
+  pii-scan:
+    name: "SEC-11: only synthetic data is used"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Personal data scan (SEC-11)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_pii.py
+
+  # Adopted EG script (1:1) for EG-COD-52: tests assert defined expectations.
+  test-assertions:
+    name: "COD-52: tests assert defined expectations"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Test assertion check (COD-52)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_test_assertions.py
 

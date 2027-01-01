@@ -69,7 +69,7 @@ def test_parse_allowed_recipients_formats() -> None:
 
 
 def test_parse_allowed_recipients_malformed() -> None:
-    for raw in ("", "   ", "not-an-address", "@", "*@", "a@b@c", "Name <a@b.com>"):
+    for raw in ("", "   ", "not-an-address", "@", "*@", "a@b@c", "Name <a@b.com>"):  # pii-scan: allow
         with pytest.raises(EmailProfileError):
             parse_allowed_recipients(raw)
 
@@ -80,9 +80,9 @@ def test_recipient_allowed_exact_and_domain() -> None:
     assert recipient_allowed(allowed, "OPS@EXAMPLE.COM")
     assert recipient_allowed(allowed, "anyone@example.org")
     assert recipient_allowed(allowed, "Dr. Who <anyone@example.org>")
-    assert not recipient_allowed(allowed, "ops@example.com.evil.net")
+    assert not recipient_allowed(allowed, "ops@example.com.evil.net")  # pii-scan: allow
     assert not recipient_allowed(allowed, "other@example.com")
-    assert not recipient_allowed(allowed, "x@sub.example.org")
+    assert not recipient_allowed(allowed, "x@sub.example.org")  # pii-scan: allow
     assert not recipient_allowed(allowed, "not-an-address")
 
 

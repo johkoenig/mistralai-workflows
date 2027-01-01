@@ -73,7 +73,7 @@ def test_safe_url_strips_userinfo() -> None:
     from worker.workflows.http.http_request import _safe_url
 
     assert (
-        _safe_url("https://dummy-user:dummy-pass@files.example.org/dl?sig=x")
+        _safe_url("https://dummy-user:dummy-pass@files.example.org/dl?sig=x")  # pii-scan: allow
         == "https://files.example.org/dl"
     )
     assert (

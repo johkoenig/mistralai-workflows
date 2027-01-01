@@ -27,18 +27,18 @@ def _valid_profile_values() -> dict[str, str]:
 
 
 def test_parse_allowed_recipients_exact_addresses() -> None:
-    result = parse_allowed_recipients("a@example.com, b@test.org")
-    assert result == ("a@example.com", "b@test.org")
+    result = parse_allowed_recipients("a@example.com, b@test.org")  # pii-scan: allow
+    assert result == ("a@example.com", "b@test.org")  # pii-scan: allow
 
 
 def test_parse_allowed_recipients_domain_patterns() -> None:
-    result = parse_allowed_recipients("@example.com, *@trusted.org")
-    assert result == ("@example.com", "@trusted.org")
+    result = parse_allowed_recipients("@example.com, *@trusted.org")  # pii-scan: allow
+    assert result == ("@example.com", "@trusted.org")  # pii-scan: allow
 
 
 def test_parse_allowed_recipients_mixed() -> None:
-    result = parse_allowed_recipients("user@example.com @trusted.org; other@test.net")
-    assert result == ("user@example.com", "@trusted.org", "other@test.net")
+    result = parse_allowed_recipients("user@example.com @trusted.org; other@test.net")  # pii-scan: allow
+    assert result == ("user@example.com", "@trusted.org", "other@test.net")  # pii-scan: allow
 
 
 def test_parse_allowed_recipients_empty_raises() -> None:
@@ -65,7 +65,7 @@ def test_recipient_allowed_exact_match() -> None:
 def test_recipient_allowed_domain_pattern() -> None:
     allowed = ("@example.com",)
     assert recipient_allowed(allowed, "anyone@example.com") is True
-    assert recipient_allowed(allowed, "other@trusted.org") is False
+    assert recipient_allowed(allowed, "other@trusted.org") is False  # pii-scan: allow
 
 
 def test_recipient_allowed_display_name() -> None:

@@ -141,7 +141,7 @@ every future PR, not just the current one.
   "require code owner review" in the main ruleset (owner setting, issue #70).
 
 - The aggregate jobs `ci-gate` (ci.yml, productive gate polling the area pipelines) and `DEV-50: all checks are green before merge` (eg.yml, Engineering
-  Guidelines pipeline, EG 2.1.0 reference name, issue #311 phase 2) are required status checks on `main` (see [RELEASE.md](RELEASE.md)).
+  Guidelines pipeline, EG 3.0.0 reference name, issue #311 phase 2) are required status checks on `main` (see [RELEASE.md](RELEASE.md)).
 
 - The metadata aggregate `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) is also required on `main`. Each aggregate needs every other job
   of its workflow and fails when any gate is red, so a PR is never merged while any gate is red or missing. PR metadata label events trigger only the dedicated

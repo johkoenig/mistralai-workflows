@@ -10,7 +10,7 @@
     "guidelines_version": {
       "type": "string",
       "pattern": "^v?\\d+\\.\\d+\\.\\d+([0-9A-Za-z.-]*)$",
-      "description": "Pinned guideline version; sole authoritative version source (ADR-0003)."
+      "description": "Pinned guideline version; authoritative for EG-internal markers only (ADR-0003, ADR-0003-clarification-2026-12-28). It is not a universal consumer project-version source; the project version for EG-DOC-41 changelog validation comes from project_version_source."
     },
     "guidelines_repository": {
       "type": "string",
@@ -24,6 +24,24 @@
     "schema": {
       "type": "string",
       "description": "Optional convention field pointing to the JSON Schema location; not required by YAML or JSON Schema."
+    },
+    "project_version_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "selector"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Repository-relative path of the file that declares the project version (e.g. .eg.yaml, pyproject.toml, pom.xml, appinfo/info.xml)."
+        },
+        "selector": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Format-native selector that identifies one static version value unambiguously (e.g. guidelines_version, project.version, tool.poetry.version, metadata.version, __version__, /project/version, /info/version, version)."
+        }
+      },
+      "description": "Explicit project-version source for EG-DOC-41 changelog validation. Optional for repositories that do not run this check; EG-DOC-41 enforcement requires it and fails closed when it is absent or unresolvable."
     },
     "deviations": {
       "type": "array",
