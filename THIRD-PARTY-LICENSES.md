@@ -19,7 +19,7 @@ applies to the service as a whole and is stated in the [README](README.md): the 
 
 ## Coverage rules (machine-checked)
 
-The license gate (`.github/workflows/tools/check_third_party_licenses.py`, wired as the `third-party-licenses` job in `eg.yml`) mechanically compares every
+The license gate (`.github/workflows/tools/check_third_party_licenses.py`, wired as the `third-party-licenses` job in `eg-pipeline.yml`) mechanically compares every
 third-party package of `uv.lock` and `bun.lock` against this file (EG-LAW-21). The grouping and exclusion rules are stated explicitly here; the fenced block
 below is the single source of truth the gate machine-reads:
 
@@ -143,7 +143,7 @@ which is why the repository itself is AGPL-3.0-only and the README states the §
 
 - License texts: each installed package carries its license in its `dist-info` (`licenses/`); the canonical texts are on [SPDX](https://spdx.org/licenses/) and
   the vendors' sites.
-- Coverage gate: `.github/workflows/tools/check_third_party_licenses.py` (repository adaptation of the adopted EG catalog script, issue #335) runs in `eg.yml`
+- Coverage gate: `.github/workflows/tools/check_third_party_licenses.py` (repository adaptation of the adopted EG catalog script, issue #335) runs in `eg-pipeline.yml`
   as the `third-party-licenses` job and fails when a package of `uv.lock` or `bun.lock` is missing from this file; the wildcard groups and the local-package
   exclusion are defined in the coverage-rules section above.
 - If dependencies are added or upgraded, re-run this inventory (the source data is the lockfiles plus the installed metadata) and update this file in the same

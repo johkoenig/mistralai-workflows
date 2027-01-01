@@ -22,23 +22,23 @@ def _valid_profile_values() -> dict[str, str]:
         "SMTP_USERNAME": "user@example.com",
         "SMTP_PASSWORD": "secret",
         "FROM_ADDRESS": "user@example.com",
-        "ALLOWED_RECIPIENTS": "admin@example.com,@trusted.org",
+        "ALLOWED_RECIPIENTS": "admin@example.com,@example.org",
     }
 
 
 def test_parse_allowed_recipients_exact_addresses() -> None:
-    result = parse_allowed_recipients("a@example.com, b@test.org")  # pii-scan: allow
-    assert result == ("a@example.com", "b@test.org")  # pii-scan: allow
+    result = parse_allowed_recipients("a@example.com, b@example.org")
+    assert result == ("a@example.com", "b@example.org")
 
 
 def test_parse_allowed_recipients_domain_patterns() -> None:
-    result = parse_allowed_recipients("@example.com, *@trusted.org")  # pii-scan: allow
-    assert result == ("@example.com", "@trusted.org")  # pii-scan: allow
+    result = parse_allowed_recipients("@example.com, *@example.org")
+    assert result == ("@example.com", "@example.org")
 
 
 def test_parse_allowed_recipients_mixed() -> None:
-    result = parse_allowed_recipients("user@example.com @trusted.org; other@test.net")  # pii-scan: allow
-    assert result == ("user@example.com", "@trusted.org", "other@test.net")  # pii-scan: allow
+    result = parse_allowed_recipients("user@example.com @example.org; other@example.net")
+    assert result == ("user@example.com", "@example.org", "other@example.net")
 
 
 def test_parse_allowed_recipients_empty_raises() -> None:
@@ -65,7 +65,7 @@ def test_recipient_allowed_exact_match() -> None:
 def test_recipient_allowed_domain_pattern() -> None:
     allowed = ("@example.com",)
     assert recipient_allowed(allowed, "anyone@example.com") is True
-    assert recipient_allowed(allowed, "other@trusted.org") is False  # pii-scan: allow
+    assert recipient_allowed(allowed, "other@example.org") is False
 
 
 def test_recipient_allowed_display_name() -> None:
@@ -86,7 +86,7 @@ def test_build_profile_valid() -> None:
     assert profile.smtp_security == "starttls"
     assert profile.from_address == "user@example.com"
     assert profile.max_mails_per_hour == DEFAULT_MAX_MAILS_PER_HOUR
-    assert profile.allowed_recipients == ("admin@example.com", "@trusted.org")
+    assert profile.allowed_recipients == ("admin@example.com", "@example.org")
 
 
 def test_build_profile_missing_required_key() -> None:

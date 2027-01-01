@@ -27,7 +27,7 @@ jobs:
   # Aggregate gate for the deployment area. Follows the EG-DEV-50 pattern: one
   # aggregate per workflow, `if: always()` so it also evaluates failed needs,
   # and fails closed when any needed job is not green. Evaluation is event-aware
-  # via the shared tools/check_aggregate_gate.py (same helper as eg.yml):
+  # via the shared tools/check_aggregate_gate.py (same helper as eg-pipeline.yml):
   # pull_request requires every needed job to succeed; push tolerates `skipped`
   # only for allowlisted pull-request-only job IDs (PR_ONLY_JOB_IDS is empty:
   # no job here is guarded by `if: github.event_name == 'pull_request'`).

@@ -3,13 +3,13 @@
 
 # Consumer configuration for the Engineering Guidelines (ADR-0003).
 # Structure: docs/eg-conf-structure.md and eg.schema.json in the guideline repo.
-# Pinned to the released catalog v3.0.0. The rule catalog is not vendored in this
-# repository; the rules are linked from the upstream repository at
-# https://github.com/johkoenig/engineering-guidelines (tag matching
-# guidelines_version). Without a local catalog, check_eg_config.py skips the
-# deviation rule ID existence check (repo adaptation, issue #306); all other
-# configuration checks remain enforced. Deviations are recorded here only once
-# owner-approved.
+# Pinned to the released catalog v3.0.0. Neither the rule catalog nor the JSON
+# Schema is vendored in this repository; both are linked from the upstream
+# repository at https://github.com/johkoenig/engineering-guidelines (tag matching
+# guidelines_version). The schema is fetched at runtime from the pinned tag;
+# without a local catalog, check_eg_config.py skips the deviation rule ID
+# existence check (repo adaptation, issue #306); all other configuration checks
+# remain enforced. Deviations are recorded here only once owner-approved.
 guidelines_version: 3.0.0
 guidelines_repository: https://github.com/johkoenig/engineering-guidelines
 schema_version: 1

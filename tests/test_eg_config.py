@@ -27,6 +27,36 @@ deviations:
     review_by: "2099-01-02"
 """
 
+TEST_SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["guidelines_version", "guidelines_repository", "schema_version", "deviations"],
+    "properties": {
+        "guidelines_version": {"type": "string"},
+        "guidelines_repository": {"type": "string", "pattern": "^https://"},
+        "schema_version": {"const": 1},
+        "deviations": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["rule", "status", "reason", "owner", "approved_at", "review_by"],
+                "properties": {
+                    "rule": {"type": "string", "pattern": "^EG-(COD|DOC|DEV|SEC|LAW)-[0-9]{2}$"},
+                    "status": {"enum": ["temporary", "standing", "open"]},
+                    "reason": {"type": "string", "minLength": 1},
+                    "owner": {"type": "string", "minLength": 1},
+                    "approved_at": {"type": "string", "format": "date"},
+                    "review_by": {"type": "string", "format": "date"},
+                    "issue": {"type": "string"},
+                    "paths": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+        },
+    },
+}
+
 
 def make_root(tmp: Path, config_text: str | None) -> Path:
     """Create a minimal repository root with schema, rule, and optional .eg.yaml.
@@ -38,9 +68,11 @@ def make_root(tmp: Path, config_text: str | None) -> Path:
     Returns:
         Path: The populated temporary repository root.
     """
+    import json
+
     (tmp / "rules").mkdir()
     (tmp / "rules" / "EG-DEV-20.md").write_text("---\nid: EG-DEV-20\n---\n", encoding="utf-8")
-    (tmp / "eg.schema.json").write_text((REPO_ROOT / "eg.schema.json").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp / "eg.schema.json").write_text(json.dumps(TEST_SCHEMA), encoding="utf-8")
     if config_text is not None:
         (tmp / ".eg.yaml").write_text(config_text, encoding="utf-8")
     return tmp
@@ -79,10 +111,12 @@ class ParseConfigTests(unittest.TestCase):
 class LoadSchemaTests(unittest.TestCase):
     """load_schema reads eg.schema.json and reports missing files."""
 
-    def test_loads_repo_schema(self) -> None:
-        """The repository schema loads as a mapping."""
-        schema = eg_config.load_schema(REPO_ROOT)
-        self.assertEqual(schema["properties"]["schema_version"]["const"], 1)
+    def test_loads_schema(self) -> None:
+        """A schema file loads as a mapping."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(Path(tmp), None)
+            schema = eg_config.load_schema(root)
+            self.assertEqual(schema["properties"]["schema_version"]["const"], 1)
 
     def test_missing_schema_raises(self) -> None:
         """A missing schema file raises ConfigError."""
@@ -95,8 +129,8 @@ class SchemaErrorsTests(unittest.TestCase):
     """schema_errors validates against eg.schema.json."""
 
     def setUp(self) -> None:
-        """Load the repository schema for all tests."""
-        self.schema = eg_config.load_schema(REPO_ROOT)
+        """Load the test schema for all tests."""
+        self.schema = TEST_SCHEMA
 
     def test_valid_config_passes(self) -> None:
         """A valid configuration produces no schema errors."""

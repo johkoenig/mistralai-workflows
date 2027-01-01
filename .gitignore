@@ -77,3 +77,4 @@ coverage.xml
 
 # CI report artifacts (written by the CI steps on the runner, never committed)
 /.ci-reports/
+eg.schema.json

@@ -5,7 +5,7 @@ name: EG
 
 # The Engineering Guidelines pipeline, pinned to EG 3.0.0 (.eg.yaml
 # guidelines_version). Originally adapted from the EG 2.1.0 reference
-# implementation (engineering-guidelines root eg.yml; the template/ directory is
+# implementation (engineering-guidelines root eg-pipeline.yml; the template/ directory is
 # deprecated since 2.1.0, ADR-0004, issue #311 phase 2): every check whose
 # existence traces back to a rule of the Engineering Guidelines catalog runs
 # here as a sub-job, with exactly one aggregate check on top (`eg`, first job
@@ -648,7 +648,9 @@ jobs:
       - name: Workflow permission hygiene (SEC-22)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_workflow_hygiene.py --check permissions
 
-  # Adopted EG script (1:1) + eg_config.py + eg.schema.json at the repo root. Validates .eg.yaml against the EG schema (EG-DEV-24).
+  # Adopted EG script (1:1) + eg_config.py. Validates .eg.yaml against the EG schema (EG-DEV-24).
+  # The schema is not vendored in this repository (owner instruction 2027-01-01, issue #371);
+  # it is downloaded from the pinned EG repository tag before the check runs.
   eg-config:
     name: "DEV-24: .eg.yaml configuration and deviations are valid"
     runs-on: ubuntu-latest
@@ -659,6 +661,12 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Download eg.schema.json from the pinned EG repository tag
+        run: |
+          VERSION=$(grep '^guidelines_version:' .eg.yaml | awk '{print $2}')
+          TAG="v${VERSION#v}"
+          curl -sSfLo eg.schema.json "https://raw.githubusercontent.com/johkoenig/engineering-guidelines/${TAG}/eg.schema.json"
 
       - name: EG config check (DEV-24)
         run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 python .github/workflows/tools/check_eg_config.py

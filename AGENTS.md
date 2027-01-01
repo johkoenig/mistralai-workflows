@@ -16,7 +16,7 @@ architecture decisions (EG-DOC-40). It is the contract that CI enforces where a 
 
 - **CI is the gate.** The productive checks run as area-specific pipelines on every PR and on every push to `main`, aggregated by
   [`.github/workflows/ci.yml`](.github/workflows/ci.yml) into the required `ci-gate` check. The pipeline and test map is defined in
-  [TESTING.md](TESTING.md#pipeline-map); the Engineering Guidelines pipeline runs in [`.github/workflows/eg.yml`](.github/workflows/eg.yml).
+  [TESTING.md](TESTING.md#pipeline-map); the Engineering Guidelines pipeline runs in [`.github/workflows/eg-pipeline.yml`](.github/workflows/eg-pipeline.yml).
 - **Never merge before the PR's CI run is green.** Merging with a red or still-running CI is a rule violation, not a style choice.
 - **Never commit secrets, tokens, API keys**, and never commit personal data that the disclosure rules in `OPERATIONS.md` neutralize (real scan-folder names,
   health-insurance details, personal paths).
@@ -26,12 +26,12 @@ architecture decisions (EG-DOC-40). It is the contract that CI enforces where a 
 ## Quality gates
 
 Every change must pass the pipelines that run on every PR and every push to `main` (pipeline map: [TESTING.md](TESTING.md#pipeline-map)), plus
-[`.github/workflows/eg.yml`](.github/workflows/eg.yml) (Engineering Guidelines checks). The binding gate commands with all annotations (blocking markers, pins,
+[`.github/workflows/eg-pipeline.yml`](.github/workflows/eg-pipeline.yml) (Engineering Guidelines checks). The binding gate commands with all annotations (blocking markers, pins,
 coverage floor) live in [CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20).
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
 `github-actions` ecosystem keeps the pins updated. CodeQL runs as a separate workflow; the blocking alert gate is the `CodeQL alerts on the PR head` step inside
-`static-security` (eg.yml), which feeds the required `DEV-50: all checks are green before merge` aggregate, so the `Analyze (python)` check itself is
+`static-security` (eg-pipeline.yml), which feeds the required `DEV-50: all checks are green before merge` aggregate, so the `Analyze (python)` check itself is
 informational unless the owner adds it to the main ruleset's required checks.
 
 ## Typing rules
@@ -140,7 +140,7 @@ every future PR, not just the current one.
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
 
-- The aggregate jobs `ci-gate` (ci.yml, productive gate polling the area pipelines) and `DEV-50: all checks are green before merge` (eg.yml, Engineering
+- The aggregate jobs `ci-gate` (ci.yml, productive gate polling the area pipelines) and `DEV-50: all checks are green before merge` (eg-pipeline.yml, Engineering
   Guidelines pipeline, EG 3.0.0 reference name, issue #311 phase 2) are required status checks on `main` (see [RELEASE.md](RELEASE.md)).
 
 - The metadata aggregate `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) is also required on `main`. Each aggregate needs every other job
@@ -148,14 +148,14 @@ every future PR, not just the current one.
   metadata workflow; the issue triage assistant never fails and is not a merge gate. There are no report-only steps: every CI step is a gate whose outcome is
   visible in the Actions check runs.
 
-- Every sub-job in `eg.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
+- Every sub-job in `eg-pipeline.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
   area-pipeline exceptions (coverage gate COD-51 in the test jobs of the area workflows ci-pdf.yml/ci-odf.yml/ci-email.yml/ci-http.yml/ci-util.yml/
   ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of ci-deployment.yml) carry the ID in their step names. Contract tests assert the
   labeling (issue #276).
 
 - The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (original SPDX headers kept as third-party content; toolchain pins follow the EG
   catalog). The repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks
-  (COD-20/31/40/60) wired as `eg.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276). One documented
+  (COD-20/31/40/60) wired as `eg-pipeline.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276). One documented
   adaptation exists (issue #335): `check_third_party_licenses.py` additionally validates `uv.lock`/`bun.lock` coverage against `THIRD-PARTY-LICENSES.md` and is
   wired as the `third-party-licenses` job (EG-LAW-21).
 

@@ -7,7 +7,7 @@ The CodeQL workflow (`.github/workflows/codeql.yml`) analyzes the pull-request
 test-merge commit (`refs/pull/<n>/merge`, the event payload's `merge_commit_sha`,
 which is also what `actions/checkout` checks out on `pull_request` events) and
 uploads the analysis to the repository's Security tab. The alert-gate step in
-`.github/workflows/eg.yml` (`static-security`, step "CodeQL alerts on the PR
+`.github/workflows/eg-pipeline.yml` (`static-security`, step "CodeQL alerts on the PR
 head") wires the inputs this script needs: `REPOSITORY` (from
 `github.repository`), `GITHUB_TOKEN`, `PR_NUMBER`, `MERGE_SHA` (the event's
 `merge_commit_sha`) and `HEAD_REPOSITORY` (the head repo's full name) as

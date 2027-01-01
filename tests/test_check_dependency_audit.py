@@ -173,9 +173,9 @@ class RepositoryTests(unittest.TestCase):
     def test_real_audit_runs_as_dedicated_ci_gate(self) -> None:
         """Document that the live audit is covered by the dependency-audit job."""
         # Repo adaptation (owner decision 2026-12-25, issue #276): this repo runs its
-        # audits through tools/audit_gate.py (uv audit + bun audit) in the eg.yml
+        # audits through tools/audit_gate.py (uv audit + bun audit) in the eg-pipeline.yml
         # dependencies job instead of the EG pip-audit/requirements-ci.txt wiring.
-        workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "eg.yml").read_text(encoding="utf-8")
+        workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "eg-pipeline.yml").read_text(encoding="utf-8")
         self.assertIn("tools/audit_gate.py", workflow)
 
 
