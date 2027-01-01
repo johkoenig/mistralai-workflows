@@ -47,8 +47,9 @@ jobs:
   # Evaluation is event-aware via tools/check_aggregate_gate.py: pull-request
   # events require every needed job to succeed; push events allow `skipped` only
   # for explicitly allowlisted pull-request-only job IDs (PR_ONLY_JOB_IDS below
-  # is empty because no job in this workflow is guarded by
-  # `if: github.event_name == 'pull_request'`). The checkout is required because
+  # lists `version-history`, which is guarded by
+  # `if: github.event_name == 'pull_request'` because the DEV-12 base/head
+  # comparison only applies to pull requests). The checkout is required because
   # this aggregate executes a repository tool.
   eg:
     name: "DEV-50: all checks are green before merge"
@@ -58,7 +59,7 @@ jobs:
       static-security, changelog, authorship-scan, docstrings, exception-handling,
       layer-structure, return-types, workflow-hygiene, eg-config, secrets-scan,
       authors, doc-links, tool-tests, third-party-licenses, doc-language,
-      pii-scan, test-assertions]
+      pii-scan, test-assertions, version-history]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results and the aggregate helper.
     timeout-minutes: 2
@@ -72,7 +73,7 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
-          PR_ONLY_JOB_IDS: ""
+          PR_ONLY_JOB_IDS: "version-history"
         run: python3 .github/workflows/tools/check_aggregate_gate.py
 
   # EG-COD-21: Builds are deterministic. Lock sync, frozen installs, and
@@ -652,6 +653,35 @@ jobs:
 
       - name: EG config check (gate)
         run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 python .github/workflows/tools/check_eg_config.py
+
+  # EG-DEV-12: Versions never decrease and releases are unique in history.
+  # PR-only: the base/head comparison requires a pull-request base SHA.
+  version-history:
+    name: "DEV-12: versions never decrease and releases are unique"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Version history integrity check (gate)
+        # Compares project.version in pyproject.toml between the PR base and
+        # head: never-reduce plus post-release rollover (EG-DEV-12). Adapted
+        # from the EG 3.0.0 reference tool; reads the version from
+        # pyproject.toml (the project_version_source in .eg.yaml) instead of
+        # .eg.yaml guidelines_version. Event values go via env, never
+        # interpolated into the run script (zizmor template injection).
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 .github/workflows/tools/check_version_history.py "$BASE_SHA" "$HEAD_SHA"
 
   # EG-DOC-11: Developer documentation defaults to English.
   doc-language:
