@@ -32,9 +32,9 @@ development environment, run `pre-commit install` to activate the repository's S
 ## Quality gates (run before pushing)
 
 The area-specific productive pipelines (aggregated by `ci.yml` into `ci-gate`; pipeline map: [TESTING.md](TESTING.md#pipeline-map)) and
-`.github/workflows/eg-pipeline.yml` (Engineering Guidelines checks) run on every PR and every push to `main`. `.github/workflows/eg-pr-metadata.yml` adds the dedicated
-PR metadata gate on pull-request metadata events, and `.github/workflows/eg-issue-metadata.yaml` assists issue triage without failing. Replicate the full
-pipelines locally via `bash tools/uv.sh ...`:
+`.github/workflows/eg-pipeline.yml` (Engineering Guidelines checks) run on every PR and every push to `main`. `.github/workflows/eg-pr-metadata.yml` adds the
+dedicated PR metadata gate on pull-request metadata events, and `.github/workflows/eg-issue-metadata.yaml` assists issue triage without failing. Replicate the
+full pipelines locally via `bash tools/uv.sh ...`:
 
 | Gate | Command (run via `bash tools/uv.sh ...`) |
 |---|---|

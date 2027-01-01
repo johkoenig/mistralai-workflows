@@ -170,7 +170,7 @@ def test_missing_arg_type_hint_fails_gate(tmp_path: Path) -> None:
 
 
 def test_eg_workflow_wires_productive_docstring_gate() -> None:
-    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    workflow = (REPO_ROOT / ".github/workflows/eg-pipeline.yml").read_text(encoding="utf-8")
     assert "check_docstrings_productive.py" in workflow
     assert "apps/worker/src" in workflow
     assert "packages/py/cli/src" in workflow

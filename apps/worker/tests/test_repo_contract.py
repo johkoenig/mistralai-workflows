@@ -229,7 +229,7 @@ def test_contract_errors_include_dependabot_violations(
 
 def test_repo_contract_gate_covers_dependabot_grouping_in_ci() -> None:
     """DB-02: the repo-contract job runs the check under its EG-SEC-31 label."""
-    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    workflow = (REPO_ROOT / ".github/workflows/eg-pipeline.yml").read_text(encoding="utf-8")
     match = re.search(
         r"^  repo-contract:\n(.*?)(?=^  [a-z])",
         workflow,
@@ -242,7 +242,7 @@ def test_repo_contract_gate_covers_dependabot_grouping_in_ci() -> None:
 
 
 def test_eg_includes_repo_contract_as_its_own_gate_job() -> None:
-    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    workflow = (REPO_ROOT / ".github/workflows/eg-pipeline.yml").read_text(encoding="utf-8")
     assert '  repo-contract:\n    name: "COD-11:' in workflow
     assert "python3 .github/scripts/check_repo_contract.py" in workflow
     assert "quality-report" not in workflow
@@ -916,7 +916,7 @@ def test_check_ci_gate_all_green_exits_zero() -> None:
 
 
 def test_eg_pipeline_jobs_carry_rule_id_labels() -> None:
-    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    workflow = (REPO_ROOT / ".github/workflows/eg-pipeline.yml").read_text(encoding="utf-8")
     jobs_section = workflow.split("\njobs:\n", 1)[1]
     names = [
         n.strip('"')
@@ -959,7 +959,7 @@ def test_workflow_files_parse_as_yaml() -> None:
         "ci-worker.yml",
         "ci-packages.yml",
         "ci-deployment.yml",
-        "eg.yml",
+        "eg-pipeline.yml",
         "eg-pr-metadata.yml",
         "eg-issue-metadata.yaml",
     ):
@@ -971,7 +971,7 @@ def test_workflow_files_parse_as_yaml() -> None:
 def test_eg_job_names_with_rule_ids_are_yaml_quoted() -> None:
     # Regression guard (issue #276 hotfix): a rule-ID label contains ": ",
     # which breaks YAML plain scalars — job names carrying one must be quoted.
-    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    workflow = (REPO_ROOT / ".github/workflows/eg-pipeline.yml").read_text(encoding="utf-8")
     for line in workflow.splitlines():
         match = re.match(r"^    name: (.*)$", line)
         if not match:
@@ -983,7 +983,7 @@ def test_eg_job_names_with_rule_ids_are_yaml_quoted() -> None:
 
 
 def test_eg_has_single_aggregate_gate_covering_every_job() -> None:
-    _assert_aggregate_covers_every_job("eg.yml", "eg")
+    _assert_aggregate_covers_every_job("eg-pipeline.yml", "eg")
 
 
 def test_metadata_has_single_aggregate_gate_covering_every_job() -> None:
@@ -991,7 +991,7 @@ def test_metadata_has_single_aggregate_gate_covering_every_job() -> None:
 
 
 def test_metadata_workflows_are_isolated_from_full_eg_events() -> None:
-    eg_workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    eg_workflow = (REPO_ROOT / ".github/workflows/eg-pipeline.yml").read_text(encoding="utf-8")
     metadata_workflow = (REPO_ROOT / ".github/workflows/eg-pr-metadata.yml").read_text(
         encoding="utf-8"
     )
@@ -1016,7 +1016,7 @@ def test_metadata_workflows_are_isolated_from_full_eg_events() -> None:
 
 
 def test_eg_aggregate_uses_event_aware_gate_without_legacy_metadata_jobs() -> None:
-    workflow = (REPO_ROOT / ".github/workflows/eg.yml").read_text(encoding="utf-8")
+    workflow = (REPO_ROOT / ".github/workflows/eg-pipeline.yml").read_text(encoding="utf-8")
     assert "EVENT_NAME: ${{ github.event_name }}" in workflow
     assert 'PR_ONLY_JOB_IDS: ""' in workflow
     assert "run: python3 .github/workflows/tools/check_aggregate_gate.py" in workflow

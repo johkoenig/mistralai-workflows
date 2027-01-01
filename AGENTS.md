@@ -26,7 +26,7 @@ architecture decisions (EG-DOC-40). It is the contract that CI enforces where a 
 ## Quality gates
 
 Every change must pass the pipelines that run on every PR and every push to `main` (pipeline map: [TESTING.md](TESTING.md#pipeline-map)), plus
-[`.github/workflows/eg-pipeline.yml`](.github/workflows/eg-pipeline.yml) (Engineering Guidelines checks). The binding gate commands with all annotations (blocking markers, pins,
+[`eg-pipeline.yml`](.github/workflows/eg-pipeline.yml) (Engineering Guidelines checks). The binding gate commands with all annotations (blocking markers, pins,
 coverage floor) live in [CONTRIBUTING.md](CONTRIBUTING.md#quality-gates-run-before-pushing) and is not duplicated here (EG-DOC-20).
 
 CI supply chain: every `uses:` in `.github/workflows/*` is pinned to a full 40-character commit SHA with the release version in a comment; Dependabot's
@@ -140,24 +140,24 @@ every future PR, not just the current one.
 - `.github/CODEOWNERS` requires the repo owner for every path (explicitly for `/.github/`, `/deploy/`, `/AGENTS.md`, `/uv.lock`); as a hard gate it pairs with
   "require code owner review" in the main ruleset (owner setting, issue #70).
 
-- The aggregate jobs `ci-gate` (ci.yml, productive gate polling the area pipelines) and `DEV-50: all checks are green before merge` (eg-pipeline.yml, Engineering
-  Guidelines pipeline, EG 3.0.0 reference name, issue #311 phase 2) are required status checks on `main` (see [RELEASE.md](RELEASE.md)).
+- The aggregate jobs `ci-gate` (ci.yml, productive gate polling the area pipelines) and `DEV-50: all checks are green before merge` (eg-pipeline.yml,
+  Engineering Guidelines pipeline, EG 3.0.0 reference name, issue #311 phase 2) are required status checks on `main` (see [RELEASE.md](RELEASE.md)).
 
 - The metadata aggregate `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) is also required on `main`. Each aggregate needs every other job
   of its workflow and fails when any gate is red, so a PR is never merged while any gate is red or missing. PR metadata label events trigger only the dedicated
   metadata workflow; the issue triage assistant never fails and is not a merge gate. There are no report-only steps: every CI step is a gate whose outcome is
   visible in the Actions check runs.
 
-- Every sub-job in `eg-pipeline.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two owner-approved
-  area-pipeline exceptions (coverage gate COD-51 in the test jobs of the area workflows ci-pdf.yml/ci-odf.yml/ci-email.yml/ci-http.yml/ci-util.yml/
-  ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of ci-deployment.yml) carry the ID in their step names. Contract tests assert the
-  labeling (issue #276).
+- Every sub-job in `eg-pipeline.yml` carries its EG rule ID in the job `name:` (EG style, e.g. `DOC-30: markdown formatting is canonical`); the two
+  owner-approved area-pipeline exceptions (coverage gate COD-51 in the test jobs of the area workflows
+  ci-pdf.yml/ci-odf.yml/ci-email.yml/ci-http.yml/ci-util.yml/ ci-worker.yml/ci-packages.yml, docker scans SEC-20/SEC-32 in the docker job of ci-deployment.yml)
+  carry the ID in their step names. Contract tests assert the labeling (issue #276).
 
 - The EG catalog scripts adopted 1:1 live in `.github/workflows/tools/` (original SPDX headers kept as third-party content; toolchain pins follow the EG
   catalog). The repo's ruff config excludes that directory (documented in `pyproject.toml`); their quality is enforced by the EG tool-quality checks
-  (COD-20/31/40/60) wired as `eg-pipeline.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276). One documented
-  adaptation exists (issue #335): `check_third_party_licenses.py` additionally validates `uv.lock`/`bun.lock` coverage against `THIRD-PARTY-LICENSES.md` and is
-  wired as the `third-party-licenses` job (EG-LAW-21).
+  (COD-20/31/40/60) wired as `eg-pipeline.yml` sub-jobs. Scripts with open findings are wired only after remediation (PR-C backlog in issue #276). One
+  documented adaptation exists (issue #335): `check_third_party_licenses.py` additionally validates `uv.lock`/`bun.lock` coverage against
+  `THIRD-PARTY-LICENSES.md` and is wired as the `third-party-licenses` job (EG-LAW-21).
 
 ## Releases and versioning
 
