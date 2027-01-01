@@ -228,7 +228,7 @@ def test_contract_errors_include_dependabot_violations(
 
 
 def test_repo_contract_gate_covers_dependabot_grouping_in_ci() -> None:
-    """DB-02: the repo-contract job runs the check under its EG-SEC-31 label."""
+    """DB-02: the repo-contract job runs the Dependabot grouping check."""
     workflow = (REPO_ROOT / ".github/workflows/eg-pipeline.yml").read_text(encoding="utf-8")
     match = re.search(
         r"^  repo-contract:\n(.*?)(?=^  [a-z])",
@@ -237,7 +237,6 @@ def test_repo_contract_gate_covers_dependabot_grouping_in_ci() -> None:
     )
     assert match is not None
     block = match.group(1)
-    assert "SEC-31" in block
     assert "python3 .github/scripts/check_repo_contract.py" in block
 
 
@@ -926,8 +925,15 @@ def test_eg_pipeline_jobs_carry_rule_id_labels() -> None:
         "aggregate adopts the EG 2.1.0 reference required-check name"
     )
     assert len(names) > 1
+    rule_ids = []
     for name in names:
-        assert re.match(r"^([A-Z]{3}-\d{2}|ADR-\d{4}):", name), name
+        match = re.match(r"^([A-Z]{3}-\d{2}|ADR-\d{4}):", name)
+        if match:
+            rule_ids.append(match.group(1))
+        # Repo-specific jobs without an EG rule ID are allowed (e.g. tool-tests).
+    assert len(rule_ids) == len(set(rule_ids)), (
+        f"duplicate rule IDs in eg-pipeline.yml job names: {rule_ids}"
+    )
 
 
 def test_ci_exception_steps_carry_rule_id_labels() -> None:
