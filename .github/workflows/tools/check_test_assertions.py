@@ -8,7 +8,7 @@ identity with a concrete value. Truthy-only assertions and weak negative
 checks (``is not None``, ``is not NaN``) do not count as defined expectations.
 Tolerance comparisons such as ``abs(a - b) < epsilon`` count as positive.
 
-The check parses each git-tracked ``tests/test_*.py`` file with the ast module
+The check parses each git-tracked ``tests/**/test_*.py`` file with the ast module
 and inspects Assert nodes. unittest-style helpers (``self.assertEqual`` and
 similar) are method calls, not bare asserts, and stay outside this check.
 
@@ -97,7 +97,7 @@ def main() -> int:
         int: 0 when every bare assert states a concrete expectation, 1 on
             findings, 2 on git failure.
     """
-    result = subprocess.run(["git", "ls-files", "tests/test_*.py"], capture_output=True, text=True, cwd=REPO_ROOT)
+    result = subprocess.run(["git", "ls-files", "tests/**/test_*.py"], capture_output=True, text=True, cwd=REPO_ROOT)
     if result.returncode != 0:
         print(f"ERROR: git failed: {result.stderr.strip()}")
         return 2

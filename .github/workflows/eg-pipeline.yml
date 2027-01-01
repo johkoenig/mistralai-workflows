@@ -511,8 +511,8 @@ jobs:
 
       - name: Tool contract tests
         # markdown-it-py (EG catalog pin) backs the CommonMark fence contract test
-        # tests/test_markdown_fence_style.py (EG-DOC-30/31, issue #309).
-        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 python -m unittest discover -s tests -p 'test_*.py'
+        # tests/contract/test_markdown_fence_style.py (EG-DOC-30/31, issue #309).
+        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 python -m unittest discover -s tests -t . -p 'test_*.py'
 
   # EG-LAW-21: THIRD-PARTY-LICENSES.md lists all third-party licenses.
   third-party-licenses:
