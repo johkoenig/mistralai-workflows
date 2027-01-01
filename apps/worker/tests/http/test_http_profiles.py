@@ -74,7 +74,7 @@ def test_parse_allowed_origins_normalizes_and_validates() -> None:
         "files.example.org",
         "ftp://files.example.org",
         "https://files.example.org/path",
-        "https://dummy-user:dummy-pass@files.example.org",
+        "https://dummy-user:dummy-pass@files.example.org",  # pii-scan: allow
         "https://files.example.org:invalid",
         "https://evil..example.org",
     ):

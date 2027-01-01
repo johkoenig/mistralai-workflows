@@ -7,7 +7,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
-import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
+from tests import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
 import check_pinned_installs as pins
 
 

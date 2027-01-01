@@ -5,7 +5,7 @@
 
 import unittest
 
-import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
+from tests import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
 import check_action_pins
 
 SHA = "d23441a48e516b6c34aea4fa41551a30e30af803"

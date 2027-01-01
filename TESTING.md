@@ -116,7 +116,7 @@ bash tools/uv.sh run --directory packages/py/env --frozen pytest -q
 
 ### CodeQL alert gate (static-security)
 
-The `CodeQL alerts on the PR head` step in `static-security` (eg.yml) is the blocking CodeQL gate on pull requests; it feeds the required
+The `CodeQL alerts on the PR head` step in `static-security` (eg-pipeline.yml) is the blocking CodeQL gate on pull requests; it feeds the required
 `DEV-50: all checks are green before merge` aggregate. `codeql.yml` analyzes the PR test-merge commit (`refs/pull/<n>/merge`, the event's `merge_commit_sha`)
 and uploads the analysis to the Security tab; the gate step wires `REPOSITORY`, `GITHUB_TOKEN`, `PR_NUMBER`, `MERGE_SHA` and `HEAD_REPOSITORY` into
 `.github/scripts/check_codeql_alerts.py` and passes the head SHA as argument.
@@ -139,11 +139,11 @@ Each area workflow aggregates its jobs into one gate job — `pdf-gate` (`ci-pdf
 (`ci-http.yml`), `util-gate` (`ci-util.yml`), `worker-gate` (`ci-worker.yml`), `packages-gate` (`ci-packages.yml`), `deployment-gate` (`ci-deployment.yml`) —
 and `ci.yml` aggregates all eight area gates into the required `ci-gate` check by polling the check-runs API (`.github/workflows/tools/check_ci_gate.py`). The
 gate list has exactly one authoritative source: the `EXPECTED_GATES` set in `check_ci_gate.py`. All aggregates evaluate fail-closed and event-aware; the area
-gates share the same helper as `eg.yml` (`.github/workflows/tools/check_aggregate_gate.py`, EG-COD-13):
+gates share the same helper as `eg-pipeline.yml` (`.github/workflows/tools/check_aggregate_gate.py`, EG-COD-13):
 
 - `pull_request` events: every needed job must report `success`; `failure`, `cancelled`, `skipped`, and `timed_out` all fail the gate.
 - `push` events (push to `main`): `skipped` is tolerated only for job IDs allowlisted via `PR_ONLY_JOB_IDS`. The allowlist is empty in all area workflows and in
-  `eg.yml` (no job is guarded by `if: github.event_name == 'pull_request'`), so every needed job must report `success` on push too.
+  `eg-pipeline.yml` (no job is guarded by `if: github.event_name == 'pull_request'`), so every needed job must report `success` on push too.
 - `ci-gate`: only `success` is green. A pending area gate keeps polling, a missing one fails at the poll timeout, and any other conclusion — including `skipped`
   — fails immediately.
 

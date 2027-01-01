@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
+from tests import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
 import check_doc_links as links
 
 

@@ -32,7 +32,7 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE_HEADING = re.compile(r"^#{1,3} ([✅❌].*)$")
 FENCE_MARKER = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 EXCLUDED_PREFIXES = (".github/ISSUE_TEMPLATE/", ".agents/")

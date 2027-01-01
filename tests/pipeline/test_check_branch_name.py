@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 import unittest
 from unittest.mock import patch
 
-import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
+from tests import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
 import check_branch_name
 from check_branch_name import FORBIDDEN_PREFIXES, is_valid_branch_name
 

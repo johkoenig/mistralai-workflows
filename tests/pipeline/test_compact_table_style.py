@@ -23,10 +23,10 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
+from tests import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
 import compact_tables
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 EXCLUDED_PREFIXES = (".agents/", ".github/ISSUE_TEMPLATE/")
 
 ALIGNED_FIXTURE = """# T

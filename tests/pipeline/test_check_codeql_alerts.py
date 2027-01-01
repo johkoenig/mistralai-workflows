@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = REPO_ROOT / ".github" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
@@ -335,7 +335,8 @@ class FindCurrentAnalysisTests(unittest.TestCase):
         """The newest analysis of the current merge commit wins."""
         analyses = [make_analysis(1), make_analysis(2), make_analysis(3, commit_sha="3" * 40)]
         found = check_codeql_alerts.find_current_analysis(analyses, MERGE_SHA)
-        assert found is not None
+        if found is None:
+            self.fail("Expected an analysis for the current merge commit")
         self.assertEqual(2, found["id"])
 
     def test_ignores_other_categories(self) -> None:

@@ -3,25 +3,28 @@
 
 name: EG
 
-# The Engineering Guidelines pipeline, adapted from the EG 2.1.0 reference
-# implementation (engineering-guidelines root eg.yml; the template/ directory is
+# The Engineering Guidelines pipeline, pinned to EG 3.0.0 (.eg.yaml
+# guidelines_version). Originally adapted from the EG 2.1.0 reference
+# implementation (engineering-guidelines root eg-pipeline.yml; the template/ directory is
 # deprecated since 2.1.0, ADR-0004, issue #311 phase 2): every check whose
 # existence traces back to a rule of the Engineering Guidelines catalog runs
 # here as a sub-job, with exactly one aggregate check on top (`eg`, first job
 # below) named "DEV-50: all checks are green before merge". Job `name:` fields
-# state the ensured property as a verb phrase and carry the enforced rule ID;
-# the aggregate is the only required check of this workflow. The main ruleset
-# pins this context in addition to `ci-gate` (ci.yml) and the metadata aggregate
-# from eg-pr-metadata.yml (see RELEASE.md); do not rename the aggregate without
-# updating the ruleset in the same change. Productive checks without an EG
-# equivalent (image build and scans, functional test suites with coverage
-# floors, HTTP protocol tests, vendored-skill drift) live in the area-specific
-# workflows (ci-pdf.yml, ci-odf.yml, ci-email.yml, ci-http.yml, ci-util.yml,
-# ci-worker.yml, ci-packages.yml, ci-deployment.yml)
-# aggregated by ci.yml as the documented repository extension. CodeQL runs as a separate workflow
-# (codeql.yml); the blocking alert gate is the `CodeQL alerts on the PR head`
-# step inside `static-security`. Pull request metadata is gated by
-# eg-pr-metadata.yml; label events trigger only that dedicated workflow.
+# state the ensured property as a verb phrase and carry exactly one enforced
+# rule ID — one sub-pipeline per EG rule, no duplicates, no parenthetical
+# secondary rule references. The aggregate is the only required check of this
+# workflow. The main ruleset pins this context in addition to `ci-gate`
+# (ci.yml) and the metadata aggregate from eg-pr-metadata.yml (see RELEASE.md);
+# do not rename the aggregate without updating the ruleset in the same change.
+# Productive checks without an EG equivalent (image build and scans, functional
+# test suites with coverage floors, HTTP protocol tests, vendored-skill drift)
+# live in the area-specific workflows (ci-pdf.yml, ci-odf.yml, ci-email.yml,
+# ci-http.yml, ci-util.yml, ci-worker.yml, ci-packages.yml, ci-deployment.yml)
+# aggregated by ci.yml as the documented repository extension. CodeQL runs as a
+# separate workflow (codeql.yml); the blocking alert gate is the
+# `CodeQL alerts on the PR head` step inside `static-security`. Pull request
+# metadata is gated by eg-pr-metadata.yml; label events trigger only that
+# dedicated workflow.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -44,16 +47,19 @@ jobs:
   # Evaluation is event-aware via tools/check_aggregate_gate.py: pull-request
   # events require every needed job to succeed; push events allow `skipped` only
   # for explicitly allowlisted pull-request-only job IDs (PR_ONLY_JOB_IDS below
-  # is empty because no job in this workflow is guarded by
-  # `if: github.event_name == 'pull_request'`). The checkout is required because
+  # lists `version-history`, which is guarded by
+  # `if: github.event_name == 'pull_request'` because the DEV-12 base/head
+  # comparison only applies to pull requests). The checkout is required because
   # this aggregate executes a repository tool.
   eg:
     name: "DEV-50: all checks are green before merge"
     if: always()
-    needs: [dependencies, repo-contract, branch-name, lint, markdown-lint, type-check,
-      workflow-lints, commit-lint, static-security, changelog, authorship-scan,
-      docstrings, exception-handling, layer-structure, pinned-installs, return-types, strict-typing,
-      workflow-hygiene, eg-config, secrets-scan, authors, doc-links, tool-tests, third-party-licenses]
+    needs: [dependencies, dependency-audit, repo-contract, branch-name, spdx-headers,
+      markdown-lint, type-check, workflow-lints, commit-lint, ai-attribution,
+      static-security, changelog, authorship-scan, docstrings, exception-handling,
+      layer-structure, return-types, workflow-hygiene, eg-config, secrets-scan,
+      authors, doc-links, tool-tests, third-party-licenses, doc-language,
+      pii-scan, test-assertions, version-history]
     runs-on: ubuntu-latest
     # 2 minutes: the gate only reads the needs results and the aggregate helper.
     timeout-minutes: 2
@@ -67,17 +73,17 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
-          PR_ONLY_JOB_IDS: ""
+          PR_ONLY_JOB_IDS: "version-history"
         run: python3 .github/workflows/tools/check_aggregate_gate.py
 
+  # EG-COD-21: Builds are deterministic. Lock sync, frozen installs, and
+  # hard-pinned CI install commands. (Merged from the former `dependencies`
+  # and `pinned-installs` jobs — one sub-pipeline per rule.)
   dependencies:
-    name: "COD-21: deterministic builds, lock sync and dependency audits (SEC-32)"
+    name: "COD-21: builds are deterministic"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -86,6 +92,27 @@ jobs:
 
       - name: Sync the workspace from the committed lock (gate)
         run: bash tools/uv.sh sync --all-packages --frozen
+
+      - name: Install JS dependencies from the committed lock (gate)
+        # --frozen proves that bun.lock is in sync with package.json (EG-COD-21);
+        # the productive skill-drift gate in ci-deployment.yml installs its own node_modules.
+        run: bun install --frozen
+
+      - name: Pinning check (gate)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_pinned_installs.py
+
+  # EG-SEC-32: Known dependency vulnerabilities are handled by state.
+  # Split from the former `dependencies` job — one sub-pipeline per rule.
+  dependency-audit:
+    name: "SEC-32: known dependency vulnerabilities are handled by state"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
       - name: Dependency audit against the committed locks (gate; known-unfixed list tolerated with warning)
         # uv.lock via `uv audit`, bun.lock via `bun audit`, classified by tools/audit_gate.py
@@ -96,13 +123,9 @@ jobs:
         # input in the shared setup action.
         run: bash tools/uv.sh run --all-packages --frozen python tools/audit_gate.py
 
-      - name: Install JS dependencies from the committed lock (gate)
-        # --frozen proves that bun.lock is in sync with package.json (EG-COD-21);
-        # the productive skill-drift gate in ci-deployment.yml installs its own node_modules.
-        run: bun install --frozen
-
+  # EG-COD-11: Projects follow the standard layout of their framework or language.
   repo-contract:
-    name: "COD-11: standard layout and required repository files (DEV-51, LAW-10, LAW-20, LAW-21, DOC-20, SEC-30, SEC-31)"
+    name: "COD-11: standard layout and required repository files"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -115,6 +138,7 @@ jobs:
       - name: Repository contract (gate)
         run: python3 .github/scripts/check_repo_contract.py
 
+  # EG-DEV-21: Branches are prefixed and lowercase.
   branch-name:
     name: "DEV-21: branch names are lowercase and carry a prefix"
     runs-on: ubuntu-latest
@@ -137,37 +161,28 @@ jobs:
           fi
           python3 .github/workflows/tools/check_branch_name.py "$BRANCH_NAME"
 
-  lint:
-    name: "COD-60: lint, format and SPDX headers (COD-40, LAW-11)"
+  # EG-LAW-11: Commentable files carry SPDX headers.
+  # Split from the former `lint` job — one sub-pipeline per rule.
+  spdx-headers:
+    name: "LAW-11: commentable files carry SPDX headers"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Ruff lint (gate)
-        run: bash tools/uv.sh tool run ruff@0.17.6 check --output-format=concise .
-
-      - name: Ruff formatting (gate)
-        run: bash tools/uv.sh tool run ruff@0.17.6 format --check .
-
       - name: SPDX headers (gate)
         run: python3 .github/workflows/tools/check_spdx_headers.py
 
+  # EG-DOC-30: Markdown documents are formatted and uniform.
   markdown-lint:
-    name: "DOC-30: markdown formatting is canonical (DOC-31)"
+    name: "DOC-30: markdown formatting is canonical"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -208,21 +223,21 @@ jobs:
             --with mdformat-gfm==1.0.0 --with ./tools/mdformat_tight_table_sep \
             mdformat --number --check
 
+  # EG-COD-20: Strict typing is enforced. Covers both first-party product code
+  # (mypy strict) and pipeline tools (adopted EG check_strict_typing.py).
+  # (Merged from the former `type-check` and `strict-typing` jobs.)
   type-check:
     name: "COD-20: strict typing is enforced"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: mypy strict (gate)
+      - name: mypy strict over first-party code (gate)
         # Scope covers all first-party Python code including apps/worker/tests
         # since 2026-12-26 (issue #298): the strict errors in the tests were
         # remediated and the temporary EG-COD-20 deviation was removed from
@@ -233,14 +248,15 @@ jobs:
           packages/py/utils/src .github/scripts tools
           --strict --namespace-packages --show-error-codes
 
+      - name: Strict typing over pipeline tools (gate)
+        run: bash tools/uv.sh run --no-project --with mypy==2.5.0 --with types-PyYAML==6.0.12.20261223 --with types-jsonschema==4.26.0.20261224 --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with markdown-it-py==4.3.0 python .github/workflows/tools/check_strict_typing.py
+
+  # EG-SEC-21: Workflow actions are pinned to commit SHAs.
   workflow-lints:
-    name: "SEC-21: workflow actions are pinned to commit SHAs (SEC-22)"
+    name: "SEC-21: workflow actions are pinned to commit SHAs"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -262,15 +278,16 @@ jobs:
         # exits non-zero on findings. Offline audits only, for deterministic CI.
         run: bash tools/uv.sh tool run zizmor==1.33.1 --no-online-audits .github/workflows
 
-      - name: Action pinning scan (SEC-21)
+      - name: Action pinning scan (gate)
         # Adopted EG script with one documented adaptation (sub-path actions like
         # github/codeql-action/init@<sha> accepted; owner decision 2026-12-25,
         # issue #276). Runs from the repository root (the script resolves
         # .github/workflows relative to the working directory).
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_action_pins.py
 
+  # EG-DEV-10: Commit messages follow Conventional Commits.
   commit-lint:
-    name: "DEV-10: commit messages follow Conventional Commits (DEV-40)"
+    name: "DEV-10: commit messages follow Conventional Commits"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -301,12 +318,26 @@ jobs:
             git log -1 --format=%B "$sha" | bun x @commitlint/cli@19.8.1
           done
 
-      - name: AI attribution consistency (EG-DEV-40)
+  # EG-DEV-40: Commits disclose the responsible operator.
+  # Split from the former `commit-lint` job — one sub-pipeline per rule.
+  ai-attribution:
+    name: "DEV-40: commits disclose the responsible operator"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: AI attribution consistency (gate)
         # Validates AI attribution disclosure per commit (EG-DEV-40 flexible
         # semantics: known AI tool as Co-Authored-By is sufficient; AI as git
         # author requires a human co-author). Adopted EG script
-        # (.github/workflows/tools/check_ai_attribution.py). Same range guard as the gate above;
-        # event values go via env, never interpolated into the run script.
+        # (.github/workflows/tools/check_ai_attribution.py). Event values go via
+        # env, never interpolated into the run script.
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -317,6 +348,7 @@ jobs:
           fi
           python3 .github/workflows/tools/check_ai_attribution.py "$BASE_SHA" HEAD
 
+  # EG-SEC-20: State-of-the-art security scanning runs in the pipeline.
   static-security:
     name: "SEC-20: state-of-the-art security scanning runs in the pipeline"
     runs-on: ubuntu-latest
@@ -324,9 +356,6 @@ jobs:
     permissions:
       security-events: read # for the CodeQL alert gate
     steps:
-      # A local composite action is resolved from the workspace before its steps
-      # run, so every job checks out the repo itself first (pinned SHA, no
-      # persisted credentials: tokens go via env, never into .git).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -387,26 +416,9 @@ jobs:
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: python3 .github/scripts/check_codeql_alerts.py "${{ github.event.pull_request.head.sha }}"
 
-  # Adopted EG catalog scripts (PR-B1, issue #276) live in .github/workflows/tools/
-  # (SPDX headers adapted to this repo's license; toolchain pins follow the EG catalog
-  # requirements-ci.txt). EG 2.1.0 metadata tools were adopted selectively in #307
-  # (completed); the full catalog synchronization was completed in #306. Scripts with open
-  # findings are NOT wired yet — PR-C backlog in issue #276: check_doc_links (9 anchor
-  # findings), check_authors (name variant), check_secrets (vendored .agents hit),
-  # check_action_pins (sub-path action regex). The EG-DOC-31 compact table form is
-  # produced by the repo-local mdformat extension tools/mdformat_tight_table_sep and
-  # enforced by the mdformat gate; the repo-wide compact-style contract test is
-  # tests/test_compact_table_style.py, the compactor unit tests and the EG-DOC-30/31
-  # fence style are covered by tests/test_compact_tables.py and
-  # tests/test_markdown_fence_style.py (issue #309).
-  # check_dependency_audit skips cleanly (no requirements*.txt in the uv/bun ecosystem)
-  # and is not wired. check_third_party_licenses is a documented repository adaptation
-  # (issue #335): extended to validate uv.lock/bun.lock coverage against
-  # THIRD-PARTY-LICENSES.md and wired below as the third-party-licenses job (EG-LAW-21).
-
-  # Adopted EG script (1:1).
+  # EG-DOC-41: Changelog entries are one line and end with a link.
   changelog:
-    name: "DOC-41: changelog entries are short and contain a link"
+    name: "DOC-41: changelog entries are one line and end with a link"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -416,10 +428,10 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Changelog structure (DOC-41)
+      - name: Changelog structure (gate)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_changelog.py
 
-  # Adopted EG script (1:1).
+  # EG-SEC-12: Authorship appears only in allowed places.
   authorship-scan:
     name: "SEC-12: authorship appears only in allowed places"
     runs-on: ubuntu-latest
@@ -431,12 +443,10 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Authorship scan (SEC-12)
+      - name: Authorship scan (gate)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_authorship.py
 
-  # Adopted EG script with one documented adaptation (.agents/ exclusion, owner
-  # decision 2026-12-25, issue #276): the vendored tree is immutable and cannot
-  # carry the allow pragma.
+  # EG-SEC-10: Secrets are provided only via secured channels.
   secrets-scan:
     name: "SEC-10: secrets are provided only via secured channels"
     runs-on: ubuntu-latest
@@ -448,10 +458,10 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Secrets scan (SEC-10)
+      - name: Secrets scan (gate)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_secrets.py
 
-  # Adopted EG script (1:1). Requires the full git history (fetch-depth: 0).
+  # EG-LAW-20: AUTHORS.md names every contributor.
   authors:
     name: "LAW-20: AUTHORS.md names every contributor"
     runs-on: ubuntu-latest
@@ -464,10 +474,10 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Authors check (LAW-20)
+      - name: Authors check (gate)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_authors.py
 
-  # Adopted EG script (1:1).
+  # EG-DOC-32: Links in documentation are valid.
   doc-links:
     name: "DOC-32: links in documentation are valid"
     runs-on: ubuntu-latest
@@ -479,16 +489,17 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Documentation link check (DOC-32)
+      - name: Documentation link check (gate)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_doc_links.py
 
-  # Adopted EG tool contract tests (unittest, DEV-50). Documented adaptations
+  # Repo-own tool contract tests (no EG rule ID — repository-specific quality
+  # gate for the adopted EG catalog scripts). Documented adaptations
   # (owner decisions 2026-12-25, issue #276): the audit-gate test asserts this
   # repo's tools/audit_gate.py wiring, and synthetic secret fixtures carry
   # gitleaks:allow for this repo's gitleaks gate. fetch-depth: 0 because the
   # authors repo-integration test compares the full git history.
   tool-tests:
-    name: "DEV-50: tool contract tests pass"
+    name: "Tool contract tests pass"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -499,17 +510,12 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Tool contract tests (DEV-50)
+      - name: Tool contract tests
         # markdown-it-py (EG catalog pin) backs the CommonMark fence contract test
-        # tests/test_markdown_fence_style.py (EG-DOC-30/31, issue #309).
-        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 python -m unittest discover -s tests -p 'test_*.py'
+        # tests/pipeline/test_markdown_fence_style.py (EG-DOC-30/31, issue #309).
+        run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with ruff==0.17.8 --with markdown-it-py==4.3.0 python -m unittest discover -s tests -t . -p 'test_*.py'
 
-  # Repository adaptation (issue #335): the adopted EG catalog script
-  # check_third_party_licenses.py originally considers requirements*.txt only, which do
-  # not exist in the uv/bun ecosystem, so it skipped cleanly and was not wired. It is
-  # extended to validate that every third-party package of uv.lock and bun.lock is
-  # listed in THIRD-PARTY-LICENSES.md (wildcard groups and local-package exclusions are
-  # machine-read from that file) and wired here as the EG-LAW-21 pipeline gate.
+  # EG-LAW-21: THIRD-PARTY-LICENSES.md lists all third-party licenses.
   third-party-licenses:
     name: "LAW-21: THIRD-PARTY-LICENSES.md lists all third-party licenses"
     runs-on: ubuntu-latest
@@ -522,11 +528,14 @@ jobs:
       - name: License inventory coverage against uv.lock and bun.lock (gate)
         run: python3 .github/workflows/tools/check_third_party_licenses.py
 
-  # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt).
+  # EG-COD-60: Code is fully documented at every level. Includes ruff lint and
+  # format (the repo's ruff config extends pydocstyle D rules) plus the adopted
+  # EG docstring checks and the repo-own productive-code extension.
+  # (Absorbs the ruff steps from the former `lint` job — one sub-pipeline per rule.)
   docstrings:
     name: "COD-60: code is fully documented at every level"
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -534,17 +543,23 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Code documentation over pipeline tools (COD-60)
+      - name: Ruff lint (gate)
+        run: bash tools/uv.sh tool run ruff@0.17.6 check --output-format=concise .
+
+      - name: Ruff formatting (gate)
+        run: bash tools/uv.sh tool run ruff@0.17.6 format --check .
+
+      - name: Code documentation over pipeline tools (gate)
         run: bash tools/uv.sh run --no-project --with ruff==0.17.8 --with pydoclint==0.12.0 python .github/workflows/tools/check_docstrings.py
 
-      - name: Code documentation over first-party packages (COD-60, repo scope)
+      - name: Code documentation over first-party packages (gate)
         # Repo-own extension (issue #301): AST presence check for private constructs and class
         # fields, plus pydoclint completeness with type hints. Scope extended on 2026-12-26
         # (issue #298) to all first-party productive trees: apps/worker/src, the three
         # packages/py trees, .github/scripts, and tools.
         run: bash tools/uv.sh run --no-project --with ruff==0.17.8 --with pydoclint==0.12.0 python .github/scripts/check_docstrings_productive.py apps/worker/src packages/py/cli/src packages/py/env/src packages/py/utils/src .github/scripts tools
 
-  # Adopted EG script (1:1). Toolchain pin follows the EG catalog.
+  # EG-COD-40: Exceptions are never swallowed.
   exception-handling:
     name: "COD-40: exceptions are never swallowed"
     runs-on: ubuntu-latest
@@ -556,10 +571,10 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Exception safety over pipeline tools (COD-40)
+      - name: Exception safety over pipeline tools (gate)
         run: bash tools/uv.sh run --no-project --with ruff==0.17.8 python .github/workflows/tools/check_exception_handling.py
 
-  # Adopted EG script (1:1). EG-variant scope: pipeline tools never import the test package. The repo's own E1 layer contract (util/ -> steps/ -> orchestrator) remains a separate custom test (issue #276).
+  # EG-COD-10: Code is organized in clear layers.
   layer-structure:
     name: "COD-10: code is organized in clear layers"
     runs-on: ubuntu-latest
@@ -571,31 +586,16 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Layer structure over pipeline tools (COD-10)
+      - name: Layer structure over pipeline tools (gate)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_layer_structure.py
 
-      - name: Workflow layer architecture test (COD-10, E1)
+      - name: Workflow layer architecture test (gate)
         # Repo-own architecture test implementing the owner-confirmed E1 layer
         # contract (util base -> steps per area -> orchestrators/entrypoints);
         # the EG script above only covers the pipeline tools (issue #276).
         run: bash tools/uv.sh run --frozen --directory apps/worker --with pytest python -m pytest tests/test_workflow_layer_architecture.py -q -p no:cacheprovider
 
-  # Adopted EG script (1:1).
-  pinned-installs:
-    name: "COD-21: builds are deterministic"
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: Pinning check (COD-21)
-        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_pinned_installs.py
-
-  # Adopted EG script (1:1).
+  # EG-COD-31: Return values use distinct types.
   return-types:
     name: "COD-31: return values use distinct types"
     runs-on: ubuntu-latest
@@ -607,31 +607,15 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Return type distinctness over pipeline tools (COD-31)
+      - name: Return type distinctness over pipeline tools (gate)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_return_types.py
 
-      - name: Return type distinctness over first-party code (COD-31, repo scope)
+      - name: Return type distinctness over first-party code (gate)
         # Repo-own extension (issue #276): same AST check over the productive code
         # with a documented dynamic-boundary allowlist (issue #300).
         run: bash tools/uv.sh run --no-project python .github/scripts/check_return_types_productive.py
 
-  # Adopted EG script (1:1). Toolchain pins follow the EG catalog (requirements-ci.txt), incl. type stubs for the yaml/jsonschema imports
-  # and markdown-it-py (PEP 561) for the fence contract test tests/test_markdown_fence_style.py (issue #309).
-  strict-typing:
-    name: "COD-20: strict typing is enforced"
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
-
-      - name: Strict typing over pipeline tools (COD-20)
-        run: bash tools/uv.sh run --no-project --with mypy==2.5.0 --with types-PyYAML==6.0.12.20261223 --with types-jsonschema==4.26.0.20261224 --with pyyaml==6.0.5 --with jsonschema==4.26.0 --with markdown-it-py==4.3.0 python .github/workflows/tools/check_strict_typing.py
-
-  # Adopted EG script (1:1).
+  # EG-SEC-22: Workflow permissions are least privilege.
   workflow-hygiene:
     name: "SEC-22: workflow permissions are least privilege"
     runs-on: ubuntu-latest
@@ -643,12 +627,15 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: Workflow permission hygiene (SEC-22)
+      - name: Workflow permission hygiene (gate)
         run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_workflow_hygiene.py --check permissions
 
-  # Adopted EG script (1:1) + eg_config.py + eg.schema.json at the repo root. Validates .eg.yaml against the EG schema.
+  # EG-DEV-24: Consumer configuration is valid and deviations are explicit.
+  # The schema is not vendored in this repository (owner instruction 2027-01-01,
+  # issue #371); it is downloaded from the pinned EG repository tag before the
+  # check runs.
   eg-config:
-    name: "ADR-0003: consumer configuration is valid"
+    name: "DEV-24: .eg.yaml configuration and deviations are valid"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -658,6 +645,85 @@ jobs:
 
       - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
 
-      - name: EG config check (ADR-0003)
+      - name: Download eg.schema.json from the pinned EG repository tag
+        run: |
+          VERSION=$(grep '^guidelines_version:' .eg.yaml | awk '{print $2}')
+          TAG="v${VERSION#v}"
+          curl -sSfLo eg.schema.json "https://raw.githubusercontent.com/johkoenig/engineering-guidelines/${TAG}/eg.schema.json"
+
+      - name: EG config check (gate)
         run: bash tools/uv.sh run --no-project --with pyyaml==6.0.5 --with jsonschema==4.26.0 python .github/workflows/tools/check_eg_config.py
 
+  # EG-DEV-12: Versions never decrease and releases are unique in history.
+  # PR-only: the base/head comparison requires a pull-request base SHA.
+  version-history:
+    name: "DEV-12: versions never decrease and releases are unique"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Version history integrity check (gate)
+        # Compares project.version in pyproject.toml between the PR base and
+        # head: never-reduce plus post-release rollover (EG-DEV-12). Adapted
+        # from the EG 3.0.0 reference tool; reads the version from
+        # pyproject.toml (the project_version_source in .eg.yaml) instead of
+        # .eg.yaml guidelines_version. Event values go via env, never
+        # interpolated into the run script (zizmor template injection).
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 .github/workflows/tools/check_version_history.py "$BASE_SHA" "$HEAD_SHA"
+
+  # EG-DOC-11: Developer documentation defaults to English.
+  doc-language:
+    name: "DOC-11: developer documentation defaults to English"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Documentation language check (gate)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_doc_language.py
+
+  # EG-SEC-11: Only synthetic data is used.
+  pii-scan:
+    name: "SEC-11: only synthetic data is used"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Personal data scan (gate)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_pii.py
+
+  # EG-COD-52: Every test asserts a defined expectation.
+  test-assertions:
+    name: "COD-52: tests assert defined expectations"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-ci # zizmor: ignore[self-repository]
+
+      - name: Test assertion check (gate)
+        run: bash tools/uv.sh run --no-project python .github/workflows/tools/check_test_assertions.py

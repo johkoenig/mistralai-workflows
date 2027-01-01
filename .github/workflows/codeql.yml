@@ -7,7 +7,7 @@ name: CodeQL
 # replaces) semgrep and ruff/mypy in the area-specific CI workflows. Runs on every PR (base `main`) and
 # every push to `main`; results land in the repository's Security tab (code
 # scanning). Blocking on open high/critical PR alerts is enforced by the
-# "CodeQL alerts on the PR head" step in eg.yml (static-security), which feeds
+# "CodeQL alerts on the PR head" step in eg-pipeline.yml (static-security), which feeds
 # the required "DEV-50: all checks are green before merge" aggregate; the
 # "Analyze (python)" check itself is informational unless the owner adds it to
 # the main ruleset's required checks.

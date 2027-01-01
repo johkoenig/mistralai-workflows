@@ -6,7 +6,7 @@
 import unittest
 from pathlib import Path
 
-import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
+from tests import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
 import check_changelog
 
 VALID = """# Changelog
@@ -109,7 +109,7 @@ class ChangelogTests(unittest.TestCase):
 
     def test_repository_changelog_passes(self) -> None:
         """The repository's own changelog satisfies the structure."""
-        changelog_path = Path(__file__).resolve().parents[1] / check_changelog.CHANGELOG
+        changelog_path = Path(__file__).resolve().parents[2] / check_changelog.CHANGELOG
         with open(changelog_path, encoding="utf-8") as changelog_file:
             self.assertEqual([], check_changelog.changelog_errors(changelog_file.read()))
 

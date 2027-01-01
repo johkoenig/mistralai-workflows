@@ -118,15 +118,15 @@ puts the next development version on `main`; the release-tag workflow skips it.
 
 ### 4. CI wiring
 
-- [ ] The productive area pipelines (aggregated by `ci.yml` into `ci-gate`; pipeline map: [TESTING.md](TESTING.md#pipeline-map)) and `eg.yml` (Engineering
-  Guidelines pipeline) trigger on `pull_request` (all bases) and on pushes to `main`; `eg-pr-metadata.yml` triggers on pull-request metadata events, and
-  `eg-issue-metadata.yaml` assists issue triage on `issues` events.
-- [ ] The required status checks named in the main ruleset exist as check names: `ci-gate` (ci.yml), `DEV-50: all checks are green before merge` (eg.yml), and
-  `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) - each aggregate job needs every other job in its workflow and fails when any is not
-  green. After every workflow change with aggregate jobs, compare the ruleset contexts against the actual check-run names via the API.
+- [ ] The productive area pipelines (aggregated by `ci.yml` into `ci-gate`; pipeline map: [TESTING.md](TESTING.md#pipeline-map)) and `eg-pipeline.yml`
+  (Engineering Guidelines pipeline) trigger on `pull_request` (all bases) and on pushes to `main`; `eg-pr-metadata.yml` triggers on pull-request metadata
+  events, and `eg-issue-metadata.yaml` assists issue triage on `issues` events.
+- [ ] The required status checks named in the main ruleset exist as check names: `ci-gate` (ci.yml), `DEV-50: all checks are green before merge`
+  (eg-pipeline.yml), and `DEV-50: metadata checks are green before merge` (eg-pr-metadata.yml) - each aggregate job needs every other job in its workflow and
+  fails when any is not green. After every workflow change with aggregate jobs, compare the ruleset contexts against the actual check-run names via the API.
 - [ ] `codeql.yml` runs the CodeQL analysis on every pull request and on pushes to `main`; the blocking alert gate is the `CodeQL alerts on the PR head` step
-  inside `static-security` (eg.yml), which feeds the required `DEV-50: all checks are green before merge` aggregate, so the `Analyze (python)` check itself is
-  informational unless the owner adds it to the main ruleset's required checks.
+  inside `static-security` (eg-pipeline.yml), which feeds the required `DEV-50: all checks are green before merge` aggregate, so the `Analyze (python)` check
+  itself is informational unless the owner adds it to the main ruleset's required checks.
 
 ## Scripts (`.github/scripts/`)
 

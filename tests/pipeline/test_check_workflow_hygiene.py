@@ -5,7 +5,7 @@
 
 import unittest
 
-import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
+from tests import support  # noqa: F401  # puts .github/workflows/tools on sys.path for tool imports
 import check_workflow_hygiene
 
 CHECKOUT_OK = """permissions:

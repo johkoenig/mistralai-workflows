@@ -38,7 +38,7 @@ jobs:
   # Aggregate gate for the worker area. Follows the EG-DEV-50 pattern: one
   # aggregate per workflow, `if: always()` so it also evaluates failed needs,
   # and fails closed when any needed job is not green. Evaluation is event-aware
-  # via the shared tools/check_aggregate_gate.py (same helper as eg.yml):
+  # via the shared tools/check_aggregate_gate.py (same helper as eg-pipeline.yml):
   # pull_request requires every needed job to succeed; push tolerates `skipped`
   # only for allowlisted pull-request-only job IDs (PR_ONLY_JOB_IDS is empty:
   # no job here is guarded by `if: github.event_name == 'pull_request'`).
@@ -84,13 +84,7 @@ jobs:
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
           python -m pytest
-          tests/test_check_docstrings_productive.py
-          tests/test_check_return_types_productive.py
-          tests/test_ci_pipeline_contract.py
           tests/test_dev_entrypoint.py
-          tests/test_release_branch_conventions.py
-          tests/test_release_scripts.py
-          tests/test_repo_contract.py
           tests/test_workflow_layer_architecture.py
           tests/env/
           -m unit -v --tb=short -rA

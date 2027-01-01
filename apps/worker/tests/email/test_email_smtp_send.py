@@ -219,7 +219,7 @@ async def test_non_matching_recipient_fails_before_smtp(
         temporal_env,
         EmailSmtpSendInput(
             profile="status",
-            to=["ops@example.com", "attacker@evil.example"],
+            to=["ops@example.com", "attacker@evil.example"],  # pii-scan: allow
             subject="Hi",
             body="b",
         ),
@@ -227,7 +227,7 @@ async def test_non_matching_recipient_fails_before_smtp(
     )
     assert result["actions"][0]["action"] == "error"
     assert result["actions"][0]["sent"] is False
-    assert "attacker@evil.example" in result["error"]
+    assert "attacker@evil.example" in result["error"]  # pii-scan: allow
     assert fake_smtplib == []  # no SMTP I/O happened
 
 
@@ -419,7 +419,7 @@ def test_audit_log_never_contains_credentials(
 
     with caplog.at_level(logging.INFO, logger="worker.email_audit"):
         smtp.audit_attempt("sent", "status", ["ops@example.com"], "run-3")
-        smtp.audit_attempt("rejected", "status", ["x@evil.example"], "run-4", "nope")
+        smtp.audit_attempt("rejected", "status", ["x@evil.example"], "run-4", "nope")  # pii-scan: allow
     audits = [record.audit for record in caplog.records if hasattr(record, "audit")]
     assert len(audits) == 2
     assert audits[0]["run_id"] == "run-3"

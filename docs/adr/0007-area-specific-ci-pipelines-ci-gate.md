@@ -24,7 +24,7 @@ The productive checks run as four area-specific pipelines on every PR and on eve
 - [`.github/workflows/ci-deployment.yml`](../../.github/workflows/ci-deployment.yml) (deployment and supply-chain gates)
 
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) aggregates the four area gates into the required `ci-gate` check by polling the check-runs API. The
-Engineering Guidelines pipeline runs separately in [`.github/workflows/eg.yml`](../../.github/workflows/eg.yml), aggregated into
+Engineering Guidelines pipeline runs separately in [`.github/workflows/eg-pipeline.yml`](../../.github/workflows/eg-pipeline.yml), aggregated into
 `DEV-50: all checks are green before merge`. The metadata aggregate `DEV-50: metadata checks are green before merge` runs in `eg-pr-metadata.yml`. All three
 aggregates are required status checks on `main`.
 
