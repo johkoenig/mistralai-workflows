@@ -160,9 +160,6 @@ def _derive_pipeline_for_test(root: Path, test_file: Path) -> str:
     if area == "env":
         # env suite stays in worker core until #343 moves it to packages
         return "ci-worker.yml"
-    if area == "pipeline":
-        # Pipeline tool tests (repo-own scripts) run in worker core
-        return "ci-worker.yml"
     if area in KNOWN_AREAS:
         return f"ci-{area}.yml"
     raise ContractError(f"unknown test area directory: {area}")

@@ -84,13 +84,7 @@ jobs:
         run: >
           bash tools/uv.sh run --all-packages --directory apps/worker --frozen --with pytest-cov
           python -m pytest
-          tests/pipeline/test_check_docstrings_productive.py
-          tests/pipeline/test_check_return_types_productive.py
-          tests/pipeline/test_ci_pipeline_contract.py
           tests/test_dev_entrypoint.py
-          tests/pipeline/test_release_branch_conventions.py
-          tests/pipeline/test_release_scripts.py
-          tests/pipeline/test_repo_contract.py
           tests/test_workflow_layer_architecture.py
           tests/env/
           -m unit -v --tb=short -rA
