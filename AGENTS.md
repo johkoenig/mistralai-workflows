@@ -75,7 +75,8 @@ informational unless the owner adds it to the main ruleset's required checks.
 
 - See [TESTING.md](TESTING.md) for the test map, the `unit`/`integration` markers, the naming convention, coverage floors, fixture licensing, and which CI job
   proves what.
-- Every bug fix and every behavior change ships its test in the same PR. A deliberate exception is stated and justified in the PR description.
+- Every bug fix and every behavior change in productive code ships its test in the same PR. A deliberate exception is stated and justified in the PR
+  description. Pipeline-script tests (accompanying code per EG-COD-51 glossary) are not required; gaps are acceptable.
 - Tests fake I/O (connector calls, subprocesses, HTTP); no workflow test touches Nextcloud or the internet.
 - **Accepted testing deviation:** no live round trip against a deployed revision is required before merging. Hermetic tests remain the merge gate; operational
   dry runs against a deployment happen after deployment as described in [OPERATIONS.md](OPERATIONS.md).
